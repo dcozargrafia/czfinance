@@ -13,7 +13,7 @@ import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
 import { useCreateTransfer } from './transfers-api'
 
-function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () => void; defaultFrom?: SourceRef; defaultTo?: SourceRef }) {
+export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () => void; defaultFrom?: SourceRef; defaultTo?: SourceRef }) {
   const { sources } = useSources()
   const settings = useSettings()
   const create = useCreateTransfer()

@@ -429,6 +429,8 @@
   "transactions_from_transfer": "Lo creó una transferencia (su comisión o diferencia cambiaria), así que no se puede cambiar por separado.",
   "transactions_from_recurring": "Registrado desde un gasto recurrente.",
   "transfers_title": "Transferencias",
+  "label_transfer": "Transferencia",
+  "transactions_more_details": "Más detalles",
   "transfers_all": "Todas las transferencias",
   "transfers_new": "Nueva transferencia",
   "transfers_submit": "Transferir",

@@ -9,7 +9,7 @@ import { usePushUpdates } from '#/features/settings/push-api'
 import { setUserTimeZone } from '#/shared/dates'
 import { useSeedDemo } from '#/features/demo/demo-api'
 import { useCheckDueBills } from '#/features/settings/webhooks-api'
-import { NewTransactionDialog } from '#/features/transactions/new-transaction-dialog'
+import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
 import { ApiError } from '#/shared/api'
 import { currentLocale, m, switchLocale } from '#/shared/i18n'
@@ -118,7 +118,7 @@ function AppLayout() {
               </Link>
             </div>
             <div className="flex items-center gap-2">
-              <NewTransactionDialog
+              <NewOperationDialog
                 trigger={
                   <Button size="sm" className="hidden lg:inline-flex">
                     <Plus aria-hidden />
@@ -166,7 +166,8 @@ function AppLayout() {
               </li>
             ))}
             <li className="p-2">
-              <NewTransactionDialog
+              <NewOperationDialog
+                compact
                 trigger={
                   <button
                     type="button"

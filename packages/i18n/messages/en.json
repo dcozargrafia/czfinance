@@ -429,6 +429,8 @@
   "transactions_from_transfer": "A transfer created this movement (its fee or FX difference), so it can't be changed on its own.",
   "transactions_from_recurring": "Recorded from a recurring expense.",
   "transfers_title": "Transfers",
+  "label_transfer": "Transfer",
+  "transactions_more_details": "More details",
   "transfers_all": "All transfers",
   "transfers_new": "New transfer",
   "transfers_submit": "Transfer",
