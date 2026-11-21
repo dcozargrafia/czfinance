@@ -381,6 +381,7 @@
   "budgets_spent": "Gastado",
   "budgets_left": "Falta",
   "budgets_close": "Cerca del tope",
+  "budgets_over_limit": "Excedido por",
   "budgets_empty": "Aún no hay presupuestos",
   "budgets_empty_description": "Fija un tope para una categoría y la app te dice lo cerca que estás.",
   "budgets_created": "Tope guardado.",

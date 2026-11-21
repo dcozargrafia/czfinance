@@ -381,6 +381,7 @@
   "budgets_spent": "Spent",
   "budgets_left": "Left",
   "budgets_close": "Close to the limit",
+  "budgets_over_limit": "Over the limit by",
   "budgets_empty": "No budgets yet",
   "budgets_empty_description": "Set a limit for a category and the app tells you how close you are.",
   "budgets_created": "Limit saved.",
