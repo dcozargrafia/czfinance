@@ -67,6 +67,21 @@ test("another user's goals and contributions are not counted", async () => {
   assert.equal(goals[0]?.contributed, 7500)
 })
 
+test('a pre-resolved local day drives goal progress without a settings read', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedGoal(sqlite, 'goal-1', USER_ID, { active: 1, createdAt: 1, targetDate: '2026-12-31', targetCents: 3_000_000 })
+  const prepare = mock.method(d1, 'prepare')
+
+  const [goal] = await listGoals(createDb(d1), USER_ID, '2026-11-01')
+
+  assert.equal(goal?.monthsLeft, 2)
+  const queries = prepare.mock.calls.map(({ arguments: [sql] }) => sql)
+  assert.ok(queries.every((sql) => !sql.includes('from "user_settings"')))
+  assert.ok(queries.some((sql) => /sum\(.*savings_goal.*savings_contribution.*savings_goal"\."active"/.test(sql)))
+})
+
 test('a goal reports whether its contributions reached the target, and whether it was celebrated', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()

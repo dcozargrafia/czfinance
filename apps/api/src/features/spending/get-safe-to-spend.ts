@@ -37,66 +37,41 @@ export async function getSafeToSpend(db: Db, userId: string) {
   const currency = settings.primaryCurrency
   const today = todayIn(settings.timezone)
   const month = monthPeriod(today)
-
-  // The period ends at the next payday when there is one before the end of the month: the money
-  // that arrives during the period is part of what the days can be spent on.
-  const incomes = await listExpectedIncomes(db, userId)
-  const period = incomePeriod(
-    today,
-    month.end,
-    incomes
-      .filter((income) => income.currency === currency)
-      .map((income) => ({ amountCents: toCents(income.amount), nextOn: income.nextOn })),
+  const currentMonth = today.slice(0, 7)
+  const monthStart = `${currentMonth}-01`
+  const tomorrowStart = startOfDayIn(settings.timezone, shiftDay(today, 1))
+  const [year, localMonth] = currentMonth.split('-').map(Number) as [number, number]
+  // Installments are capped at 24 months; keep a full extra month at the lower edge.
+  const lookbackStart = new Date(Date.UTC(year - 2, localMonth - 1, 1)).toISOString().slice(0, 10)
+  const monthlyExpense = and(
+    eq(transaction.userId, userId),
+    eq(transaction.type, 'expense'),
+    eq(movementCurrency, currency),
+    lt(transaction.occurredAt, startOfDayIn(settings.timezone, shiftDay(month.end, 1))),
   )
 
-  const balances = await getBalances(db, userId)
-  const totals = assetsAndLiabilities(balances).find((total) => total.currency === currency)
-  const inHandCents = totals?.assetsCents ?? 0
-
-  // What each credit card still owes on its last statement, when the payment falls in the period;
-  // an overdue one still waits to be paid, like an overdue bill.
-  const cards = await listCardCycles(db, userId, today, settings.timezone)
-  const cardPaymentsCents = cards
-    .filter((owned) => owned.currency === currency && owned.statement && owned.statement.dueOn <= period.end)
-    .reduce((total, owned) => total + owned.statement!.remainingCents, 0)
-
-  // An expense the user spread over several months: the money already left the account, but the
-  // months that have not come yet are still the user's. A credit card charge left no account, so it
-  // has nothing to give back: the card's statement asks for it instead.
-  const installments = await db
+  const installmentsQuery = db
     .select({
       amountCents: movementAmount,
       months: transaction.installmentMonths,
       occurredAt: transaction.occurredAt,
+      cardId: transaction.cardId,
+      cardKind: card.kind,
     })
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     .where(
       and(
-        eq(transaction.userId, userId),
-        eq(transaction.type, 'expense'),
-        eq(movementCurrency, currency),
+        monthlyExpense,
         isNotNull(transaction.installmentMonths),
-        or(isNull(transaction.cardId), eq(card.kind, 'debit')),
-        lt(transaction.occurredAt, startOfDayIn(settings.timezone, shiftDay(today, 1))),
+        gte(transaction.occurredAt, startOfDayIn(settings.timezone, lookbackStart)),
       ),
     )
-  const currentMonth = today.slice(0, 7)
-  const futureCents = installments.reduce(
-    (sum, item) =>
-      sum +
-      futureShares(
-        item.amountCents,
-        item.months!,
-        monthsBetween(monthOf(item.occurredAt, settings.timezone), currentMonth),
-      ),
-    0,
-  )
 
   // The bills still to be paid: every occurrence before the period ends, plus an overdue bill,
   // whose date still waits to be confirmed. Credit card bills affect cash through statements.
-  const bills = await db
+  const billsQuery = db
     .select({
       amountCents: recurringExpense.amountCents,
       startsOn: recurringExpense.startsOn,
@@ -113,58 +88,82 @@ export async function getSafeToSpend(db: Db, userId: string) {
         or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
       ),
     )
-  const pendingBillsCents = billsDueCents(bills, today, period.end)
-
   // What the user already spent this month. Transfers and adjustments are not expenses (design D3).
   // The month is the calendar month, not the period: a payday in the next month does not move it.
-  // A spread expense weighs its share of this month, never the whole purchase: that is the same
-  // share the money above adds back for the months that have not come. A foreign card charge counts
-  // its value in the card's currency, like its debt.
-  const monthStart = `${today.slice(0, 8)}01`
-  const monthExpenses = await db
-    .select({
-      amountCents: movementAmount,
-      months: transaction.installmentMonths,
-      occurredAt: transaction.occurredAt,
-    })
+  // Future-dated expenses within this month still count toward the target.
+  const ordinaryQuery = db
+    .select({ cents: sum(movementAmount) })
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     .where(
       and(
-        eq(transaction.userId, userId),
-        eq(transaction.type, 'expense'),
-        eq(movementCurrency, currency),
-        or(
-          gte(transaction.occurredAt, startOfDayIn(settings.timezone, monthStart)),
-          isNotNull(transaction.installmentMonths),
-        ),
+        monthlyExpense,
+        isNull(transaction.installmentMonths),
+        gte(transaction.occurredAt, startOfDayIn(settings.timezone, monthStart)),
       ),
     )
-  const spentCents = monthSpentCents(monthExpenses, settings.timezone, currentMonth)
+
+  // What each goal received this month: a share already saved this month is not asked for again.
+  const savedQuery = db
+    .select({ goalId: savingsContribution.goalId, cents: sum(savingsContribution.amountCents) })
+    .from(savingsContribution)
+    .where(and(eq(savingsContribution.userId, userId), gte(savingsContribution.contributedOn, monthStart)))
+    .groupBy(savingsContribution.goalId)
+
+  const [incomes, balances, cards, installments, bills, ordinary, savings, goals] = await Promise.all([
+    listExpectedIncomes(db, userId, today),
+    getBalances(db, userId),
+    listCardCycles(db, userId, today, settings.timezone),
+    installmentsQuery,
+    billsQuery,
+    ordinaryQuery,
+    savedQuery,
+    listGoals(db, userId, today),
+  ])
+
+  // The period ends at the next payday when there is one before the end of the month.
+  const period = incomePeriod(
+    today,
+    month.end,
+    incomes
+      .filter((income) => income.currency === currency)
+      .map((income) => ({ amountCents: toCents(income.amount), nextOn: income.nextOn })),
+  )
+  const totals = assetsAndLiabilities(balances).find((total) => total.currency === currency)
+  const inHandCents = totals?.assetsCents ?? 0
+  // An overdue statement still waits to be paid, like an overdue bill.
+  const cardPaymentsCents = cards
+    .filter((owned) => owned.currency === currency && owned.statement && owned.statement.dueOn <= period.end)
+    .reduce((total, owned) => total + owned.statement!.remainingCents, 0)
+
+  // Future shares only give back money already taken from cash or debit, not credit card charges.
+  const futureCents = installments.reduce((total, item) => {
+    if (item.occurredAt >= tomorrowStart || (item.cardId !== null && item.cardKind !== 'debit')) return total
+    return (
+      total +
+      futureShares(
+        item.amountCents,
+        item.months!,
+        monthsBetween(monthOf(item.occurredAt, settings.timezone), currentMonth),
+      )
+    )
+  }, 0)
+  const pendingBillsCents = billsDueCents(bills, today, period.end)
+  const spentCents = Number(ordinary[0]?.cents ?? 0) + monthSpentCents(installments, settings.timezone, currentMonth)
 
   // The money already put aside stays in the accounts, so it is in the money in hand: it has to be
   // held back in full, not just this month's share. A yearly bill holds the twelfths its cycle has
   // earned so far; a savings goal not yet reached holds what it already has, plus what this month's share still lacks. One yearly
   // bill due before the period ends is a pending bill above, so it is not held twice.
-  // What each goal received this month: the month's share is the one it started with, so a share
-  // already saved this month is not asked for again.
-  const savedThisMonth = new Map(
-    (
-      await db
-        .select({ goalId: savingsContribution.goalId, cents: sum(savingsContribution.amountCents) })
-        .from(savingsContribution)
-        .where(and(eq(savingsContribution.userId, userId), gte(savingsContribution.contributedOn, monthStart)))
-        .groupBy(savingsContribution.goalId)
-    ).map((row) => [row.goalId, Number(row.cents ?? 0)]),
-  )
+  const savedThisMonth = new Map(savings.map((row) => [row.goalId, Number(row.cents ?? 0)]))
   const setAsidesCents =
     yearlySetAsideCents(
       bills.filter((bill) => bill.frequency === 'yearly'),
       period.end,
       currentMonth,
     ) +
-    (await listGoals(db, userId))
+    goals
       .filter((goal) => goal.currency === currency)
       .reduce(
         (total, goal) =>
