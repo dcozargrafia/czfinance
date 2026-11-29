@@ -75,6 +75,28 @@ test('a backdated correction is the balance at its own date, and the movements a
 
 const cardSource = { type: 'card', id: 'card-1' } as const
 
+for (const ref of [source, cardSource]) {
+  test(`a later observation still sets the current ${ref.type} balance after a backdated correction`, async () => {
+    const { sqlite, d1 } = openTestDb()
+    seedCardUser(sqlite)
+    const db = createDb(d1)
+    await adjustBalance(db, USER_ID, { source: ref, observedBalance: 200, adjustedAt: '2026-10-10T12:00:00Z' })
+    mock.timers.setTime(Date.now() + 1)
+
+    const result = await adjustBalance(db, USER_ID, {
+      source: ref,
+      observedBalance: 150,
+      adjustedAt: '2026-10-05T12:00:00Z',
+    })
+
+    assert.deepEqual(result, { delta: 150, balance: 200 })
+    assert.deepEqual(adjustmentRows(sqlite), [
+      { delta: 20_000, observed: 20_000 },
+      { delta: 15_000, observed: 15_000 },
+    ])
+  })
+}
+
 test('a debt in a currency the user never enabled is refused, and no adjustment is written', async () => {
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite)

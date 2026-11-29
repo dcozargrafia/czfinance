@@ -1,10 +1,13 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, notExists, or } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { AppError, found } from '../../shared/http'
 import { currencyCode } from '../../shared/money'
+import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema'
 import { assertCurrencyEnabled } from '../settings/get-settings'
-import { PRODUCT_TYPES, YIELD_PAYOUTS, product } from './account.schema'
+import { transaction } from '../transactions/transaction.schema'
+import { transfer } from '../transfers/transfer.schema'
+import { PRODUCT_TYPES, YIELD_PAYOUTS, card, product } from './account.schema'
 import { pocketUpdateError } from './pocket-rules'
 import { rateBps } from './rate-bps'
 
@@ -37,10 +40,32 @@ export async function updateProduct(db: Db, userId: string, id: string, input: z
       .get()) !== undefined
   const error = pocketUpdateError(existing, input, hasPockets)
   if (error) throw new AppError(error, 400)
+
   const [row] = await db
     .update(product)
     .set(input)
-    .where(and(eq(product.id, id), eq(product.userId, userId)))
+    .where(
+      and(
+        eq(product.id, id),
+        eq(product.userId, userId),
+        input.currency ? or(eq(product.currency, input.currency), currencyUnlocked(db, userId, id)) : undefined,
+      ),
+    )
     .returning()
-  return row!
+  if (!row && input.currency) throw new AppError('product_currency_locked', 409)
+  return found(row, 'product_not_found')
+}
+
+// Check references in the write so one inserted after the product read still locks its currency.
+function currencyUnlocked(db: Db, userId: string, id: string) {
+  return and(
+    notExists(db.select({ id: transaction.id }).from(transaction)
+      .where(and(eq(transaction.userId, userId), eq(transaction.productId, id)))),
+    notExists(db.select({ id: balanceAdjustment.id }).from(balanceAdjustment)
+      .where(and(eq(balanceAdjustment.userId, userId), eq(balanceAdjustment.productId, id)))),
+    notExists(db.select({ id: transfer.id }).from(transfer)
+      .where(and(eq(transfer.userId, userId), or(eq(transfer.fromProductId, id), eq(transfer.toProductId, id))))),
+    notExists(db.select({ id: card.id }).from(card)
+      .where(and(eq(card.userId, userId), eq(card.productId, id)))),
+  )
 }
