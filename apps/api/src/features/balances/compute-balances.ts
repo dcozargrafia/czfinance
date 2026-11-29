@@ -2,6 +2,13 @@ import type { SourceRef } from '../accounts/source'
 
 const sourceKey = (ref: SourceRef) => `${ref.type}:${ref.id}`
 
+function adjustmentBasis(delta: number, units: number, basis: number): number {
+  const divisor = BigInt(Math.abs(units))
+  const numerator = BigInt(delta) * BigInt(basis) * BigInt(Math.sign(units))
+  // Round the magnitude half up, then restore the sign for debt reductions and credits.
+  return Number(numerator < 0n ? -((-numerator + divisor / 2n) / divisor) : (numerator + divisor / 2n) / divisor)
+}
+
 /**
  * Pure core of the Balances module: applies the balance rules of design D1 to every movement row.
  * All amounts are integer cents.
@@ -129,7 +136,8 @@ function createReplay(ledger: Ledger, movements = sortMovements(ledger), histori
   const addDebt = (cardId: string, currency: string, units: number, basis: number) => {
     const perCurrency = debt.get(cardId) ?? new Map()
     const entry = perCurrency.get(currency) ?? { units: 0, basis: 0 }
-    perCurrency.set(currency, { units: entry.units + units, basis: entry.basis + basis })
+    const nextUnits = entry.units + units
+    perCurrency.set(currency, { units: nextUnits, basis: nextUnits === 0 ? 0 : entry.basis + basis })
     debt.set(cardId, perCurrency)
   }
   // Movements on a debit card belong to its product's balance.
@@ -209,8 +217,10 @@ function createReplay(ledger: Ledger, movements = sortMovements(ledger), histori
         // Foreign debt is valued at the average cost of the debt outstanding at this instant; with no
         // debt in that currency there is no rate, so the units stay in their own currency and out of the
         // card total. The running total already holds every earlier adjustment.
-        const rate = owner && a.currency !== owner.currency && entry && entry.units !== 0 ? entry.basis / entry.units : 0
-        addDebt(a.cardId!, a.currency, delta, Math.round(delta * rate))
+        const basis = owner && a.currency !== owner.currency && entry && entry.units !== 0
+          ? adjustmentBasis(delta, entry.units, entry.basis)
+          : 0
+        addDebt(a.cardId!, a.currency, delta, basis)
         break
       }
     }

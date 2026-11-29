@@ -5,7 +5,7 @@ import { useCategories } from '#/features/categories/categories-api'
 import { CategoryMark } from '#/features/categories/category-mark'
 import { useCounterparties } from '#/features/counterparties/counterparties-api'
 import { useSettings } from '#/features/settings/settings-api'
-import { dayToIso, isoToDay, today } from '#/shared/dates'
+import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
@@ -117,7 +117,7 @@ export default function TransactionForm({
         title: title || undefined,
         description: description || undefined,
         installmentMonths: months,
-        occurredAt: dayToIso(day),
+        occurredAt: movementDayToIso(day),
       },
       {
         onSuccess: () => {

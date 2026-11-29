@@ -49,7 +49,7 @@ test('card cycles group charges and payments at each card’s own local cutoffs'
   payment.run('second', 'card-2', 'COP', firstCut, firstCut)
 
   const prepare = mock.method(d1, 'prepare')
-  const cycles = await listCardCycles(createDb(d1), USER_ID, '2026-10-15', TIMEZONE)
+  const cycles = await listCardCycles(createDb(d1), USER_ID, '2026-10-15', TIMEZONE, new Date('2026-10-15T13:00:00Z'))
   assert.deepEqual(
     cycles.map(({ id, lastCutOn, cycleChargesCents, statement, statementMissing }) => ({
       id, lastCutOn, cycleChargesCents, statement, statementMissing,
@@ -67,4 +67,28 @@ test('card cycles group charges and payments at each card’s own local cutoffs'
     ],
   )
   assert.equal(prepare.mock.callCount(), 3)
+})
+
+test('card cycles exclude later receipts and statements that have not closed', async () => {
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  const now = new Date('2026-10-15T13:00:00Z')
+  const instant = now.getTime()
+  sqlite.exec(`
+    INSERT INTO card_statement (id, user_id, card_id, closed_on, due_on, payment_cents, created_at) VALUES
+      ('closed', 'user-1', 'card-1', '2026-10-14', '2026-11-01', 1000, 1),
+      ('future', 'user-1', 'card-1', '2026-10-16', '2026-11-02', 2000, 1);
+    INSERT INTO transfer (id, user_id, from_product_id, to_card_id, sent_amount_cents, sent_currency,
+      received_amount_cents, received_currency, sent_at, received_at, created_at) VALUES
+      ('now', 'user-1', 'product-1', 'card-1', 200, 'COP', 200, 'COP', ${instant}, ${instant}, 1),
+      ('later', 'user-1', 'product-1', 'card-1', 300, 'COP', 300, 'COP', ${instant}, ${instant + 1}, 1);
+  `)
+  const db = createDb(d1)
+
+  const [cycle] = await listCardCycles(db, USER_ID, '2026-10-15', TIMEZONE, now)
+  assert.equal(cycle?.statement?.closedOn, '2026-10-14')
+  assert.equal(cycle?.statement?.paidCents, 200)
+
+  const [closeDay] = await listCardCycles(db, USER_ID, '2026-10-16', TIMEZONE, new Date('2026-10-16T13:00:00Z'))
+  assert.equal(closeDay?.statement?.closedOn, '2026-10-16')
 })

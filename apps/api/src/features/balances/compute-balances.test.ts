@@ -88,25 +88,23 @@ test('credit card keeps debt per currency, valued at purchase-day cost, and leav
   assert.equal(currentBalanceOf(balances, { type: 'product', id: 'savings' }, 'COP'), -17_000_00)
 })
 
-test('a fully paid currency disappears from the card debts', () => {
-  const balances = computeBalances(
-    ledger({
-      transactions: [{ ...none, type: 'expense', amountCents: 50_000, currency: 'COP', primaryAmountCents: null, cardId: 'visa', occurredAt: new Date() }],
-      transfers: [
-        { ...transferBase, fromProductId: 'savings', toCardId: 'visa', sentAmountCents: 50_000, sentCurrency: 'COP', receivedAmountCents: 50_000, receivedCurrency: 'COP' },
-      ],
-    }),
-  )
-  assert.deepEqual(balances.creditCards[0]!.debts, [])
-  assert.equal(balances.creditCards[0]!.totalCents, 0)
-})
-
 const foreignDebtLedger = (overrides: Partial<Ledger> = {}): Ledger =>
   ledger({
     // 100 USD bought at 4,000 COP: the card owes 400,000 COP for it.
     transactions: [{ ...none, type: 'expense', amountCents: 100_00, currency: 'USD', primaryAmountCents: 400_000_00, cardId: 'visa' }],
     ...overrides,
   })
+
+test('a fully paid currency disappears and leaves no basis for the next charge', () => {
+  const point = foreignDebtLedger({
+    transfers: [
+      { ...transferBase, sentAt: none.occurredAt, receivedAt: none.occurredAt, fromProductId: 'savings', toCardId: 'visa', sentAmountCents: 390_000_00, sentCurrency: 'COP', receivedAmountCents: 100_00, receivedCurrency: 'USD', costBasisCents: 390_000_00 },
+    ],
+  })
+  assert.deepEqual(computeBalances(point).creditCards[0]!.debts, [])
+  point.transactions.push({ ...point.transactions[0]!, occurredAt: new Date(none.occurredAt.getTime() + 1) })
+  assert.deepEqual(cardDebtOf(computeBalances(point), 'visa', 'USD'), { units: 100_00, basis: 400_000_00 })
+})
 
 test('an adjustment on foreign debt scales the cost basis at the average purchase rate', () => {
   const balances = computeBalances(
@@ -310,12 +308,12 @@ test('a later correction of the same account sets the balance it observed, not i
   assert.equal(savingsAt(point, '2026-11-03T18:00:00Z'), 8_000_00)
 })
 
-test('an observed foreign card debt sets the units and values the difference at the average rate', () => {
-  // 100 USD owed at 4,000; the bank says 150 USD: the 50 more cost 200,000.
-  const balances = computeBalances(
-    foreignDebtLedger({ adjustments: [{ ...none, cardId: 'visa', currency: 'USD', observedBalanceCents: 150_00, deltaCents: 1 }] }),
-  )
-  assert.deepEqual(cardDebtOf(balances, 'visa', 'USD'), { units: 150_00, basis: 600_000_00 })
+test('an observed foreign card debt rounds the basis difference exactly at large amounts', () => {
+  const point = foreignDebtLedger({
+    adjustments: [{ ...none, cardId: 'visa', currency: 'USD', observedBalanceCents: 1_000_000_001, deltaCents: 1 }],
+  })
+  Object.assign(point.transactions[0]!, { amountCents: 2_000_000_000, primaryAmountCents: 999_999_999_999_999 })
+  assert.deepEqual(cardDebtOf(computeBalances(point), 'visa', 'USD'), { units: 1_000_000_001, basis: 500_000_000_499_999 })
 })
 
 test('adjustmentsFrom moves a correction before `from` with the difference it made at its own instant', () => {
