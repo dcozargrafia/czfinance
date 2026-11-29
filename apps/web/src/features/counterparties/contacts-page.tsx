@@ -29,8 +29,16 @@ import type { CompareContact } from './compare-points'
 type KindFilter = CounterpartyKind | 'all'
 type Months = '6' | '12'
 
+const maxComparedContacts = 4
+
+export const comparedIds = (value: string | undefined) =>
+  value ? [...new Set(value.split(',').filter(Boolean))].slice(0, maxComparedContacts) : []
+
 /** Adds a contact to the comparison or takes it out, keeping the others in the order they were chosen. */
-const toggled = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id])
+function toggled(ids: string[], id: string) {
+  if (ids.includes(id)) return ids.filter((other) => other !== id)
+  return ids.length < maxComparedContacts ? [...ids, id] : ids
+}
 
 function NewContactForm({ close }: { close: () => void }) {
   const [kind, setKind] = useState<NewCounterparty['kind']>('person')
@@ -108,7 +116,7 @@ export function ContactsPage() {
   const kind = search.kind ?? 'all'
   const term = search.search ?? ''
   // The chosen contacts travel in the URL too: a reload or a shared link keeps the comparison.
-  const compare = (search.compare ?? '').split(',').filter(Boolean)
+  const compare = comparedIds(search.compare)
   // The list comes from the server; the search waits for the person to stop typing.
   const debounced = useDebounced(term)
   const contacts = useCounterparties({
@@ -126,6 +134,16 @@ export function ContactsPage() {
 
   const setFilters = (patch: Partial<typeof search>) =>
     void navigate({ to: '/contacts', search: (previous) => ({ ...previous, ...patch }), replace: true })
+
+  const toggleCompare = (id: string) =>
+    void navigate({
+      to: '/contacts',
+      search: (previous) => ({
+        ...previous,
+        compare: toggled(comparedIds(previous.compare), id).join(',') || undefined,
+      }),
+      replace: true,
+    })
 
   return (
     <>
@@ -228,18 +246,22 @@ export function ContactsPage() {
       ) : (
         <Section index="02" label={m.contacts_all()}>
           <ul className={rowsClass}>
-            {contacts.data.map((contact) => (
-              <ContactRow
-                key={contact.id}
-                contact={contact}
-                primaryCurrency={settings?.primaryCurrency}
-                listSearch={{ kind, search: term || undefined }}
-                compare={{
-                  selected: compare.includes(contact.id),
-                  onToggle: () => setFilters({ compare: toggled(compare, contact.id).join(',') || undefined }),
-                }}
-              />
-            ))}
+            {contacts.data.map((contact) => {
+              const selected = compare.includes(contact.id)
+              return (
+                <ContactRow
+                  key={contact.id}
+                  contact={contact}
+                  primaryCurrency={settings?.primaryCurrency}
+                  listSearch={{ kind, search: term || undefined }}
+                  compare={
+                    selected || compare.length < maxComparedContacts
+                      ? { selected, onToggle: () => toggleCompare(contact.id) }
+                      : undefined
+                  }
+                />
+              )
+            })}
           </ul>
         </Section>
       )}

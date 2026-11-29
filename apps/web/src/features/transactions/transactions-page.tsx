@@ -101,7 +101,9 @@ function groupByDay(transactions: Transaction[]) {
   const days = new Map<string, Transaction[]>()
   for (const transaction of transactions) {
     const day = isoToDay(transaction.occurredAt)
-    days.set(day, [...(days.get(day) ?? []), transaction])
+    const bucket = days.get(day)
+    if (bucket) bucket.push(transaction)
+    else days.set(day, [transaction])
   }
   return [...days]
 }
