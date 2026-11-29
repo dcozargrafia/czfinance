@@ -13,11 +13,9 @@ export type ExpectedIncome = { amountCents: number; nextOn: string }
 
 /**
  * The period the daily number covers. It ends at the next income when there is one before the end
- * of the month, because that money arrives during the period: the number then counts the days
- * until the salary, not the days left in the month.
+ * of the month. Expected income is informational: it shortens the period but isn't spendable cash.
  *
- * Only what arrives after today opens a period. An income dated today is already in the money the
- * balance holds, so it is neither counted again nor allowed to collapse the period to one day.
+ * Only an income dated after today can shorten the period to its payday.
  */
 export const incomePeriod = (
   today: string,

@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, lte, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { requireSettings } from '../settings/get-settings'
@@ -18,7 +18,7 @@ export async function listGoals(db: Db, userId: string, today?: string): Promise
         savingsContribution,
         and(eq(savingsContribution.goalId, savingsGoal.id), eq(savingsContribution.userId, userId)),
       )
-      .where(activeOwned)
+      .where(and(activeOwned, lte(savingsContribution.contributedOn, day)))
       .groupBy(savingsContribution.goalId),
   ])
   const totals = new Map(contributions.map((row) => [row.goalId, Number(row.cents ?? 0)]))

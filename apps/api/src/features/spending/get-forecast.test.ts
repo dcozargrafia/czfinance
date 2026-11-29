@@ -6,6 +6,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
+const { listExpectedIncomes } = await import('../expected-incomes/list-expected-incomes.ts')
 const { getForecast } = await import('./get-forecast.ts')
 
 // Mid-October in Bogota: the forecast runs from the 15th to the end of the month.
@@ -78,6 +79,64 @@ test('the first point is the balance today', async () => {
   assert.equal(result.periodEnd, '2026-10-31')
   assert.equal(result.days[0]?.day, '2026-10-15')
   assert.equal(result.days[0]?.balance, 10_000)
+})
+
+test('actual balance and both pace queries stop at now, including same-day boundaries', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedBalance(sqlite)
+  seedExpense(sqlite, { id: 'now', cents: 15_000, occurredAt: '2026-10-15T15:00:00Z' })
+  seedExpense(sqlite, { id: 'later', cents: 30_000, occurredAt: '2026-10-15T16:00:00Z' })
+  seedExpense(sqlite, { id: 'later-spread', cents: 60_000, installmentMonths: 2, occurredAt: '2026-10-15T16:00:00Z' })
+  sqlite.exec(`
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at, created_at)
+    VALUES ('future-booking', 'user-1', 'income', 500000, 'COP', 'product-1', 'category-1', ${Date.parse('2026-10-15T16:00:00Z')}, 1);
+    INSERT INTO balance_adjustment (id, user_id, product_id, currency, observed_balance_cents, delta_cents, adjusted_at, created_at)
+    VALUES ('future-fix', 'user-1', 'product-1', 'COP', 6000000, 4500000, ${Date.parse('2026-10-16T12:00:00Z')}, 1);
+  `)
+
+  const result = await getForecast(createDb(d1), USER_ID)
+
+  assert.deepEqual(result.history[0], { day: '2026-10-01', balance: 0 })
+  assert.deepEqual(result.history.at(-1), { day: '2026-10-15', balance: 10_000 })
+  assert.equal(result.days[0]?.balance, 10_000)
+  assert.equal(result.dailyAverage, 10)
+})
+
+test('today’s booked payday is not doubled, overdue irregular income is ignored, and later paydays still arrive', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedBalance(sqlite)
+  sqlite.exec(`
+    UPDATE \`transaction\` SET occurred_at = ${Date.parse('2026-10-15T15:00:00Z')} WHERE id = 'income-1';
+    INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
+    VALUES
+      ('salary', 'user-1', 'Salary', 1000000, 'COP', 'weekly', '2026-10-08', 1, 1),
+      ('overdue', 'user-1', 'Overdue', 200000, 'COP', 'irregular', '2026-10-14', 1, 1),
+      ('today', 'user-1', 'Today', 400000, 'COP', 'irregular', '2026-10-15', 1, 1),
+      ('later', 'user-1', 'Later', 800000, 'COP', 'irregular', '2026-10-16', 1, 1);
+  `)
+
+  const result = await getForecast(createDb(d1), USER_ID)
+
+  assert.deepEqual(balancesOf(result), [10_000, ...Array(6).fill(18_000), ...Array(7).fill(28_000), ...Array(3).fill(38_000)])
+})
+
+test('a monthly income retains its raw month-end anchor after February clamps the displayed payday', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-03-28T15:00:00Z') })
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
+    VALUES ('salary', 'user-1', 'Salary', 1000000, 'COP', 'monthly', '2026-01-31', 1, 1);
+  `)
+  const db = createDb(d1)
+  const [income] = await listExpectedIncomes(db, USER_ID, '2026-02-01')
+  assert.equal(income?.nextOn, '2026-02-28')
+  assert.equal(income?.anchorOn, '2026-01-31')
+  assert.deepEqual(balancesOf(await getForecast(db, USER_ID)), [0, 0, 0, 10_000])
 })
 
 test('an overdue bill lowers the balance on today, once', async () => {

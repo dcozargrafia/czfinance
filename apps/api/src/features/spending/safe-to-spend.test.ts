@@ -150,10 +150,10 @@ test('a goal without a date reserves what it already holds', () => {
   assert.equal(goal({ contributedCents: 2500000, monthsLeft: null }), 2500000)
 })
 
-test('a goal that reached its target reserves nothing: its money is free again', () => {
-  assert.equal(goal({ contributedCents: 3000000 }), 0)
-  assert.equal(goal({ contributedCents: 3500000 }), 0)
-  assert.equal(goal({ contributedCents: 3200000, contributedThisMonthCents: 3200000, monthsLeft: null }), 0)
+test('a reached active goal still reserves every cent saved', () => {
+  assert.equal(goal({ contributedCents: 3000000 }), 3000000)
+  assert.equal(goal({ contributedCents: 3500000 }), 3500000)
+  assert.equal(goal({ contributedCents: 3200000, contributedThisMonthCents: 3200000, monthsLeft: null }), 3200000)
 })
 
 test('a goal one cent short of its target still reserves what it holds', () => {
@@ -161,7 +161,7 @@ test('a goal one cent short of its target still reserves what it holds', () => {
   assert.equal(goal({ contributedCents: 2999999, monthsLeft: null }), 2999999)
 })
 
-test('a goal never reserves more than its target', () => {
+test('a monthly share never reserves more than the target', () => {
   // The share never asks for more than is left.
   assert.equal(goal({ contributedCents: 2900000, monthsLeft: 1 }), 3000000)
 })

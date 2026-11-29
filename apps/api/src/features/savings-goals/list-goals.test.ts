@@ -19,21 +19,22 @@ const seedGoal = (sqlite: DatabaseSync, id: string, userId: string, fields: { ac
     )
     .run(id, userId, id, fields.targetCents, 'COP', fields.targetDate, fields.active, fields.createdAt)
 
-const contribute = (sqlite: DatabaseSync, goalId: string, userId: string, amountCents: number) =>
+const contribute = (sqlite: DatabaseSync, goalId: string, userId: string, amountCents: number, day = '2026-10-01') =>
   sqlite
     .prepare(
       'INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at) VALUES (?, ?, ?, ?, ?, 1)',
     )
-    .run(`${goalId}-${userId}-${amountCents}`, userId, goalId, amountCents, '2026-10-01')
+    .run(`${goalId}-${userId}-${amountCents}`, userId, goalId, amountCents, day)
 
-test('each goal shows the sum of its contributions, and an inactive goal is left out', async () => {
+test('goals sum contributions through today and leave out inactive goals', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite)
   // A 30,000 COP car by December: 7,500 is saved, 22,500 is left, 7,500 a month for three months.
   seedGoal(sqlite, 'goal-1', USER_ID, { active: 1, createdAt: 1, targetDate: '2026-12-31', targetCents: 3_000_000 })
   contribute(sqlite, 'goal-1', USER_ID, 500_000)
-  contribute(sqlite, 'goal-1', USER_ID, 250_000)
+  contribute(sqlite, 'goal-1', USER_ID, 250_000, '2026-10-15')
+  contribute(sqlite, 'goal-1', USER_ID, 3_000_000, '2026-10-16')
   seedGoal(sqlite, 'goal-2', USER_ID, { active: 1, createdAt: 2, targetDate: null, targetCents: 1_000_000 })
   seedGoal(sqlite, 'goal-3', USER_ID, { active: 0, createdAt: 3, targetDate: null, targetCents: 1_000_000 })
   contribute(sqlite, 'goal-3', USER_ID, 400_000)

@@ -35,7 +35,7 @@ test('a foreign charge counts its value in the card currency', async () => {
   assert.equal(result.targetDaily, 0)
 })
 
-test('monthly spend includes later dates this month but only cash-funded installments through today give money back', async () => {
+test('the monthly cap counts installment shares and ordinary expenses only through now', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite, 145_000)
@@ -43,20 +43,47 @@ test('monthly spend includes later dates this month but only cash-funded install
     INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, installment_months, occurred_at, created_at)
     VALUES
       ('long-spread', 'user-1', 'expense', 2400000, 'COP', 'product-1', 'category-1', 24, ${Date.parse('2024-12-01T05:00:00Z')}, 1),
-      ('later-spread', 'user-1', 'expense', 30000, 'COP', 'product-1', 'category-1', 3, ${Date.parse('2026-10-16T05:00:00Z')}, 1),
-      ('later-ordinary', 'user-1', 'expense', 18000, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-11-01T04:59:59Z')}, 1),
+      ('now-ordinary', 'user-1', 'expense', 11000, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-10-15T15:00:00Z')}, 1),
+      ('later-spread', 'user-1', 'expense', 30000, 'COP', 'product-1', 'category-1', 3, ${Date.parse('2026-10-15T16:00:00Z')}, 1),
+      ('later-ordinary', 'user-1', 'expense', 18000, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-10-15T16:00:00Z')}, 1),
       ('next-month', 'user-1', 'expense', 99999, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-11-01T05:00:00Z')}, 1);
   `)
   const prepare = mock.method(d1, 'prepare')
 
   const result = await getSafeToSpend(createDb(d1), USER_ID)
 
-  assert.equal(result.futureInstallments, 1000)
-  assert.equal(result.targetDaily, 10)
+  assert.equal(result.futureInstallments, 0)
+  assert.equal(result.targetDaily, 20)
   const queries = prepare.mock.calls.map(({ arguments: [sql] }) => sql)
   assert.equal(queries.filter((sql) => sql.includes('from "user_settings"')).length, 1)
   assert.ok(queries.some((sql) => /sum\(.*installment_months" is null/.test(sql)))
   assert.ok(queries.some((sql) => /installment_months" is not null.*occurred_at" >=/.test(sql)))
+})
+
+test('payday shortens the period but neither expected income nor cash and debit installments increase free cash', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES ('debit', 'user-1', 'product-1', 'debit', 'Debit', 1);
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, card_id, category_id, installment_months, occurred_at, created_at)
+    VALUES
+      ('booked', 'user-1', 'income', 1000000, 'COP', 'product-1', NULL, 'category-1', NULL, ${Date.parse('2026-10-02T12:00:00Z')}, 1),
+      ('cash-spread', 'user-1', 'expense', 300000, 'COP', 'product-1', NULL, 'category-1', 3, ${Date.parse('2026-10-04T12:00:00Z')}, 1),
+      ('debit-spread', 'user-1', 'expense', 200000, 'COP', NULL, 'debit', 'category-1', 2, ${Date.parse('2026-10-04T12:00:00Z')}, 1),
+      ('unbooked', 'user-1', 'income', 600000, 'COP', 'product-1', NULL, 'category-1', NULL, ${Date.parse('2026-10-15T16:00:00Z')}, 1);
+    INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
+    VALUES ('payday', 'user-1', 'Salary', 600000, 'COP', 'monthly', '2026-10-19', 1, 1);
+  `)
+
+  const result = await getSafeToSpend(createDb(d1), USER_ID)
+
+  assert.equal(result.periodEnd, '2026-10-19')
+  assert.equal(result.daysLeft, 5)
+  assert.equal(result.expectedIncome, 6_000)
+  assert.equal(result.available, 5_000)
+  assert.equal(result.free, 5_000)
+  assert.equal(result.daily, 1_000)
 })
 
 /** Another user with money in every place the query reads: balances, a bill, a goal, a spread expense. */
@@ -120,30 +147,35 @@ test('a savings goal holds back what it has plus what this month\'s share still 
   // Saved before this month, the 7,500 is held and the month asks for its share of the 22,500 left.
   sqlite.exec(`UPDATE savings_contribution SET contributed_on = '2026-09-20' WHERE id = 'contribution-1'`)
   const savedBefore = await getSafeToSpend(db, USER_ID)
+  sqlite.exec(`
+    INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at)
+    VALUES ('future', 'user-1', 'goal-1', 2500000, '2026-10-16', 1);
+  `)
+  const withFutureContribution = await getSafeToSpend(db, USER_ID)
 
   assert.equal(before.setAsides, 0)
   assert.equal(planned.setAsides, 10_000)
   assert.equal(saved.setAsides, 10_000)
   assert.equal(saved.free, before.free - 10_000)
   assert.equal(savedBefore.setAsides, 15_000)
+  assert.deepEqual(withFutureContribution, savedBefore)
 })
 
-test('a savings goal that reached its target holds nothing back', async () => {
+test('a reached active savings goal reserves its full contributions, even above target', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite)
   const db = createDb(d1)
   const before = await getSafeToSpend(db, USER_ID)
 
-  // A 30,000 COP goal, fully saved this month: the money is in the accounts and free to spend.
   sqlite.exec(`
     INSERT INTO savings_goal (id, user_id, name, target_cents, currency, target_date, active, created_at) VALUES ('goal-1', 'user-1', 'Car', 3000000, 'COP', '2026-12-31', 1, 1);
-    INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at) VALUES ('contribution-1', 'user-1', 'goal-1', 3000000, '2026-10-01', 1);
+    INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at) VALUES ('contribution-1', 'user-1', 'goal-1', 3100000, '2026-10-15', 1);
   `)
   const reached = await getSafeToSpend(db, USER_ID)
 
-  assert.equal(reached.setAsides, 0)
-  assert.equal(reached.free, before.free)
+  assert.equal(reached.setAsides, 31_000)
+  assert.equal(reached.free, before.free - 31_000)
 })
 
 test('an overdue monthly bill is counted once in the pending bills', async () => {

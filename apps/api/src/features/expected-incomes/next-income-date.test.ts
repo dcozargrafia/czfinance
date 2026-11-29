@@ -31,8 +31,8 @@ test('an irregular income arrives once, not on every day after its date', () => 
   assert.deepEqual(incomeDatesIn('irregular', '2026-10-25', '2026-10-25', '2026-10-31'), ['2026-10-25'])
 })
 
-test('an irregular income whose date already passed arrives once', () => {
-  assert.deepEqual(incomeDatesIn('irregular', '2026-10-05', '2026-10-22', '2026-10-31'), ['2026-10-22'])
+test('an irregular income before the range is not moved into the range', () => {
+  assert.deepEqual(incomeDatesIn('irregular', '2026-10-05', '2026-10-22', '2026-10-31'), [])
 })
 
 test('a weekly income arrives on each of its dates in the range', () => {
@@ -41,6 +41,10 @@ test('a weekly income arrives on each of its dates in the range', () => {
 
 test('a monthly income arrives once a month', () => {
   assert.deepEqual(incomeDatesIn('monthly', '2026-10-30', '2026-10-30', '2026-11-30'), ['2026-10-30', '2026-11-30'])
+})
+
+test('a monthly projection keeps the original day after a short month', () => {
+  assert.deepEqual(incomeDatesIn('monthly', '2026-01-31', '2026-02-01', '2026-03-31'), ['2026-02-28', '2026-03-31'])
 })
 
 test('an income that does not fall in the range is not listed', () => {

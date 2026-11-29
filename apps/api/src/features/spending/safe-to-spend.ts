@@ -104,7 +104,7 @@ export const yearlySetAsideCents = (
  * What a savings goal holds back: what is already saved, plus what this month's share still lacks.
  * The share is the one the month started with (what was left before this month, over the months
  * left), so saving it this month does not ask for it again. A goal without a date has no share.
- * Never more than the target. Once the goal is reached it holds nothing: its money is free again.
+ * Once an active goal is reached, it still holds everything saved, even above its target.
  */
 export const goalReservationCents = (goal: {
   targetCents: number
@@ -112,7 +112,7 @@ export const goalReservationCents = (goal: {
   contributedThisMonthCents: number
   monthsLeft: number | null
 }): number => {
-  if (goal.contributedCents >= goal.targetCents) return 0
+  if (goal.contributedCents >= goal.targetCents) return goal.contributedCents
   const before = goal.contributedCents - goal.contributedThisMonthCents
   const share = goal.monthsLeft ? Math.floor(Math.max(0, goal.targetCents - before) / goal.monthsLeft) : 0
   return Math.min(goal.targetCents, goal.contributedCents + Math.max(0, share - goal.contributedThisMonthCents))
