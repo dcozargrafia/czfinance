@@ -38,8 +38,8 @@ export function useCreateRecurringExpense() {
 export function useConfirmRecurring() {
   const invalidate = useInvalidateRecurring()
   return useMutation({
-    mutationFn: async ({ id, amount }: { id: string; amount?: number }) =>
-      unwrap(api.api['recurring-expenses'][':id'].confirm.$post({ param: { id }, json: { amount } })),
+    mutationFn: async ({ id, amount, primaryAmount }: { id: string; amount?: number; primaryAmount?: number }) =>
+      unwrap(api.api['recurring-expenses'][':id'].confirm.$post({ param: { id }, json: { amount, primaryAmount } })),
     onSuccess: invalidate,
   })
 }
