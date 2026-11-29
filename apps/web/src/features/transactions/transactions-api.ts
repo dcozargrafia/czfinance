@@ -70,7 +70,7 @@ export type ImportView = InferResponseType<typeof api.api.transactions.import.$p
 /** The dry run of a statement import: what would be recorded, duplicates included. */
 export function useImportPreview(input: ImportInput | null) {
   return useQuery({
-    queryKey: ['transactions', 'import', input],
+    queryKey: ['import-preview', input],
     queryFn: async () => unwrap(api.api.transactions.import.$post({ json: input! })),
     enabled: input !== null,
   })
