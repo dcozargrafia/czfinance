@@ -60,7 +60,7 @@ const menuLinks = [...links, { to: '/transactions/import', label: m.transactions
 function AppLayout() {
   const { data: session, isPending } = authClient.useSession()
   const settings = useSettings({ enabled: Boolean(session) })
-  usePushUpdates(Boolean(session))
+  usePushUpdates(session?.user.id)
   // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
   const isGuest = Boolean(session?.user.isAnonymous)
   const seed = useSeedDemo()
@@ -87,10 +87,10 @@ function AppLayout() {
   // would fire again on every result and post forever.
   useEffect(() => {
     // A guest cannot have webhooks, so there is nothing to announce.
-    if (!settings.data || isGuest || announcedDueBills.current) return
+    if (!session || (settings.data?.reminderLeadDays ?? 0) <= 0 || isGuest || announcedDueBills.current) return
     announcedDueBills.current = true
     checkDueBills()
-  }, [settings.data, isGuest, checkDueBills])
+  }, [session, settings.data, isGuest, checkDueBills])
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
   setUserTimeZone(settings.data?.timezone)

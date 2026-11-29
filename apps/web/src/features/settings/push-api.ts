@@ -5,6 +5,7 @@ import { m } from '#/shared/i18n'
 
 /** What a recorded expense changes. Balances are computed, so nothing is patched into the cache. */
 const FINANCE_QUERY_KEYS = ['transactions', 'balances', 'transfers', 'recurring-expenses', 'forecast', 'safe-to-spend'] as const
+const SYNCED_SUBSCRIPTION_KEY = 'dqfinance:push-synced'
 
 /** Standard base64 (what `atob` reads) to the base64url the server and Web Push speak. */
 function toBase64Url(bytes: Uint8Array): string {
@@ -29,22 +30,25 @@ function subscriptionKeys(subscription: PushSubscription) {
   return { p256dh: toBase64Url(new Uint8Array(p256dh)), auth: toBase64Url(new Uint8Array(auth)) }
 }
 
-async function saveSubscription(subscription: PushSubscription) {
-  const { p256dh, auth } = subscriptionKeys(subscription)
-  await unwrap(api.api['push-subscriptions'].$put({ json: { endpoint: subscription.endpoint, p256dh, auth } }))
+function subscriptionPayload(subscription: PushSubscription) {
+  return { endpoint: subscription.endpoint, ...subscriptionKeys(subscription) }
 }
 
-/** Registers the worker, subscribes with the server's VAPID key, and stores the subscription. */
-export async function enablePush() {
+async function subscribe() {
   const { publicKey } = await unwrap(api.api['push-subscriptions']['vapid-public-key'].$get())
   await navigator.serviceWorker.register('/push-sw.js')
   // register() resolves while the worker is still installing. subscribe() requires it active.
   const registration = await navigator.serviceWorker.ready
-  const subscription = await registration.pushManager.subscribe({
+  return registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: fromBase64Url(publicKey),
   })
-  await saveSubscription(subscription)
+}
+
+/** Registers the worker, subscribes with the server's VAPID key, and stores the subscription. */
+export async function enablePush() {
+  const json = subscriptionPayload(await subscribe())
+  await unwrap(api.api['push-subscriptions'].$put({ json }))
 }
 
 /** Turns push off in this browser and forgets the endpoint server-wide. */
@@ -52,6 +56,11 @@ export async function disablePush() {
   const subscription = await currentSubscription()
   if (!subscription) return
   const { endpoint } = subscription
+  try {
+    localStorage.removeItem(SYNCED_SUBSCRIPTION_KEY)
+  } catch {
+    // Storage can be blocked; it must not prevent unsubscribing.
+  }
   await subscription.unsubscribe()
   await unwrap(api.api['push-subscriptions'].$delete({ json: { endpoint } }))
 }
@@ -69,11 +78,12 @@ export const hasPushSubscription = async () => Boolean(await currentSubscription
  * Signed-in shell: refresh the stored subscription the browser already allowed, and refresh the
  * finance queries when a push reaches this tab. Permission is asked for on the settings page only.
  */
-export function usePushUpdates(enabled: boolean) {
+export function usePushUpdates(userId: string | undefined) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (!enabled || !pushSupported()) return
+    if (!userId || !pushSupported()) return
+    let active = true
 
     const onMessage = (event: MessageEvent) => {
       if ((event.data as { type?: string } | null)?.type !== 'finance-changed') return
@@ -81,9 +91,30 @@ export function usePushUpdates(enabled: boolean) {
     }
     navigator.serviceWorker.addEventListener('message', onMessage)
 
-    // A failed refresh is nothing to show: the next page load retries it.
-    if (Notification.permission === 'granted') void enablePush().catch(() => {})
+    async function sync() {
+      const current = await currentSubscription()
+      if (!active) return
+      const json = subscriptionPayload(current ?? (await subscribe()))
+      // Store a fingerprint, not the endpoint or Web Push auth secret.
+      const input = new TextEncoder().encode(JSON.stringify([userId, json]))
+      const digest = await crypto.subtle.digest('SHA-256', input)
+      const fingerprint = toBase64Url(new Uint8Array(digest))
+      try {
+        if (localStorage.getItem(SYNCED_SUBSCRIPTION_KEY) === fingerprint) return
+      } catch {
+        // Sync normally if storage is blocked.
+      }
+      if (!active) return
+      await unwrap(api.api['push-subscriptions'].$put({ json }))
+      if (active) localStorage.setItem(SYNCED_SUBSCRIPTION_KEY, fingerprint)
+    }
 
-    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
-  }, [enabled, queryClient])
+    // Only successful saves are remembered; the next page load retries a failure.
+    if (Notification.permission === 'granted') void sync().catch(() => {})
+
+    return () => {
+      active = false
+      navigator.serviceWorker.removeEventListener('message', onMessage)
+    }
+  }, [userId, queryClient])
 }
