@@ -71,7 +71,7 @@ export function ImportPage() {
   const table = useMemo(() => parseCsv(text), [text])
   // null means untouched: the guessed map, until the user picks a column.
   const columns = map ?? detectColumns(table.headers)
-  const { rows, skipped } = useMemo(() => mapRows(table, columns), [table, columns])
+  const { rows, skipped, invalidTypeRows } = useMemo(() => mapRows(table, columns), [table, columns])
   const source = sources.find((item) => item.key === sourceKey)
 
   const previewInput = useMemo(
@@ -203,6 +203,11 @@ export function ImportPage() {
               onChange={(value) => setMap({ ...columns, type: value })}
             />
           </FieldGroup>
+          {invalidTypeRows.length > 0 && (
+            <p role="alert" className="pt-4 text-sm text-destructive">
+              {m.label_kind()}: {m.error_invalid_input()} ({invalidTypeRows.join(', ')})
+            </p>
+          )}
           <p className="max-w-2xl pt-4 text-sm text-muted-foreground">{m.import_columns_hint()}</p>
         </Section>
       )}

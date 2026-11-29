@@ -3,7 +3,7 @@
  * Nothing here touches the API: the page previews the result and the API decides duplicates.
  */
 
-export type CsvTable = { headers: string[]; rows: string[][] }
+export type CsvTable = { headers: string[]; rows: string[][]; rowLineNumbers: number[] }
 
 export type ColumnMap = {
   date: number
@@ -65,12 +65,16 @@ function splitLine(line: string, separator: string): string[] {
  * shortcut: a quoted field cannot hold a line break; upgrade once a bank statement needs it.
  */
 export function parseCsv(text: string): CsvTable {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
-  const [headerLine, ...rowLines] = lines
-  if (!headerLine) return { headers: [], rows: [] }
+  const lines = text.split(/\r?\n/).flatMap((line, index) => (line.trim() ? [{ line, number: index + 1 }] : []))
+  const [header, ...rowLines] = lines
+  if (!header) return { headers: [], rows: [], rowLineNumbers: [] }
   // A semicolon statement uses commas as decimal separators, so the first line is the safer sniff.
-  const separator = headerLine.split(';').length > headerLine.split(',').length ? ';' : ','
-  return { headers: splitLine(headerLine, separator), rows: rowLines.map((line) => splitLine(line, separator)) }
+  const separator = header.line.split(';').length > header.line.split(',').length ? ';' : ','
+  return {
+    headers: splitLine(header.line, separator),
+    rows: rowLines.map(({ line }) => splitLine(line, separator)),
+    rowLineNumbers: rowLines.map(({ number }) => number),
+  }
 }
 
 const word = (value: string) =>
@@ -116,7 +120,7 @@ export function detectColumns(headers: string[]): ColumnMap {
  * A lone separator with exactly three digits after it groups thousands; any other is a decimal one.
  */
 export function parseAmount(raw: string): number | null {
-  const text = raw.trim()
+  const text = raw.trim().replace(/[\u2212\u2010-\u2014\uFE63\uFF0D]/g, '-')
   const negative = text.startsWith('-') || (text.startsWith('(') && text.endsWith(')'))
   const digits = text.replace(/[^\d.,]/g, '')
   if (!/\d/.test(digits)) return null
@@ -166,19 +170,25 @@ function movementType(raw: string): 'income' | 'expense' | null {
 }
 
 /** The rows the API takes, in order. Rows without a date, an amount or a real type are left out. */
-export function mapRows(table: CsvTable, columns: ColumnMap): { rows: ParsedMovement[]; skipped: number } {
+export function mapRows(table: CsvTable, columns: ColumnMap) {
   const rows: ParsedMovement[] = []
+  const invalidTypeRows: number[] = []
   let skipped = 0
-  for (const row of table.rows) {
+  for (const [index, row] of table.rows.entries()) {
+    const rawType = columns.type === null ? '' : (row[columns.type] ?? '').trim()
+    const type = rawType ? movementType(rawType) : null
+    if (rawType && !type) {
+      invalidTypeRows.push(table.rowLineNumbers[index]!)
+      skipped += 1
+      continue
+    }
     const occurredAt = parseDay(row[columns.date] ?? '')
     const signed = parseAmount(row[columns.amount] ?? '')
     if (!occurredAt || signed === null || signed === 0) {
       skipped += 1
       continue
     }
-    // Without a type column, a negative amount is money out.
-    const type =
-      columns.type === null ? null : movementType(row[columns.type] ?? '')
+    // Without a type value, a negative amount is money out.
     const resolved = type ?? (signed < 0 ? 'expense' : 'income')
     const { title, description } = splitTitle((row[columns.title] ?? '').trim())
     rows.push({
@@ -189,5 +199,5 @@ export function mapRows(table: CsvTable, columns: ColumnMap): { rows: ParsedMove
       ...(description ? { description } : {}),
     })
   }
-  return { rows, skipped }
+  return { rows, skipped, invalidTypeRows }
 }
