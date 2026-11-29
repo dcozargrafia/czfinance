@@ -4,8 +4,8 @@ import { isoDateTime } from '../../shared/dates'
 import { AppError } from '../../shared/http'
 import { currencyCode, moneyAmount, toCents } from '../../shared/money'
 import { resolveSource, sourceColumns, sourceKey, sourceRef } from '../accounts/source'
-import { cardDebtOf } from '../balances/compute-balances'
-import { getBalances } from '../balances/get-balances'
+import { cardDebtOf, computeBalancesAt } from '../balances/compute-balances'
+import { getLedger } from '../balances/get-balances'
 import { systemCategoryId } from '../categories/system-categories'
 import { assertCurrencyEnabled } from '../settings/get-settings'
 import { transaction } from '../transactions/transaction.schema'
@@ -45,6 +45,10 @@ export async function transferRows(
   input: CreateTransferInput,
   options: TransferRowOptions = {},
 ) {
+  const sentAt = input.sentAt ? new Date(input.sentAt) : new Date()
+  const receivedAt = options.receivedAt === undefined ? (input.inTransit ? null : sentAt) : options.receivedAt
+  if (receivedAt && receivedAt < sentAt) throw new AppError('invalid_input', 400)
+
   const [from, to] = await Promise.all([resolveSource(db, userId, input.from), resolveSource(db, userId, input.to)])
   if (sourceKey(from.ref) === sourceKey(to.ref)) throw new AppError('same_source')
   if (to.ref.type === 'card' && to.cardKind !== 'credit') throw new AppError('credit_card_required')
@@ -61,23 +65,28 @@ export async function transferRows(
   let costBasis: number | null = null
   let fxDifference = 0
   if (to.ref.type === 'card' && receivedCurrency !== to.currency) {
-    const debt = cardDebtOf(await getBalances(db, userId, options.excludeTransferId), to.ref.id, receivedCurrency)
-    if (from.currency === to.currency) {
-      const settled = settleForeignDebt({
-        outstandingUnits: debt.units,
-        outstandingBasis: debt.basis,
-        paidUnits: receivedCents,
-        paidPrimary: paidCents,
-      })
-      costBasis = settled.costBasis
-      fxDifference = settled.difference
-    } else {
-      // shortcut: no FX difference when paying from a third currency (design → known limit).
-      costBasis = debt.units > 0 ? Math.round((debt.basis * Math.min(receivedCents, debt.units)) / debt.units) : 0
+    const at = receivedAt ?? sentAt
+    const ledger = await getLedger(db, userId, options.excludeTransferId)
+    const debt = cardDebtOf(computeBalancesAt({ ...ledger, at }), to.ref.id, receivedCurrency)
+    // Unreceived payments do not reduce ledger debt yet, but they have already priced part of it.
+    for (const pending of ledger.transfers) {
+      if (pending.toCardId === to.ref.id && pending.receivedCurrency === receivedCurrency && !pending.receivedAt && pending.sentAt <= at) {
+        debt.units -= pending.receivedAmountCents
+        debt.basis -= pending.costBasisCents ?? 0
+      }
     }
+    const originIsPrimary = from.currency === to.currency
+    const settled = settleForeignDebt({
+      outstandingUnits: debt.units,
+      outstandingBasis: debt.basis,
+      paidUnits: receivedCents,
+      // shortcut: no FX difference or prepayment valuation from a third currency (design D7).
+      paidPrimary: originIsPrimary ? paidCents : 0,
+    })
+    costBasis = settled.costBasis
+    if (originIsPrimary) fxDifference = settled.difference
   }
 
-  const sentAt = input.sentAt ? new Date(input.sentAt) : new Date()
   const origin = sourceColumns(from.ref)
   const destination = sourceColumns(to.ref)
   const feeCents = input.fee ? toCents(input.fee) : null
@@ -115,7 +124,7 @@ export async function transferRows(
     costBasisCents: costBasis,
     note: input.note || null,
     sentAt,
-    receivedAt: options.receivedAt === undefined ? (input.inTransit ? null : sentAt) : options.receivedAt,
+    receivedAt,
   }
   return { values, linked, fxDifference, feeCents }
 }

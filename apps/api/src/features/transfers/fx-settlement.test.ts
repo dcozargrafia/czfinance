@@ -25,6 +25,18 @@ test('a partial payment releases cost basis at the average purchase rate', () =>
   })
 })
 
+test('a large proportional release rounds an exact half-cent up', () => {
+  assert.deepEqual(
+    settleForeignDebt({
+      outstandingUnits: 99_999_999_999_994,
+      outstandingBasis: 99_999_999_999_935,
+      paidUnits: 49_999_999_999_997,
+      paidPrimary: 50_000_000_000_000,
+    }),
+    { costBasis: 49_999_999_999_968, difference: 32 },
+  )
+})
+
 test('paying more than the outstanding debt values the excess at the payment rate', () => {
   // Owes 2 USD (8,000 basis); pays 4 USD with 16,400 → 2 USD covered, 2 USD prepaid at 4,100.
   assert.deepEqual(settleForeignDebt({ outstandingUnits: 200, outstandingBasis: 800_000, paidUnits: 400, paidPrimary: 1_640_000 }), {
