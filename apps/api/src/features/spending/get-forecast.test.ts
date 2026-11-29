@@ -18,10 +18,10 @@ const seedBalance = (sqlite: DatabaseSync) =>
     INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at, created_at) VALUES ('income-1', 'user-1', 'income', 1000000, 'COP', 'product-1', 'category-1', ${Date.parse('2026-10-02T12:00:00Z')}, 1);
   `)
 
-// A monthly bill of 3,000 COP on the card, due on the given date, started the month before.
+// A monthly bill of 3,000 COP, due on the given date, started the month before.
 const seedRent = (sqlite: DatabaseSync, nextDueOn: string) =>
   sqlite.exec(`
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 300000, 'COP', 'card-1', 'category-1', 'monthly', '2026-09-20', '${nextDueOn}', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 300000, 'COP', 'product-1', 'category-1', 'monthly', '2026-09-20', '${nextDueOn}', 1, 1);
   `)
 
 const balancesOf = (result: Awaited<ReturnType<typeof getForecast>>) => result.days.map((point) => point.balance)
@@ -110,6 +110,28 @@ test('a bill due later in the month lowers the balance from its day on', async (
   assert.ok(from.every((point) => point.balance === 7_000))
 })
 
+test('the forecast projects cash-funded recurring bills but not credit-card-funded bills', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedBalance(sqlite)
+  seedRent(sqlite, '2026-10-20')
+  sqlite.exec(`
+    INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES ('debit', 'user-1', 'product-1', 'debit', 'Debit', 1);
+    INSERT INTO cash_wallet (id, user_id, name, currency, created_at) VALUES ('wallet', 'user-1', 'Cash', 'COP', 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, cash_wallet_id,
+      category_id, frequency, starts_on, next_due_on, active, created_at)
+    VALUES
+      ('credit', 'user-1', 'Credit', 400000, 'COP', 'card-1', NULL, 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('debit', 'user-1', 'Debit', 100000, 'COP', 'debit', NULL, 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('cash', 'user-1', 'Cash', 200000, 'COP', NULL, 'wallet', 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1);
+  `)
+
+  const result = await getForecast(createDb(d1), USER_ID)
+
+  assert.deepEqual(balancesOf(result), [...Array(5).fill(10_000), ...Array(12).fill(4_000)])
+})
+
 test("another user's bill is not in the forecast", async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()
@@ -117,7 +139,7 @@ test("another user's bill is not in the forecast", async () => {
   seedBalance(sqlite)
   seedOtherUser(sqlite)
   sqlite.exec(`
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-2', 'user-2', 'Rent', 300000, 'COP', 'card-2', 'category-2', 'monthly', '2026-09-20', '2026-10-05', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-2', 'user-2', 'Rent', 300000, 'COP', 'product-2', 'category-2', 'monthly', '2026-09-20', '2026-10-05', 1, 1);
   `)
 
   const result = await getForecast(createDb(d1), USER_ID)
@@ -132,7 +154,7 @@ test('the lowest point is the day the balance is lowest, even when it recovers a
   seedBalance(sqlite)
   // A 15,000 COP bill on the 20th takes the balance under zero; a 20,000 COP income on the 25th lifts it.
   sqlite.exec(`
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 1500000, 'COP', 'card-1', 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 1500000, 'COP', 'product-1', 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1);
     INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at) VALUES ('salary-1', 'user-1', 'Salary', 2000000, 'COP', 'irregular', '2026-10-25', 1, 1);
   `)
 
