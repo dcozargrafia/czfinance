@@ -34,5 +34,6 @@ export const recurringExpense = sqliteTable(
   (table) => [
     check('recurring_expense_one_source', exactlyOne(table.productId, table.cashWalletId, table.cardId)),
     index('recurring_expense_user_due_idx').on(table.userId, table.nextDueOn),
+    index('recurring_expense_category_user_idx').on(table.categoryId, table.userId),
   ],
 )
