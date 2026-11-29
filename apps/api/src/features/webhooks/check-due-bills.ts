@@ -1,10 +1,10 @@
-import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { fromCents } from '../../shared/money'
 import { shiftDay } from '../calendar/calendar-days'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { requireSettings } from '../settings/get-settings'
+import { requireSettings, type Settings } from '../settings/get-settings'
 import { isAnnounced } from './announcement-rule'
 import { billDeliveryId, deliverWebhook } from './deliver-webhook'
 import { refuseGuest } from './webhooks'
@@ -28,9 +28,14 @@ export type DueCheck = {
  * lost call does not lose the reminder. Retrying repeats the delivery of the hooks that did succeed;
  * the delivery id is the same, so a receiver that dedups drops the repeat.
  */
-export async function checkDueBills(db: Db, userId: string): Promise<DueCheck> {
-  await refuseGuest(db, userId)
-  const settings = await requireSettings(db, userId)
+export async function checkDueBills(
+  db: Db,
+  userId: string,
+  cronSettings?: Pick<Settings, 'timezone' | 'reminderLeadDays'>,
+): Promise<DueCheck> {
+  // Cron already joined the user and loaded settings; HTTP callers still check both here.
+  if (!cronSettings) await refuseGuest(db, userId)
+  const settings = cronSettings ?? (await requireSettings(db, userId))
   const leadDays = settings.reminderLeadDays
   if (leadDays === null || leadDays <= 0) return { bills: 0, delivered: 0, failures: [] }
 
@@ -55,6 +60,7 @@ export async function checkDueBills(db: Db, userId: string): Promise<DueCheck> {
   const hooks = await db.select().from(webhook).where(and(eq(webhook.userId, userId), eq(webhook.active, true)))
   let delivered = 0
   const failures: string[] = []
+  const announced: [id: string, dueOn: string][] = []
   for (const bill of bills) {
     const payload = {
       event: 'bill.due',
@@ -77,11 +83,16 @@ export async function checkDueBills(db: Db, userId: string): Promise<DueCheck> {
     }
     // Only a bill every active hook received is announced: with no hook, or with any call failed,
     // the due date stays open and the next check calls every hook again.
-    if (!isAnnounced(received, hooks.length)) continue
-    await db
-      .update(recurringExpense)
-      .set({ notifiedOn: bill.nextDueOn })
-      .where(and(eq(recurringExpense.id, bill.id), eq(recurringExpense.userId, userId)))
+    if (isAnnounced(received, hooks.length)) announced.push([bill.id, bill.nextDueOn])
+  }
+  if (announced.length > 0) {
+    // One statement and one JSON bind, regardless of how many bills were delivered.
+    await db.run(sql`
+      update ${recurringExpense}
+      set ${sql.identifier(recurringExpense.notifiedOn.name)} = delivered.value ->> 1
+      from json_each(${JSON.stringify(announced)}) as delivered
+      where ${recurringExpense.id} = (delivered.value ->> 0) and ${recurringExpense.userId} = ${userId}
+    `)
   }
   return { bills: bills.length, delivered, failures }
 }

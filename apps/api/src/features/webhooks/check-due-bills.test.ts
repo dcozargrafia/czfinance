@@ -161,6 +161,30 @@ test('a bill whose hook answered 500 stays unannounced, and the next check annou
   assert.equal(notifiedOn(sqlite, 'bill-1'), '2026-10-17')
 })
 
+test('successful deliveries for different due dates are marked together, after delivery', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedUser(sqlite, USER)
+  addHook(sqlite, 'hook-a', USER, HOOK_A)
+  addBill(sqlite, 'first', USER, '2026-10-15')
+  addBill(sqlite, 'failed', USER, '2026-10-16')
+  addBill(sqlite, 'last', USER, '2026-10-17')
+  const queries = mock.method(d1, 'prepare')
+  const seenDuringDelivery: (string | null)[][] = []
+  globalThis.fetch = async (_url, init) => {
+    seenDuringDelivery.push(['first', 'failed', 'last'].map((id) => notifiedOn(sqlite, id)))
+    const id = (init?.headers as Record<string, string>)['X-DQFinance-Delivery']
+    return new Response(null, { status: id === 'failed:2026-10-16' ? 500 : 204 })
+  }
+
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 3, delivered: 2, failures: [`${HOOK_A}: the endpoint answered 500`],
+  })
+  assert.deepEqual(seenDuringDelivery, [[null, null, null], [null, null, null], [null, null, null]])
+  assert.deepEqual(['first', 'failed', 'last'].map((id) => notifiedOn(sqlite, id)), ['2026-10-15', null, '2026-10-17'])
+  assert.equal(queries.mock.calls.filter(({ arguments: [sql] }) => /^\s*update\b/i.test(sql)).length, 1)
+})
+
 test('a bill is not marked while one of two hooks failed, and the retry calls both with the same delivery id', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()

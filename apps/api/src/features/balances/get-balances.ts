@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { fromCents } from '../../shared/money'
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
@@ -14,7 +14,7 @@ import { estimateYield } from '../accounts/product-yield'
  * shortcut: loads every movement and sums in memory; switch to SQL aggregates when a user has
  * tens of thousands of movements.
  */
-export async function getLedger(db: Db, userId: string, excludeTransferId?: string): Promise<Ledger> {
+export async function getLedger(db: Db, userId: string, excludeTransferId?: string) {
   const [products, cashWallets, cards, transactions, transfers, adjustments] = await Promise.all([
     db
       .select({
@@ -24,6 +24,14 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         currency: product.currency,
         annualRateBps: product.annualRateBps,
         yieldPayout: product.yieldPayout,
+        // The MCP account list used the tree's creation order, with row order breaking ties.
+        bankCreatedAt: bank.createdAt,
+        bankRowId: sql<number>`"bank".rowid`,
+        accountCreatedAt: bankAccount.createdAt,
+        accountRowId: sql<number>`"bank_account".rowid`,
+        createdAt: product.createdAt,
+        rowId: sql<number>`"product".rowid`,
+        inAccountTree: sql<number>`${bank.userId} = ${userId} and ${bankAccount.userId} = ${userId} and ${product.parentProductId} is null`,
       })
       .from(product)
       .innerJoin(bankAccount, eq(bankAccount.id, product.bankAccountId))
@@ -41,6 +49,8 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         productId: card.productId,
         currency: product.currency,
         creditLimitCents: card.creditLimitCents,
+        createdAt: card.createdAt,
+        rowId: sql<number>`"card".rowid`,
       })
       .from(card)
       .innerJoin(product, eq(product.id, card.productId))
@@ -59,12 +69,37 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
       .from(transaction)
       .where(eq(transaction.userId, userId)),
     db
-      .select()
+      .select({
+        fromProductId: transfer.fromProductId,
+        fromCashWalletId: transfer.fromCashWalletId,
+        toProductId: transfer.toProductId,
+        toCashWalletId: transfer.toCashWalletId,
+        toCardId: transfer.toCardId,
+        sentAmountCents: transfer.sentAmountCents,
+        sentCurrency: transfer.sentCurrency,
+        receivedAmountCents: transfer.receivedAmountCents,
+        receivedCurrency: transfer.receivedCurrency,
+        costBasisCents: transfer.costBasisCents,
+        sentAt: transfer.sentAt,
+        receivedAt: transfer.receivedAt,
+      })
       .from(transfer)
       .where(and(eq(transfer.userId, userId), excludeTransferId ? ne(transfer.id, excludeTransferId) : undefined)),
-    db.select().from(balanceAdjustment).where(eq(balanceAdjustment.userId, userId)),
+    db
+      .select({
+        productId: balanceAdjustment.productId,
+        cashWalletId: balanceAdjustment.cashWalletId,
+        cardId: balanceAdjustment.cardId,
+        currency: balanceAdjustment.currency,
+        observedBalanceCents: balanceAdjustment.observedBalanceCents,
+        deltaCents: balanceAdjustment.deltaCents,
+        adjustedAt: balanceAdjustment.adjustedAt,
+      })
+      .from(balanceAdjustment)
+      .where(eq(balanceAdjustment.userId, userId)),
   ])
-  return { products, cashWallets, cards, transactions, transfers, adjustments }
+  const ledger = { products, cashWallets, cards, transactions, transfers, adjustments } satisfies Ledger
+  return ledger
 }
 
 /** Every balance, card debt, and in-transit amount of a user (in cents). */
