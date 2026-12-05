@@ -1,6 +1,10 @@
 # Copy to .dev.vars (repo root). Generate with: openssl rand -base64 32
 BETTER_AUTH_SECRET=change-me-to-a-32-byte-random-secret
 
+# Shared invite code that the sign-up form asks for. Empty or unset means sign-up is CLOSED:
+# there is no public registration unless you set a code.
+SIGNUP_INVITE_CODE=local-dev-invite-code
+
 # Web Push (VAPID): secrets, so they go in `.dev.vars` locally and through `wrangler secret put <NAME>` in production.
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=

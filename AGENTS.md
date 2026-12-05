@@ -35,6 +35,9 @@ One checkout is the default. Several agents can work in the same tree at once wh
 the parent commits. Use a worktree **only** when the work would collide or must not mix: the same file, an
 experiment to throw away, or a long feature that must leave the working tree alone.
 
+- Two Pi sessions running in the same checkout make Engram writes fail closed: both register an
+  active session for the same project and directory, so a `mem_save` without an explicit session is
+  rejected. Work in `.worktrees/<feature>` instead, or set an explicit session.
 - `git worktree add .worktrees/<feature> -b <branch>` — always inside `.worktrees/`, which is gitignored. One
   branch per worktree; the agent commits on it and the parent merges. A checkout outside the repo is denied by
   the sandbox, so do not put a worktree beside the repository.
@@ -45,6 +48,13 @@ experiment to throw away, or a long feature that must leave the working tree alo
 - Install one worktree at a time; pnpm serializes on a store lock.
 - `git config core.longpaths true` is required to remove a worktree later: the `node_modules` paths pass 260.
 - Remove it with `git worktree remove --force .worktrees/<feature>`; the branch stays.
+
+## Memory
+
+Close a task that produced a durable finding with `mem_save`, not with a chat summary. A durable
+finding is a decision and its rationale, a non-obvious root cause, a real constraint, or pending work
+needed to resume. Use `mem_search` first and `mem_update` on the same `topic_key` instead of a
+duplicate. Never save task steps, diffs, or progress.
 
 ## Before you finish
 

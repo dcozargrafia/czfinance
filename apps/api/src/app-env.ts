@@ -10,6 +10,9 @@ export type AppEnv = {
     VAPID_PUBLIC_KEY?: string
     VAPID_PRIVATE_KEY?: string
     VAPID_SUBJECT?: string
+    // Shared invite code that gates sign-up: a secret set with `wrangler secret put`, or .dev.vars
+    // locally. Absent or empty means registration is closed, never open.
+    SIGNUP_INVITE_CODE?: string
     // Transactional email: optional. Absent or incomplete means email is off; EMAIL_PROVIDER
     // picks one provider when it is set. See features/email/email-sender.ts.
   } & EmailEnv

@@ -6,7 +6,6 @@ import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shar
 import { Button } from '#/shared/ui/button'
 import { Section } from '#/shared/ui/page'
 import { authClient } from '#/features/auth/auth-client'
-import { DemoButton } from '#/features/demo/demo-button'
 import { AgentChat } from './agent-chat'
 import { ConnectSteps } from './connect-steps'
 import { FeatureGrid } from './feature-grid'
@@ -78,8 +77,7 @@ export function LandingPage() {
                 {m.landing_hero_body()}
               </p>
               <div className="animate-rise flex flex-wrap items-start gap-3" style={{ animationDelay: '850ms' }}>
-                <DemoButton />
-                <Button variant="outline" asChild>
+                <Button asChild>
                   <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
                 </Button>
               </div>
@@ -159,8 +157,7 @@ export function LandingPage() {
               </h2>
               <p className="max-w-xl text-base text-muted-foreground">{m.landing_final_body()}</p>
               <div className="flex flex-wrap items-start gap-3">
-                <DemoButton />
-                <Button variant="outline" asChild>
+                <Button asChild>
                   <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
                 </Button>
               </div>

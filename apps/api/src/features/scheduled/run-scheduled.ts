@@ -2,10 +2,10 @@ import { and, eq, gt, inArray, lt, notExists } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Db } from '../../db'
 import { session, user } from '../auth/auth.schema'
-import { guestOwnedTables } from '../demo/move-guest-data'
 import { userSettings } from '../settings/settings.schema'
 import { checkDueBills } from '../webhooks/check-due-bills'
 import { webhook } from '../webhooks/webhook.schema'
+import { guestOwnedTables } from './guest-owned-tables'
 import { guestCutoff } from './guest-retention'
 
 /**

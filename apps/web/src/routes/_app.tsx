@@ -7,7 +7,6 @@ import { authClient } from '#/features/auth/auth-client'
 import { useSettings } from '#/features/settings/settings-api'
 import { usePushUpdates } from '#/features/settings/push-api'
 import { setUserTimeZone } from '#/shared/dates'
-import { useSeedDemo } from '#/features/demo/demo-api'
 import { useCheckDueBills } from '#/features/settings/webhooks-api'
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
@@ -61,10 +60,6 @@ function AppLayout() {
   const { data: session, isPending } = authClient.useSession()
   const settings = useSettings({ enabled: Boolean(session) })
   usePushUpdates(Boolean(session))
-  // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
-  const isGuest = Boolean(session?.user.isAnonymous)
-  const seed = useSeedDemo()
-  const { mutate: seedDemo } = seed
   const { mutate: checkDueBills } = useCheckDueBills()
   const announcedDueBills = useRef(false)
 
@@ -73,24 +68,14 @@ function AppLayout() {
     if (settings.data && settings.data.locale !== currentLocale()) switchLocale(settings.data.locale as Locale)
   }, [settings.data])
 
-  // A guest with no ledger gets the demo, not the wizard. A failed seed is not retried in a loop:
-  // the guest lands on an empty app and the error is shown instead.
-  useEffect(() => {
-    if (!isGuest) return
-    if (settings.isPending || settings.isFetching || settings.data) return
-    if (seed.isPending || seed.isError) return
-    seedDemo()
-  }, [isGuest, settings.isPending, settings.isFetching, settings.data, seed.isPending, seed.isError, seedDemo])
-
   // The app tells the user's own automation when a bill falls due, once per open. The mutation state
   // must NOT be in the dependencies: `isPending` returning to false is itself a change, so the effect
   // would fire again on every result and post forever.
   useEffect(() => {
-    // A guest cannot have webhooks, so there is nothing to announce.
-    if (!settings.data || isGuest || announcedDueBills.current) return
+    if (!settings.data || announcedDueBills.current) return
     announcedDueBills.current = true
     checkDueBills()
-  }, [settings.data, isGuest, checkDueBills])
+  }, [settings.data, checkDueBills])
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
   setUserTimeZone(settings.data?.timezone)
@@ -100,7 +85,7 @@ function AppLayout() {
   if (settings.error instanceof ApiError && settings.error.status === 401) return <Navigate to="/sign-in" />
   // Only decide "needs onboarding" once the answer is settled: right after onboarding the cache still
   // holds the previous null while the invalidation refetches.
-  if (!settings.isPending && !settings.isFetching && !settings.data && !isGuest) return <Navigate to="/onboarding" />
+  if (!settings.isPending && !settings.isFetching && !settings.data) return <Navigate to="/onboarding" />
 
   return (
     <SidebarProvider>
@@ -133,17 +118,6 @@ function AppLayout() {
             </div>
           </div>
         </header>
-
-        {isGuest && (
-          <div className="border-b border-line bg-surface">
-            <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
-              <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
-              <Link to="/sign-up" className="label-mono link-draw text-ink">
-                {m.auth_link_sign_up()}
-              </Link>
-            </div>
-          </div>
-        )}
 
         <div className="container-page pb-32 xl:pb-24">
           <Outlet />
