@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
+import { api, unwrap } from '#/shared/api'
 import { m } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
@@ -19,12 +21,22 @@ export function SignUpForm() {
   const { refetch: refetchSession } = authClient.useSession()
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
+  // Registration is closed unless the server holds an invite code, and it says which of the two it is.
+  const { data: config } = useQuery({
+    queryKey: ['auth-config'],
+    queryFn: async () => await unwrap(api.api['auth-config'].$get()),
+  })
+  const inviteRequired = config?.signUpRequiresInviteCode ?? false
 
   const problem = passwordProblem(password, confirmPassword)
   const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined
-  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword
+  const ready =
+    password.length >= MIN_PASSWORD_LENGTH &&
+    password === confirmPassword &&
+    (!inviteRequired || inviteCode.trim() !== '')
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,8 +46,14 @@ export function SignUpForm() {
     setError(undefined)
     let result
     try {
-      // `confirmPassword` is not part of Better Auth's type, but the server checks it before the route runs.
-      const body = { name: String(form.get('name')), email: String(form.get('email')), password, confirmPassword }
+      // `confirmPassword` and `inviteCode` are not part of Better Auth's type, but the server checks them before the route runs.
+      const body = {
+        name: String(form.get('name')),
+        email: String(form.get('email')),
+        password,
+        confirmPassword,
+        inviteCode: inviteCode.trim(),
+      }
       result = await authClient.signUp.email(body)
     } catch {
       setPending(false)
@@ -97,6 +115,19 @@ export function SignUpForm() {
               />
               {repeatError && <FieldError>{repeatError}</FieldError>}
             </Field>
+            {inviteRequired && (
+              <Field>
+                <FieldLabel htmlFor="inviteCode">{m.label_invite_code()}</FieldLabel>
+                <Input
+                  id="inviteCode"
+                  name="inviteCode"
+                  autoComplete="off"
+                  value={inviteCode}
+                  onChange={(event) => setInviteCode(event.target.value)}
+                  required
+                />
+              </Field>
+            )}
             <FieldError>{error}</FieldError>
             <Button type="submit" disabled={pending || !ready}>
               {pending && <Spinner data-icon="inline-start" />}

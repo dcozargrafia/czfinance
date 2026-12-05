@@ -6,7 +6,6 @@ import { seedCardUser, TIMEZONE, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
-const { seedDemo } = await import('../demo/seed-demo.ts')
 const { shiftDay } = await import('../calendar/calendar-days.ts')
 const { runScheduled } = await import('./run-scheduled.ts')
 
@@ -17,6 +16,28 @@ const ownedTables = (sqlite: ReturnType<typeof openTestDb>['sqlite']) =>
   sqlite
     .prepare(`SELECT m.name AS name FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'user_id'`)
     .all() as { name: string }[]
+
+/** A guest's ledger: one row in every kind of table the cleanup must empty. */
+const seedGuestLedger = (sqlite: ReturnType<typeof openTestDb>['sqlite'], id: string) => {
+  const run = (sql: string, ...params: string[]) => sqlite.prepare(sql).run(...params)
+  run(
+    `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at) VALUES (?, 'US', 'en', 'America/New_York', 'USD', 1)`,
+    id,
+  )
+  run(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`, `bank-${id}`, id)
+  run(
+    `INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Everyday account', 1)`,
+    `account-${id}`,
+    id,
+    `bank-${id}`,
+  )
+  run(
+    `INSERT INTO product (id, user_id, bank_account_id, type, name, currency, created_at) VALUES (?, ?, ?, 'checking', 'Checking', 'USD', 1)`,
+    `product-${id}`,
+    id,
+    `account-${id}`,
+  )
+}
 
 test('deleting an expired guest removes every row it owns, and nothing else', async () => {
   const { sqlite, d1 } = openTestDb()
@@ -34,11 +55,11 @@ test('deleting an expired guest removes every row it owns, and nothing else', as
     sqlite
       .prepare(`INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, 1, ?, 1, 1, ?)`)
       .run(`session-${id}`, `token-${id}`, id)
-    // The ledger a guest finds when it signs in: settings, products, movements, transfers, and more.
-    await seedDemo(createDb(d1), id, 'en')
+    // The ledger the guest built while it used the app.
+    seedGuestLedger(sqlite, id)
   }
-  // What the demo does not write: a pocket inside a product, and a document attached to one (a `restrict`
-  // key to the product, so the document must go before it).
+  // What the fixture above does not write: a pocket inside a product, and a document attached to one
+  // (a `restrict` key to the product, so the document must go before it).
   sqlite
     .prepare(
       `INSERT INTO product (id, user_id, bank_account_id, type, name, currency, parent_product_id, created_at) SELECT 'pocket-old', user_id, bank_account_id, type, 'Pocket', currency, id, 1 FROM product WHERE user_id = 'guest-old' AND parent_product_id IS NULL LIMIT 1`,
@@ -76,7 +97,7 @@ test('a guest past its retention that still has a live session keeps its ledger'
   sqlite
     .prepare(`INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s', ?, 't', 1, 1, 'guest-active')`)
     .run(now + DAY_MS)
-  await seedDemo(createDb(d1), 'guest-active', 'en')
+  seedGuestLedger(sqlite, 'guest-active')
 
   await runScheduled(createDb(d1))
 

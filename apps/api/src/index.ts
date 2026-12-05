@@ -11,8 +11,6 @@ import { balancesRoutes } from './features/balances/balances.routes'
 import { budgetsRoutes } from './features/budgets/budgets.routes'
 import { categoriesRoutes } from './features/categories/categories.routes'
 import { counterpartiesRoutes } from './features/counterparties/counterparties.routes'
-import { demoRoutes } from './features/demo/demo.routes'
-import { moveGuestData } from './features/demo/move-guest-data.ts'
 import { documentsRoutes } from './features/documents/documents.routes'
 import { mcpRoutes } from './features/mcp/mcp.routes'
 import { onboardingRoutes } from './features/onboarding/onboarding.routes'
@@ -37,10 +35,7 @@ const app = new Hono<AppEnv>()
     c.set('db', db)
     c.set(
       'auth',
-      createAuth(c.env, new URL(c.req.url).origin, drizzleAdapter(db, { provider: 'sqlite', schema }), (from, to) =>
-        // A guest that signs up keeps what it recorded: the ledger moves to the new account.
-        moveGuestData(db, from, to),
-      ),
+      createAuth(c.env, new URL(c.req.url).origin, drizzleAdapter(db, { provider: 'sqlite', schema })),
     )
     c.set('locale', resolveLocale(c.req.header('accept-language')))
     await next()
@@ -68,7 +63,6 @@ const app = new Hono<AppEnv>()
   .route('/api/webhooks', webhooksRoutes)
   .route('/api/budgets', budgetsRoutes)
   .route('/api/push-subscriptions', pushRoutes)
-  .route('/api/demo', demoRoutes)
   .route('/mcp', mcpRoutes)
   .onError(onError)
 
