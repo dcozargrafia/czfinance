@@ -43,5 +43,9 @@ export const transaction = sqliteTable(
   (table) => [
     check('transaction_one_source', exactlyOne(table.productId, table.cashWalletId, table.cardId)),
     index('transaction_user_occurred_idx').on(table.userId, table.occurredAt),
+    index('transaction_counterparty_user_occurred_idx').on(table.counterpartyId, table.userId, table.occurredAt),
+    index('transaction_transfer_user_idx').on(table.transferId, table.userId),
+    index('transaction_card_user_occurred_idx').on(table.cardId, table.userId, table.occurredAt),
+    index('transaction_category_user_occurred_idx').on(table.categoryId, table.userId, table.occurredAt),
   ],
 )

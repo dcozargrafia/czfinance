@@ -28,6 +28,8 @@ import { onError } from './shared/http'
 import { resolveLocale } from './shared/locale'
 
 const app = new Hono<AppEnv>()
+  // Public flags the web reads before anyone signs in.
+  .route('/api/auth-config', authConfigRoutes)
   .use(async (c, next) => {
     // Per request, never cached per isolate: Better Auth starts D1 I/O on init, and Workers
     // hang when a request awaits I/O that belongs to another request.
@@ -42,8 +44,6 @@ const app = new Hono<AppEnv>()
   })
   // Better Auth serves sign-in, OAuth 2.1 endpoints, JWKS and the RFC 8414 / RFC 9728 discovery documents.
   .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => c.var.auth.handler(c.req.raw))
-  // Public flags the web reads before anyone signs in.
-  .route('/api/auth-config', authConfigRoutes)
   .route('/api/settings', settingsRoutes)
   .route('/api/onboarding', onboardingRoutes)
   .route('/api/accounts', accountsRoutes)

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import { fromCents } from '../../shared/money'
 import { SOURCE_TYPES, resolveSource, type SourceRef } from '../accounts/source'
-import { assetsAndLiabilities, computeBalancesAt, monthEnds, type Balances } from './compute-balances'
+import { assetsAndLiabilities, computeBalanceSeries, monthEnds, type Balances } from './compute-balances'
 import { getLedger } from './get-balances'
 
 export const balanceHistoryInput = z
@@ -40,14 +40,12 @@ export async function getBalanceHistory(db: Db, userId: string, input: BalanceHi
   const source = input.sourceType && input.sourceId ? await resolveSource(db, userId, { type: input.sourceType, id: input.sourceId }) : null
   // A debit card has no money of its own: its history is its product's. A credit card reports its debt.
   const ref: SourceRef | null = source && (source.cardKind === 'debit' ? { type: 'product', id: source.productId! } : source.ref)
-  return monthEnds(input.months ?? 3, new Date()).map((at) => {
-    const balances = computeBalancesAt({ ...ledger, at })
-    return {
-      at,
-      totals: assetsAndLiabilities(balances),
-      source: source && ref && { currency: source.currency, amountCents: sourceAmount(balances, ref) },
-    }
-  })
+  const dates = monthEnds(input.months ?? 3, new Date())
+  return computeBalanceSeries(ledger, dates).map((balances, index) => ({
+    at: dates[index]!,
+    totals: assetsAndLiabilities(balances),
+    source: source && ref && { currency: source.currency, amountCents: sourceAmount(balances, ref) },
+  }))
 }
 
 /** Decimal amounts for HTTP and MCP responses. */

@@ -2,6 +2,13 @@ import type { SourceRef } from '../accounts/source'
 
 const sourceKey = (ref: SourceRef) => `${ref.type}:${ref.id}`
 
+function adjustmentBasis(delta: number, units: number, basis: number): number {
+  const divisor = BigInt(Math.abs(units))
+  const numerator = BigInt(delta) * BigInt(basis) * BigInt(Math.sign(units))
+  // Round the magnitude half up, then restore the sign for debt reductions and credits.
+  return Number(numerator < 0n ? -((-numerator + divisor / 2n) / divisor) : (numerator + divisor / 2n) / divisor)
+}
+
 /**
  * Pure core of the Balances module: applies the balance rules of design D1 to every movement row.
  * All amounts are integer cents.
@@ -94,17 +101,43 @@ export function computeBalances(ledger: Ledger): Balances {
 }
 
 function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustments'][number], number> } {
+  const replay = createReplay(ledger)
+  replay.advanceTo(Infinity)
+  return { balances: replay.snapshot(), deltas: replay.deltas }
+}
+
+type Movement =
+  | { at: number; rank: 0; kind: 'transaction'; row: Ledger['transactions'][number] }
+  | { at: number; rank: 0; kind: 'transferSent'; row: Ledger['transfers'][number]; index: number }
+  | { at: number; rank: 0; kind: 'transferReceived'; row: Ledger['transfers'][number]; index: number }
+  | { at: number; rank: 1; kind: 'adjustment'; row: Ledger['adjustments'][number] }
+
+// The stable order puts charges and both legs of a transfer before adjustments at the same instant.
+const sortMovements = (ledger: Ledger): Movement[] =>
+  [
+    ...ledger.transactions.map((row): Movement => ({ at: row.occurredAt.getTime(), rank: 0, kind: 'transaction', row })),
+    ...ledger.transfers.map((row, index): Movement => ({ at: row.sentAt.getTime(), rank: 0, kind: 'transferSent', row, index })),
+    ...ledger.transfers.flatMap((row, index): Movement[] =>
+      row.receivedAt ? [{ at: row.receivedAt.getTime(), rank: 0, kind: 'transferReceived', row, index }] : [],
+    ),
+    ...ledger.adjustments.map((row): Movement => ({ at: row.adjustedAt.getTime(), rank: 1, kind: 'adjustment', row })),
+  ].sort((a, b) => a.at - b.at || a.rank - b.rank)
+
+function createReplay(ledger: Ledger, movements = sortMovements(ledger), historicalAt?: number) {
+  type PendingSend = { order: number; amountCents: number }
+  type PendingCurrency = { amountCents: number | null; sends: Map<number, PendingSend> }
   const deltas = new Map<Ledger['adjustments'][number], number>()
   const balance = new Map<string, number>()
   const debt = new Map<string, Map<string, { units: number; basis: number }>>()
-  const inTransit = new Map<string, number>()
+  const inTransit = new Map<string, PendingCurrency>()
   const cards = new Map(ledger.cards.map((c) => [c.id, c]))
 
   const addBalance = (ref: SourceRef, cents: number) => balance.set(sourceKey(ref), (balance.get(sourceKey(ref)) ?? 0) + cents)
   const addDebt = (cardId: string, currency: string, units: number, basis: number) => {
     const perCurrency = debt.get(cardId) ?? new Map()
     const entry = perCurrency.get(currency) ?? { units: 0, basis: 0 }
-    perCurrency.set(currency, { units: entry.units + units, basis: entry.basis + basis })
+    const nextUnits = entry.units + units
+    perCurrency.set(currency, { units: nextUnits, basis: nextUnits === 0 ? 0 : entry.basis + basis })
     debt.set(cardId, perCurrency)
   }
   // Movements on a debit card belong to its product's balance.
@@ -115,24 +148,8 @@ function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustm
     return owner?.kind === 'debit' ? { type: 'product', id: owner.productId } : null
   }
 
-  // One walk in date order. An adjustment must be valued at the rate of the debt outstanding at its
-  // own instant, so a later movement never re-values it. A transfer counts at each of its two dates;
-  // a charge dated exactly at the adjustment's instant counts for it, like the old loop order.
-  type Movement =
-    | { at: number; rank: 0; kind: 'transaction'; row: Ledger['transactions'][number] }
-    | { at: number; rank: 0; kind: 'transferSent'; row: Ledger['transfers'][number] }
-    | { at: number; rank: 0; kind: 'transferReceived'; row: Ledger['transfers'][number] }
-    | { at: number; rank: 1; kind: 'adjustment'; row: Ledger['adjustments'][number] }
-  const movements: Movement[] = [
-    ...ledger.transactions.map((row): Movement => ({ at: row.occurredAt.getTime(), rank: 0, kind: 'transaction', row })),
-    ...ledger.transfers.map((row): Movement => ({ at: row.sentAt.getTime(), rank: 0, kind: 'transferSent', row })),
-    ...ledger.transfers.flatMap((row): Movement[] =>
-      row.receivedAt ? [{ at: row.receivedAt.getTime(), rank: 0, kind: 'transferReceived', row }] : [],
-    ),
-    ...ledger.adjustments.map((row): Movement => ({ at: row.adjustedAt.getTime(), rank: 1, kind: 'adjustment', row })),
-  ].sort((a, b) => a.at - b.at || a.rank - b.rank)
-
-  for (const movement of movements) {
+  let next = 0
+  function apply(movement: Movement, order: number) {
     switch (movement.kind) {
       case 'transaction': {
         const t = movement.row
@@ -154,11 +171,26 @@ function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustm
           ? { type: 'product', id: t.fromProductId }
           : { type: 'cash_wallet', id: t.fromCashWalletId! }
         addBalance(from, -t.sentAmountCents)
-        if (!t.receivedAt) inTransit.set(t.sentCurrency, (inTransit.get(t.sentCurrency) ?? 0) + t.sentAmountCents)
+        if (!t.receivedAt || (historicalAt !== undefined && t.receivedAt.getTime() > movement.at)) {
+          const pending: PendingCurrency = inTransit.get(t.sentCurrency) ?? { amountCents: 0, sends: new Map() }
+          if (pending.amountCents !== null) {
+            const sum = pending.amountCents + t.sentAmountCents
+            pending.amountCents = historicalAt !== undefined && !Number.isSafeInteger(sum) ? null : sum
+          }
+          pending.sends.set(movement.index, { order, amountCents: t.sentAmountCents })
+          inTransit.set(t.sentCurrency, pending)
+        }
         break
       }
       case 'transferReceived': {
         const t = movement.row
+        const sentAt = t.sentAt.getTime()
+        if (historicalAt !== undefined && sentAt > movement.at && sentAt > historicalAt) break
+        const pending = inTransit.get(t.sentCurrency)
+        if (pending?.sends.delete(movement.index)) {
+          if (pending.amountCents !== null) pending.amountCents -= t.sentAmountCents
+          if (pending.sends.size === 0) inTransit.delete(t.sentCurrency)
+        }
         if (t.toCardId) addDebt(t.toCardId, t.receivedCurrency, -t.receivedAmountCents, -(t.costBasisCents ?? 0))
         else
           addBalance(
@@ -185,14 +217,16 @@ function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustm
         // Foreign debt is valued at the average cost of the debt outstanding at this instant; with no
         // debt in that currency there is no rate, so the units stay in their own currency and out of the
         // card total. The running total already holds every earlier adjustment.
-        const rate = owner && a.currency !== owner.currency && entry && entry.units !== 0 ? entry.basis / entry.units : 0
-        addDebt(a.cardId!, a.currency, delta, Math.round(delta * rate))
+        const basis = owner && a.currency !== owner.currency && entry && entry.units !== 0
+          ? adjustmentBasis(delta, entry.units, entry.basis)
+          : 0
+        addDebt(a.cardId!, a.currency, delta, basis)
         break
       }
     }
   }
 
-  const balances: Balances = {
+  const snapshot = (): Balances => ({
     accounts: [
       ...ledger.products.map((p) => ({
         ref: { type: 'product' as const, id: p.id },
@@ -235,9 +269,27 @@ function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustm
         }
       }),
 
-    inTransit: [...inTransit].map(([currency, amountCents]) => ({ currency, amountCents })),
+    // The old as-of walk ordered currencies by the first send still in transit at that point.
+    inTransit: [...inTransit]
+      .map(([currency, { amountCents, sends }]) => ({
+        currency,
+        // Outside the safe integer range, subtracting a settled send cannot undo rounding.
+        amountCents: amountCents ?? [...sends.values()].reduce((sum, send) => sum + send.amountCents, 0),
+        firstSend: sends.values().next().value!.order,
+      }))
+      .sort((a, b) => a.firstSend - b.firstSend)
+      .map(({ currency, amountCents }) => ({ currency, amountCents })),
+  })
+  return {
+    deltas,
+    snapshot,
+    advanceTo(at: number) {
+      while (next < movements.length && !(movements[next]!.at > at)) {
+        const order = next++
+        apply(movements[order]!, order)
+      }
+    },
   }
-  return { balances, deltas }
 }
 
 /**
@@ -255,6 +307,28 @@ export function computeBalancesAt(ledger: LedgerPoint): Balances {
       .filter((t) => onTime(t.sentAt))
       .map((t) => ({ ...t, receivedAt: onTime(t.receivedAt) ? t.receivedAt : null })),
     adjustments: ledger.adjustments.filter((a) => onTime(a.adjustedAt)),
+  })
+}
+
+/** Snapshots in ascending date order, applying each movement only once. */
+export function computeBalanceSeries(ledger: Ledger, dates: readonly Date[]): Balances[] {
+  if (dates.length === 0) return []
+  const movements = sortMovements(ledger)
+  const reversedSends = movements.flatMap((m) =>
+    m.kind === 'transferSent' && m.row.receivedAt && m.row.receivedAt < m.row.sentAt ? [m.at] : [],
+  )
+  let nextReversed = 0
+  let replay = createReplay(ledger, movements, -Infinity)
+  return dates.map((date) => {
+    const at = date.getTime()
+    // Editing a sent date can put it after receipt. Once eligible, that receipt can change an
+    // earlier adjustment. Restart from the already-sorted movements only at such cutoffs.
+    if (nextReversed < reversedSends.length && reversedSends[nextReversed]! <= at) {
+      while (nextReversed < reversedSends.length && reversedSends[nextReversed]! <= at) nextReversed++
+      replay = createReplay(ledger, movements, at)
+    }
+    replay.advanceTo(at)
+    return replay.snapshot()
   })
 }
 

@@ -7,7 +7,7 @@ import { m } from '#/shared/i18n'
 import { formatCompact, formatMoney } from '#/shared/money'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart'
 import { Skeleton } from '#/shared/ui/skeleton'
-import { useForecast } from './spending-api'
+import type { useForecast } from './spending-api'
 
 /** One day of the month: what the accounts held, what they are projected to hold, or both (today). */
 type Point = { at: string; label: string; actual?: number; forecast?: number }
@@ -26,8 +26,13 @@ const config = {
  * The line at zero says when the money runs out. The table under it is the same data for screen
  * readers, since a chart is a picture of them.
  */
-export default function ForecastChartGraph({ className }: { className?: string }) {
-  const forecast = useForecast()
+export default function ForecastChartGraph({
+  className,
+  forecast,
+}: {
+  className?: string
+  forecast: ReturnType<typeof useForecast>
+}) {
   const hatchId = useId()
 
   if (forecast.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />

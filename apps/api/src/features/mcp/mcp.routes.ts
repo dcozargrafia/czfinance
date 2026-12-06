@@ -15,7 +15,7 @@ import { counterpartyTools } from '../counterparties/counterparties.tools'
 import { documentTools } from '../documents/documents.tools'
 import { recurringExpenseTools } from '../recurring-expenses/recurring-expenses.tools'
 import { pushConfigFrom } from '../push/push-config'
-import { getSettings } from '../settings/get-settings'
+import { getWaitUntil } from '../push/send-push'
 import { expectedIncomeTools } from '../expected-incomes/expected-incomes.tools'
 import { savingsGoalTools } from '../savings-goals/savings-goals.tools'
 import { settingTools } from '../settings/settings.tools'
@@ -23,7 +23,7 @@ import { spendingTools } from '../spending/spending.tools'
 import { transactionTools } from '../transactions/transactions.tools'
 import { webhookTools } from '../webhooks/webhooks.tools'
 import { transferTools } from '../transfers/transfers.tools'
-import { guestBlocksMcp } from './guest-access'
+import { getMcpLocale } from './guest-access'
 
 // Each feature contributes its tools here.
 const mcpServer = createMCPServer({
@@ -56,18 +56,18 @@ export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>
     async (request, claims) => {
       if (!claims.sub) return Response.json({ error: 'invalid_token' }, { status: 401 })
       // A guest may not reach the tools: it explores the app, it does not hand it to an agent.
-      if (await guestBlocksMcp(c.var.db, claims.sub)) {
+      const locale = await getMcpLocale(c.var.db, claims.sub)
+      if (locale === null) {
         return Response.json(
           { error: 'forbidden', error_description: m.guest_mcp_denied() },
           { status: 403 },
         )
       }
-      // Agents get system category names in the user's saved language.
-      const locale = (await getSettings(c.var.db, claims.sub))?.locale ?? 'en'
-      // Only the VAPID values and the documents bucket cross into tool context; the rest of c.env holds auth secrets.
+      // Pass only the bindings tools need, not the env that holds auth secrets.
       const push = pushConfigFrom(c.env)
+      const waitUntil = getWaitUntil(c)
       return mcpServer.handle(request, {
-        context: { db: c.var.db, userId: claims.sub, locale, push, documents: c.env.DOCUMENTS },
+        context: { db: c.var.db, userId: claims.sub, locale, push, waitUntil, documents: c.env.DOCUMENTS },
       })
     },
     {

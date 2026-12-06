@@ -109,9 +109,10 @@ export function AccountsPage() {
   }
 
   const tree = accounts.data
-  const balanceOf = (ref: SourceRef) =>
-    balances.data?.accounts.find((account) => sourceKey(account.ref) === sourceKey(ref))?.balance ?? 0
-  const cardDebt = (id: string) => balances.data?.creditCards.find((card) => card.ref.id === id)
+  const balancesBySource = new Map(balances.data?.accounts.map((account) => [sourceKey(account.ref), account.balance]))
+  const debtsByCard = new Map(balances.data?.creditCards.map((card) => [card.ref.id, card]))
+  const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0
+  const cardDebt = (id: string) => debtsByCard.get(id)
 
   return (
     <>

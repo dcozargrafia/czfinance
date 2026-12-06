@@ -61,7 +61,7 @@ const menuLinks = [...links, { to: '/transactions/import', label: m.transactions
 function AppLayout() {
   const { data: session, isPending } = authClient.useSession()
   const settings = useSettings({ enabled: Boolean(session) })
-  usePushUpdates(Boolean(session))
+  usePushUpdates(session?.user.id)
   const { mutate: checkDueBills } = useCheckDueBills()
   const announcedDueBills = useRef(false)
 
@@ -74,10 +74,10 @@ function AppLayout() {
   // must NOT be in the dependencies: `isPending` returning to false is itself a change, so the effect
   // would fire again on every result and post forever.
   useEffect(() => {
-    if (!settings.data || announcedDueBills.current) return
+    if (!session || (settings.data?.reminderLeadDays ?? 0) <= 0 || announcedDueBills.current) return
     announcedDueBills.current = true
     checkDueBills()
-  }, [settings.data, checkDueBills])
+  }, [session, settings.data, checkDueBills])
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
   setUserTimeZone(settings.data?.timezone)

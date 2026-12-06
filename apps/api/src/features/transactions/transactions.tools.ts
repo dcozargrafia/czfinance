@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import type { McpContext } from '../mcp/mcp-context'
-import { sendPush } from '../push/send-push'
+import { schedulePush } from '../push/send-push'
 import { createTransaction, createTransactionInput } from './create-transaction'
 import { deleteTransaction, deleteTransactionInput } from './delete-transaction'
 import { importTransactions, importTransactionsInput } from './import-transactions'
@@ -17,8 +17,9 @@ export const transactionTools = [
       "Record an income or expense on one of the user's sources. Not for moving money between their own sources: use create_transfer.",
     inputSchema: createTransactionInput,
   }).server<McpContext>(async (input, ctx) => {
-    const created = await createTransaction(ctx.context.db, ctx.context.userId, input)
-    await sendPush(ctx.context.db, ctx.context.userId, ctx.context.locale, ctx.context.push, created.type)
+    const { db, userId, locale, push, waitUntil } = ctx.context
+    const created = await createTransaction(db, userId, input)
+    await schedulePush(waitUntil, db, userId, locale, push, created.type)
     return created
   }),
 
@@ -28,9 +29,10 @@ export const transactionTools = [
       'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
     inputSchema: importTransactionsInput,
   }).server<McpContext>(async (input, ctx) => {
-    const imported = await importTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input)
+    const { db, userId, locale, push, waitUntil } = ctx.context
+    const imported = await importTransactions(db, userId, locale, input)
     if (imported.created > 0) {
-      await sendPush(ctx.context.db, ctx.context.userId, ctx.context.locale, ctx.context.push, 'import')
+      await schedulePush(waitUntil, db, userId, locale, push, 'import')
     }
     return imported
   }),

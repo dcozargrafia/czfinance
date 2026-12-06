@@ -1,11 +1,11 @@
-import { and, eq, gte, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { startOfDayIn } from '../../shared/day-range.ts'
 import { fromCents, toCents } from '../../shared/money'
 import { card } from '../accounts/account.schema'
 import { cardProduct, movementAmount, movementCurrency } from '../accounts/card-currency'
-import { adjustmentsFrom, assetsAndLiabilities, computeBalances, computeBalancesAt } from '../balances/compute-balances'
+import { adjustmentsFrom, assetsAndLiabilities, computeBalancesAt, type Balances } from '../balances/compute-balances'
 import { getLedger } from '../balances/get-balances'
 import { shiftDay } from '../calendar/calendar-days.ts'
 import { listCardCycles } from '../card-statements/list-card-cycles'
@@ -29,35 +29,21 @@ import { monthPeriod } from './spending-period'
 export async function getForecast(db: Db, userId: string) {
   const settings = await requireSettings(db, userId)
   const currency = settings.primaryCurrency
-  const today = todayIn(settings.timezone)
+  const now = new Date()
+  const today = todayIn(settings.timezone, now)
   const month = monthPeriod(today)
   const monthStart = `${today.slice(0, 8)}01`
-
-  const ledger = await getLedger(db, userId)
-  const assetsOf = (balances: ReturnType<typeof computeBalances>) =>
-    assetsAndLiabilities(balances).find((total) => total.currency === currency)?.assetsCents ?? 0
-  const startCents = assetsOf(computeBalances(ledger))
-
-  // The days already lived, from the same balance rules at the last instant of each day; today's is
-  // the balance now, where the projection starts. A correction recorded this month counts from the
-  // first day, so the line follows what the accounts hold instead of stepping on the day it was
-  // written: an adjustment corrects the books, it is not money moving (design D2).
   const monthStartAt = startOfDayIn(settings.timezone, monthStart)
-  const historyLedger = adjustmentsFrom(ledger, monthStartAt)
-  const history: { day: string; balanceCents: number }[] = []
-  for (let day = monthStart; day < today; day = shiftDay(day, 1)) {
-    const at = new Date(startOfDayIn(settings.timezone, shiftDay(day, 1)).getTime() - 1)
-    history.push({ day, balanceCents: assetsOf(computeBalancesAt({ ...historyLedger, at })) })
-  }
-  history.push({ day: today, balanceCents: startCents })
+  const [year, localMonth] = monthStart.split('-').map(Number) as [number, number]
+  // Installments are capped at 24 months; keep a full extra month at the lower edge.
+  const lookbackStart = new Date(Date.UTC(year - 2, localMonth - 1, 1)).toISOString().slice(0, 10)
 
   // The pace is read on every request, summed by the database: a stored average would need a refresh
   // on every write path, while this is one indexed sum. A fixed bill is projected on its own dates,
   // so its movements are left out; a spread expense counts its share of this month, so only those
   // rows are loaded.
   const daysElapsed = Number(today.slice(8))
-  const tomorrowStart = startOfDayIn(settings.timezone, shiftDay(today, 1))
-  const ordinary = await db
+  const ordinaryQuery = db
     .select({ cents: sql<number>`coalesce(sum(${movementAmount}), 0)` })
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
@@ -70,10 +56,10 @@ export async function getForecast(db: Db, userId: string) {
         isNull(transaction.recurringExpenseId),
         isNull(transaction.installmentMonths),
         gte(transaction.occurredAt, monthStartAt),
-        lt(transaction.occurredAt, tomorrowStart),
+        lte(transaction.occurredAt, now),
       ),
     )
-  const spread = await db
+  const spreadQuery = db
     .select({
       amountCents: movementAmount,
       months: transaction.installmentMonths,
@@ -89,9 +75,56 @@ export async function getForecast(db: Db, userId: string) {
         eq(movementCurrency, currency),
         isNull(transaction.recurringExpenseId),
         isNotNull(transaction.installmentMonths),
-        lt(transaction.occurredAt, tomorrowStart),
+        gte(transaction.occurredAt, startOfDayIn(settings.timezone, lookbackStart)),
+        lte(transaction.occurredAt, now),
       ),
     )
+  const billsQuery = db
+    .select({
+      startsOn: recurringExpense.startsOn,
+      nextDueOn: recurringExpense.nextDueOn,
+      frequency: recurringExpense.frequency,
+      amountCents: recurringExpense.amountCents,
+    })
+    .from(recurringExpense)
+    .leftJoin(card, eq(card.id, recurringExpense.cardId))
+    .where(
+      and(
+        eq(recurringExpense.userId, userId),
+        eq(recurringExpense.active, true),
+        eq(recurringExpense.currency, currency),
+        or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
+        lte(recurringExpense.nextDueOn, month.end),
+      ),
+    )
+  const [ledger, ordinary, spread, bills, cards, incomes] = await Promise.all([
+    getLedger(db, userId),
+    ordinaryQuery,
+    spreadQuery,
+    billsQuery,
+    listCardCycles(db, userId, today, settings.timezone),
+    listExpectedIncomes(db, userId, today),
+  ])
+
+  const assetsOf = (balances: Balances) =>
+    assetsAndLiabilities(balances).find((total) => total.currency === currency)?.assetsCents ?? 0
+  const startCents = assetsOf(computeBalancesAt({ ...ledger, at: now }))
+
+  // The days already lived, from the same balance rules at the last instant of each day; today's is
+  // the balance now, where the projection starts. A correction recorded this month counts from the
+  // first day, so the line follows what the accounts hold instead of stepping on the day it was
+  // written: an adjustment corrects the books, it is not money moving (design D2).
+  const historyLedger = adjustmentsFrom(
+    { ...ledger, adjustments: ledger.adjustments.filter((adjustment) => adjustment.adjustedAt <= now) },
+    monthStartAt,
+  )
+  const history: { day: string; balanceCents: number }[] = []
+  for (let day = monthStart; day < today; day = shiftDay(day, 1)) {
+    const at = new Date(startOfDayIn(settings.timezone, shiftDay(day, 1)).getTime() - 1)
+    history.push({ day, balanceCents: assetsOf(computeBalancesAt({ ...historyLedger, at })) })
+  }
+  history.push({ day: today, balanceCents: startCents })
+
   const currentMonth = today.slice(0, 7)
   const spentCents = Number(ordinary[0]?.cents ?? 0) + monthSpentCents(spread, settings.timezone, currentMonth)
   const dailyAverageCents = dailyPaceCents(spentCents, daysElapsed)
@@ -101,22 +134,6 @@ export async function getForecast(db: Db, userId: string) {
   const add = (map: Map<string, number>, day: string, cents: number) =>
     map.set(day, (map.get(day) ?? 0) + cents)
 
-  const bills = await db
-    .select({
-      startsOn: recurringExpense.startsOn,
-      nextDueOn: recurringExpense.nextDueOn,
-      frequency: recurringExpense.frequency,
-      amountCents: recurringExpense.amountCents,
-    })
-    .from(recurringExpense)
-    .where(
-      and(
-        eq(recurringExpense.userId, userId),
-        eq(recurringExpense.active, true),
-        eq(recurringExpense.currency, currency),
-        lte(recurringExpense.nextDueOn, month.end),
-      ),
-    )
   for (const bill of bills) {
     for (const occurrence of billOccurrences(bill, today, month.end)) {
       add(expenseByDay, occurrence.day, occurrence.amountCents)
@@ -124,16 +141,16 @@ export async function getForecast(db: Db, userId: string) {
   }
 
   // What a statement still asks for leaves on its payment day; an overdue one leaves today.
-  for (const owned of await listCardCycles(db, userId, today, settings.timezone)) {
+  for (const owned of cards) {
     if (owned.currency !== currency || !owned.statement?.remainingCents) continue
     const day = owned.statement.dueOn < today ? today : owned.statement.dueOn
     if (day <= month.end) add(expenseByDay, day, owned.statement.remainingCents)
   }
 
-  const incomes = (await listExpectedIncomes(db, userId)).filter((income) => income.currency === currency)
+  const tomorrow = shiftDay(today, 1)
   for (const income of incomes) {
-    // An irregular income arrives once; the recurring ones on each date they fall due.
-    for (const day of incomeDatesIn(income.frequency, income.nextOn, income.nextOn, month.end)) {
+    if (income.currency !== currency) continue
+    for (const day of incomeDatesIn(income.frequency, income.anchorOn, tomorrow, month.end)) {
       add(incomeByDay, day, toCents(income.amount))
     }
   }

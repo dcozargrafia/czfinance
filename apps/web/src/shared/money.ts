@@ -1,17 +1,25 @@
-import { currentLocale, type Locale } from './i18n'
+import { currentLocale, type Locale } from './i18n.ts'
+
+const moneyFormats = new Map<string, Intl.NumberFormat>()
+const numberFormats = new Map<Locale, Intl.NumberFormat>()
+const fractionDigits = {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  trailingZeroDisplay: 'stripIfInteger',
+} as const
 
 /**
  * Money formatting. Amounts are decimal numbers; the API stores integer cents.
  * Always 2 decimals unless the amount is whole: the currency default would hide COP cents.
  */
 export function formatMoney(amount: number, currency: string, locale: Locale = currentLocale()) {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    trailingZeroDisplay: 'stripIfInteger',
-  }).format(amount)
+  const key = `${locale}:${currency}`
+  let format = moneyFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { style: 'currency', currency, ...fractionDigits })
+    moneyFormats.set(key, format)
+  }
+  return format.format(amount)
 }
 
 /** "+$ 3.200.000" for income, "−$ 45.000,50" for expenses (U+2212 aligns with "+"). */
@@ -41,5 +49,10 @@ export function formatCompact(amount: number, locale: Locale = currentLocale(), 
 }
 
 export function formatNumber(amount: number, locale: Locale = currentLocale()) {
-  return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger' }).format(amount)
+  let format = numberFormats.get(locale)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, fractionDigits)
+    numberFormats.set(locale, format)
+  }
+  return format.format(amount)
 }

@@ -24,6 +24,7 @@ export function SignInForm() {
   const { data: config } = useQuery({
     queryKey: ['auth-config'],
     queryFn: async () => await unwrap(api.api['auth-config'].$get()),
+    staleTime: 5 * 60_000,
   })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

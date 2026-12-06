@@ -16,15 +16,16 @@ export type ExpectedIncomeView = {
   frequency: IncomeFrequency
   /** When the next one arrives. */
   nextOn: string
+  /** The original date recurrence is counted from, before clamping or rolling forward. */
+  anchorOn: string
   amount: number
   /** Who pays it, when the user said so. */
   counterparty: { id: string; name: string } | null
 }
 
 /** The incomes the user expects, with the day each one next arrives. */
-export async function listExpectedIncomes(db: Db, userId: string): Promise<ExpectedIncomeView[]> {
-  const settings = await requireSettings(db, userId)
-  const today = todayIn(settings.timezone)
+export async function listExpectedIncomes(db: Db, userId: string, today?: string): Promise<ExpectedIncomeView[]> {
+  const day = today ?? todayIn((await requireSettings(db, userId)).timezone)
   const rows = await db
     .select({ income: expectedIncome, counterpartyName: counterparty.name })
     .from(expectedIncome)
@@ -41,7 +42,8 @@ export async function listExpectedIncomes(db: Db, userId: string): Promise<Expec
     name: row.name,
     currency: row.currency,
     frequency: row.frequency,
-    nextOn: nextIncomeDate(row.frequency, row.nextOn, today),
+    nextOn: nextIncomeDate(row.frequency, row.nextOn, day),
+    anchorOn: row.nextOn,
     amount: fromCents(row.amountCents),
     counterparty: row.counterpartyId ? { id: row.counterpartyId, name: counterpartyName ?? '' } : null,
   }))

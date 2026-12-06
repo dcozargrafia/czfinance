@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
 import type { Db } from '../../db'
@@ -26,6 +26,16 @@ const toWallet = alias(cashWallet, 'to_wallet')
 const toCardProduct = alias(product, 'to_card_product')
 const toCardAccount = alias(bankAccount, 'to_card_account')
 const toCardBank = alias(bank, 'to_card_bank')
+
+// Mirror transferType and the source selection below. SQLite IS matches null bank IDs too.
+const typeFilter = sql`case
+  when nullif(${transfer.toProductId}, '') is null and nullif(${transfer.toCashWalletId}, '') is null then 'card_payment'
+  when nullif(${transfer.toProductId}, '') is null then
+    case when ${transfer.fromProductId} <> '' then 'withdrawal' else 'cash_exchange' end
+  when nullif(${transfer.fromProductId}, '') is null then 'deposit'
+  when ${fromAccount.bankId} is coalesce(${toAccount.bankId}, ${toCardAccount.bankId}) then 'own_same_bank'
+  else 'own_other_bank'
+end`
 
 export async function listTransfers(db: Db, userId: string, input: z.infer<typeof listTransfersInput>) {
   const rows = await db
@@ -61,13 +71,20 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
     .leftJoin(toCardProduct, eq(toCardProduct.id, card.productId))
     .leftJoin(toCardAccount, eq(toCardAccount.id, toCardProduct.bankAccountId))
     .leftJoin(toCardBank, eq(toCardBank.id, toCardAccount.bankId))
-    .where(and(eq(transfer.userId, userId), input.inTransit ? isNull(transfer.receivedAt) : undefined))
+    .where(
+      and(
+        eq(transfer.userId, userId),
+        input.inTransit ? isNull(transfer.receivedAt) : undefined,
+        input.type ? eq(typeFilter, input.type) : undefined,
+      ),
+    )
     .orderBy(desc(transfer.sentAt))
     .limit(input.limit ?? 50)
+  if (rows.length === 0) return []
 
   // FX differences live as linked transactions; add them back to show what was actually paid.
-  // Scoped by the user, not by the page's ids: 100 rows would bind 100 ids plus the two system
-  // keys, past D1's limit of 100 parameters per query.
+  // Bind the entire page as one JSON array to stay under D1's 100-parameter limit.
+  const pageIds = JSON.stringify(rows.map(({ transfer }) => transfer.id))
   const fxRows = await db
     .select({ transferId: transaction.transferId, type: transaction.type, amountCents: transaction.amountCents })
     .from(transaction)
@@ -75,49 +92,47 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
     .where(
       and(
         eq(transaction.userId, userId),
-        isNotNull(category.systemKey),
+        inArray(transaction.transferId, sql`(select value from json_each(${pageIds}))`),
         inArray(category.systemKey, ['fx_loss', 'fx_gain']),
       ),
     )
   const fxByTransfer = new Map(fxRows.map((f) => [f.transferId, f.type === 'expense' ? f.amountCents : -f.amountCents]))
 
-  return rows
-    .map(({ transfer: t, ...j }) => {
-      const fx = fxByTransfer.get(t.id) ?? 0
-      const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const)
-      const toType = t.toProductId ? ('product' as const) : t.toCashWalletId ? ('cash_wallet' as const) : ('card' as const)
-      return {
-        id: t.id,
-        type: transferType(
-          { type: fromType, bankId: j.fromBankId },
-          { type: toType, bankId: j.toBankId ?? j.toCardBankId },
-        ),
-        from: {
-          type: fromType,
-          id: (t.fromProductId ?? t.fromCashWalletId)!,
-          name: (j.fromName ?? j.fromWalletName)!,
-          bankName: j.fromBankName ?? null,
-          last4: j.fromLast4 ?? null,
-        },
-        to: {
-          type: toType,
-          id: (t.toProductId ?? t.toCashWalletId ?? t.toCardId)!,
-          name: (j.toName ?? j.toWalletName ?? j.toCardName)!,
-          // A card destination borrows the bank of the card's own product, but its digits
-          // are the card's own printed last4.
-          bankName: (toType === 'card' ? j.toCardBankName : j.toBankName) ?? null,
-          last4: (toType === 'card' ? j.toCardOwnLast4 : j.toLast4) ?? null,
-        },
-        sentAmount: fromCents(t.sentAmountCents + fx),
-        sentCurrency: t.sentCurrency,
-        receivedAmount: fromCents(t.receivedAmountCents),
-        receivedCurrency: t.receivedCurrency,
-        fee: t.feeCents === null ? null : fromCents(t.feeCents),
-        fxDifference: fx === 0 ? null : fromCents(fx),
-        note: t.note,
-        sentAt: t.sentAt.toISOString(),
-        receivedAt: t.receivedAt?.toISOString() ?? null,
-      }
-    })
-    .filter((t) => !input.type || t.type === input.type)
+  return rows.map(({ transfer: t, ...j }) => {
+    const fx = fxByTransfer.get(t.id) ?? 0
+    const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const)
+    const toType = t.toProductId ? ('product' as const) : t.toCashWalletId ? ('cash_wallet' as const) : ('card' as const)
+    return {
+      id: t.id,
+      type: transferType(
+        { type: fromType, bankId: j.fromBankId },
+        { type: toType, bankId: j.toBankId ?? j.toCardBankId },
+      ),
+      from: {
+        type: fromType,
+        id: (t.fromProductId ?? t.fromCashWalletId)!,
+        name: (j.fromName ?? j.fromWalletName)!,
+        bankName: j.fromBankName ?? null,
+        last4: j.fromLast4 ?? null,
+      },
+      to: {
+        type: toType,
+        id: (t.toProductId ?? t.toCashWalletId ?? t.toCardId)!,
+        name: (j.toName ?? j.toWalletName ?? j.toCardName)!,
+        // A card destination borrows the bank of the card's own product, but its digits
+        // are the card's own printed last4.
+        bankName: (toType === 'card' ? j.toCardBankName : j.toBankName) ?? null,
+        last4: (toType === 'card' ? j.toCardOwnLast4 : j.toLast4) ?? null,
+      },
+      sentAmount: fromCents(t.sentAmountCents + fx),
+      sentCurrency: t.sentCurrency,
+      receivedAmount: fromCents(t.receivedAmountCents),
+      receivedCurrency: t.receivedCurrency,
+      fee: t.feeCents === null ? null : fromCents(t.feeCents),
+      fxDifference: fx === 0 ? null : fromCents(fx),
+      note: t.note,
+      sentAt: t.sentAt.toISOString(),
+      receivedAt: t.receivedAt?.toISOString() ?? null,
+    }
+  })
 }
