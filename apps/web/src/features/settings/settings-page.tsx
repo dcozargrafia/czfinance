@@ -98,7 +98,6 @@ function NewCategoryForm({ close }: { close: () => void }) {
   )
 }
 
-/** One icon of the picker. The slug is its name: an icon name is a proper noun. */
 function IconChoice({
   slug,
   selected,
@@ -124,7 +123,6 @@ function IconChoice({
   )
 }
 
-/** One color of the picker: a dot of the mark palette and its name. */
 function ColorChoice({
   name,
   selected,
@@ -149,7 +147,6 @@ function ColorChoice({
   )
 }
 
-/** Renames a category and sets its mark. */
 function EditCategoryDialog({ category }: { category: Category }) {
   const [open, setOpen] = useState(false)
   const [icon, setIcon] = useState<CategoryIcon | null>(categoryIcon(category.icon))
@@ -367,7 +364,6 @@ function MergeCategoryDialog({ category, categories }: { category: Category; cat
   )
 }
 
-/** A category in the list: its mark, its name and the three actions. */
 function CategoryRow({ category, categories }: { category: Category; categories: Category[] }) {
   return (
     <li className="flex items-center justify-between gap-3 py-3">
@@ -421,9 +417,15 @@ export function SettingsPage() {
                 id="settings-timezone"
                 items={timeZoneItems(settings.data.timezone)}
                 value={settings.data.timezone}
-                // The server stores the zone, then every finance query (days, summaries) is stale.
                 onValueChange={(timezone) =>
-                  saveTimezone.mutate({ timezone }, { onSuccess: () => void queryClient.invalidateQueries() })
+                  saveTimezone.mutate({ timezone }, {
+                    onSuccess: () => {
+                      for (const key of [
+                        'transactions', 'import-preview', 'counterparties', 'recurring-expenses',
+                        'budgets', 'savings-goals', 'expected-incomes', 'safe-to-spend', 'forecast',
+                      ]) void queryClient.invalidateQueries({ queryKey: [key] })
+                    },
+                  })
                 }
               />
               <FieldDescription>{m.settings_timezone_hint()}</FieldDescription>

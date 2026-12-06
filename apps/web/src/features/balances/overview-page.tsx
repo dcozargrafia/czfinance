@@ -1,10 +1,12 @@
 import type * as React from 'react'
+import { usePrefetchQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/recurring-page'
 import { useSettings } from '#/features/settings/settings-api'
 import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
 import { ForecastChart } from '#/features/spending/forecast-chart'
+import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { m } from '#/shared/i18n'
@@ -80,6 +82,8 @@ export function OverviewPage() {
   const settings = useSettings()
   const pending = useRecurringExpenses(true)
   const recent = useTransactions({ limit: 8 })
+  usePrefetchQuery(safeToSpendQuery)
+  usePrefetchQuery(forecastQuery)
 
   if (balances.isPending || settings.isPending) {
     return (
