@@ -35,6 +35,30 @@ test('a foreign charge counts its value in the card currency', async () => {
   assert.equal(result.targetDaily, 0)
 })
 
+test('monthly spend includes later dates this month but only cash-funded installments through today give money back', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite, 145_000)
+  sqlite.exec(`
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, installment_months, occurred_at, created_at)
+    VALUES
+      ('long-spread', 'user-1', 'expense', 2400000, 'COP', 'product-1', 'category-1', 24, ${Date.parse('2024-12-01T05:00:00Z')}, 1),
+      ('later-spread', 'user-1', 'expense', 30000, 'COP', 'product-1', 'category-1', 3, ${Date.parse('2026-10-16T05:00:00Z')}, 1),
+      ('later-ordinary', 'user-1', 'expense', 18000, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-11-01T04:59:59Z')}, 1),
+      ('next-month', 'user-1', 'expense', 99999, 'COP', 'product-1', 'category-1', NULL, ${Date.parse('2026-11-01T05:00:00Z')}, 1);
+  `)
+  const prepare = mock.method(d1, 'prepare')
+
+  const result = await getSafeToSpend(createDb(d1), USER_ID)
+
+  assert.equal(result.futureInstallments, 1000)
+  assert.equal(result.targetDaily, 10)
+  const queries = prepare.mock.calls.map(({ arguments: [sql] }) => sql)
+  assert.equal(queries.filter((sql) => sql.includes('from "user_settings"')).length, 1)
+  assert.ok(queries.some((sql) => /sum\(.*installment_months" is null/.test(sql)))
+  assert.ok(queries.some((sql) => /installment_months" is not null.*occurred_at" >=/.test(sql)))
+})
+
 /** Another user with money in every place the query reads: balances, a bill, a goal, a spread expense. */
 const seedOtherUser = (sqlite: DatabaseSync) =>
   sqlite.exec(`

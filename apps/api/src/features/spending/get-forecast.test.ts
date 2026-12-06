@@ -223,6 +223,23 @@ test('a spread expense counts its share of this month in the pace', async () => 
   assert.equal(result.dailyAverage, 666.66)
 })
 
+test('the oldest still-active installment contributes to pace without rereading settings', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedBalance(sqlite)
+  seedExpense(sqlite, { id: 'last-share', cents: 360_000, installmentMonths: 24, occurredAt: '2024-11-01T05:00:00Z' })
+  seedExpense(sqlite, { id: 'expired', cents: 720_000, installmentMonths: 24, occurredAt: '2024-11-01T04:59:59Z' })
+  const prepare = mock.method(d1, 'prepare')
+
+  const result = await getForecast(createDb(d1), USER_ID)
+
+  assert.equal(result.dailyAverage, 10)
+  const queries = prepare.mock.calls.map(({ arguments: [sql] }) => sql)
+  assert.equal(queries.filter((sql) => sql.includes('from "user_settings"')).length, 1)
+  assert.ok(queries.some((sql) => /installment_months" is not null.*occurred_at" >=/.test(sql)))
+})
+
 test('an expense in another currency is not part of the pace', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()

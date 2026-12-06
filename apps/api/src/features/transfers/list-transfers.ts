@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { z } from 'zod'
 import type { Db } from '../../db'
@@ -83,8 +83,8 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
   if (rows.length === 0) return []
 
   // FX differences live as linked transactions; add them back to show what was actually paid.
-  // Scoped by the user, not by the page's ids: 100 rows would bind 100 ids plus the two system
-  // keys, past D1's limit of 100 parameters per query.
+  // Bind the entire page as one JSON array to stay under D1's 100-parameter limit.
+  const pageIds = JSON.stringify(rows.map(({ transfer }) => transfer.id))
   const fxRows = await db
     .select({ transferId: transaction.transferId, type: transaction.type, amountCents: transaction.amountCents })
     .from(transaction)
@@ -92,7 +92,7 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
     .where(
       and(
         eq(transaction.userId, userId),
-        isNotNull(category.systemKey),
+        inArray(transaction.transferId, sql`(select value from json_each(${pageIds}))`),
         inArray(category.systemKey, ['fx_loss', 'fx_gain']),
       ),
     )

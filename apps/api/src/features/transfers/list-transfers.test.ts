@@ -5,28 +5,38 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
-const { createTransfer } = await import('./create-transfer.ts')
 const { listTransfers } = await import('./list-transfers.ts')
 
-const setup = () => {
+test('a page of 100 transfers fetches only its linked FX within the D1 parameter limit', async () => {
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite)
-  sqlite.exec(`INSERT INTO cash_wallet (id, user_id, name, currency, created_at) VALUES ('wallet-1', '${USER_ID}', 'Cash', 'COP', 1)`)
-  return createDb(d1)
-}
-
-// D1 caps a query at 100 bound parameters: a full page of transfers must not bind one per row.
-test('a page of 100 transfers is listed without exceeding the D1 parameter limit', async () => {
-  const db = setup()
-  for (let i = 0; i < 100; i++) {
-    await createTransfer(db, USER_ID, {
-      from: { type: 'product', id: 'product-1' },
-      to: { type: 'cash_wallet', id: 'wallet-1' },
-      amount: 100,
-    })
+  sqlite.exec(`
+    INSERT INTO category (id, user_id, kind, system_key, created_at) VALUES ('loss', 'user-1', 'expense', 'fx_loss', 1);
+  `)
+  const addTransfer = sqlite.prepare(`
+    INSERT INTO transfer (id, user_id, from_product_id, to_card_id, sent_amount_cents, sent_currency,
+      received_amount_cents, received_currency, sent_at, created_at)
+    VALUES (?, 'user-1', 'product-1', 'card-1', 1000, 'COP', 1000, 'COP', ?, 1)
+  `)
+  const addFx = sqlite.prepare(`
+    INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id,
+      transfer_id, occurred_at, created_at)
+    VALUES (?, 'user-1', 'expense', 200, 'COP', 'product-1', 'loss', ?, ?, 1)
+  `)
+  for (let i = 0; i <= 100; i++) {
+    const id = `transfer-"${i}"`
+    addTransfer.run(id, i)
+    addFx.run(`fx-${i}`, id, i)
   }
+  const prepare = mock.method(d1, 'prepare')
 
-  assert.equal((await listTransfers(db, USER_ID, { limit: 100 })).length, 100)
+  const rows = await listTransfers(createDb(d1), USER_ID, { limit: 100 })
+
+  assert.equal(rows.length, 100)
+  assert.equal(rows.at(-1)?.id, 'transfer-"1"')
+  assert.ok(rows.every((row) => row.sentAmount === 12 && row.fxDifference === 2))
+  const fxQuery = prepare.mock.calls.find(({ arguments: [sql] }) => sql.includes('from "transaction"'))
+  assert.match(fxQuery?.arguments[0] ?? '', /"transfer_id" in \(/i)
 })
 
 test('transfer types match the unfiltered listing even when the match is older than the page', async () => {

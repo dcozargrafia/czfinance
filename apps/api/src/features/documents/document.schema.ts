@@ -24,5 +24,6 @@ export const document = sqliteTable(
   (table) => [
     check('document_one_source', exactlyOne(table.productId, table.cashWalletId, table.cardId)),
     index('document_user_idx').on(table.userId),
+    index('document_user_created_id_idx').on(table.userId, table.createdAt, table.id),
   ],
 )

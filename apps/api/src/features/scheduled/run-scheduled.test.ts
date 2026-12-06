@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { todayIn } from '../../shared/dates.ts'
 import { openTestDb } from '../../test/fake-d1.ts'
 import { seedCardUser, TIMEZONE, USER_ID } from '../../test/seed.ts'
@@ -136,5 +136,55 @@ test('the daily run checks the bills of a user who asked for a reminder and has 
     }
   } finally {
     globalThis.fetch = original
+  }
+})
+
+test('cron rotates a bounded cohort, excludes guests, and reads only bills for zero-due candidates', async () => {
+  const { sqlite, d1 } = openTestDb()
+  const now = Date.parse('2026-11-29T13:17:00Z')
+  mock.timers.enable({ apis: ['Date'], now })
+  try {
+    const users = Array.from({ length: 12 }, (_, i) => `user-${i}`)
+    for (const [i, id] of [...users, 'guest'].entries()) {
+      sqlite
+        .prepare(`INSERT INTO user (id, name, email, email_verified, is_anonymous, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?)`)
+        .run(id, id, `${id}@example.test`, i === users.length ? 1 : i === 0 ? null : 0, now, now)
+      sqlite
+        .prepare(`INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', 1, 3)`)
+        .run(id, TIMEZONE)
+      sqlite
+        .prepare(`INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES (?, ?, 'https://receiver.example.com', 'secret', 1, 1)`)
+        .run(`hook-${id}`, id)
+    }
+
+    const checked: string[] = []
+    const prepare = d1.prepare.bind(d1)
+    const queries = mock.method(d1, 'prepare', (sql: string) => {
+      const stmt = prepare(sql)
+      if (sql.includes('from "recurring_expense" where') && sql.startsWith('select')) {
+        const bind = stmt.bind.bind(stmt)
+        mock.method(stmt, 'bind', (...params: unknown[]) => {
+          checked.push(String(params[0]))
+          return bind(...params)
+        })
+      }
+      return stmt
+    })
+    const db = createDb(d1)
+    const seen = new Set<string>()
+    for (const time of [now, now + DAY_MS]) {
+      mock.timers.setTime(time)
+      checked.length = 0
+      queries.mock.resetCalls()
+      await runScheduled(db)
+      const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'))
+      assert.equal(checked.length, 9)
+      assert.equal(reads.length, 1 + checked.length)
+      assert.equal(new Set(checked).size, checked.length)
+      for (const id of checked) seen.add(id)
+    }
+    assert.deepEqual(seen, new Set(users))
+  } finally {
+    mock.timers.reset()
   }
 })

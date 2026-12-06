@@ -54,7 +54,7 @@ export async function getCounterparty(
   const spent = sql<number>`sum(case when ${transaction.type} = 'expense' then ${amount} else 0 end)`
   const received = sql<number>`sum(case when ${transaction.type} = 'income' then ${amount} else 0 end)`
 
-  const totals = await db
+  const totalsQuery = db
     .select({
       currency,
       spentCents: spent,
@@ -70,7 +70,7 @@ export async function getCounterparty(
     .where(history)
     .groupBy(currency)
 
-  const byCategory = await db
+  const categoryQuery = db
     .select({
       categoryId: transaction.categoryId,
       categoryName: category.name,
@@ -95,7 +95,7 @@ export async function getCounterparty(
   const periodStart = startOfDayIn(settings.timezone, input.from ?? todayIn(settings.timezone))
   const offsetSeconds = offsetSecondsAt(settings.timezone, periodStart)
   const month = sql<string>`strftime('%Y-%m', ${transaction.occurredAt} / 1000 + ${offsetSeconds}, 'unixepoch')`
-  const monthly = await db
+  const monthlyQuery = db
     .select({
       month,
       currency,
@@ -108,6 +108,7 @@ export async function getCounterparty(
     .where(scope)
     .groupBy(month, currency)
 
+  const [totals, byCategory, monthly] = await db.batch([totalsQuery, categoryQuery, monthlyQuery])
   const summary = contactTotals(totals)
 
   return {

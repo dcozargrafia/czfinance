@@ -4,8 +4,7 @@ import type { Db } from '../../db'
 import { isoDate, todayIn } from '../../shared/dates'
 import { AppError } from '../../shared/http'
 import { fromCents, toCents } from '../../shared/money'
-import { card } from '../accounts/account.schema'
-import { resolveSource } from '../accounts/source'
+import { card, product } from '../accounts/account.schema'
 import { requireSettings } from '../settings/get-settings'
 import { cardStatement } from './card-statement.schema'
 import { dueOnAfter, lastCutOn } from './statement-dates'
@@ -27,17 +26,18 @@ export const recordCardStatementInput = z.object({
  * same cut again replaces it, which is how a mistyped amount is corrected.
  */
 export async function recordCardStatement(db: Db, userId: string, input: z.infer<typeof recordCardStatementInput>) {
-  const source = await resolveSource(db, userId, { type: 'card', id: input.cardId })
-  if (source.cardKind !== 'credit') throw new AppError('credit_card_required')
-  const days = (await db
-    .select({ statementDay: card.statementDay, dueDay: card.dueDay })
+  const source = await db
+    .select({ kind: card.kind, currency: product.currency, statementDay: card.statementDay, dueDay: card.dueDay })
     .from(card)
+    .innerJoin(product, eq(product.id, card.productId))
     .where(and(eq(card.id, input.cardId), eq(card.userId, userId)))
-    .get())!
+    .get()
+  if (!source) throw new AppError('source_not_found', 404)
+  if (source.kind !== 'credit') throw new AppError('credit_card_required')
   const settings = await requireSettings(db, userId)
 
-  const closedOn = input.closedOn ?? (days.statementDay ? lastCutOn(todayIn(settings.timezone), days.statementDay) : null)
-  const dueOn = input.dueOn ?? (closedOn && days.dueDay ? dueOnAfter(closedOn, days.dueDay) : null)
+  const closedOn = input.closedOn ?? (source.statementDay ? lastCutOn(todayIn(settings.timezone), source.statementDay) : null)
+  const dueOn = input.dueOn ?? (closedOn && source.dueDay ? dueOnAfter(closedOn, source.dueDay) : null)
   // A card without its cut or payment day cannot place the statement on its own.
   if (!closedOn || !dueOn) throw new AppError('statement_dates_required')
   if (dueOn < closedOn) throw new AppError('invalid_input', 400, [{ path: ['dueOn'], message: 'Before the cut' }])
