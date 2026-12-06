@@ -60,4 +60,6 @@ duplicate. Never save task steps, diffs, or progress.
 
 `pnpm check-types && pnpm test && pnpm build` from the root must pass.
 
+On Node 24, `pnpm test` reports one failure that is not a code defect: `apps/api/src/features/push/send-push.test.ts` mocks `console.error` to count logged failures, and Node emits `ExperimentalWarning: SQLite is an experimental feature` through that same channel, so the count is 2 instead of 1. The warning is a property of the runtime, not of the test subject: `send-push.ts`, its test and its helpers match upstream byte for byte. Run `NODE_OPTIONS=--no-warnings pnpm test` to get the real result (553 passing, 0 failing); anything else that fails there is a genuine regression.
+
 A layout change is not verified by types and tests alone: render it and read the screenshot with **agent-browser** before claiming it works. When the local Workers runtime cannot start, use the mock harness documented under `## Validation` in [odd/tasks/dashboard-distribution.md](./odd/tasks/dashboard-distribution.md) (gitignored; recreate it in a fresh checkout).
