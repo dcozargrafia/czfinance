@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { cn } from 'cn'
 import { m } from '#/shared/i18n'
+import { Logo } from '#/shared/ui/logo'
 
 /** `// 01`: the lilac marker opens a block; the text (when given) stays muted.
  * A span, not a paragraph: it also lives inside the `h2` of a section heading. */
@@ -94,7 +95,7 @@ export const rowsClass = 'divide-y divide-line border-y border-line'
 export function FocusLayout({ children, logo = true }: { children: React.ReactNode; logo?: boolean }) {
   return (
     <main className={cn('container-page grid min-h-dvh py-6', logo && 'grid-rows-[auto_1fr]')}>
-      {logo && <img src="/logo.svg" alt={m.app_name()} className="h-7 w-auto" />}
+      {logo && <Logo />}
       <div className="grid content-center gap-10 py-10 lg:grid-cols-12 lg:items-center lg:gap-x-12">
         <p className="type-heading font-medium lg:type-title lg:col-span-6">
           <span className="text-ink">{m.auth_tagline_lead()}</span>{' '}

@@ -69,10 +69,11 @@ export function CardFace({
       )}
       style={{ backgroundColor: CARD_FACE_COLORS[color ?? 'ink'] }}
     >
-      <p className="label-mono text-soft">{brandLabel(brand)}</p>
+      {/* The face is the same dark palette in both themes, so its text cannot take the theme's ink. */}
+      <p className="label-mono text-[#f6f6f2]">{brandLabel(brand)}</p>
       <div className="grid gap-2">
-        <p aria-hidden className="label-mono text-ink">{`•••• •••• •••• ${last4 ?? '••••'}`}</p>
-        <p className="label-mono text-soft">{name}</p>
+        <p aria-hidden className="label-mono text-[#f6f6f2]">{`•••• •••• •••• ${last4 ?? '••••'}`}</p>
+        <p className="label-mono text-[#c6c6c0]">{name}</p>
       </div>
     </div>
   )

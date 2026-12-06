@@ -4,21 +4,26 @@
 @import 'tw-animate-css';
 
 /*
- * Tokens: DESIGN.md is the source of truth. Dark only, near-monochrome, one lilac signal.
+ * Tokens: DESIGN.md is the source of truth. Two themes, near-monochrome, one lilac signal: dark is
+ * aged white on near-black, light is warm ink on paper. Light is the unqualified palette; dark is the
+ * same names written again below, once for the system's choice and once for the reader's, because an
+ * explicit `data-theme` has to win in both directions. `color-scheme` rides along so native controls
+ * follow the page.
  * shadcn names (background, card, muted...) keep the primitives working; the editorial names
  * (ink, soft, faint, raised, surface, line, signal) cover what shadcn has no slot for.
  */
 :root {
-  --canvas: #0a0a0a;
-  --raised: #111111;
-  --surface: #181818;
-  --ink: #f0f0ec;
-  --soft: #c6c6c0;
-  --muted-ink: #9d9d98;
-  --faint: #5c5c58;
-  --line: #272727;
-  --line-strong: #3a3a3a;
-  --signal: #a78bfa;
+  color-scheme: light;
+  --canvas: #faf9f6;
+  --raised: #ffffff;
+  --surface: #f0efea;
+  --ink: #1b1b16;
+  --soft: #3f3f38;
+  --muted-ink: #66665e;
+  --faint: #a5a49c;
+  --line: #e5e3dc;
+  --line-strong: #cdcac1;
+  --signal: #6b46e0;
 
   --background: var(--canvas);
   --foreground: var(--ink);
@@ -34,11 +39,11 @@
   --muted-foreground: var(--muted-ink);
   --accent: var(--surface);
   --accent-foreground: var(--ink);
-  --destructive: #f2726b;
+  --destructive: #c0392f;
   --border: var(--line);
   --input: var(--line-strong);
   --ring: var(--signal);
-  --income: #6fd09c;
+  --income: #1c7f52;
   --expense: var(--ink);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -52,6 +57,53 @@
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--line);
   --sidebar-ring: var(--signal);
+}
+
+/* Dark, first for the system: only the raw values change, the shadcn aliases follow them. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: #0a0a0a;
+    --raised: #111111;
+    --surface: #181818;
+    --ink: #f0f0ec;
+    --soft: #c6c6c0;
+    --muted-ink: #9d9d98;
+    --faint: #5c5c58;
+    --line: #272727;
+    --line-strong: #3a3a3a;
+    --signal: #a78bfa;
+    --destructive: #f2726b;
+    --income: #6fd09c;
+  }
+}
+
+/* Dark, then for the reader: an explicit choice wins over the system, never the other way round. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0a0a0a;
+  --raised: #111111;
+  --surface: #181818;
+  --ink: #f0f0ec;
+  --soft: #c6c6c0;
+  --muted-ink: #9d9d98;
+  --faint: #5c5c58;
+  --line: #272727;
+  --line-strong: #3a3a3a;
+  --signal: #a78bfa;
+  --destructive: #f2726b;
+  --income: #6fd09c;
+}
+
+/*
+ * A theme flip repaints every token at once. Letting `transition-colors` ease that swap leaves the
+ * already-transitioning text on the old palette while the surfaces behind it change, so the swap is
+ * instant: `applyThemePreference` raises this flag around the change and drops it on the next frame.
+ */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 @theme inline {
@@ -280,9 +332,6 @@
 @layer base {
   * {
     @apply border-border outline-signal;
-  }
-  html {
-    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground antialiased;

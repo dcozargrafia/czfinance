@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { GitMerge, Pencil, Trash2 } from 'lucide-react'
 import { authClient } from '#/features/auth/auth-client'
 import { LocaleSwitch } from '#/features/auth/locale-switch'
+import { NewCategoryForm } from '#/features/categories/new-category-form'
 import {
   useCategories,
-  useCreateCategory,
   useDeleteCategory,
   useMergeCategories,
   useUpdateCategory,
@@ -44,59 +44,12 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { CodeCombobox } from '#/shared/ui/code-combobox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
+import { ThemeSwitch } from '#/shared/ui/theme-switch'
 import { toast } from 'sonner'
 import { PasswordSection } from './password-section'
 import { PushSection } from './push-section'
 import { useSettings, useUpdateSettings } from './settings-api'
 import { WebhooksBlock } from './webhooks-block'
-
-function NewCategoryForm({ close }: { close: () => void }) {
-  const [kind, setKind] = useState<'expense' | 'income'>('expense')
-  const create = useCreateCategory()
-  return (
-    <form
-      action={(form) => {
-        create.mutate(
-          { name: String(form.get('name')), kind },
-          {
-            onSuccess: () => {
-              close()
-              toast.success(m.toast_category_created())
-            },
-          },
-        )
-      }}
-    >
-      <FieldGroup>
-        <ToggleGroup
-          type="single"
-          className="w-full"
-          aria-label={m.label_kind()}
-          value={kind}
-          onValueChange={(value) => setKind(value as 'expense' | 'income')}
-        >
-          <ToggleGroupItem value="expense">{m.label_expense()}</ToggleGroupItem>
-          <ToggleGroupItem value="income">{m.label_income()}</ToggleGroupItem>
-        </ToggleGroup>
-        <Field>
-          <FieldLabel htmlFor="category-name">{m.label_name()}</FieldLabel>
-          <Input id="category-name" name="name" required maxLength={60} autoFocus />
-        </Field>
-        <FieldError>{create.error?.message}</FieldError>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={close}>
-            {m.action_cancel()}
-          </Button>
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending && <Spinner data-icon="inline-start" />}
-            {m.action_create()}
-          </Button>
-        </div>
-      </FieldGroup>
-    </form>
-  )
-}
 
 /** One icon of the picker. The slug is its name: an icon name is a proper noun. */
 function IconChoice({
@@ -415,6 +368,7 @@ export function SettingsPage() {
               <Eyebrow>{m.settings_preferences()}</Eyebrow>
             </h3>
             <LocaleSwitch id="settings-language" persist={(locale) => update.mutateAsync({ locale })} />
+            <ThemeSwitch id="settings-theme" />
             <Field>
               <FieldLabel htmlFor="settings-timezone">{m.label_timezone()}</FieldLabel>
               <CodeCombobox

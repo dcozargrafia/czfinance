@@ -7,6 +7,7 @@ import { Button } from '#/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
 import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
+import { Logo } from '#/shared/ui/logo'
 import { Separator } from '#/shared/ui/separator'
 import { Spinner } from '#/shared/ui/spinner'
 import { authClient, isOAuthFlow } from './auth-client'
@@ -56,7 +57,7 @@ export function SignInForm() {
         <CardTitle>
           {m.auth_sign_in_title()}{' '}
           {/* The bowl (51 of 85 units) matches the cap height and its bottom (17 units) drops below the baseline. */}
-          <img src="/logo.svg" alt={m.app_name()} className="inline-block h-7 w-auto align-[-0.3em]" />
+          <Logo className="inline-block align-[-0.3em]" />
         </CardTitle>
         {isOAuthFlow() && <CardDescription>{m.auth_oauth_notice()}</CardDescription>}
       </CardHeader>
