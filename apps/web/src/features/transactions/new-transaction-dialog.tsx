@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources'
 import { SourceSelect } from '#/features/accounts/source-select'
 import { useCategories } from '#/features/categories/categories-api'
@@ -27,12 +27,18 @@ export function TransactionForm({
   close,
   defaultCounterpartyId,
   transaction,
+  fixedType,
+  compactDetails = false,
 }: {
   close: () => void
   defaultCounterpartyId?: string
   transaction?: Transaction
+  /** The quick entry dialog provides its own operation selector. */
+  fixedType?: NewTransaction['type']
+  compactDetails?: boolean
 }) {
-  const [type, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense')
+  const [selectedType, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense')
+  const type = fixedType ?? selectedType
   const [sourceKey, setSourceKey] = useState(transaction ? keyOf(transaction.source) : '')
   const [currency, setCurrency] = useState(transaction?.currency ?? '')
   // The months the expense is spread over; "none" means it is paid in one go.
@@ -139,16 +145,18 @@ export function TransactionForm({
   return (
     <form onSubmit={submit}>
       <FieldGroup className="gap-5">
-        <ToggleGroup
-          type="single"
-          className="w-full"
-          aria-label={m.label_kind()}
-          value={type}
-          onValueChange={(value) => setType(value as NewTransaction['type'])}
-        >
-          <ToggleGroupItem value="expense">{m.label_expense()}</ToggleGroupItem>
-          <ToggleGroupItem value="income">{m.label_income()}</ToggleGroupItem>
-        </ToggleGroup>
+        {!fixedType && (
+          <ToggleGroup
+            type="single"
+            className="w-full"
+            aria-label={m.label_kind()}
+            value={type}
+            onValueChange={(value) => setType(value as NewTransaction['type'])}
+          >
+            <ToggleGroupItem value="expense">{m.label_expense()}</ToggleGroupItem>
+            <ToggleGroupItem value="income">{m.label_income()}</ToggleGroupItem>
+          </ToggleGroup>
+        )}
 
         {/* The amount comes first and large: recording must take seconds. Focus shows on the line below. */}
         <div className="grid gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
@@ -246,63 +254,65 @@ export function TransactionForm({
           </Select>
         </Field>
 
-        {type === 'expense' && (
+        <TransactionDetails compact={compactDetails}>
+          {type === 'expense' && (
+            <Field>
+              <FieldLabel htmlFor="transaction-installments">{m.transaction_installments()}</FieldLabel>
+              <Select value={installments} onValueChange={setInstallments}>
+                <SelectTrigger id="transaction-installments">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{m.transaction_installments_none()}</SelectItem>
+                  {installmentOptions.map((months) => (
+                    <SelectItem key={months} value={String(months)}>
+                      {m.transaction_installments_months({ months })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>{m.transaction_installments_hint()}</FieldDescription>
+            </Field>
+          )}
+
           <Field>
-            <FieldLabel htmlFor="transaction-installments">{m.transaction_installments()}</FieldLabel>
-            <Select value={installments} onValueChange={setInstallments}>
-              <SelectTrigger id="transaction-installments">
-                <SelectValue />
+            <FieldLabel htmlFor="transaction-counterparty">{`${m.label_contact()} (${m.label_optional()})`}</FieldLabel>
+            <Select name="counterpartyId" defaultValue={transaction?.counterparty?.id ?? defaultCounterpartyId ?? ''}>
+              <SelectTrigger id="transaction-counterparty">
+                <SelectValue placeholder={m.label_none()} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">{m.transaction_installments_none()}</SelectItem>
-                {installmentOptions.map((months) => (
-                  <SelectItem key={months} value={String(months)}>
-                    {m.transaction_installments_months({ months })}
+                <SelectItem value="">{m.label_none()}</SelectItem>
+                {(counterparties.data ?? []).map((contact) => (
+                  <SelectItem key={contact.id} value={contact.id}>
+                    {contact.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <FieldDescription>{m.transaction_installments_hint()}</FieldDescription>
           </Field>
-        )}
 
-        <Field>
-          <FieldLabel htmlFor="transaction-counterparty">{`${m.label_contact()} (${m.label_optional()})`}</FieldLabel>
-          <Select name="counterpartyId" defaultValue={transaction?.counterparty?.id ?? defaultCounterpartyId ?? ''}>
-            <SelectTrigger id="transaction-counterparty">
-              <SelectValue placeholder={m.label_none()} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">{m.label_none()}</SelectItem>
-              {(counterparties.data ?? []).map((contact) => (
-                <SelectItem key={contact.id} value={contact.id}>
-                  {contact.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+          <Field>
+            <FieldLabel htmlFor="transaction-title">{`${m.label_title()} (${m.label_optional()})`}</FieldLabel>
+            <Input
+              id="transaction-title"
+              name="title"
+              defaultValue={transaction?.title ?? ''}
+              maxLength={120}
+            />
+          </Field>
 
-        <Field>
-          <FieldLabel htmlFor="transaction-title">{`${m.label_title()} (${m.label_optional()})`}</FieldLabel>
-          <Input
-            id="transaction-title"
-            name="title"
-            defaultValue={transaction?.title ?? ''}
-            maxLength={120}
-          />
-        </Field>
-
-        <Field>
-          <FieldLabel htmlFor="transaction-description">{`${m.label_description()} (${m.label_optional()})`}</FieldLabel>
-          <Textarea
-            id="transaction-description"
-            name="description"
-            className="font-sans"
-            defaultValue={transaction?.description ?? ''}
-            maxLength={2000}
-          />
-        </Field>
+          <Field>
+            <FieldLabel htmlFor="transaction-description">{`${m.label_description()} (${m.label_optional()})`}</FieldLabel>
+            <Textarea
+              id="transaction-description"
+              name="description"
+              className="font-sans"
+              defaultValue={transaction?.description ?? ''}
+              maxLength={2000}
+            />
+          </Field>
+        </TransactionDetails>
 
         <FieldError>{save.error?.message}</FieldError>
         <div className="flex justify-end gap-2">
@@ -316,6 +326,17 @@ export function TransactionForm({
         </div>
       </FieldGroup>
     </form>
+  )
+}
+
+function TransactionDetails({ compact, children }: { compact: boolean; children: ReactNode }) {
+  if (!compact) return children
+
+  return (
+    <details>
+      <summary className="label-mono cursor-pointer text-muted-foreground">{m.transactions_more_details()}</summary>
+      <FieldGroup className="mt-4 gap-5">{children}</FieldGroup>
+    </details>
   )
 }
 

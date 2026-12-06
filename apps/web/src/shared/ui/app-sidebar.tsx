@@ -10,7 +10,6 @@ import {
   ReceiptText,
   Repeat,
   Settings,
-  TrendingUp,
   Users,
 } from 'lucide-react'
 import { m } from '#/shared/i18n'
@@ -37,7 +36,6 @@ const links = [
   { to: '/recurring', label: m.nav_recurring, icon: Repeat },
   { to: '/calendar', label: m.nav_calendar, icon: CalendarDays },
   { to: '/savings', label: m.nav_savings, icon: PiggyBank },
-  { to: '/incomes', label: m.nav_incomes, icon: TrendingUp },
   { to: '/budgets', label: m.nav_budgets, icon: ChartNoAxesColumn },
   { to: '/contacts', label: m.nav_contacts, icon: Users },
   { to: '/settings', label: m.nav_settings, icon: Settings },

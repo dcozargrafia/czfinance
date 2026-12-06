@@ -23,6 +23,7 @@ import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
+import { budgetBalance } from './budget-balance'
 import { useBudgets, useDeleteBudget, useSetBudget, type Budget } from './budgets-api'
 
 /** The limit of a category: what it may spend in a month. */
@@ -102,6 +103,7 @@ function SetLimitForm({ close }: { close: () => void }) {
 function BudgetRow({ budget, category }: { budget: Budget; category?: { name: string; icon: string | null; color: string | null } }) {
   const remove = useDeleteBudget()
   const filled = Math.min(100, Math.max(0, budget.ratio * 100))
+  const balance = budgetBalance(budget)
 
   return (
     <li className="grid gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-6">
@@ -124,9 +126,10 @@ function BudgetRow({ budget, category }: { budget: Budget; category?: { name: st
             {m.budgets_spent()} <span className="text-ink tabular-nums">{formatMoney(budget.spent, budget.currency)}</span>
           </p>
           <p className="label-mono text-muted-foreground">
-            {m.budgets_left()} <span className="text-ink tabular-nums">{formatMoney(budget.left, budget.currency)}</span>
+            {balance.overLimit ? m.budgets_over_limit() : m.budgets_left()}{' '}
+            <span className="text-ink tabular-nums">{formatMoney(balance.amount, budget.currency)}</span>
           </p>
-          {budget.close && <p className="label-mono text-muted-foreground">{m.budgets_close()}</p>}
+          {balance.close && <p className="label-mono text-muted-foreground">{m.budgets_close()}</p>}
         </div>
       </div>
       <div className="flex items-center gap-2">

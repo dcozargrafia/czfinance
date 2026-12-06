@@ -47,7 +47,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `card-statements/`: the dialog that records a card's statement and its mutation hook; the safe-to-spend card opens it.
 - `spending/`: the card on the overview that says how much the user may spend today, and the forecast of the balance day by day.
 - `savings-goals/`: the savings goals page (`/savings`) and its query hooks.
-- `expected-incomes/`: the expected incomes page (`/incomes`) and its query hooks.
+- `expected-incomes/`: the expected-income form, row and query hooks used by Recurrentes (`/recurring`).
 - `budgets/`: the budgets page (`/budgets`) and its query hooks.
 
 `shared/api.ts` is the single Hono RPC client, with `unwrap()`.

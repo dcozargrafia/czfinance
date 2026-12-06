@@ -1,6 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { ExpectedIncomesPage } from '#/features/expected-incomes/expected-incomes-page'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_app/incomes')({
-  component: ExpectedIncomesPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/recurring', hash: 'expected-incomes', replace: true })
+  },
 })

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useLocation } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { useSources, findSource, sourceKey, type SourceRef } from '#/features/accounts/sources'
 import { SourceSelect } from '#/features/accounts/source-select'
 import { useCategories } from '#/features/categories/categories-api'
 import { ContactField, useContactId } from '#/features/counterparties/contact-field'
-import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/expected-incomes-page'
+import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/income-management'
 import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api'
 import { useSettings } from '#/features/settings/settings-api'
 import { sourceLabel } from '#/shared/source-label'
@@ -40,7 +41,8 @@ import {
   useSkipRecurring,
   type NewRecurringExpense,
 } from './recurring-expenses-api'
-import { monthlyTotal, type MonthlyTotal } from './monthly-total'
+import { monthlyTotal } from './monthly-total'
+import { MonthlyTotalLabel } from './monthly-total-label'
 
 const frequencies = [
   { value: 'weekly', label: m.frequency_weekly },
@@ -266,6 +268,14 @@ function PendingItem({ id, name, amount, currency, nextDueOn }: { id: string; na
 }
 
 export function RecurringPage() {
+  const hash = useLocation({ select: (location) => location.hash })
+  const incomeHeading = useRef<HTMLHeadingElement>(null)
+
+  // The signed-in shell can mount after the router first tries to scroll to the hash.
+  useEffect(() => {
+    if (hash === 'expected-incomes') incomeHeading.current?.scrollIntoView()
+  }, [hash])
+
   const all = useRecurringExpenses(false)
   const pending = useRecurringExpenses(true)
   const incomes = useExpectedIncomes()
@@ -372,7 +382,7 @@ export function RecurringPage() {
 
           <div className="grid content-start min-w-0 gap-5 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3>
+              <h3 id="expected-incomes" ref={incomeHeading} className="scroll-mt-20">
                 <Eyebrow>{m.recurring_incomes()}</Eyebrow>
               </h3>
               <DialogPanel trigger={<Button variant="outline" size="sm">{m.incomes_new()}</Button>} title={m.incomes_new()}>
@@ -407,20 +417,6 @@ export function RecurringPage() {
   )
 }
 
-/** What the rows cost every month, one line per currency: the number the user adds up by hand. */
-function MonthlyTotalLabel({ totals }: { totals: MonthlyTotal[] }) {
-  if (totals.length === 0) return null
-  return (
-    <div className="grid gap-1">
-      <span className="label-mono text-muted-foreground">{m.recurring_monthly_total()}</span>
-      {totals.map((total) => (
-        <p key={total.currency} className="type-heading-sm font-medium tabular-nums text-ink">
-          {formatMoney(total.amount, total.currency)}
-        </p>
-      ))}
-    </div>
-  )
-}
 
 function confirmOrSkipError(...errors: (Error | null)[]) {
   const error = errors.find(Boolean)

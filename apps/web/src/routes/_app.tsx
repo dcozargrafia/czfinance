@@ -8,7 +8,7 @@ import { useSettings } from '#/features/settings/settings-api'
 import { usePushUpdates } from '#/features/settings/push-api'
 import { setUserTimeZone } from '#/shared/dates'
 import { useCheckDueBills } from '#/features/settings/webhooks-api'
-import { NewTransactionDialog } from '#/features/transactions/new-transaction-dialog'
+import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
 import { ApiError } from '#/shared/api'
 import { currentLocale, m, switchLocale } from '#/shared/i18n'
@@ -40,7 +40,6 @@ const links = [
   { to: '/recurring', label: m.nav_recurring },
   { to: '/calendar', label: m.nav_calendar },
   { to: '/savings', label: m.nav_savings },
-  { to: '/incomes', label: m.nav_incomes },
   { to: '/budgets', label: m.nav_budgets },
   { to: '/contacts', label: m.nav_contacts },
   { to: '/settings', label: m.nav_settings },
@@ -104,7 +103,7 @@ function AppLayout() {
               </Link>
             </div>
             <div className="flex items-center gap-2">
-              <NewTransactionDialog
+              <NewOperationDialog
                 trigger={
                   <Button size="sm" className="hidden lg:inline-flex">
                     <Plus aria-hidden />
@@ -141,7 +140,8 @@ function AppLayout() {
               </li>
             ))}
             <li className="p-2">
-              <NewTransactionDialog
+              <NewOperationDialog
+                compact
                 trigger={
                   <button
                     type="button"
