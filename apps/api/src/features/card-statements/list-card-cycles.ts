@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../../db'
 import { startOfDayIn } from '../../shared/day-range.ts'
@@ -49,11 +49,11 @@ export type CardCycle = {
  * in its own currency after the statement's cut; one made before the cut is already in the
  * statement.
  */
-export async function listCardCycles(db: Db, userId: string, today: string, timeZone: string): Promise<CardCycle[]> {
+export async function listCardCycles(db: Db, userId: string, today: string, timeZone: string, now = new Date()): Promise<CardCycle[]> {
   const latestStatement = db
     .select({ id: statementHistory.id })
     .from(statementHistory)
-    .where(and(eq(statementHistory.cardId, card.id), eq(statementHistory.userId, userId)))
+    .where(and(eq(statementHistory.cardId, card.id), eq(statementHistory.userId, userId), lte(statementHistory.closedOn, today)))
     .orderBy(desc(statementHistory.closedOn))
     .limit(1)
   const cards = await db
@@ -122,6 +122,7 @@ export async function listCardCycles(db: Db, userId: string, today: string, time
           eq(transfer.toCardId, cutoffCardId),
           eq(transfer.receivedCurrency, cutoffCurrency),
           gte(transfer.receivedAt, cutoffSince),
+          lte(transfer.receivedAt, now),
         ),
       )
       .groupBy(transfer.toCardId),

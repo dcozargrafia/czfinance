@@ -3,7 +3,7 @@ import type { Db } from '../../db'
 import { isoDateTime } from '../../shared/dates'
 import { AppError } from '../../shared/http'
 import { currencyCode, fromCents, toCents } from '../../shared/money'
-import { resolveSource, sourceRef } from '../accounts/source'
+import { resolveSource, sourceColumns, sourceRef } from '../accounts/source'
 import { computeBalances, computeBalancesAt, currentBalanceOf } from '../balances/compute-balances'
 import { getLedger } from '../balances/get-balances'
 import { assertCurrencyEnabled } from '../settings/get-settings'
@@ -76,5 +76,13 @@ export async function adjustBalance(db: Db, userId: string, input: z.infer<typeo
   // The row is written only when nothing adjusted this balance after the read, so two tabs that
   // sent the same correction write one row, not two.
   if ((result.meta.changes ?? 0) === 0) throw new AppError('balance_changed', 409)
-  return { delta: fromCents(delta), balance: fromCents(now + delta) }
+  ledger.adjustments.push({
+    ...sourceColumns(source.ref),
+    currency,
+    observedBalanceCents: observed,
+    deltaCents: delta,
+    adjustedAt,
+  })
+  const balance = currentBalanceOf(computeBalances(ledger), source.ref, currency)
+  return { delta: fromCents(delta), balance: fromCents(balance) }
 }

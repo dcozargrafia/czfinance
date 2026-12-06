@@ -2,9 +2,10 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { AppError, found } from '../../shared/http'
-import { fromCents, moneyAmount } from '../../shared/money'
-import { resolveSource, type SourceRef } from '../accounts/source'
+import { fromCents, moneyAmount, toCents } from '../../shared/money'
+import { resolveSource, sourceColumns, type SourceRef } from '../accounts/source'
 import { category } from '../categories/category.schema'
+import { systemCategoryId } from '../categories/system-categories'
 import { transaction } from '../transactions/transaction.schema'
 import { createTransferInput, transferRows, type CreateTransferInput } from './create-transfer'
 import { mergeTransferUpdate, type TransferPatch } from './merge-transfer-update'
@@ -40,7 +41,7 @@ async function currentTransfer(db: Db, userId: string, id: string) {
     .select({ type: transaction.type, amountCents: transaction.amountCents })
     .from(transaction)
     .innerJoin(category, eq(category.id, transaction.categoryId))
-    .where(and(eq(transaction.transferId, id), inArray(category.systemKey, ['fx_loss', 'fx_gain'])))
+    .where(and(eq(transaction.transferId, id), eq(transaction.userId, userId), inArray(category.systemKey, ['fx_loss', 'fx_gain'])))
   const fx = fxRows.reduce((sum, entry) => sum + (entry.type === 'expense' ? entry.amountCents : -entry.amountCents), 0)
   const input: CreateTransferInput = {
     from: row.fromProductId
@@ -62,20 +63,18 @@ async function currentTransfer(db: Db, userId: string, id: string) {
   return { row, input, fx }
 }
 
-/** What decides the money the transfer moved: everything else leaves the fee and FX entries alone. */
-const movesMoney = (merged: CreateTransferInput, current: CreateTransferInput) =>
+/** What determines the transfer principal and its FX cost basis, not its fee. */
+const movesMoney = (merged: CreateTransferInput, current: CreateTransferInput, crossCurrency: boolean) =>
   merged.amount !== current.amount ||
-  merged.receivedAmount !== current.receivedAmount ||
-  merged.debtCurrency !== current.debtCurrency ||
-  merged.fee !== current.fee ||
+  (crossCurrency && merged.receivedAmount !== current.receivedAmount) ||
+  (current.to.type === 'card' && merged.debtCurrency !== current.debtCurrency) ||
   !sameSource(merged.from, current.from) ||
   !sameSource(merged.to, current.to)
 
 /**
  * Changes a transfer. A field that moves money rewrites the transfer from the merged values, so the
  * fee and the FX difference follow the new amount and the balances read the payment as if the old
- * one had never existed. Changing only the note or the dates leaves the money alone, and with it the
- * cost basis a card payment released against the debt of its own day.
+ * one had never existed. Fee, note and date edits preserve the original cost basis and FX entry.
  */
 export async function updateTransfer(db: Db, userId: string, id: string, patch: UpdateTransferInput) {
   const { row, input: current, fx } = await currentTransfer(db, userId, id)
@@ -93,44 +92,66 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
   }
 
   const merged = mergeTransferUpdate(current, effective as TransferPatch)
-  if (movesMoney(merged, current)) return rewrite(db, userId, id, row, merged)
-
   const sentAt = merged.sentAt ? new Date(merged.sentAt) : row.sentAt
   const receivedAt = merged.inTransit === true ? null : (row.receivedAt ?? (merged.inTransit === false ? sentAt : null))
+  if (receivedAt && receivedAt < sentAt) throw new AppError('invalid_input', 400)
+  if (movesMoney(merged, current, row.sentCurrency !== row.receivedCurrency)) {
+    return rewrite(db, userId, id, receivedAt, merged)
+  }
+
+  const feeCents = merged.fee === undefined ? null : toCents(merged.fee)
+  const fee = feeCents === null ? null : fromCents(feeCents)
   const fields: Partial<typeof transfer.$inferInsert> = {}
   if ((merged.note ?? null) !== row.note) fields.note = merged.note ?? null
   if (sentAt.getTime() !== row.sentAt.getTime()) fields.sentAt = sentAt
   if ((receivedAt?.getTime() ?? null) !== (row.receivedAt?.getTime() ?? null)) fields.receivedAt = receivedAt
-  if (Object.keys(fields).length === 0) return { id, fxDifference: fx / 100, fee: feeOf(row) }
-  await db.batch([
-    db.update(transfer).set(fields).where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
-    // The fee and FX entries sit on the day the money left.
-    ...(fields.sentAt
-      ? [
-          db
-            .update(transaction)
-            .set({ occurredAt: sentAt })
-            .where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
-        ]
-      : []),
-  ])
-  return { id, fxDifference: fx / 100, fee: feeOf(row) }
-}
+  if (feeCents !== row.feeCents) fields.feeCents = feeCents
+  if (Object.keys(fields).length === 0) return { id, fxDifference: fx / 100, fee }
 
-const feeOf = (row: { feeCents: number | null }) => (row.feeCents === null ? null : fromCents(row.feeCents))
+  const linked = and(eq(transaction.transferId, id), eq(transaction.userId, userId))
+  const batch = [
+    // The fee and FX entries sit on the day the money left.
+    ...(fields.sentAt ? [db.update(transaction).set({ occurredAt: sentAt }).where(linked)] : []),
+  ]
+  if (fields.feeCents !== undefined) {
+    const categoryId = await systemCategoryId(db, userId, 'bank_fees')
+    await db.batch([
+      db.update(transfer).set(fields).where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
+      ...batch,
+      db.delete(transaction).where(and(linked, eq(transaction.categoryId, categoryId))),
+      ...(feeCents === null
+        ? []
+        : [
+            db.insert(transaction).values({
+              userId,
+              type: 'expense',
+              amountCents: feeCents,
+              currency: row.sentCurrency,
+              ...sourceColumns(current.from),
+              categoryId,
+              transferId: id,
+              occurredAt: sentAt,
+            }),
+          ]),
+    ])
+  } else {
+    await db.batch([db.update(transfer).set(fields).where(and(eq(transfer.id, id), eq(transfer.userId, userId))), ...batch])
+  }
+  return { id, fxDifference: fx / 100, fee }
+}
 
 /** Writes the transfer and its linked entries again, so the fee and the FX difference follow the new values. */
 async function rewrite(
   db: Db,
   userId: string,
   id: string,
-  row: { receivedAt: Date | null },
+  receivedAt: Date | null,
   merged: CreateTransferInput,
 ) {
   const { values, linked, fxDifference, feeCents } = await transferRows(db, userId, id, merged, {
     excludeTransferId: id,
     // An arrival already recorded keeps its date; a new sending date does not move it.
-    receivedAt: merged.inTransit ? null : (row.receivedAt ?? undefined),
+    receivedAt,
   })
   const { id: _id, userId: _userId, ...fields } = values
   await db.batch([

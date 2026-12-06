@@ -40,12 +40,12 @@ export const nextIncomeDate = (frequency: IncomeFrequency, anchor: string, today
 
 /**
  * Every occurrence of the income between two calendar dates, both included. An irregular income has
- * no rhythm to walk, so it arrives once: on its next date.
+ * no rhythm to walk, so it is included only if its original date falls in the range.
  */
 export const incomeDatesIn = (frequency: IncomeFrequency, anchor: string, from: string, to: string): string[] => {
+  if (frequency === 'irregular') return from <= anchor && anchor <= to ? [anchor] : []
   const first = nextIncomeDate(frequency, anchor, from)
   if (first > to) return []
-  if (frequency === 'irregular') return [first]
   const days: string[] = []
   let day = first
   while (day <= to) {

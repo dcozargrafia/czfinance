@@ -36,7 +36,9 @@ export async function recordCardStatement(db: Db, userId: string, input: z.infer
   if (source.kind !== 'credit') throw new AppError('credit_card_required')
   const settings = await requireSettings(db, userId)
 
-  const closedOn = input.closedOn ?? (source.statementDay ? lastCutOn(todayIn(settings.timezone), source.statementDay) : null)
+  const today = todayIn(settings.timezone)
+  const closedOn = input.closedOn ?? (source.statementDay ? lastCutOn(today, source.statementDay) : null)
+  if (closedOn && closedOn > today) throw new AppError('invalid_input', 400)
   const dueOn = input.dueOn ?? (closedOn && source.dueDay ? dueOnAfter(closedOn, source.dueDay) : null)
   // A card without its cut or payment day cannot place the statement on its own.
   if (!closedOn || !dueOn) throw new AppError('statement_dates_required')

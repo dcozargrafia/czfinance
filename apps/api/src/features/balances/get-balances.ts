@@ -5,7 +5,7 @@ import { bank, bankAccount, card, cashWallet, product } from '../accounts/accoun
 import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema'
 import { transaction } from '../transactions/transaction.schema'
 import { transfer } from '../transfers/transfer.schema'
-import { computeBalances, type Balances, type Ledger } from './compute-balances'
+import { computeBalancesAt, type Balances, type Ledger } from './compute-balances'
 import { estimateYield } from '../accounts/product-yield'
 
 /**
@@ -102,9 +102,9 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
   return ledger
 }
 
-/** Every balance, card debt, and in-transit amount of a user (in cents). */
-export async function getBalances(db: Db, userId: string, excludeTransferId?: string): Promise<Balances> {
-  return computeBalances(await getLedger(db, userId, excludeTransferId))
+/** Every balance, card debt, and in-transit amount of a user as of `now` (in cents). */
+export async function getBalances(db: Db, userId: string, excludeTransferId?: string, now = new Date()): Promise<Balances> {
+  return computeBalancesAt({ ...await getLedger(db, userId, excludeTransferId), at: now })
 }
 
 /** Decimal amounts for HTTP and MCP responses. */

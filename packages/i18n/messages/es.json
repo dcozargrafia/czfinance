@@ -13,6 +13,7 @@
   "error_bank_not_found": "Ese banco no existe.",
   "error_bank_account_not_found": "Esa cuenta bancaria no existe.",
   "error_product_not_found": "Ese producto no existe.",
+  "error_product_currency_locked": "No puedes cambiar la moneda de un producto con movimientos, ajustes de saldo, transferencias o tarjetas.",
   "error_card_not_found": "Esa tarjeta no existe.",
   "error_category_not_found": "Esa categoría no existe.",
   "error_category_kind_mismatch": "Elige una categoría de gasto para gastos y una de ingreso para ingresos.",

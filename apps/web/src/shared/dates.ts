@@ -37,6 +37,12 @@ export const todayDate = () => new Date(`${today()}T12:00`)
 export const dayToIso = (day: string) =>
   userTimeZone ? noonIn(userTimeZone, day) : new Date(`${day}T12:00`).toISOString()
 
+/** New movements dated today should count immediately, even before local noon. */
+export const movementDayToIso = (day: string) => {
+  const now = new Date()
+  return day === dayOf(now) ? now.toISOString() : dayToIso(day)
+}
+
 export const formatDate = (iso: string, locale: Locale = currentLocale()) => dateFormat(locale).format(new Date(iso))
 
 export const formatDay = (day: string, locale: Locale = currentLocale()) =>
