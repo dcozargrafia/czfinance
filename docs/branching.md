@@ -16,7 +16,7 @@ flowchart LR
 
 | Branch | Role | Rules |
 | --- | --- | --- |
-| `main` | Production. Every push migrates and deploys. | Only receives merges from `develop` or a `hotfix/*` branch. |
+| `main` | Production. Every push migrates and deploys. | Only receives pull requests from `develop` or a `hotfix/*` branch. |
 | `develop` | Integration. Accumulates finished work. | Receives feature branches through a PR with a green `check`. |
 | `feat/<topic>`, `fix/<topic>` | One change. | Branch from `develop`, PR back into `develop`. |
 | `hotfix/<topic>` | Urgent production fix. | Branch from `main`, PR into `main`, then merge `main` back into `develop`. |
@@ -73,17 +73,34 @@ afterwards so the next deploy does not re-ship the broken version.
 
 ## Commit attribution
 
-Commits and merges are created with `git` in a local checkout and then pushed.
+Work that lands on `develop` is committed with `git` in a local checkout and then
+pushed: `git push` keeps the identity of the commit object itself, so the branch
+stays authored by its author. `main` accepts pull requests only, so release and
+hotfix PRs are merged with the **merge button in the GitHub web UI**, signed in
+as the maintainer, and the merge is attributed to that person.
+
 Never merge a pull request through the GitHub API and never write files through
 it: those actions are attributed to the GitHub App (`openbotgit[bot]`), which
-then appears as a contributor of the repository. `git push` keeps the identity
-of the commit object itself, so the branch stays authored by its author.
+then appears as a contributor of the repository. An agent opens the PR into
+`main` and hands the merge to the maintainer.
 
 ## Branch protection
 
-This repository is **public**, so GitHub branch protection is available without a
-paid plan. It is not enabled yet. When enabling it, protect `main` with:
+The repository is **public**, so branch protection needs no paid plan. `main` is
+protected:
 
-- require a pull request before merging,
-- require the `check` status check,
-- block force pushes and deletions.
+| Setting | Value |
+| --- | --- |
+| Pull request required | yes, 0 approvals |
+| Required status check | `check`, branch up to date not required |
+| Administrators | enforced, no bypass |
+| Force pushes | blocked |
+| Deletions | blocked |
+
+`git push` to `main` fails for everyone, admins included, so a local merge
+cannot land there. `develop` is unprotected: merging `main` back into it after a
+hotfix and squash-merging feature PRs locally before pushing `develop` need no
+pull request.
+
+Change the settings in **Settings → Branches**, or read and write the same values
+with `gh api repos/<owner>/<repo>/branches/main/protection`.
