@@ -1,14 +1,16 @@
 import { CircleCheck, Info, Loader2, OctagonX, TriangleAlert } from 'lucide-react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { useResolvedTheme } from '#/shared/ui/theme-switch'
 
 /**
- * One toast stack for the app. The app is dark only, so the theme is fixed; the toast is a raised
- * surface with a hairline border like a dialog: square, no shadow, ink text.
+ * One toast stack for the app, painted on a raised surface with a hairline border like a dialog:
+ * square, no shadow, ink text. Sonner picks its own palette from `theme`, so it follows the page.
  */
 function Toaster(props: ToasterProps) {
+  const theme = useResolvedTheme()
   return (
     <Sonner
-      theme="dark"
+      theme={theme}
       className="toaster group"
       icons={{
         success: <CircleCheck aria-hidden />,

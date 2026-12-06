@@ -9,7 +9,7 @@ Checklist for every added component:
 - No `rounded-*`; `rounded-full` only for dots.
 - No `shadow-*`.
 - No `ring-*` focus styles and no `outline-none`: focus is the global 1px `signal` outline with a 4px offset (`styles.css`) plus the amount field's bottom line.
-- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`.
+- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Each one carries both themes in `styles.css`, so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
 - Form labels, metadata and the `// 0X` markers are `label-mono`; a section's label is `type-heading` in `ink`; weights stay 400 or 500.
 - Lists stay hairline rows (`rowsClass`), not a box per item.
 - Every string comes from `packages/i18n`, both catalogs; hyphens, never em or en dashes.

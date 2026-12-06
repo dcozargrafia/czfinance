@@ -4,6 +4,7 @@ import { ArrowDown } from 'lucide-react'
 import { cn } from 'cn'
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
+import { Logo } from '#/shared/ui/logo'
 import { Section } from '#/shared/ui/page'
 import { authClient } from '#/features/auth/auth-client'
 import { AgentChat } from './agent-chat'
@@ -39,7 +40,7 @@ export function LandingPage() {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
-          <img src="/logo.svg" alt={m.app_name()} className="h-6 w-auto sm:h-7" />
+          <Logo className="h-6 sm:h-7" />
           <div className="flex items-center gap-3 sm:gap-4">
             <LocaleLinks />
             {/* bg-origin-content keeps the drawn underline under the text while the padding widens the tap target. */}
@@ -169,7 +170,7 @@ export function LandingPage() {
       <footer className="border-t border-line">
         <div className="container-page flex flex-wrap items-center justify-between gap-6 py-10">
           <div className="grid gap-3">
-            <img src="/logo.svg" alt={m.app_name()} className="h-7 w-auto" />
+            <Logo />
             <p className="label-mono text-faint">{m.landing_footer_rights({ year: String(year) })}</p>
           </div>
           <nav aria-label={m.landing_footer_repo()} className="flex flex-wrap gap-6">
