@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { startOfDayIn } from '../../shared/day-range.ts'
@@ -109,11 +109,13 @@ export async function getForecast(db: Db, userId: string) {
       amountCents: recurringExpense.amountCents,
     })
     .from(recurringExpense)
+    .leftJoin(card, eq(card.id, recurringExpense.cardId))
     .where(
       and(
         eq(recurringExpense.userId, userId),
         eq(recurringExpense.active, true),
         eq(recurringExpense.currency, currency),
+        or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
         lte(recurringExpense.nextDueOn, month.end),
       ),
     )

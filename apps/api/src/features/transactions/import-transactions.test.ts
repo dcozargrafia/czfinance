@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openTestDb } from '../../test/fake-d1.ts'
+import { seedCardUser, USER_ID } from '../../test/seed.ts'
+import '../../test/ts-imports.ts'
 import { dayOf, dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts'
+
+const { createDb } = await import('../../db.ts')
+const { importTransactions, importTransactionsInput } = await import('./import-transactions.ts')
 
 const BOGOTA = 'America/Bogota'
 const TOKYO = 'Asia/Tokyo'
@@ -66,3 +72,30 @@ test('importing the same statement twice creates nothing the second time', () =>
     [true, true],
   )
 })
+
+for (const dryRun of [true, false]) {
+  test(`101 distinct categories fit the D1 bind limit in ${dryRun ? 'preview' : 'commit'}`, async (t) => {
+    const { sqlite, d1 } = openTestDb()
+    t.after(() => sqlite.close())
+    seedCardUser(sqlite)
+    const insertCategory = sqlite.prepare(
+      "INSERT INTO category (id, user_id, name, kind, created_at) VALUES (?, ?, ?, 'expense', 1)",
+    )
+    const rows = Array.from({ length: 101 }, (_, i) => {
+      const categoryId = `import-category-${i}`
+      insertCategory.run(categoryId, USER_ID, `Category ${i}`)
+      return { type: 'expense', amount: 12.34, occurredAt: '2026-10-21', title: `Purchase ${i}`, categoryId }
+    })
+
+    const input = importTransactionsInput.parse({ source: { type: 'product', id: 'product-1' }, rows, dryRun })
+    const result = await importTransactions(createDb(d1), USER_ID, 'en', input)
+    assert.equal(result.created, dryRun ? 0 : 101)
+    assert.equal(result.skipped, 0)
+    assert.deepEqual(result.rows.map((row) => row.categoryId), rows.map((row) => row.categoryId))
+    assert.equal(result.rows[100]?.categoryName, 'Category 100')
+    assert.equal(
+      sqlite.prepare('SELECT count(*) AS n FROM "transaction" WHERE user_id = ? AND amount_cents = 1234').get(USER_ID)?.n,
+      dryRun ? 0 : 101,
+    )
+  })
+}

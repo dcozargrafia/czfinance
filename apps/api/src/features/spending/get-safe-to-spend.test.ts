@@ -48,8 +48,8 @@ const seedOtherUser = (sqlite: DatabaseSync) =>
     INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at, created_at) VALUES ('income-2', 'user-2', 'income', 100000000, 'COP', 'product-2', 'category-2', ${Date.parse('2026-10-02T12:00:00Z')}, 1);
     INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, card_id, category_id, installment_months, occurred_at, created_at) VALUES ('spread-2', 'user-2', 'expense', 60000000, 'COP', 'card-2', 'category-2', 6, ${Date.parse('2026-10-04T12:00:00Z')}, 1);
     INSERT INTO balance_adjustment (id, user_id, product_id, currency, observed_balance_cents, delta_cents, adjusted_at, created_at) VALUES ('adjust-2', 'user-2', 'product-2', 'COP', 1050000, 50000, 1, 1);
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-2', 'user-2', 'Rent', 50000000, 'COP', 'card-2', 'category-2', 'monthly', '2026-09-20', '2026-10-20', 1, 1);
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('insurance-2', 'user-2', 'Insurance', 120000000, 'COP', 'card-2', 'category-2', 'yearly', '2026-03-01', '2027-03-01', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-2', 'user-2', 'Rent', 50000000, 'COP', 'product-2', 'category-2', 'monthly', '2026-09-20', '2026-10-20', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('insurance-2', 'user-2', 'Insurance', 120000000, 'COP', 'product-2', 'category-2', 'yearly', '2026-03-01', '2027-03-01', 1, 1);
     INSERT INTO savings_goal (id, user_id, name, target_cents, currency, target_date, active, created_at) VALUES ('goal-2', 'user-2', 'Trip', 100000000, 'COP', NULL, 1, 1);
     INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at) VALUES ('contribution-2', 'user-2', 'goal-2', 20000000, '2026-10-01', 1);
   `)
@@ -128,12 +128,35 @@ test('an overdue monthly bill is counted once in the pending bills', async () =>
   seedCardUser(sqlite)
   // Due on the 5th, still unpaid on the 15th: it takes its money today, once.
   sqlite.exec(`
-    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 1500000, 'COP', 'card-1', 'category-1', 'monthly', '2026-08-05', '2026-10-05', 1, 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('rent-1', 'user-1', 'Rent', 1500000, 'COP', 'product-1', 'category-1', 'monthly', '2026-08-05', '2026-10-05', 1, 1);
   `)
 
   const result = await getSafeToSpend(createDb(d1), USER_ID)
 
   assert.equal(result.pendingBills, 15_000)
+})
+
+test('only cash-funded recurring bills count toward pending bills and yearly set-asides', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES ('debit', 'user-1', 'product-1', 'debit', 'Debit', 1);
+    INSERT INTO cash_wallet (id, user_id, name, currency, created_at) VALUES ('wallet', 'user-1', 'Cash', 'COP', 1);
+    INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, product_id, cash_wallet_id,
+      category_id, frequency, starts_on, next_due_on, active, created_at)
+    VALUES
+      ('credit-monthly', 'user-1', 'Credit', 80000, 'COP', 'card-1', NULL, NULL, 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('credit-yearly', 'user-1', 'Credit', 240000, 'COP', 'card-1', NULL, NULL, 'category-1', 'yearly', '2025-11-20', '2026-11-20', 1, 1),
+      ('debit-monthly', 'user-1', 'Debit', 10000, 'COP', 'debit', NULL, NULL, 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('product-monthly', 'user-1', 'Product', 20000, 'COP', NULL, 'product-1', NULL, 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('wallet-monthly', 'user-1', 'Cash', 40000, 'COP', NULL, NULL, 'wallet', 'category-1', 'monthly', '2026-09-20', '2026-10-20', 1, 1),
+      ('wallet-yearly', 'user-1', 'Cash', 120000, 'COP', NULL, NULL, 'wallet', 'category-1', 'yearly', '2025-11-20', '2026-11-20', 1, 1);
+  `)
+
+  const { pendingBills, setAsides } = await getSafeToSpend(createDb(d1), USER_ID)
+
+  assert.deepEqual({ pendingBills, setAsides }, { pendingBills: 700, setAsides: 1_100 })
 })
 
 test("a card's debt does not weigh; its statement does, when it is paid in the period", async () => {

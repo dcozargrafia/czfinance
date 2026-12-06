@@ -95,7 +95,7 @@ export async function getSafeToSpend(db: Db, userId: string) {
   )
 
   // The bills still to be paid: every occurrence before the period ends, plus an overdue bill,
-  // whose date still waits to be confirmed. A weekly bill can fall twice; both count.
+  // whose date still waits to be confirmed. Credit card bills affect cash through statements.
   const bills = await db
     .select({
       amountCents: recurringExpense.amountCents,
@@ -104,11 +104,13 @@ export async function getSafeToSpend(db: Db, userId: string) {
       frequency: recurringExpense.frequency,
     })
     .from(recurringExpense)
+    .leftJoin(card, eq(card.id, recurringExpense.cardId))
     .where(
       and(
         eq(recurringExpense.userId, userId),
         eq(recurringExpense.active, true),
         eq(recurringExpense.currency, currency),
+        or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
       ),
     )
   const pendingBillsCents = billsDueCents(bills, today, period.end)

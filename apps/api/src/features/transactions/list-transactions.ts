@@ -13,15 +13,27 @@ import { categoryName } from '../categories/system-categories'
 import { counterparty } from '../counterparties/counterparty.schema'
 import { requireSettings } from '../settings/get-settings'
 import { dayFilter } from './day-filter'
-import { searchFilter } from './search-filter'
+import { searchFilter, searchPattern } from './search-filter'
 import { searchTerms } from './search-terms'
 import { TRANSACTION_TYPES, transaction } from './transaction.schema'
+
+const utf8 = new TextEncoder()
 
 /** The words to look for in a movement. */
 export const searchQuery = z
   .string()
   .trim()
   .max(200)
+  .superRefine((query, ctx) => {
+    const terms = searchTerms(query)
+    // Each term repeats the localized category CASE (13 binds per term across all fields).
+    if (terms.length > 6) {
+      ctx.addIssue({ code: 'custom', message: 'Search supports at most 6 terms' })
+    }
+    if (terms.some((term) => utf8.encode(searchPattern(term)).byteLength > 50)) {
+      ctx.addIssue({ code: 'custom', message: 'Each search term must fit in a 50-byte LIKE pattern' })
+    }
+  })
   .describe('Words to look for in the title, the description and the category; every word must appear')
 
 export const listTransactionsInput = z.object({
