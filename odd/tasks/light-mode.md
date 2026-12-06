@@ -25,6 +25,13 @@ Branch: `feat/light-mode`. Touches `apps/web` and the design docs only. No datab
 | T6 | Docs: `DESIGN.md` color + accessibility, `docs/components.md` | S5 | inline | 2 |
 | T7 | Verify: contrast table, `check-types`, `test`, `build`, render both themes | S1-S6 | inline | - |
 
+## Evidence
+
+- Commits: `c0f25a0` (palette, preference module, anti-flash), `dc6d9ef` (two surfaces, leftovers, docs).
+- Slice boundary: the two commits read as one review (430 authored lines between them; `git log --oneline b49e123..HEAD`). Split them only if the reviewer asks: the palette is the unit that needs scrutiny, the surfaces follow from it.
+- Checks: `pnpm check-types`, `pnpm test` (77 tests, 12 new), `pnpm build`; WCAG contrast table; browser rendering of the landing page in both palettes, plus `getComputedStyle` on canvas, ink, muted and the wordmark.
+- Not verified here: the signed-in shell and Settings screens, which need the API and have no mock harness in this checkout (see the Validation note in `dashboard-distribution.md`).
+
 ## Log
 
 - **L1.** User, verbatim: "quiero una nueva feature / incorporar modo claro en nuestro fork (pero hay que revisar los docs de DESIgn"
@@ -35,3 +42,5 @@ Branch: `feat/light-mode`. Touches `apps/web` and the design docs only. No datab
 - **L6.** Evidence, browser: rendering caught a defect types and tests cannot. Flipping `data-theme` live left every element carrying `transition-colors` on the OLD palette (the surface repainted, the text did not), which is exactly what the new shell button does. Verified the cause by setting `transition: none` inline on the element: the color snapped to the correct one. Fixed with an `html[data-theme-switching]` flag that `applyThemePreference` raises around the swap and drops on the next frame. Re-verified by screenshot: the whole header flips at once, in both palettes.
 - **L7.** Evidence, pipeline: `light-dark()` in a custom property is lowered by Lightning CSS to `--lightningcss-light/dark` with a `prefers-color-scheme` block for the system and attribute blocks for the choice. It behaved correctly in the production CSS, but the palette now uses plain duplicated blocks (light in `:root`, dark twice), which reads without knowing the minifier and keeps `color-scheme` in one place.
 - **L8.** Verified: `node --test` 12/12 on the preference module; `pnpm check-types`; `pnpm build`; browser checks with `getComputedStyle` (system default dark, explicit light `#faf9f6`/`#1b1b16`, explicit dark `#0a0a0a`/`#f0f0ec`) and screenshots of the landing page in both palettes. Not verified: the signed-in screens (shell button, Settings picker), because they need the API and this checkout has no mock harness; their code paths are the same `applyThemePreference` verified above.
+- **L9.** Native review: `assess` returned `medium` from Pi and `high` from native (auth signal on `sign-in-form.tsx`), `reviewDue: true`; `inspect` was ready, `start` asked for consent, and the human chose "Skip this time" for this candidate. No lineage was created and the switch stays on, so delivery is an ordinary decision.
+- **L10.** The file-size hook refused the second commit (`settings-page.tsx` was 56 bytes over 5,000 tokens). It was not bypassed: `NewCategoryForm` moved to `features/categories/new-category-form.tsx`, which is also where the architecture doc puts a category use case.
