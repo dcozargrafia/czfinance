@@ -203,13 +203,16 @@ type ResolvedCategory = { id: string; name: string }
  */
 async function categoriesOf(db: Db, userId: string, locale: Locale, rows: ParsedRow[]) {
   const chosen = [...new Set(rows.flatMap((row) => (row.categoryId ? [row.categoryId] : [])))]
-  const found = chosen.length
-    ? await db
+  // One of D1's 100 binds is reserved for the owner.
+  const found = await Promise.all(
+    chunks(chosen, 99).map((ids) =>
+      db
         .select({ id: category.id, kind: category.kind, name: category.name, systemKey: category.systemKey })
         .from(category)
-        .where(and(eq(category.userId, userId), inArray(category.id, chosen)))
-    : []
-  const byId = new Map(found.map((row) => [row.id, row]))
+        .where(and(eq(category.userId, userId), inArray(category.id, ids))),
+    ),
+  )
+  const byId = new Map(found.flat().map((row) => [row.id, row]))
   const others = new Map<'income' | 'expense', ResolvedCategory>()
 
   const resolved: ResolvedCategory[] = []

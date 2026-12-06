@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import { m } from '#/shared/i18n'
+import { Logo } from '#/shared/ui/logo'
 import {
   Sidebar,
   SidebarContent,
@@ -51,7 +52,7 @@ export function AppSidebar() {
       <Sidebar collapsible="icon" className="border-r border-line">
         <SidebarHeader className="h-16 shrink-0 flex-row items-center border-b border-line px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
           <Link to="/overview" aria-label={m.app_name()} className="flex items-center">
-            <img src="/logo.svg" alt={m.app_name()} className="h-7 w-auto group-data-[collapsible=icon]:hidden" />
+            <Logo className="group-data-[collapsible=icon]:hidden" />
             <img src="/logo-mark.svg" alt="" aria-hidden className="hidden h-7 w-auto group-data-[collapsible=icon]:block" />
           </Link>
         </SidebarHeader>

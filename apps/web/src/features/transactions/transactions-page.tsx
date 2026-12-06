@@ -16,6 +16,7 @@ import { PageHeader, rowsClass } from '#/shared/ui/page'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { toggleVariants } from '#/shared/ui/toggle-variants'
 import { NewTransactionDialog } from './new-transaction-dialog'
+import { parseSourceParam } from './source-param'
 import { TransactionRow } from './transaction-row'
 import { useTransactions, type NewTransaction, type Transaction } from './transactions-api'
 
@@ -100,7 +101,9 @@ function groupByDay(transactions: Transaction[]) {
   const days = new Map<string, Transaction[]>()
   for (const transaction of transactions) {
     const day = isoToDay(transaction.occurredAt)
-    days.set(day, [...(days.get(day) ?? []), transaction])
+    const bucket = days.get(day)
+    if (bucket) bucket.push(transaction)
+    else days.set(day, [transaction])
   }
   return [...days]
 }
@@ -110,10 +113,11 @@ export function TransactionsPage() {
   const search = useSearch({ from: '/_app/transactions' })
   const navigate = useNavigate()
   const type = search.type ?? 'all'
-  const filters: Filters = { source: search.source ?? '', from: search.from ?? '', to: search.to ?? '' }
+  const source = parseSourceParam(search.source)
+  const filters: Filters = { source: source ? search.source ?? '' : '', from: search.from ?? '', to: search.to ?? '' }
   const counterpartyId = search.counterpartyId ?? ''
   const { sources } = useSources()
-  const selected = sources.find((source) => source.key === filters.source)
+  const selected = sources.find((option) => option.key === filters.source)
 
   const setFilters = (patch: Partial<typeof search>) =>
     void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true })
@@ -141,8 +145,8 @@ export function TransactionsPage() {
   const transactions = useTransactions({
     limit: 100,
     type: type === 'all' ? undefined : type,
-    sourceType: selected?.ref.type,
-    sourceId: selected?.ref.id,
+    sourceType: source?.type,
+    sourceId: source?.id,
     from: filters.from || undefined,
     // The API's `to` is exclusive: the picked end day is included by sending the day after it.
     to: filters.to ? dayAfter(filters.to) : undefined,
@@ -152,7 +156,7 @@ export function TransactionsPage() {
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
-    selected && { label: `${selected.group} · ${selected.label}`, clear: { source: '' } },
+    source && { label: selected ? `${selected.group} · ${selected.label}` : m.label_source(), clear: { source: '' } },
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
     filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
@@ -269,7 +273,7 @@ export function TransactionsPage() {
                     transaction={transaction}
                     showDate={false}
                     // A source filter makes the source the same on every row.
-                    showSource={!selected}
+                    showSource={!source}
                   />
                 ))}
               </ul>

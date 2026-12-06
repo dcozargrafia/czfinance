@@ -11,6 +11,43 @@ const { listBudgets } = await import('./list-budgets.ts')
 const pinClock = () => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-15T15:00:00Z') })
 afterEach(() => mock.timers.reset())
 
+test('no budget means no expense reads', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  const prepare = mock.method(d1, 'prepare')
+
+  assert.deepEqual(await listBudgets(createDb(d1), USER_ID), [])
+  assert.ok(prepare.mock.calls.every(({ arguments: [sql] }) => !sql.includes('"transaction"')))
+})
+
+test('ordinary expenses use the budget category, effective currency, and local month', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO budget (id, user_id, category_id, amount_cents, currency, created_at)
+    VALUES ('budget-1', 'user-1', 'category-1', 100000, 'COP', 1);
+    INSERT INTO category (id, user_id, name, kind, created_at)
+    VALUES ('unbudgeted', 'user-1', 'Other', 'expense', 1);
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, card_id, primary_amount_cents, category_id, occurred_at, created_at)
+    VALUES
+      ('foreign', 'user-1', 'expense', 100, 'USD', 'card-1', 4000, 'category-1', ${Date.parse('2026-10-01T05:00:00Z')}, 1),
+      ('domestic', 'user-1', 'expense', 2000, 'COP', 'card-1', NULL, 'category-1', ${Date.parse('2026-11-01T04:59:59Z')}, 1),
+      ('wrong-currency', 'user-1', 'expense', 10000, 'USD', 'card-1', NULL, 'category-1', ${Date.parse('2026-10-15T12:00:00Z')}, 1),
+      ('wrong-category', 'user-1', 'expense', 10000, 'COP', 'card-1', NULL, 'unbudgeted', ${Date.parse('2026-10-15T12:00:00Z')}, 1),
+      ('next-month', 'user-1', 'expense', 10000, 'COP', 'card-1', NULL, 'category-1', ${Date.parse('2026-11-01T05:00:00Z')}, 1);
+  `)
+  const prepare = mock.method(d1, 'prepare')
+
+  const [view] = await listBudgets(createDb(d1), USER_ID)
+  assert.equal(view?.spent, 60)
+  const expenseQueries = prepare.mock.calls.map(({ arguments: [sql] }) => sql).filter((sql) => sql.includes('"transaction"'))
+  assert.equal(expenseQueries.length, 2)
+  assert.ok(expenseQueries.some((sql) => /sum\(.*inner join "budget"/.test(sql)))
+  assert.ok(expenseQueries.some((sql) => /installment_months" is not null.*occurred_at" >=/.test(sql)))
+})
+
 /**
  * A 600,000 purchase over six months weighs 100,000 on every month it spans. The query has to keep
  * the spread expense after its own month has passed (the installment clause) and charge only that

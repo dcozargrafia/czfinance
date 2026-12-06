@@ -50,3 +50,9 @@ yarn-error.log*
 /apps/web/mock/
 /apps/web/mock.vite.config.ts
 
+# Gentle Graph: index and profile are regenerable; guide.json is shared on purpose.
+.gentle-graph/index.json
+.gentle-graph/profile.json
+.gentle-graph/*.sqlite*
+.gentle-graph/*.lock
+.gentle-graph/*.lock.reap

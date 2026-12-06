@@ -1,17 +1,17 @@
 import type * as React from 'react'
+import { usePrefetchQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useRecurringExpenses, useSkipRecurring, useConfirmRecurring } from '#/features/recurring-expenses/recurring-expenses-api'
+import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
+import { PendingRecurringExpenses } from '#/features/recurring-expenses/recurring-page'
 import { useSettings } from '#/features/settings/settings-api'
 import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
 import { ForecastChart } from '#/features/spending/forecast-chart'
+import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
-import { formatDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
-import { Button } from '#/shared/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Input } from '#/shared/ui/input'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, Section, rowsClass } from '#/shared/ui/page'
 import { Separator } from '#/shared/ui/separator'
@@ -82,8 +82,8 @@ export function OverviewPage() {
   const settings = useSettings()
   const pending = useRecurringExpenses(true)
   const recent = useTransactions({ limit: 8 })
-  const confirm = useConfirmRecurring()
-  const skip = useSkipRecurring()
+  usePrefetchQuery(safeToSpendQuery)
+  usePrefetchQuery(forecastQuery)
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -172,48 +172,7 @@ export function OverviewPage() {
           {pending.isPending ? (
             <ListSkeleton rows={2} />
           ) : (
-            <ul className={rowsClass}>
-              {pendingItems.map((item) => (
-                <li key={item.id} className="grid gap-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate text-ink">{item.name}</p>
-                    <p className="label-mono text-muted-foreground">{formatDay(item.nextDueOn)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={`pending-amount-${item.id}`} className="sr-only">
-                      {m.label_amount()} ({item.currency})
-                    </label>
-                    <Input
-                      id={`pending-amount-${item.id}`}
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      inputMode="decimal"
-                      defaultValue={item.amount}
-                      className="w-36 tabular-nums"
-                    />
-                    <Button
-                      variant="outline"
-                      disabled={confirm.isPending}
-                      onClick={() => {
-                        const input = document.getElementById(`pending-amount-${item.id}`) as HTMLInputElement | null
-                        confirm.mutate({ id: item.id, amount: input ? Number(input.value) : item.amount })
-                      }}
-                    >
-                      {m.action_confirm()}
-                    </Button>
-                    <Button variant="ghost" disabled={skip.isPending} onClick={() => skip.mutate(item.id)}>
-                      {m.action_skip()}
-                    </Button>
-                  </div>
-                  {(confirm.error || skip.error) && (
-                    <p role="alert" className="text-sm text-destructive sm:col-span-2">
-                      {confirm.error?.message ?? skip.error?.message}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <PendingRecurringExpenses items={pendingItems} />
           )}
         </Section>
       )}

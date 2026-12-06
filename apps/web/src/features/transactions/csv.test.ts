@@ -27,6 +27,12 @@ test('parseAmount reads decimal commas, thousands and a parenthesized negative',
   assert.equal(parseAmount('no amount'), null)
 })
 
+test('parseAmount reads Unicode minus variants as negative', () => {
+  for (const minus of ['−', '－', '﹣', '‒', '–']) {
+    assert.equal(parseAmount(`${minus}50.00`), -50, minus)
+  }
+})
+
 test('parseDay takes both statement formats and rejects impossible days', () => {
   assert.equal(parseDay('2026-10-19'), '2026-10-19')
   assert.equal(parseDay('19/10/2026'), '2026-10-19')
@@ -63,6 +69,28 @@ test('mapRows prefers a type column but falls back to the sign', () => {
     { type: 'expense', amount: 12000, occurredAt: '2026-10-19', title: 'Fee' },
     { type: 'expense', amount: 30000, occurredAt: '2026-10-20', title: 'Refund' },
   ])
+})
+
+test('mapRows imports a Unicode-minus amount as an expense without a mapped type', () => {
+  const table = parseCsv('date,description,amount\n2026-10-19,Fee,−50.00\n')
+  assert.deepEqual(mapRows(table, detectColumns(table.headers)).rows, [
+    { type: 'expense', amount: 50, occurredAt: '2026-10-19', title: 'Fee' },
+  ])
+})
+
+test('mapRows reports unreadable mapped types and only falls back for blank or unmapped types', () => {
+  const table = parseCsv(
+    'date,type,description,amount\n\n2026-10-19,unknown,Fee,50\n2026-10-20, ,Refund,-30\n',
+  )
+  const columns = detectColumns(table.headers)
+  assert.deepEqual(mapRows(table, columns), {
+    rows: [{ type: 'expense', amount: 30, occurredAt: '2026-10-20', title: 'Refund' }],
+    skipped: 1,
+    invalidTypeRows: [3],
+  })
+  const unmapped = mapRows(table, { ...columns, type: null })
+  assert.deepEqual(unmapped.rows.map((row) => row.type), ['income', 'expense'])
+  assert.deepEqual(unmapped.invalidTypeRows, [])
 })
 
 test('splitTitle keeps a short line whole and a long one as the description', () => {

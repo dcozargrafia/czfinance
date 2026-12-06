@@ -8,6 +8,8 @@ export type SearchedFields = {
   category: SQLWrapper
 }
 
+export const searchPattern = (term: string) => `%${accentFree(term)}%`
+
 /**
  * The movements that carry every word of the query, in the title, the description or the category.
  * The words are parameters, never SQL, so a `%` in the query is just a word. The comparison folds
@@ -20,7 +22,7 @@ export const searchFilter = (terms: string[], fields: SearchedFields): SQL | und
   const category = accentFreeSql(fields.category)
   return and(
     ...terms.map((term) => {
-      const pattern = `%${accentFree(term)}%`
+      const pattern = searchPattern(term)
       return or(like(title, pattern), like(description, pattern), like(category, pattern))
     }),
   )

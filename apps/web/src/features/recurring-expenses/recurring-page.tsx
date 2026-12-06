@@ -1,6 +1,6 @@
 import { useLocation } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { useSources, findSource, sourceKey, type SourceRef } from '#/features/accounts/sources'
+import { useSources, findSource, sourceKey, type SourceOption, type SourceRef } from '#/features/accounts/sources'
 import { SourceSelect } from '#/features/accounts/source-select'
 import { useCategories } from '#/features/categories/categories-api'
 import { ContactField, useContactId } from '#/features/counterparties/contact-field'
@@ -40,6 +40,7 @@ import {
   useRecurringExpenses,
   useSkipRecurring,
   type NewRecurringExpense,
+  type RecurringExpense,
 } from './recurring-expenses-api'
 import { monthlyTotal } from './monthly-total'
 import { MonthlyTotalLabel } from './monthly-total-label'
@@ -49,6 +50,15 @@ const frequencies = [
   { value: 'monthly', label: m.frequency_monthly },
   { value: 'yearly', label: m.frequency_yearly },
 ] as const satisfies readonly { value: NewRecurringExpense['frequency']; label: () => string }[]
+
+const amountInput = {
+  type: 'number',
+  step: '0.01',
+  min: '0.01',
+  inputMode: 'decimal',
+  required: true,
+  className: 'tabular-nums',
+} as const
 
 function NewRecurringForm({
   close,
@@ -85,7 +95,7 @@ function NewRecurringForm({
     try {
       counterpartyId = await contactId(String(form.get('counterparty') ?? ''))
     } catch (thrown) {
-      // Resolving the contact needs the network; its failure has to show, like the form's own.
+      // Show contact lookup failures inline too.
       setFailed(thrown instanceof Error ? thrown.message : String(thrown))
       return
     }
@@ -120,16 +130,7 @@ function NewRecurringForm({
         <div className="grid grid-cols-2 gap-3">
           <Field>
             <FieldLabel htmlFor="recurring-amount">{m.label_amount()}</FieldLabel>
-            <Input
-              id="recurring-amount"
-              name="amount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              inputMode="decimal"
-              required
-              className="tabular-nums"
-            />
+            <Input id="recurring-amount" name="amount" {...amountInput} />
           </Field>
           <Field>
             <FieldLabel htmlFor="recurring-frequency">{m.label_frequency()}</FieldLabel>
@@ -211,58 +212,65 @@ function NewRecurringForm({
   )
 }
 
-/** Due item: the amount is editable because bills change. */
-function PendingItem({ id, name, amount, currency, nextDueOn }: { id: string; name: string; amount: number; currency: string; nextDueOn: string }) {
+export function PendingRecurringExpenses({ items }: { items: RecurringExpense[] }) {
+  const { sources, error } = useSources()
+  return (
+    <>
+      <ul className={rowsClass}>
+        {items.map((item) => (
+          <PendingItem key={item.id} item={item} source={findSource(sources, sourceKey(item.source))} />
+        ))}
+      </ul>
+      {items.some((item) => item.source.type === 'card') && <FieldError>{error?.message}</FieldError>}
+    </>
+  )
+}
+
+function PendingItem({ item, source }: { item: RecurringExpense; source?: SourceOption }) {
+  const { id, name, amount, currency, nextDueOn } = item
   const confirm = useConfirmRecurring()
   const skip = useSkipRecurring()
+  const cardCurrency = source?.cardKind === 'credit' && source.currency !== currency ? source.currency : undefined
+  const busy = confirm.isPending || skip.isPending
+  const canConfirm = !busy && (item.source.type !== 'card' || source)
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canConfirm) return
+    const form = new FormData(event.currentTarget)
+    confirm.mutate(
+      { id, amount: Number(form.get('amount')), primaryAmount: cardCurrency ? Number(form.get('primaryAmount')) : undefined },
+      { onSuccess: () => toast.success(m.toast_recurring_confirmed()) },
+    )
+  }
+
   return (
     <li className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <div className="grid gap-1">
         <p className="text-ink sm:type-heading-sm">{name}</p>
-        <p className="label-mono text-muted-foreground">
-          {formatDay(nextDueOn)}
-          <span aria-hidden className="mx-2 text-faint">
-            /
-          </span>
-          <span className="tabular-nums">{formatMoney(amount, currency)}</span>
-        </p>
+        <p className="label-mono text-muted-foreground">{formatDay(nextDueOn)} / {formatMoney(amount, currency)}</p>
       </div>
-      <div className="flex items-end gap-2">
-        <Field className="w-36">
-          <FieldLabel htmlFor={`confirm-amount-${id}`}>{m.label_amount()}</FieldLabel>
-          <Input
-            id={`confirm-amount-${id}`}
-            type="number"
-            step="0.01"
-            min="0.01"
-            inputMode="decimal"
-            defaultValue={amount}
-            className="tabular-nums"
-          />
+      <form onSubmit={submit} className="flex max-w-sm flex-wrap items-end gap-2">
+        <Field className="max-w-36">
+          <FieldLabel htmlFor={`confirm-amount-${id}`}>{m.label_amount()} ({currency})</FieldLabel>
+          <Input id={`confirm-amount-${id}`} name="amount" defaultValue={amount} {...amountInput} />
         </Field>
-        <Button
-          variant="outline"
-          disabled={confirm.isPending}
-          onClick={() => {
-            const input = document.getElementById(`confirm-amount-${id}`) as HTMLInputElement | null
-            confirm.mutate(
-              { id, amount: input ? Number(input.value) : amount },
-              { onSuccess: () => toast.success(m.toast_recurring_confirmed()) },
-            )
-          }}
-        >
+        {cardCurrency && (
+          <Field>
+            <FieldLabel htmlFor={`confirm-card-${id}`}>{m.label_primary_amount({ currency: cardCurrency })}</FieldLabel>
+            <Input id={`confirm-card-${id}`} name="primaryAmount" {...amountInput} />
+            <FieldDescription>{m.transactions_foreign_hint({ currency: cardCurrency })}</FieldDescription>
+          </Field>
+        )}
+        <Button type="submit" variant="outline" disabled={!canConfirm}>
           {confirm.isPending && <Spinner data-icon="inline-start" />}
           {m.action_confirm()}
         </Button>
-        <Button variant="ghost" disabled={skip.isPending} onClick={() => skip.mutate(id)}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => skip.mutate(id)}>
           {m.action_skip()}
         </Button>
-      </div>
-      {(confirm.error || skip.error) && (
-        <p role="alert" className="text-sm text-destructive sm:col-span-2">
-          {confirm.error?.message ?? skip.error?.message}
-        </p>
-      )}
+      </form>
+      <FieldError className="sm:col-span-2">{confirm.error?.message ?? skip.error?.message}</FieldError>
     </li>
   )
 }
@@ -298,18 +306,7 @@ export function RecurringPage() {
         ) : (pending.data ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">{m.overview_pending_empty()}</p>
         ) : (
-          <ul className={rowsClass}>
-            {(pending.data ?? []).map((item) => (
-              <PendingItem
-                key={item.id}
-                id={item.id}
-                name={item.name}
-                amount={item.amount}
-                currency={item.currency}
-                nextDueOn={item.nextDueOn}
-              />
-            ))}
-          </ul>
+          <PendingRecurringExpenses items={pending.data ?? []} />
         )}
         {confirmOrSkipError(pending.error, all.error)}
       </Section>

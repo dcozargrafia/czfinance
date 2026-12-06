@@ -1,4 +1,4 @@
-import { currentLocale, type Locale } from './i18n'
+import { currentLocale, type Locale } from './i18n.ts'
 
 /** ISO 3166-1 alpha-2: the 249 officially assigned country codes. Names come from Intl at display time. */
 const countryCodes =
@@ -6,13 +6,39 @@ const countryCodes =
     ' ',
   )
 
-const countryLabel = (code: string, locale: Locale = currentLocale()) =>
-  new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ?? code
+type LabelType = 'region' | 'currency'
 
-export const countriesByLabel = (locale: Locale = currentLocale()) =>
-  countryCodes
-    .map((code) => ({ code, label: countryLabel(code, locale) }))
-    .sort((a, b) => a.label.localeCompare(b.label, locale))
+const displayNames = new Map<string, Intl.DisplayNames>()
+const sortedOptions = new Map<string, { code: string; label: string }[]>()
+
+function namesFor(locale: Locale, type: LabelType) {
+  const key = `${locale}:${type}`
+  let names = displayNames.get(key)
+  if (!names) {
+    names = new Intl.DisplayNames([locale], { type })
+    displayNames.set(key, names)
+  }
+  return names
+}
+
+function optionsByLabel(locale: Locale, type: LabelType) {
+  const key = `${locale}:${type}`
+  let options = sortedOptions.get(key)
+  if (!options) {
+    const names = namesFor(locale, type)
+    const codes = type === 'region' ? countryCodes : Intl.supportedValuesOf('currency')
+    options = codes
+      .map((code) => {
+        const name = names.of(code) ?? code
+        return { code, label: type === 'currency' ? `${code} · ${name}` : name }
+      })
+      .sort((a, b) => a.label.localeCompare(b.label, locale))
+    sortedOptions.set(key, options)
+  }
+  return options
+}
+
+export const countriesByLabel = (locale: Locale = currentLocale()) => optionsByLabel(locale, 'region')
 
 /**
  * The browser's country, or null when its language tag carries no real country.
@@ -27,12 +53,7 @@ export function browserCountry(): string | null {
   }
 }
 
-const currencyCodes = () => Intl.supportedValuesOf('currency')
-
 export const currencyLabel = (code: string, locale: Locale = currentLocale()) =>
-  `${code} · ${new Intl.DisplayNames([locale], { type: 'currency' }).of(code) ?? code}`
+  `${code} · ${namesFor(locale, 'currency').of(code) ?? code}`
 
-export const currenciesByLabel = (locale: Locale = currentLocale()) =>
-  currencyCodes()
-    .map((code) => ({ code, label: currencyLabel(code, locale) }))
-    .sort((a, b) => a.label.localeCompare(b.label, locale))
+export const currenciesByLabel = (locale: Locale = currentLocale()) => optionsByLabel(locale, 'currency')

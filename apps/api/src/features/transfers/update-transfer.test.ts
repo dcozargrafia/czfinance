@@ -117,6 +117,7 @@ test('paying foreign card debt recomputes the cost basis from before the old pay
     currency: 'USD',
     primaryAmount: 1000,
     categoryId: 'category-1',
+    occurredAt: '2026-10-01T12:00:00.000Z',
   })
   const { id } = await createTransfer(db, USER_ID, {
     from: { type: 'product', id: 'product-1' },
@@ -125,6 +126,7 @@ test('paying foreign card debt recomputes the cost basis from before the old pay
     receivedAmount: 25,
     debtCurrency: 'USD',
     fee: 3,
+    sentAt: '2026-10-02T12:00:00.000Z',
   })
   assert.deepEqual(await balancesOf(db), { origin: -120_300, destination: 0, debts: [] })
 
@@ -138,6 +140,39 @@ test('paying foreign card debt recomputes the cost basis from before the old pay
   })
 })
 
+test('a monetary edit prices at the saved receipt and ignores later charges and the old pending reservation', async () => {
+  const { sqlite, db } = setup()
+  for (const [occurredAt, primaryAmount] of [
+    ['2026-10-03T12:00:00.000Z', 1000],
+    ['2026-10-05T12:00:00.000Z', 3000],
+  ] as const) {
+    await createTransaction(db, USER_ID, {
+      type: 'expense',
+      amount: 100,
+      source: { type: 'card', id: 'card-1' },
+      currency: 'USD',
+      primaryAmount,
+      categoryId: 'category-1',
+      occurredAt,
+    })
+  }
+  const { id } = await createTransfer(db, USER_ID, {
+    from: { type: 'product', id: 'product-1' },
+    to: { type: 'card', id: 'card-1' },
+    amount: 600,
+    receivedAmount: 75,
+    debtCurrency: 'USD',
+    sentAt: '2026-10-02T12:00:00.000Z',
+    inTransit: true,
+  })
+  await markTransferReceived(db, USER_ID, { id, receivedAt: '2026-10-04T12:00:00.000Z' })
+
+  const result = await updateTransfer(db, USER_ID, id, { amount: 600, receivedAmount: 50 })
+
+  assert.equal(result.fxDifference, 100)
+  assert.equal(sqlite.prepare('SELECT cost_basis_cents FROM transfer WHERE id = ?').get(id)?.cost_basis_cents, 50_000)
+})
+
 test('a note edit leaves the cost basis of an earlier card payment alone', async () => {
   const { sqlite, db } = setup()
   await createTransaction(db, USER_ID, {
@@ -147,6 +182,7 @@ test('a note edit leaves the cost basis of an earlier card payment alone', async
     currency: 'USD',
     primaryAmount: 400_000,
     categoryId: 'category-1',
+    occurredAt: '2026-09-30T12:00:00.000Z',
   })
   const { id } = await createTransfer(db, USER_ID, {
     from: { type: 'product', id: 'product-1' },
@@ -165,6 +201,7 @@ test('a note edit leaves the cost basis of an earlier card payment alone', async
     currency: 'USD',
     primaryAmount: 450_000,
     categoryId: 'category-1',
+    occurredAt: '2026-10-02T12:00:00.000Z',
   })
   const before = { balances: await balancesOf(db), listed: await listTransfers(db, USER_ID, {}) }
   const linkedRows = () => sqlite.prepare('SELECT id FROM `transaction` WHERE transfer_id = ?').all(id)
@@ -309,6 +346,56 @@ const foreignSnapshot = async (db: Parameters<typeof createTransfer>[0], sqlite:
     .get(id),
   linked: sqlite.prepare('SELECT id, type, amount_cents FROM `transaction` WHERE transfer_id = ? ORDER BY id').all(id),
   listed: (await listTransfers(db, USER_ID, {}))[0],
+})
+
+test('fee and date edits preserve the foreign cost basis and the same linked FX entry', async () => {
+  const { sqlite, db } = setup()
+  const id = await foreignCardPayment(db)
+  const fxRow = () => sqlite.prepare('SELECT id, amount_cents, occurred_at FROM `transaction` WHERE transfer_id = ? AND amount_cents > 1000').get(id)
+  const before = fxRow()
+  assert.ok(before)
+  const costBasis = () => sqlite.prepare('SELECT cost_basis_cents FROM transfer WHERE id = ?').get(id)
+  const basisBefore = costBasis()
+
+  assert.equal((await updateTransfer(db, USER_ID, id, { fee: 5 })).fee, 5)
+  assert.deepEqual(fxRow(), before)
+  assert.equal((await listTransfers(db, USER_ID, {}))[0]?.fee, 5)
+
+  const sentAt = '2026-10-02T12:00:00.000Z'
+  await updateTransfer(db, USER_ID, id, { fee: null, sentAt })
+  assert.deepEqual({ ...fxRow() }, { ...before, occurred_at: Date.parse(sentAt) })
+  assert.deepEqual(costBasis(), basisBefore)
+  assert.equal((await listTransfers(db, USER_ID, {}))[0]?.fee, null)
+  assert.equal(sqlite.prepare('SELECT count(*) AS count FROM `transaction` WHERE transfer_id = ?').get(id)?.count, 1)
+})
+
+test('an edit cannot move the send after an existing receipt, with or without monetary changes', async () => {
+  const { sqlite, db } = setup()
+  const id = await foreignCardPayment(db)
+  const before = await foreignSnapshot(db, sqlite, id)
+  const sentAt = '2026-10-06T12:00:00.000Z'
+
+  for (const patch of [{ sentAt }, { sentAt, amount: 200 }]) {
+    await assert.rejects(updateTransfer(db, USER_ID, id, patch), { code: 'invalid_input', status: 400 })
+  }
+  assert.deepEqual(await foreignSnapshot(db, sqlite, id), before)
+})
+
+test('marking a transfer received rejects a receipt before sending but allows equality', async () => {
+  const { db } = setup()
+  const sentAt = '2026-10-02T12:00:00.000Z'
+  const { id } = await createTransfer(db, USER_ID, {
+    from: { type: 'product', id: 'product-1' },
+    to: { type: 'cash_wallet', id: 'wallet-1' },
+    amount: 100,
+    sentAt,
+    inTransit: true,
+  })
+  await assert.rejects(
+    markTransferReceived(db, USER_ID, { id, receivedAt: '2026-10-01T12:00:00.000Z' }),
+    { code: 'invalid_input', status: 400 },
+  )
+  assert.equal((await markTransferReceived(db, USER_ID, { id, receivedAt: sentAt })).receivedAt, sentAt)
 })
 
 test('re-sending the destination a foreign card payment already has writes nothing', async () => {

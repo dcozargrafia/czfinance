@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, notExists } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Db } from '../../db'
 import { session, user } from '../auth/auth.schema'
@@ -8,30 +8,42 @@ import { webhook } from '../webhooks/webhook.schema'
 import { guestOwnedTables } from './guest-owned-tables'
 import { guestCutoff } from './guest-retention'
 
+// Stay under D1's 50-query budget: guest cleanup, one candidate read, and up to three queries per check.
+const REMINDER_BATCH_SIZE = Math.floor((50 - guestOwnedTables.length - 2) / 3)
+
 /**
  * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
  * bills of each user who asked for a reminder and has an active hook, so a reminder does not wait for the
  * user to open the app. A guest or a bill check that fails is logged, and the rest still run.
  */
 export async function runScheduled(db: Db) {
+  const now = new Date()
   try {
-    await deleteAbandonedGuests(db, new Date())
+    await deleteAbandonedGuests(db, now)
   } catch (error) {
     console.error('scheduled guest delete failed', error)
   }
 
-  const reminded = await db
-    .select({ userId: userSettings.userId })
+  const day = Math.floor(now.getTime() / 86_400_000)
+  const count = sql`count(*) over ()`
+  const position = sql`row_number() over (order by ${userSettings.userId}) - 1`
+  const candidates = await db
+    .select({ userId: userSettings.userId, timezone: userSettings.timezone, reminderLeadDays: userSettings.reminderLeadDays })
     .from(userSettings)
+    .innerJoin(user, eq(user.id, userSettings.userId))
     .where(
       and(
         gt(userSettings.reminderLeadDays, 0),
+        or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
         inArray(userSettings.userId, db.select({ userId: webhook.userId }).from(webhook).where(eq(webhook.active, true))),
       ),
     )
-  for (const { userId } of reminded) {
+    // Advance the window daily rather than permanently skipping users beyond the first batch.
+    .orderBy(sql`((${position}) - ${day * REMINDER_BATCH_SIZE} % ${count} + ${count}) % ${count}`)
+    .limit(REMINDER_BATCH_SIZE)
+  for (const { userId, ...settings } of candidates) {
     try {
-      await checkDueBills(db, userId)
+      await checkDueBills(db, userId, settings)
     } catch (error) {
       console.error('scheduled bill check failed', userId, error)
     }

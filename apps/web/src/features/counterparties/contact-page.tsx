@@ -68,6 +68,7 @@ export function ContactPage({ id }: { id: string }) {
   const categories = primaryCurrency
     ? row.byCategory.filter((entry) => entry.currency === primaryCurrency)
     : row.byCategory
+  const biggest = categories.reduce((max, item) => Math.max(max, Math.abs(item.amount)), 1)
   const chartCurrency = primaryCurrency ?? categories[0]?.currency ?? ''
 
   return (
@@ -133,7 +134,6 @@ export function ContactPage({ id }: { id: string }) {
             ) : (
               <ul className={rowsClass}>
                 {categories.map((entry) => {
-                  const biggest = Math.max(...categories.map((item) => Math.abs(item.amount)), 1)
                   return (
                     <li key={`${entry.categoryId}-${entry.currency}`} className="grid gap-2 py-4">
                       <div className="flex items-baseline justify-between gap-4">

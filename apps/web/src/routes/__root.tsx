@@ -6,6 +6,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
 import { currentLocale, m } from '#/shared/i18n'
 import { requestOrigin } from '#/shared/request-origin'
+import { THEME_INIT_SCRIPT } from '#/shared/theme'
 import { Toaster } from '#/shared/ui/sonner'
 import appCss from '../styles.css?url'
 
@@ -22,7 +23,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       meta: [
         { charSet: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#0a0a0a' },
+        // Chrome picks the bar tint from the system; the page follows the reader's own choice.
+        { name: 'theme-color', content: '#faf9f6', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#0a0a0a', media: '(prefers-color-scheme: dark)' },
         { title: m.landing_meta_title() },
         { name: 'description', content: m.landing_meta_description() },
         { property: 'og:site_name', content: m.app_name() },
@@ -49,9 +52,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  // The theme script in <head> sets data-theme before hydration, so the server HTML never carries it.
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Before any paint: a reader who chose a theme never sees the other one flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

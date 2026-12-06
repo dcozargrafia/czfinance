@@ -18,6 +18,7 @@ export const ERROR_CODES = [
   'bank_not_found',
   'bank_account_not_found',
   'product_not_found',
+  'product_currency_locked',
   'card_not_found',
   'category_not_found',
   'category_kind_mismatch',
@@ -128,4 +129,3 @@ export function found<T>(row: T | undefined, code: ErrorCode): T {
   if (row === undefined) throw new AppError(code, 404)
   return row
 }
-
