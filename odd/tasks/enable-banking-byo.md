@@ -15,16 +15,18 @@ Design (read it fully, it is part of the spec): [docs/plans/2026-12-08-enable-ba
 - **S8** — Dedup: `transaction.external_id` = `entry_reference`, else `transaction_id`; a row with neither is not stored. Existing CSV/manual duplicate rules still apply.
 - **S9** — Daily sync in the scheduled run, `BOOK` rows only, within the D1 query budget; expiry reminder before `valid_until`.
 - **S10** — Project invariants hold: amounts as positive integer cents via `toCents`, every query filtered by `userId` from the session, balances computed (bank balance shown, never stored).
+- **S11** — Where linking lives (decision: "En /accounts, con acceso desde Ajustes"): connecting a bank and mapping each bank account to a product happen in `/accounts`, where accounts are already grouped by bank; Settings → Bank sync keeps the credentials and links to `/accounts`.
+- **S12** — Where review lives (decision: "Página \"Por revisar\""): a dedicated page with a pending count in the navigation and on the dashboard, reusing the CSV import preview.
 
 ## Tasks
 
 | ID | Specs | Task | Route | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S1, S2, S10 | Encryption helper (`shared/`), `bank_credential` table + migration, credentials routes (put, status, delete), Settings → Bank sync section (app ID + `.pem` upload, presence only) | worker; high risk (security): verify pass (S1, S2, S10); native review approved and acknowledged (`review-d4130ac6bbd1ae17`) | `5006394` (table), `69bd6cf` (encryption + routes), `0e80a9c` (settings UI) |
-| T2 | S3, S4, S10 | Connect flow: `aspsps`, `auth`, callback with single-use `state`, `bank_connection`, `bank_account_link`, link-to-product UI, initial 90-day fetch at link time | — | — |
+| T2 | S3, S4, S10, S11 | Connect flow: `aspsps`, `auth`, callback with single-use `state`, `bank_connection`, `bank_account_link` (identity by `identification_hash`, IBAN last 4), link-to-product UI in `/accounts`; delete-credentials error feedback (T1 advisory) | worker; high risk (security: OAuth-style callback, state, key decryption): verify, review | — |
 | T3 | S8 | `transaction.external_id` + partial unique index; `importTransactions` accepts `externalId` | — | — |
-| T4 | S5, S9 | Sync step in the scheduled run, `bank_sync_row`, row mapping | — | — |
-| T5 | S5, S6 | Review inbox: accept, dismiss, transfer pairing | — | — |
+| T4 | S5, S9 | Sync step in the scheduled run, `bank_sync_row`, row mapping, initial 90-day fetch when an account is first linked (moved from T2: it needs `bank_sync_row`) | — | — |
+| T5 | S5, S6, S12 | Review inbox: accept, dismiss, transfer pairing | — | — |
 | T6 | S9 | Expiry reminder push, delete flow, docs | — | — |
 
 ## Log
@@ -39,3 +41,4 @@ Design (read it fully, it is part of the spec): [docs/plans/2026-12-08-enable-ba
 - **L8** T1: full checks green (check-types; api 528/528, web 117/117 + vitest 9/9, scripts 8/8; build). Independent verify: S1, S2, S10 pass; advisory "malformed secret → 500" fixed test-first (secret not 32 bytes counts as absent, 503). Commit split in three so the native review fits its context budget (the generated migration snapshot exceeded it). Native review lineage `review-d4130ac6bbd1ae17` started with consent; the reliability reviewer (nan/deepseek-v4-flash) exhausted its output budget on reasoning and returned no verdict. Slots reoffered; pending a human decision on the reviewer model.
 - **L9** (user): "hemos pensado/decidido a nivel de UI en la aplicación cómo vamos a implementar? no pido que lo hagas ahora, solo a grandes rasgos cuál sería la mejor solución o que me propongas varias"
 - **L10** T1 native review: after the reviewer models were changed (risk: claude-opus-5-5, reliability: claude-sonnet-5-5), approved and acknowledged on tree `0e80a9c`. Advisory, non-blocking: (a) `bank-sync-section.tsx:126` delete has no error feedback (follow-up, fold into T2's settings work); (b) "schema not in candidate" is an artifact of the commit split: the schema and migration are in `5006394`, the review's base. Gotcha: `pnpm check-types` runs `tsr generate`, which rewrites `apps/web/src/routeTree.gen.ts` without its `Register` block; restore it before committing (an accidental copy slipped into the previous odd commit and was amended out).
+- **L11** (user decisions): linking in `/accounts` with access from Settings; a dedicated "Por revisar" page. The initial 90-day fetch moves from T2 to T4, which creates `bank_sync_row`.
