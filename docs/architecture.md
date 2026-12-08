@@ -31,6 +31,7 @@ Folders whose name says what they own are not listed below.
 - `savings-goals/`: what the user is saving for and what they put into it. `goal-progress.ts` (pure) holds how much of a goal is saved and what it asks for every month.
 - `expected-incomes/`: the money the user expects, with how often it arrives. `next-income-date.ts` (pure) holds the next payday, counted from the anchor so the day of the month never drifts.
 - `webhooks/`: the places the user asked the app to call when a bill falls due. `webhook-signature.ts` (pure) holds the HMAC of the call time and the body; the endpoint goes through `shared/public-url.ts`, the same check the push endpoints use.
+- `bank-sync/`: the user's own Enable Banking application credentials, sealed with the instance secret `shared/aes-gcm.ts` provides (`user_id` is the additional authenticated data, and no route returns the key). `private-key.ts` (pure) accepts only a PKCS#8 RSA key usable for RS256; `bank-credentials-guest-rule.ts` (pure) keeps a guest from storing one.
 - `mcp/`: the MCP server; collects every feature's tools and guards `/mcp`. `guest-rule.ts` (pure) keeps a guest away from the tools.
 
 Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rules.
@@ -42,7 +43,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `landing/`: the signed-out home at `/`, the only feature that imports `demo/`.
 - `demo/`: the "Try the demo" button, the seed call, and `use-guest-seed.ts`, the shell hook that gives a guest its demo ledger.
 - `onboarding/`: the first-run wizard.
-- `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns; `use-due-bill-announcement.ts` is the shell hook that fires the check once per open.
+- `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns; `use-due-bill-announcement.ts` is the shell hook that fires the check once per open. The bank sync section uploads the user's own Enable Banking application key.
 - `accounts/`: also the adjust-balance dialog and the source picker other forms reuse.
 - `balances/`: the overview and the source detail page (`/accounts/$type/$id`).
 - `documents/`: the file section on the source detail page, which `balances/source-page.tsx` renders. No page of its own, and it imports only the `SourceRef` type from `accounts/`.
@@ -64,7 +65,7 @@ A feature imports only from features earlier in this order:
 ```
 admin → categories → settings → accounts → onboarding → documents → counterparties → expected-incomes
            → transactions → recurring-expenses → balances → balance-adjustments → transfers → calendar
-           → card-statements → savings-goals → spending → webhooks → budgets → demo → landing → scheduled → mcp
+           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → landing → scheduled → mcp
 ```
 
 `auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.
