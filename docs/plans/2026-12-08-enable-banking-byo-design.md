@@ -17,7 +17,7 @@ Status: design, no code. Research behind it: Engram `dqfinance/bank-sync-researc
 1. **Credentials.** In Settings → Bank sync the user pastes their Enable Banking application ID and uploads the application's private key (`.pem`). Their application must whitelist `https://<instance>/api/bank-sync/callback` as a redirect URL. The key is encrypted before it is stored and is never returned by any route; the UI only shows that a key is present.
 2. **Connect a bank.** The user picks a bank (`GET /aspsps`, country filter). The API calls `POST /auth` with `access.valid_until` = now + the bank's `maximum_consent_validity` (180 days for most banks), a random `state` stored with the user, and the callback URL, then redirects the user to the returned URL.
 3. **Callback.** The API checks `state` against the session's user, calls `POST /sessions` with `code`, and stores the `session_id`, the bank, `valid_until`, and the returned accounts. Some account details are returned only once, so they are stored now.
-4. **Link accounts.** The user maps each bank account to one of their products (a source of type `product`, same currency). Unmapped accounts are never fetched. The first fetch of a newly linked account (the last 90 days) runs in that request, with the user present, not in the cron.
+4. **Link accounts.** The user maps each bank account to one of their products (a source of type `product`, same currency). Unmapped accounts are never fetched. Some banks share every account with no choice at consent (Santander), so leaving an account out takes two steps the settings page explains: unlink it in the Enable Banking Control Panel, so its data never reaches the API (needed for a joint account whose co-holder has not agreed), and leave it unmapped here. The first fetch of a newly linked account (the last 90 days) runs in that request, with the user present, not in the cron.
 5. **Daily sync.** The scheduled run fetches `GET /accounts/{id}/transactions` with `date_from` = the link's last synced day minus an overlap of 5 days, following `continuation_key`, and keeps only `status = BOOK`. New rows go to the inbox.
 6. **Review.** The inbox lists pending rows per link. The user accepts, dismisses, or accepts a suggested transfer pair. Accepted rows are booked through the existing import path.
 7. **Expiry.** Before `valid_until` the user gets a reminder and reconnects (back to step 2). An expired or revoked session marks the connection `expired` and the sync skips it.
@@ -87,22 +87,24 @@ Out: credit cards (whether the user's banks expose them over PSD2 is unknown), p
 | T5 | Review inbox: accept, dismiss, transfer pairing | — |
 | T6 | Expiry reminder push, delete flow, docs (`docs/architecture.md`, GLOSSARY) | — |
 
-## Validation results (Openbank and CaixaBank, 2026-12-08)
+## Validation results (Openbank, CaixaBank and Banco Santander, 2026-12-08)
 
-One restricted production application with linked current accounts at two banks: three at Openbank, one at CaixaBank (`CACC`, EUR). 90 days fetched with a throwaway probe that printed only field presence and counts. Both banks return the same shape; differences are noted per row.
+One restricted production application with linked current accounts at three banks: three at Openbank, one at CaixaBank, one at Banco Santander (`CACC`, EUR). 90 days fetched with a throwaway probe that printed only field presence and counts. Both banks return the same shape; differences are noted per row.
 
 | Question | Result |
 | --- | --- |
 | Consent validity | `valid_until` 180 days after authorisation; session status `AUTHORIZED` |
 | Account identity | Every account has `uid`, `identification_hash`, `currency`, `cash_account_type`; `product` on one of three |
-| Movement id | `entry_reference` on every row, all distinct (Openbank 280/280, CaixaBank 23/23); `transaction_id` never present |
+| Movement id | `entry_reference` on every row, all distinct (Openbank 280/280, CaixaBank 23/23, Santander 3/3); `transaction_id` never present |
 | Status | Only `BOOK` returned, without filtering |
 | Text | `remittance_information` on every row; creditor or debtor name rarely (Openbank 32/280, CaixaBank 4/23); no `bank_transaction_code` |
 | Dates | `booking_date` and `value_date` always; `transaction_date` never |
-| Amounts | Decimal strings with two decimals, all EUR |
+| Amounts | Decimal strings, all EUR. Openbank and CaixaBank send two decimals; Santander sends one (`999.9`). Parse with `Number`, validate with `moneyAmount`, convert with `toCents`; never assume two decimals |
 | Same day, amount and direction | 7 collisions in 278 rows of the main account |
 | Paging | About 25 rows per page: 278 rows took 12 pages |
-| Balances | `CLBD` at both; CaixaBank also `FWAV`. The comparison with the computed balance uses `CLBD` |
+| Balances | `CLBD` at all three; CaixaBank also `FWAV`, Santander also `OPBD`. The comparison with the computed balance uses `CLBD` |
+| Account name | Santander's `name` is the holder's name, not the account's. The link screen shows bank + last 4 of the IBAN and the user names the link |
+| Choosing accounts | Santander's consent screen offers no account choice: it shares every account of the user. Unlinking an account in the Control Panel removes it from the session (the session returned 1 of 2 accounts) |
 
 Still open:
 
