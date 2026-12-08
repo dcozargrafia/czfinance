@@ -10,9 +10,11 @@ export type AppEnv = {
     VAPID_PUBLIC_KEY?: string
     VAPID_PRIVATE_KEY?: string
     VAPID_SUBJECT?: string
-    // Shared invite code that gates sign-up: a secret set with `wrangler secret put`, or .dev.vars
-    // locally. Absent or empty means registration is closed, never open.
+    // Shared invite code that gates sign-up: optional secret set with `wrangler secret put`,
+    // or .dev.vars locally. Accepted in invite_only mode and defaults an unconfigured instance to invite_only.
     SIGNUP_INVITE_CODE?: string
+    // Optional email promoted to super_admin on sign-in when an existing deployment has no super_admin yet.
+    SUPER_ADMIN_EMAIL?: string
     // Transactional email: optional. Absent or incomplete means email is off; EMAIL_PROVIDER
     // picks one provider when it is set. See features/email/email-sender.ts.
   } & EmailEnv
@@ -21,6 +23,8 @@ export type AppEnv = {
     auth: Auth
     // From Accept-Language; used for error messages and translated names.
     locale: Locale
+    // Per-request correlation id for structured error logs.
+    requestId: string
     // Set by requireSession; only present on session-protected routes.
     userId: string
   }

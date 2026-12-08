@@ -14,6 +14,7 @@ import { Input } from '#/shared/ui/input'
 import { Spinner } from '#/shared/ui/spinner'
 import { useSafeToSpend, type SafeToSpend } from './spending-api'
 import { overspendKey } from './overspend-key'
+import { invalidateFor } from '#/shared/invalidation'
 
 /** The cap the user set for the month, and the way to change it. */
 function TargetDialog({ target, currency }: { target: number | null; currency: string }) {
@@ -27,7 +28,7 @@ function TargetDialog({ target, currency }: { target: number | null; currency: s
       {
         onSuccess: () => {
           setOpen(false)
-          queryClient.invalidateQueries({ queryKey: ['safe-to-spend'] })
+          void invalidateFor(queryClient, 'spending')
           toast.success(value === null ? m.spending_target_cleared() : m.spending_target_saved())
         },
       },

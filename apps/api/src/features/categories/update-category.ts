@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { CATEGORY_ICONS, PALETTE_COLORS } from '../../shared/appearance'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { category } from './category.schema'
 
 export const updateCategoryInput = z.object({

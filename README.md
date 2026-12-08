@@ -24,7 +24,7 @@ pnpm dev                         # http://localhost:3000
 
 Open http://localhost:3000, create an account, and follow the setup wizard: country, language, and the currencies you use. It creates your categories and a cash wallet ("Wallet"), then you add your banks, accounts, products and cards under **Accounts**.
 
-Sign-up needs the invite code from `.dev.vars` (`SIGNUP_INVITE_CODE`, `local-dev-invite-code` in the example file); leave it out and registration stays closed. There is no guest demo: an anonymous visitor sees the landing page and the sign-in and sign-up forms, and nothing else.
+Without an account you can try the app: the landing page's **Try the demo** signs you in as a guest and fills it with six months of sample data. A guest cannot connect an AI agent over MCP, and keeps what it recorded when it signs up for real.
 
 ## Connect an agent
 
@@ -64,8 +64,6 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 **With the button:** it copies this repo to your GitHub account, creates the D1 database and R2 bucket, asks for `BETTER_AUTH_SECRET`, then runs `pnpm run build` and `pnpm run deploy` (migrations, then deploy). Every push to your copy deploys again.
 
 **By hand:** `wrangler d1 create dqfinance-db` (no id to copy: wrangler finds the database by name), `wrangler secret put BETTER_AUTH_SECRET`, then `pnpm build && pnpm run deploy`. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.
-
-**Sign-up:** registration is closed unless `SIGNUP_INVITE_CODE` is set (`wrangler secret put SIGNUP_INVITE_CODE`, or `.dev.vars` locally); the sign-up form then asks for it. Everyone who has the code can create an account, and changing the secret revokes the old one on the next request, with no redeploy.
 
 **Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
 

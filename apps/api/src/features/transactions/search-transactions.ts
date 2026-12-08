@@ -10,8 +10,8 @@ export const searchTransactionsInput = listTransactionsInput.extend({
 })
 
 /**
- * The movements that match the words of the query, one line each: an agent scans twenty lines
- * instead of twenty objects, and asks for the detail of the ones that matter.
+ * MCP tool adapter over `listTransactions`: returns one-line summaries so an agent can scan
+ * twenty matches instead of twenty full objects, then fetch details only for the ones that matter.
  */
 export async function searchTransactions(
   db: Db,

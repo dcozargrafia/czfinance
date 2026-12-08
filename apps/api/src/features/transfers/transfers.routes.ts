@@ -2,8 +2,7 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../../app-env'
 import { jsonBody, queryParams } from '../../shared/http'
 import { requireSession } from '../auth/require-session'
-import { pushConfigFrom } from '../push/push-config'
-import { sendPush } from '../push/send-push'
+import { httpPushEffects } from '../push/send-push'
 import { createTransfer, createTransferInput } from './create-transfer'
 import { deleteTransfer } from './delete-transfer'
 import { listTransfers, listTransfersInput } from './list-transfers'
@@ -15,19 +14,19 @@ export const transfersRoutes = new Hono<AppEnv>()
   .get('/', queryParams(listTransfersInput), async (c) =>
     c.json(await listTransfers(c.var.db, c.var.userId, c.req.valid('query'))),
   )
-  .post('/', jsonBody(createTransferInput), async (c) => {
-    const created = await createTransfer(c.var.db, c.var.userId, c.req.valid('json'))
-    await sendPush(c.var.db, c.var.userId, c.var.locale, pushConfigFrom(c.env), 'transfer')
-    return c.json(created, 201)
-  })
-  .post('/:id/received', jsonBody(markTransferReceivedInput.omit({ id: true })), async (c) => {
-    const received = await markTransferReceived(c.var.db, c.var.userId, {
-      ...c.req.valid('json'),
-      id: c.req.param('id'),
-    })
-    await sendPush(c.var.db, c.var.userId, c.var.locale, pushConfigFrom(c.env), 'transfer_received')
-    return c.json(received)
-  })
+  .post('/', jsonBody(createTransferInput), async (c) =>
+    c.json(await createTransfer(c.var.db, c.var.userId, c.req.valid('json'), httpPushEffects(c)), 201),
+  )
+  .post('/:id/received', jsonBody(markTransferReceivedInput.omit({ id: true })), async (c) =>
+    c.json(
+      await markTransferReceived(
+        c.var.db,
+        c.var.userId,
+        { ...c.req.valid('json'), id: c.req.param('id') },
+        httpPushEffects(c),
+      ),
+    ),
+  )
   .delete('/:id', async (c) => c.json(await deleteTransfer(c.var.db, c.var.userId, c.req.param('id'))))
   .patch('/:id', jsonBody(updateTransferInput), async (c) =>
     c.json(await updateTransfer(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'))),

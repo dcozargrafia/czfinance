@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { createBank, createBankInput } from './create-bank'
 import { createBankAccount, createBankAccountInput } from './create-bank-account'
 import { createCard, createCardInput } from './create-card'

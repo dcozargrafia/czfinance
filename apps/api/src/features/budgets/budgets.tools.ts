@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { deleteBudget } from './delete-budget'
 import { listBudgets } from './list-budgets'
 import { setBudget, setBudgetInput } from './set-budget'

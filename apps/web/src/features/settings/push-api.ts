@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api, unwrap } from '#/shared/api'
 import { m } from '#/shared/i18n'
+import { invalidateFor } from '#/shared/invalidation'
 
-/** What a recorded expense changes. Balances are computed, so nothing is patched into the cache. */
-const FINANCE_QUERY_KEYS = ['transactions', 'balances', 'transfers', 'recurring-expenses', 'forecast', 'safe-to-spend'] as const
 const SYNCED_SUBSCRIPTION_KEY = 'dqfinance:push-synced'
 
 /** Standard base64 (what `atob` reads) to the base64url the server and Web Push speak. */
@@ -87,7 +86,8 @@ export function usePushUpdates(userId: string | undefined) {
 
     const onMessage = (event: MessageEvent) => {
       if ((event.data as { type?: string } | null)?.type !== 'finance-changed') return
-      for (const key of FINANCE_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] })
+      // A recorded expense; balances are computed, so nothing is patched into the cache.
+      void invalidateFor(queryClient, 'money')
     }
     navigator.serviceWorker.addEventListener('message', onMessage)
 

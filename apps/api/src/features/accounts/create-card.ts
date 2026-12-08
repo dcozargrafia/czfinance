@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { moneyAmount, toCents } from '../../shared/money'
 import { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, card, product } from './account.schema'
 import { cardProductError } from './pocket-rules'

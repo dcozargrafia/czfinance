@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money'
 import { category } from '../categories/category.schema'
 import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings'

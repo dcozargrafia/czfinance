@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { formatDate, formatDay, setUserTimeZone } from './dates.ts'
+import { resetTimeZoneForTests } from './time-zone.ts'
 import { dayIn, noonIn } from './zoned-day.ts'
 
 test('noon in a zone is the instant its wall clock reads 12:00', () => {
@@ -39,7 +40,7 @@ test('an invalid instant keeps the date-only fallback text', () => {
 })
 
 test('date display reuses matching formatters and follows locale and timezone changes', (t) => {
-  t.after(() => setUserTimeZone(undefined))
+  t.after(resetTimeZoneForTests)
   const constructor = t.mock.method(Intl, 'DateTimeFormat')
   const instant = '2026-10-21T02:00:00Z'
   setUserTimeZone('America/Bogota')

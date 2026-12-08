@@ -24,12 +24,13 @@ import { transactionTools } from '../transactions/transactions.tools'
 import { webhookTools } from '../webhooks/webhooks.tools'
 import { transferTools } from '../transfers/transfers.tools'
 import { getMcpLocale } from './guest-access'
+import { wrapMcpTools } from './tool-handler'
 
 // Each feature contributes its tools here.
 const mcpServer = createMCPServer({
   name: 'dqfinance',
   version: '0.2.0',
-  tools: [
+  tools: wrapMcpTools([
     ...settingTools,
     ...accountTools,
     ...balanceTools,
@@ -47,7 +48,7 @@ const mcpServer = createMCPServer({
     ...spendingTools,
     ...webhookTools,
     ...budgetTools,
-  ],
+  ]),
 })
 
 export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>

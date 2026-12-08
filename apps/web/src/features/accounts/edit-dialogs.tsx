@@ -7,9 +7,10 @@ import { Input } from '#/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { toast } from 'sonner'
-import { SubmitRow, productTypes } from './add-dialogs'
+import { SubmitRow } from './add-dialogs'
+import { productTypes } from './account-options'
 import { useUpdateCard, useUpdateProduct, type CardRow } from './accounts-api'
-import type { CardBrand, CardColor } from './card-face'
+import { CardFace, type CardBrand, type CardColor } from './card-face'
 import { CardDetailsFields } from './card-fields'
 import { percentToBps } from './rates'
 
@@ -184,26 +185,57 @@ export function EditCardDialog({ card }: { card: CardRow }) {
           }}
         >
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="edit-card-name">{m.label_name()}</FieldLabel>
-              <Input id="edit-card-name" name="name" defaultValue={card.name} required maxLength={80} autoFocus />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="edit-card-last4">{`${m.label_last4()} (${m.label_optional()})`}</FieldLabel>
-              <Input
-                id="edit-card-last4"
-                name="last4"
-                inputMode="numeric"
-                pattern="\d{4}"
-                maxLength={4}
-                defaultValue={card.last4 ?? undefined}
-              />
-            </Field>
-            <CardDetailsFields idPrefix="edit-card" kind={card.kind} card={card} />
+            <EditCardFields card={card} />
             <SubmitRow close={close} pending={update.isPending} error={update.error?.message} label={m.action_save()} />
           </FieldGroup>
         </form>
       )}
     </DialogPanel>
+  )
+}
+
+/** Mounted with each open of the dialog, so the live face starts again from the saved card. */
+function EditCardFields({ card }: { card: CardRow }) {
+  const [name, setName] = useState(card.name)
+  const [last4, setLast4] = useState(card.last4 ?? '')
+  // Only what the fields report; until then the face is the saved card's.
+  const [picked, setFace] = useState<{ brand: CardBrand | null; color: CardColor } | null>(null)
+  const face = picked ?? { brand: card.brand, color: card.color ?? 'ink' }
+  return (
+    <>
+      {/* The face is drawn as the fields change, so a new brand or color is seen before it is saved. */}
+      <CardFace
+        className="max-w-60"
+        name={name || m.label_card()}
+        last4={last4.length === 4 ? last4 : null}
+        brand={face.brand}
+        color={face.color}
+      />
+      <Field>
+        <FieldLabel htmlFor="edit-card-name">{m.label_name()}</FieldLabel>
+        <Input
+          id="edit-card-name"
+          name="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          maxLength={80}
+          autoFocus
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="edit-card-last4">{`${m.label_last4()} (${m.label_optional()})`}</FieldLabel>
+        <Input
+          id="edit-card-last4"
+          name="last4"
+          inputMode="numeric"
+          pattern="\d{4}"
+          maxLength={4}
+          value={last4}
+          onChange={(event) => setLast4(event.target.value)}
+        />
+      </Field>
+      <CardDetailsFields idPrefix="edit-card" kind={card.kind} card={card} onPreview={setFace} />
+    </>
   )
 }

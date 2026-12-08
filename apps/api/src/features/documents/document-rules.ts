@@ -10,6 +10,9 @@ export const DOCUMENT_CONTENT_TYPES = [
   'image/heif',
 ] as const
 
+/** Ready for `<input type="file" accept={DOCUMENT_ACCEPT}>`. */
+export const DOCUMENT_ACCEPT = DOCUMENT_CONTENT_TYPES.join(',')
+
 /** The bare media type: browsers may send "image/jpeg; charset=binary". */
 export const mediaType = (contentType: string) => contentType.split(';')[0]!.trim().toLowerCase()
 

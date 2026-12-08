@@ -5,8 +5,10 @@ import { cn } from 'cn'
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { Logo } from '#/shared/ui/logo'
-import { Section } from '#/shared/ui/page'
+import { Section, Sections } from '#/shared/ui/page'
 import { authClient } from '#/features/auth/auth-client'
+import { signUpOffered, useAuthConfig } from '#/features/auth/auth-config-api'
+import { DemoButton } from '#/features/demo/demo-button'
 import { AgentChat } from './agent-chat'
 import { ConnectSteps } from './connect-steps'
 import { FeatureGrid } from './feature-grid'
@@ -28,6 +30,10 @@ import { ScrollStatement } from './scroll-statement'
 export function LandingPage() {
   const year = new Date().getFullYear()
   const navigate = useNavigate()
+  // The demo appears once the server says it is on; "Create an account" stays unless registration is closed.
+  const { data: config } = useAuthConfig()
+  const demo = Boolean(config?.demoEnabled)
+  const signUp = signUpOffered(config)
   // A signed-in visitor goes to the app, as before. The check runs in the browser, so the page
   // can be rendered on the server for the crawlers that read it.
   useEffect(() => {
@@ -51,14 +57,17 @@ export function LandingPage() {
               {m.auth_submit_sign_in()}
             </Link>
             {/* On a phone the top bar keeps sign in; the hero right below carries the create-account call. */}
-            <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-              <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
-            </Button>
+            {signUp && (
+              <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+                <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
+              </Button>
+            )}
           </div>
         </div>
         <span aria-hidden className="scroll-progress absolute inset-x-0 -bottom-px h-px bg-signal" />
       </header>
 
+      <Sections>
       <main id="main">
         <section className="relative">
           <LedgerField />
@@ -78,9 +87,12 @@ export function LandingPage() {
                 {m.landing_hero_body()}
               </p>
               <div className="animate-rise flex flex-wrap items-start gap-3" style={{ animationDelay: '850ms' }}>
-                <Button asChild>
-                  <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
-                </Button>
+                {demo && <DemoButton />}
+                {signUp && (
+                  <Button variant="outline" asChild>
+                    <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
+                  </Button>
+                )}
               </div>
             </div>
             <div className="animate-rise lg:col-span-5" style={{ animationDelay: '500ms' }}>
@@ -98,12 +110,12 @@ export function LandingPage() {
 
         <div className="container-page">
           <div id="how" className="scroll-mt-16">
-            <Section index="01" label={m.landing_section_how()}>
+            <Section label={m.landing_section_how()}>
               <ScrollStatement text={m.landing_how_statement()} />
             </Section>
           </div>
 
-          <Section index="02" label={m.landing_section_agent()}>
+          <Section label={m.landing_section_agent()}>
             <div className="grid grid-cols-1 gap-12 xl:grid-cols-9 xl:gap-x-12">
               <Reveal className="xl:col-span-5">
                 <AgentChat />
@@ -127,13 +139,12 @@ export function LandingPage() {
             </div>
           </Section>
 
-          <Section index="03" label={m.landing_section_features()}>
+          <Section label={m.landing_section_features()}>
             <FeatureGrid />
           </Section>
 
           {/* The heading pins beside the screens while they follow the scroll (Section's rail is its first child). */}
           <Section
-            index="04"
             label={m.landing_section_screens()}
             className="lg:[&>div:first-child]:sticky lg:[&>div:first-child]:top-[calc(50vh-10rem)] lg:[&>div:first-child]:self-start"
           >
@@ -143,7 +154,7 @@ export function LandingPage() {
             </Reveal>
           </Section>
 
-          <Section index="05" label={m.landing_section_open()}>
+          <Section label={m.landing_section_open()}>
             <OpenSource />
           </Section>
         </div>
@@ -158,14 +169,18 @@ export function LandingPage() {
               </h2>
               <p className="max-w-xl text-base text-muted-foreground">{m.landing_final_body()}</p>
               <div className="flex flex-wrap items-start gap-3">
-                <Button asChild>
-                  <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
-                </Button>
+                {demo && <DemoButton />}
+                {signUp && (
+                  <Button variant="outline" asChild>
+                    <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
+                  </Button>
+                )}
               </div>
             </Reveal>
           </div>
         </section>
       </main>
+      </Sections>
 
       <footer className="border-t border-line">
         <div className="container-page flex flex-wrap items-center justify-between gap-6 py-10">

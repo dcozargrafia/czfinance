@@ -134,6 +134,20 @@
       "when": 1795992083960,
       "tag": "0018_curly_dark_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796541344135,
+      "tag": "0019_dark_johnny_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796543139850,
+      "tag": "0020_dashing_wrecker",
+      "breakpoints": true
     }
   ]
 }

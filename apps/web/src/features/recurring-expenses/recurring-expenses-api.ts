@@ -1,14 +1,15 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
-import { invalidateSpending } from '#/shared/invalidate-spending'
+import { invalidateFor } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
 export type RecurringExpense = InferResponseType<typeof api.api['recurring-expenses']['$get'], 200>[number]
 export type NewRecurringExpense = InferRequestType<typeof api.api['recurring-expenses']['$post']>['json']
 
 export const recurringExpensesQuery = (pending = false) =>
   queryOptions({
-    queryKey: ['recurring-expenses', pending],
+    queryKey: [queryKeys.recurringExpenses, pending],
     queryFn: async () => unwrap(api.api['recurring-expenses'].$get({ query: { pending } })),
   })
 
@@ -18,12 +19,7 @@ export function useRecurringExpenses(pending = false) {
 
 function useInvalidateRecurring() {
   const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['recurring-expenses'] })
-    void queryClient.invalidateQueries({ queryKey: ['transactions'] })
-    void queryClient.invalidateQueries({ queryKey: ['balances'] })
-    invalidateSpending(queryClient)
-  }
+  return () => void invalidateFor(queryClient, 'money')
 }
 
 export function useCreateRecurringExpense() {

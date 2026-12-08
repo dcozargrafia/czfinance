@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { COUNTERPARTY_KINDS, counterparty } from './counterparty.schema'
 
 export const updateCounterpartyInput = z.object({

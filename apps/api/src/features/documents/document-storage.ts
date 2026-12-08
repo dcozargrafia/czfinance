@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import type { DocumentBucket } from './document-bucket'
 import { document } from './document.schema'
 
@@ -26,8 +26,8 @@ export async function downloadDocument(bucket: DocumentBucket, db: Db, userId: s
 
 export async function deleteDocument(bucket: DocumentBucket, db: Db, userId: string, id: string) {
   const row = await findOwnedDocument(db, userId, id)
-  // Row first: a leftover object is harmless, a row pointing at a deleted object is a broken download.
-  await db.delete(document).where(eq(document.id, row.id))
+  // R2 first: if bucket.delete fails, the D1 row remains so retries stay idempotent instead of 404ing.
   await bucket.delete(row.r2Key)
+  await db.delete(document).where(eq(document.id, row.id))
   return { id: row.id }
 }

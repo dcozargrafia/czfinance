@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { ViewAll } from '#/features/balances/overview-page'
+import { ViewAll } from '#/features/balances/view-all'
 import { useSettings } from '#/features/settings/settings-api'
 import { sourceLabel } from '#/shared/source-label'
 import { TransactionRow } from '#/features/transactions/transaction-row'
@@ -12,7 +12,7 @@ import { formatCompact, formatMoney, formatSignedAmount } from '#/shared/money'
 import { Badge } from '#/shared/ui/badge'
 import { Button } from '#/shared/ui/button'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { useCalendar, type Calendar } from './calendar-api'
 import { monthGrid, monthTotals, shiftDay } from './calendar-month'
 
@@ -55,11 +55,10 @@ export function CalendarPage() {
     void navigate({ to: '/calendar', search: (previous) => ({ ...previous, ...patch }), replace: true })
 
   return (
-    <>
+    <Sections>
       <PageHeader title={m.calendar_title()} />
 
       <Section
-        index="01"
         label={monthLabel(grid.from)}
         action={
           <div className="flex gap-1">
@@ -135,7 +134,7 @@ export function CalendarPage() {
       </Section>
 
       {selected && <DaySection day={selected} due={due.filter((item) => item.day === selected)} />}
-    </>
+    </Sections>
   )
 }
 
@@ -207,7 +206,7 @@ function DaySection({ day, due }: { day: string; due: Due[] }) {
   const both = due.length > 0 && onDay.length > 0
 
   return (
-    <Section index="02" label={formatDay(day)}>
+    <Section label={formatDay(day)}>
       {movements.isPending ? (
         <ListSkeleton rows={3} />
       ) : movements.error ? (

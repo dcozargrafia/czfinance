@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { createExpectedIncome, createExpectedIncomeInput } from './create-expected-income'
 import { deleteExpectedIncome } from './delete-expected-income'
 import { listExpectedIncomes } from './list-expected-incomes'

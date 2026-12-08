@@ -1,6 +1,5 @@
+import { sourceKey } from '../../shared/source-key.ts'
 import type { SourceRef } from '../accounts/source'
-
-const sourceKey = (ref: SourceRef) => `${ref.type}:${ref.id}`
 
 function adjustmentBasis(delta: number, units: number, basis: number): number {
   const divisor = BigInt(Math.abs(units))

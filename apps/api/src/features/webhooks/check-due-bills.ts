@@ -20,13 +20,16 @@ export type DueCheck = {
 }
 
 /**
- * Announces the bills due inside the lead time the user set, and the overdue ones too: a bill that
- * fell due while the app was closed, or while every call failed, is still unannounced, so the next
- * check announces it. A bill is announced only once every active hook received it: then the due
- * date it was announced for is kept, so the check does not call the hooks again. With no active
- * hook, or with any call failed, nothing is kept and the next check calls every hook again, so a
- * lost call does not lose the reminder. Retrying repeats the delivery of the hooks that did succeed;
- * the delivery id is the same, so a receiver that dedups drops the repeat.
+ * Single orchestration boundary for due-bill webhook announcements, called from cron
+ * (`runScheduled`), `POST /api/webhooks/check`, and the web shell on load.
+ *
+ * Idempotency contract ("announce once per due date"):
+ * - Announces bills due inside the user's lead time (and overdue ones) whose `notifiedOn` is still
+ *   null or earlier than `nextDueOn`.
+ * - Marks `notifiedOn = nextDueOn` only after every active hook received the delivery, so repeated
+ *   calls from any entry point are safe no-ops for already-announced due dates.
+ * - With no active hooks, or if any hook fails, `notifiedOn` is left unchanged so the next call
+ *   retries; `billDeliveryId(bill.id, bill.nextDueOn)` stays stable for receiver-side dedup.
  */
 export async function checkDueBills(
   db: Db,
