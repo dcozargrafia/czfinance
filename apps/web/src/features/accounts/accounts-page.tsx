@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
 import type * as React from 'react'
 import { m } from '#/shared/i18n'
@@ -10,6 +10,8 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { useBalances } from '../balances/balances-api'
 import { AddCashWalletDialog, TypeBadge } from './add-dialogs'
+import { useBankConnections } from './bank-connections-api'
+import { BankConnectionsSection } from './bank-connections-section'
 import { cardKindLabels, productTypeLabels } from './account-options'
 import { useAccounts } from './accounts-api'
 import { brandLabel } from './card-face'
@@ -99,6 +101,8 @@ function SourceLine({
 export function AccountsPage() {
   const accounts = useAccounts()
   const balances = useBalances()
+  const connections = useBankConnections()
+  const { bankSync } = useSearch({ from: '/_app/accounts' })
 
   if (accounts.isPending || balances.isPending) return <ListSkeleton rows={5} />
   if (accounts.error) {
@@ -114,6 +118,11 @@ export function AccountsPage() {
   const debtsByCard = new Map(balances.data?.creditCards.map((card) => [card.ref.id, card]))
   const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0
   const cardDebt = (id: string) => debtsByCard.get(id)
+  // A product some linked bank account pays into: the badge says where its movements come from.
+  const syncedProducts = new Set(
+    connections.data?.flatMap((connection) => connection.links.flatMap((link) => (link.productId ? [link.productId] : []))) ??
+      [],
+  )
 
   return (
     <Sections>
@@ -198,6 +207,7 @@ export function AccountsPage() {
                               <>
                                 <TypeBadge>{typeLabel(product.type)}</TypeBadge>
                                 <TypeBadge>{product.currency}</TypeBadge>
+                                {syncedProducts.has(product.id) && <TypeBadge>{m.bank_connections_synced()}</TypeBadge>}
                                 {last4}
                               </>
                             }
@@ -327,6 +337,9 @@ export function AccountsPage() {
           </ul>
         </Section>
       )}
+
+      {/* The consents behind the uploaded key, after the accounts they feed (decision L11). */}
+      <BankConnectionsSection result={bankSync} />
     </Sections>
   )
 }

@@ -5,10 +5,14 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BankSyncSection } from '#/features/settings/bank-sync-section'
 import { m } from '#/shared/i18n'
-import { calls, resetApi, respond } from '#/test/fake-api'
+import { calls, fail, resetApi, respond } from '#/test/fake-api'
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+// The section links to /accounts; a link here is a navigation, not the subject of the test.
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}))
 // Radix dialogs need a browser; the flow under test is the form, so render it inline.
 vi.mock('#/shared/ui/alert-dialog', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>
@@ -73,6 +77,18 @@ describe('bank sync settings', () => {
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('bank-sync.credentials.$put'))).toBe(true))
     const call = calls.find((entry) => entry.path.endsWith('bank-sync.credentials.$put'))
     expect(call?.args[0]).toEqual({ json: { appId: 'app-123', privateKey: PEM } })
+  })
+
+  it('says why deleting the key failed instead of failing silently (T1 advisory)', async () => {
+    respond('bank-sync.credentials.$get', { enabled: true, configured: true, appId: 'app-123' })
+    fail('bank-sync.credentials.$delete', 500, 'internal', 'The server failed')
+    renderSection()
+
+    const deletes = await screen.findAllByRole('button', { name: m.action_delete() })
+    fireEvent.click(deletes.at(-1)!)
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('The server failed')).toBeTruthy()
   })
 
   it('shows only the application id once configured, and deletes the credential', async () => {

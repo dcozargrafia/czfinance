@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { m } from '#/shared/i18n'
 import {
@@ -101,35 +102,62 @@ function CredentialsForm() {
   )
 }
 
-/** What is stored: only the application ID is shown; deleting the key turns bank sync off. */
+/**
+ * What is stored: only the application ID is shown, and the way to the bank connections it enables.
+ * Deleting the key turns bank sync off, and says so when it fails.
+ */
 function Configured({ appId }: { appId: string }) {
   const remove = useDeleteBankCredentials()
+  const [error, setError] = useState<string>()
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
-      <p className="break-all text-ink">{m.bank_sync_configured({ appId })}</p>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant="ghost" size="sm" disabled={remove.isPending}>
-            {m.action_delete()}
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-            <AlertDialogDescription>{m.bank_sync_delete_hint()}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => remove.mutate(undefined, { onSuccess: () => toast.success(m.bank_sync_deleted()) })}
-            >
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
+        <p className="break-all text-ink">{m.bank_sync_configured({ appId })}</p>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="ghost" size="sm" disabled={remove.isPending}>
               {m.action_delete()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
+              <AlertDialogDescription>{m.bank_sync_delete_hint()}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() =>
+                  remove.mutate(undefined, {
+                    onSuccess: () => toast.success(m.bank_sync_deleted()),
+                    onError: (failure) => setError(failure.message),
+                  })
+                }
+              >
+                {m.action_delete()}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="grid gap-2">
+        <div>
+          <Button variant="link" asChild>
+            <Link to="/accounts">
+              {m.bank_sync_manage()}
+              <span aria-hidden>→</span>
+            </Link>
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">{m.bank_sync_manage_hint()}</p>
+      </div>
     </div>
   )
 }
