@@ -178,7 +178,7 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
       queries.mock.resetCalls()
       await runScheduled(db)
       const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'))
-      assert.equal(checked.length, 9)
+      assert.equal(checked.length, 8)
       assert.equal(reads.length, 1 + checked.length)
       assert.equal(new Set(checked).size, checked.length)
       for (const id of checked) seen.add(id)

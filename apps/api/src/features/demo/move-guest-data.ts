@@ -3,6 +3,7 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import type { Db } from '../../db.ts'
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema.ts'
 import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema.ts'
+import { bankCredential } from '../bank-sync/bank-credential.schema.ts'
 import { user } from '../auth/auth.schema.ts'
 import { budget } from '../budgets/budget.schema.ts'
 import { cardStatement } from '../card-statements/card-statement.schema.ts'
@@ -38,6 +39,7 @@ export const guestOwnedTables = [
   balanceAdjustment,
   transfer,
   document,
+  bankCredential,
   pushSubscription,
   savingsGoal,
   savingsContribution,

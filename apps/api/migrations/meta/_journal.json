@@ -148,6 +148,13 @@
       "when": 1796543139850,
       "tag": "0020_dashing_wrecker",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796764359660,
+      "tag": "0021_faithful_blindfold",
+      "breakpoints": true
     }
   ]
 }
