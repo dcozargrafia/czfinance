@@ -87,25 +87,25 @@ Out: credit cards (whether the user's banks expose them over PSD2 is unknown), p
 | T5 | Review inbox: accept, dismiss, transfer pairing | — |
 | T6 | Expiry reminder push, delete flow, docs (`docs/architecture.md`, GLOSSARY) | — |
 
-## Validation results (Openbank, 2026-12-08)
+## Validation results (Openbank and CaixaBank, 2026-12-08)
 
-Restricted production application, three linked current accounts (`CACC`, EUR), 90 days fetched with a throwaway probe that printed only field presence and counts.
+One restricted production application with linked current accounts at two banks: three at Openbank, one at CaixaBank (`CACC`, EUR). 90 days fetched with a throwaway probe that printed only field presence and counts. Both banks return the same shape; differences are noted per row.
 
 | Question | Result |
 | --- | --- |
 | Consent validity | `valid_until` 180 days after authorisation; session status `AUTHORIZED` |
 | Account identity | Every account has `uid`, `identification_hash`, `currency`, `cash_account_type`; `product` on one of three |
-| Movement id | `entry_reference` on 280/280 rows, all distinct; `transaction_id` never present |
+| Movement id | `entry_reference` on every row, all distinct (Openbank 280/280, CaixaBank 23/23); `transaction_id` never present |
 | Status | Only `BOOK` returned, without filtering |
-| Text | `remittance_information` 280/280; creditor name 27/278, debtor name 5/278; no `bank_transaction_code` |
+| Text | `remittance_information` on every row; creditor or debtor name rarely (Openbank 32/280, CaixaBank 4/23); no `bank_transaction_code` |
 | Dates | `booking_date` and `value_date` always; `transaction_date` never |
 | Amounts | Decimal strings with two decimals, all EUR |
 | Same day, amount and direction | 7 collisions in 278 rows of the main account |
 | Paging | About 25 rows per page: 278 rows took 12 pages |
-| Balances | One balance, `CLBD` |
+| Balances | `CLBD` at both; CaixaBank also `FWAV`. The comparison with the computed balance uses `CLBD` |
 
 Still open:
 
 - Whether `entry_reference` stays the same for a movement across sessions (check after the first reconnect, before relying on it for the old rows).
 - The Cloudflare subrequest limit for the instance's plan.
-- Other banks of other users: each one repeats this probe before linking.
+- Other banks: each new bank repeats this probe before linking. A second bank needs its accounts linked in the Enable Banking Control Panel first, or the session returns no accounts.
