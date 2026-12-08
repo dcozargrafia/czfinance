@@ -1,13 +1,11 @@
-import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { aesKeyFrom, encrypt } from '../../shared/aes-gcm'
 import { AppError } from '../../shared/errors'
-import { user } from '../auth/auth.schema'
 import { bankCredential } from './bank-credential.schema'
-import { blocksBankCredentials } from './bank-credentials-guest-rule'
 import type { CredentialsStatus } from './get-credentials'
 import { isRs256PrivateKey, MAX_PRIVATE_KEY_CHARS } from './private-key'
+import { refuseGuest } from './refuse-guest'
 
 export const saveCredentialsInput = z.object({
   appId: z.uuid(),
@@ -27,12 +25,6 @@ export function bankSyncSecret(value: string | undefined): string | null {
   } catch {
     return null
   }
-}
-
-/** Refuses a guest. The rule itself is in `bank-credentials-guest-rule.ts`. */
-async function refuseGuest(db: Db, userId: string) {
-  const row = await db.select({ isAnonymous: user.isAnonymous }).from(user).where(eq(user.id, userId)).get()
-  if (blocksBankCredentials(row)) throw new AppError('guest_not_allowed', 403)
 }
 
 /** Stores the user's application key sealed with their id as AAD, replacing the one they had. */

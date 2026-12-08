@@ -33,12 +33,15 @@
   },
   // Daily at 13:17 UTC: deletes abandoned guests and checks bill reminders (apps/web/src/server.ts `scheduled`).
   "triggers": { "crons": ["17 13 * * *"] },
-  // Declared so `cf-typegen` is deterministic without a local .dev.vars. VAPID keys stay optional
-  // (see apps/api/src/app-env.ts): absent means push notifications are off.
+  // Declared so `cf-typegen` is deterministic without a local .dev.vars. `required` is the only
+  // form this setting has, and it is also the allowlist of .dev.vars keys local dev receives: without
+  // BANK_CREDENTIALS_KEY here, local dev never gets the secret and bank sync is always off there.
+  // The cost is that a deploy must have it set (see README). VAPID keys stay optional (see
+  // apps/api/src/app-env.ts): absent means push notifications are off.
   "secrets": {
-    "required": ["BETTER_AUTH_SECRET"]
+    "required": ["BETTER_AUTH_SECRET", "BANK_CREDENTIALS_KEY"]
   }
-  // Secrets (set with `wrangler secret put`, or in .dev.vars locally): BETTER_AUTH_SECRET.
-  // Optional: VAPID_* (push), the email provider's secrets, and BANK_CREDENTIALS_KEY (bank sync:
-  // `openssl rand -base64 32`, absent means the feature is off). See apps/api/src/app-env.ts.
+  // Secrets (set with `wrangler secret put`, or in .dev.vars locally): BETTER_AUTH_SECRET and
+  // BANK_CREDENTIALS_KEY. Optional: VAPID_* (push) and the email provider's secrets. See
+  // apps/api/src/app-env.ts.
 }

@@ -1,0 +1,133 @@
+import { AppError } from '../../shared/errors'
+import { log } from '../../shared/log'
+import { importRs256Key } from './private-key'
+
+const API_ORIGIN = 'https://api.enablebanking.com'
+/** The token lives one hour; every call signs its own, so no cached token can outlive its key. */
+const JWT_LIFETIME_SECONDS = 3600
+
+/** PSD2's baseline consent, for a bank that does not say how long it allows. */
+export const DEFAULT_CONSENT_DAYS = 90
+
+/** The user's own application: the key is already unsealed when it reaches this client. */
+export type EnableBankingCredentials = { appId: string; privateKey: string }
+
+export type ProviderAspsp = {
+  name: string
+  country: string
+  logo?: string | null
+  /** Consent length the bank allows, in seconds. */
+  maximum_consent_validity?: number
+}
+
+export type ProviderAccount = {
+  uid: string
+  identification_hash?: string
+  name?: string | null
+  currency?: string
+  account_id?: { iban?: string | null } | null
+}
+
+export type ProviderSession = {
+  session_id: string
+  access?: { valid_until?: string }
+  accounts?: ProviderAccount[]
+}
+
+export type StartAuthBody = {
+  access: { valid_until: string }
+  aspsp: { name: string; country: string }
+  state: string
+  redirect_url: string
+  psu_type: 'personal'
+}
+
+/** The four Enable Banking calls this feature makes. A test injects its own `fetch`. */
+export type BankProvider = {
+  aspsps(country: string): Promise<ProviderAspsp[]>
+  /** Returns the URL the browser is sent to so the user can authorize at their bank. */
+  startAuth(body: StartAuthBody): Promise<string>
+  createSession(code: string): Promise<ProviderSession>
+  revokeSession(sessionId: string): Promise<void>
+}
+
+const base64url = (bytes: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+/**
+ * The RS256 token every call carries: header `{typ, alg, kid: appId}`, claims `iss`
+ * `enablebanking.com`, `aud` `api.enablebanking.com`, and one hour of life.
+ */
+export async function signBankJwt({ appId, privateKey }: EnableBankingCredentials, now = new Date()): Promise<string> {
+  const encoder = new TextEncoder()
+  const iat = Math.floor(now.getTime() / 1000)
+  const body = [
+    base64url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'RS256', kid: appId }))),
+    base64url(
+      encoder.encode(
+        JSON.stringify({ iss: 'enablebanking.com', aud: 'api.enablebanking.com', iat, exp: iat + JWT_LIFETIME_SECONDS }),
+      ),
+    ),
+  ].join('.')
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await importRs256Key(privateKey), encoder.encode(body))
+  return `${body}.${base64url(signature)}`
+}
+
+/** The provider's own error name, the only part of a failed response that is safe to log. */
+async function providerErrorName(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { error?: unknown }
+    return typeof body.error === 'string' ? body.error : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function enableBanking(
+  credentials: EnableBankingCredentials,
+  fetchImpl: typeof fetch = globalThis.fetch,
+): BankProvider {
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T | undefined> {
+    const response = await fetchImpl(`${API_ORIGIN}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${await signBankJwt(credentials)}`, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!response.ok) {
+      // The status and the error name only: a provider body can carry account data, and the token
+      // and the key never reach a log.
+      log.error('bank_sync.provider_error', {
+        status: response.status,
+        name: await providerErrorName(response),
+        method,
+        path,
+      })
+      throw new AppError('bank_provider_error', 502)
+    }
+    if (response.status === 204) return undefined
+    return (await response.json()) as T
+  }
+
+  return {
+    async aspsps(country) {
+      const answer = await call<{ aspsps?: ProviderAspsp[] }>('GET', `/aspsps?country=${encodeURIComponent(country)}&service=AIS`)
+      return answer?.aspsps ?? []
+    },
+    async startAuth(body) {
+      const answer = await call<{ url?: string }>('POST', '/auth', body)
+      if (typeof answer?.url !== 'string') throw new AppError('bank_provider_error', 502)
+      return answer.url
+    },
+    async createSession(code) {
+      const answer = await call<ProviderSession>('POST', '/sessions', { code })
+      if (typeof answer?.session_id !== 'string') throw new AppError('bank_provider_error', 502)
+      return answer
+    },
+    async revokeSession(sessionId) {
+      await call('DELETE', `/sessions/${encodeURIComponent(sessionId)}`)
+    },
+  }
+}

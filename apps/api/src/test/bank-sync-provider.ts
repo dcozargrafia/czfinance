@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict'
+import type { DatabaseSync } from 'node:sqlite'
+import type { createTestApp } from './app.ts'
+
+/**
+ * The fake Enable Banking provider the bank-sync HTTP tests talk to: a stubbed global `fetch` that
+ * records every call (with its bearer token) and answers from the scenario each test gives it.
+ * Nothing here reaches the network.
+ */
+
+/** A 32-byte instance secret in the base64 the Worker secret holds. */
+export const BANK_KEY = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+
+export const APP_ID = '6b6b5a3e-6f2f-4d9a-9a51-1d3c1a0f5f11'
+
+const pemOf = (der: ArrayBuffer) => {
+  const body = btoa(String.fromCharCode(...new Uint8Array(der)))
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----\n`
+}
+
+/** One RSA pair for the whole file: generating one is the slowest thing here. */
+let keysPromise: Promise<{ pem: string; publicKey: CryptoKey }> | null = null
+export const keys = () => {
+  keysPromise ??= (async () => {
+    const generated = await crypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify'],
+    )
+    if (!('privateKey' in generated)) throw new Error('expected a key pair')
+    const der = await crypto.subtle.exportKey('pkcs8', generated.privateKey)
+    if (!(der instanceof ArrayBuffer)) throw new Error('expected PKCS#8 bytes')
+    return { pem: pemOf(der), publicKey: generated.publicKey }
+  })()
+  return keysPromise
+}
+
+export const fromBase64url = (value: string) => {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/')
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
+}
+
+export const jsonOfBase64url = (value: string) =>
+  JSON.parse(atob(value.replace(/-/g, '+').replace(/_/g, '/')))
+
+/** A call the API made to Enable Banking, with its bearer token kept for the assertions. */
+export type ProviderCall = {
+  method: string
+  path: string
+  body: Record<string, unknown> | undefined
+  token: string
+}
+
+export const SAN_A = {
+  name: 'Banco Santander',
+  country: 'ES',
+  logo: 'https://cdn.enablebanking.com/santander.png',
+  maximum_consent_validity: 15_552_000,
+  psu_types: ['personal'],
+}
+
+export const OPENBANK = {
+  name: 'Openbank',
+  country: 'ES',
+  maximum_consent_validity: 15_552_000,
+  psu_types: ['personal'],
+}
+
+/** A session answer in the shape Enable Banking sends. */
+export const sessionOf = (
+  sessionId: string,
+  accounts: { hash: string; uid: string; iban: string; name: string; currency?: string }[],
+) => ({
+  session_id: sessionId,
+  status: 'AUTHORIZED',
+  access: { valid_until: '2027-06-01T10:00:00+00:00' },
+  accounts: accounts.map((account) => ({
+    uid: account.uid,
+    identification_hash: account.hash,
+    name: account.name,
+    currency: account.currency ?? 'EUR',
+    cash_account_type: 'CACC',
+    account_id: { iban: account.iban },
+  })),
+})
+
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+export type Provider = (call: ProviderCall) => Response | Promise<Response>
+
+/** Stands in for Enable Banking: records every call and answers through `provider`. */
+export function stubProvider(provider: Provider) {
+  const calls: ProviderCall[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input))
+    if (url.origin !== 'https://api.enablebanking.com') throw new Error(`unexpected fetch to ${url.origin}`)
+    const headers = new Headers(init?.headers)
+    const call = {
+      method: init?.method ?? 'GET',
+      path: url.pathname,
+      body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+      token: (headers.get('authorization') ?? '').replace('Bearer ', ''),
+    }
+    calls.push(call)
+    return provider(call)
+  }) as typeof fetch
+  return {
+    calls,
+    paths: () => calls.map((call) => `${call.method} ${call.path}`),
+    of: (path: string) => calls.filter((call) => call.path === path),
+    restore: () => {
+      globalThis.fetch = original
+    },
+  }
+}
+
+/** The provider a happy path talks to: two banks, auth URLs that carry the state back, sessions. */
+export const happyProvider =
+  (session: () => unknown): Provider =>
+  (call) => {
+    if (call.path === '/aspsps') return json({ aspsps: [SAN_A, OPENBANK] })
+    if (call.path === '/auth') return json({ url: `https://bank.example/authorize?state=${String(call.body?.state)}` })
+    if (call.path === '/sessions' && call.method === 'POST') return json(session())
+    if (call.path.startsWith('/sessions/') && call.method === 'DELETE') return json({})
+    return json({ error: 'UNEXPECTED', message: 'not part of the test' }, 418)
+  }
+
+type Request = ReturnType<typeof createTestApp>['request']
+
+/** A request with a JSON body and the session cookie. */
+export const stored = (cookie: string, body: unknown, method = 'POST') => ({
+  method,
+  headers: { 'content-type': 'application/json', cookie },
+  body: JSON.stringify(body),
+})
+
+/** Stores a credential through the API, the way Settings does. */
+export async function connectCredentials(request: Request, cookie: string, appId = APP_ID) {
+  const { pem } = await keys()
+  const res = await request('/api/bank-sync/credentials', stored(cookie, { appId, privateKey: pem }, 'PUT'))
+  assert.equal(res.status, 200)
+}
+
+export type ConnectionRow = {
+  id: string
+  user_id: string
+  aspsp_name: string
+  aspsp_country: string
+  session_id: string | null
+  valid_until: number | null
+  status: string
+  auth_state: string | null
+  created_at: number
+}
+
+export const connectionRows = (sqlite: DatabaseSync) =>
+  sqlite
+    .prepare(
+      'select id, user_id, aspsp_name, aspsp_country, session_id, valid_until, status, auth_state, created_at from bank_connection order by created_at, id',
+    )
+    .all() as ConnectionRow[]
+
+export type LinkRow = {
+  id: string
+  user_id: string
+  connection_id: string
+  identification_hash: string
+  eb_account_uid: string
+  display_name: string | null
+  currency: string
+  iban_last4: string | null
+  product_id: string | null
+}
+
+export const linkRows = (sqlite: DatabaseSync) =>
+  sqlite
+    .prepare(
+      'select id, user_id, connection_id, identification_hash, eb_account_uid, display_name, currency, iban_last4, product_id from bank_account_link order by identification_hash',
+    )
+    .all() as LinkRow[]
+
+/** A product for a user: what a link is mapped to. */
+export function seedProduct(sqlite: DatabaseSync, userId: string, id: string, currency = 'EUR') {
+  sqlite.prepare(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`).run(`bank-${id}`, userId)
+  sqlite
+    .prepare(`INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Checking', 1)`)
+    .run(`account-${id}`, userId, `bank-${id}`)
+  sqlite
+    .prepare(
+      `INSERT INTO product (id, user_id, bank_account_id, type, name, currency, created_at) VALUES (?, ?, ?, 'savings', 'Hucha', ?, 1)`,
+    )
+    .run(id, userId, `account-${id}`, currency)
+}
+
+/** Starts a connection through the API and returns the single-use state the provider was given. */
+export async function startConnection(
+  request: Request,
+  cookie: string,
+  provider: ReturnType<typeof stubProvider>,
+  aspspName = 'Banco Santander',
+) {
+  const res = await request('/api/bank-sync/connections', stored(cookie, { aspspName, country: 'ES' }))
+  assert.equal(res.status, 200)
+  const body = (await res.json()) as { url: string }
+  const auth = provider.of('/auth').at(-1)!
+  return { url: body.url, state: String(auth.body?.state) }
+}
+
+/** Where the callback sent the browser, as an absolute URL: origin, path and result flag. */
+export const redirectPath = (res: Response) => {
+  assert.equal(res.status, 302)
+  const location = new URL(res.headers.get('location')!)
+  return `${location.origin}${location.pathname}${location.search}`
+}

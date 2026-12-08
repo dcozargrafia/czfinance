@@ -79,7 +79,7 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 - **Resend:** verify the `EMAIL_FROM` domain in Resend.
 - **SMTP:** port 465 (implicit TLS) or 587 (STARTTLS); Workers cannot open port 25. Authentication is `AUTH PLAIN`, one recipient per message.
 
-**Bank sync (optional, fork only):** each user connects their own bank accounts through their own Enable Banking application, uploading its ID and `.pem` private key in Settings. Set `BANK_CREDENTIALS_KEY` (`openssl rand -base64 32`) so the keys are stored sealed; without it the settings section says bank sync is off. Changing the secret makes every stored key unreadable, so each user has to upload theirs again.
+**Bank sync (optional, fork only):** each user connects their own bank accounts through their own Enable Banking application, uploading its ID and `.pem` private key in Settings. Set `BANK_CREDENTIALS_KEY` (`openssl rand -base64 32`) so the keys are stored sealed; without it the settings section says bank sync is off. It is listed under `secrets.required` in `wrangler.jsonc` (that setting has no optional form) and the same list is what lets local dev read it from `.dev.vars`, so **a deploy needs it set**: `wrangler secret put BANK_CREDENTIALS_KEY`, or the deploy fails. A fork that does not want bank sync at all removes it from that list. Changing the secret makes every stored key unreadable, so each user has to upload theirs again.
 
 **Custom domain:** add it in the dashboard (Worker → Settings → Domains & Routes). Keep `routes` out of `wrangler.jsonc`: a deploy replaces dashboard routes with the ones in the file. The auth issuer and the MCP URL follow whichever hostname a request arrives on, so there is nothing else to configure.
 
