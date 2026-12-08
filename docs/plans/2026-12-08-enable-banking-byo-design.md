@@ -17,7 +17,7 @@ Status: design, no code. Research behind it: Engram `dqfinance/bank-sync-researc
 1. **Credentials.** In Settings → Bank sync the user pastes their Enable Banking application ID and uploads the application's private key (`.pem`). Their application must whitelist `https://<instance>/api/bank-sync/callback` as a redirect URL. The key is encrypted before it is stored and is never returned by any route; the UI only shows that a key is present.
 2. **Connect a bank.** The user picks a bank (`GET /aspsps`, country filter). The API calls `POST /auth` with `access.valid_until` = now + the bank's `maximum_consent_validity` (180 days for most banks), a random `state` stored with the user, and the callback URL, then redirects the user to the returned URL.
 3. **Callback.** The API checks `state` against the session's user, calls `POST /sessions` with `code`, and stores the `session_id`, the bank, `valid_until`, and the returned accounts. Some account details are returned only once, so they are stored now.
-4. **Link accounts.** The user maps each bank account to one of their products (a source of type `product`, same currency). Unmapped accounts are never fetched.
+4. **Link accounts.** The user maps each bank account to one of their products (a source of type `product`, same currency). Unmapped accounts are never fetched. The first fetch of a newly linked account (the last 90 days) runs in that request, with the user present, not in the cron.
 5. **Daily sync.** The scheduled run fetches `GET /accounts/{id}/transactions` with `date_from` = the link's last synced day minus an overlap of 5 days, following `continuation_key`, and keeps only `status = BOOK`. New rows go to the inbox.
 6. **Review.** The inbox lists pending rows per link. The user accepts, dismisses, or accepts a suggested transfer pair. Accepted rows are booked through the existing import path.
 7. **Expiry.** Before `valid_until` the user gets a reminder and reconnects (back to step 2). An expired or revoked session marks the connection `expired` and the sync skips it.
@@ -34,13 +34,13 @@ New feature `features/bank-sync/`. All tables carry `user_id` and every query fi
 | --- | --- | --- |
 | `bank_credential` | `user_id` (pk), `app_id`, `key_ciphertext`, `key_iv`, `created_at` | One per user. Ciphertext only. |
 | `bank_connection` | `id`, `user_id`, `aspsp_name`, `aspsp_country`, `session_id`, `valid_until`, `status` (`pending` \| `active` \| `expired`), `auth_state`, `reminded_for`, `created_at` | `auth_state` lives only between steps 2 and 3. `reminded_for` is the `valid_until` already announced, so a reminder goes out once. |
-| `bank_account_link` | `id`, `user_id`, `connection_id`, `eb_account_uid`, `display_name`, `currency`, `product_id?`, `synced_through?` | `product_id` null = not linked. `synced_through` is the last booked day fetched. |
+| `bank_account_link` | `id`, `user_id`, `connection_id`, `identification_hash`, `eb_account_uid`, `display_name`, `currency`, `product_id?`, `synced_through?` | Unique `(user_id, identification_hash)`. `eb_account_uid` belongs to one session and changes on every reconnect; `identification_hash` is stable across sessions, so a reconnect updates `connection_id` and `eb_account_uid` and keeps the product mapping. `product_id` null = not linked. `synced_through` is the last booked day fetched. |
 | `bank_sync_row` | `id`, `user_id`, `link_id`, `external_id`, `type`, `amount_cents`, `booked_on`, `title?`, `description?`, `status` (`pending` \| `accepted` \| `dismissed`), `transaction_id?`, `pair_row_id?` | Unique `(user_id, link_id, external_id)`: a fetched row is stored once, even if dismissed. |
 | `transaction` | + `external_id?` | Partial unique index `(user_id, external_id) where external_id is not null`. Additive migration. |
 
 The four new tables are added to `guestOwnedTables` so they leave with their user.
 
-**Mapping a bank row:** `credit_debit_indicator` `CRDT` → `income`, `DBIT` → `expense`; `transaction_amount.amount` (a decimal string) → `toCents`, always positive; `booking_date` → `booked_on`; `remittance_information` / creditor or debtor name → title and description. `external_id` = `entry_reference`, else `transaction_id`, else a hash of link + booking date + amount + indicator + remittance text (some banks send neither id; this is the last resort and is weaker). A row whose currency differs from the link's is not stored and is reported in the sync log.
+**Mapping a bank row:** `credit_debit_indicator` `CRDT` → `income`, `DBIT` → `expense`; `transaction_amount.amount` (a decimal string) → `toCents`, always positive; `booking_date` → `booked_on`; `remittance_information` (joined) → title, creditor or debtor name → description when present. `external_id` = `entry_reference`, else `transaction_id`. A row with neither is not stored and is reported in the sync log: a hash of day, amount and text cannot tell apart the same-day, same-amount movements real accounts have (7 such pairs in 90 days of one account). A row whose currency differs from the link's is not stored and is reported in the sync log.
 
 **Balances stay computed (D1).** The bank's reported balance is shown next to the computed one on the link; a difference is the user's decision, booked as a `balance_adjustment` (D2) through the existing route.
 
@@ -87,7 +87,25 @@ Out: credit cards (whether the user's banks expose them over PSD2 is unknown), p
 | T5 | Review inbox: accept, dismiss, transfer pairing | — |
 | T6 | Expiry reminder push, delete flow, docs (`docs/architecture.md`, GLOSSARY) | — |
 
-## Validation before building
+## Validation results (Openbank, 2026-12-08)
 
-1. Create the Enable Banking application and link one own account; confirm in the sandbox and then in restricted production what the user's bank returns: `entry_reference` or `transaction_id` presence, remittance text, `maximum_consent_validity`, whether cards appear.
-2. Check the Cloudflare subrequest limit for the instance's plan.
+Restricted production application, three linked current accounts (`CACC`, EUR), 90 days fetched with a throwaway probe that printed only field presence and counts.
+
+| Question | Result |
+| --- | --- |
+| Consent validity | `valid_until` 180 days after authorisation; session status `AUTHORIZED` |
+| Account identity | Every account has `uid`, `identification_hash`, `currency`, `cash_account_type`; `product` on one of three |
+| Movement id | `entry_reference` on 280/280 rows, all distinct; `transaction_id` never present |
+| Status | Only `BOOK` returned, without filtering |
+| Text | `remittance_information` 280/280; creditor name 27/278, debtor name 5/278; no `bank_transaction_code` |
+| Dates | `booking_date` and `value_date` always; `transaction_date` never |
+| Amounts | Decimal strings with two decimals, all EUR |
+| Same day, amount and direction | 7 collisions in 278 rows of the main account |
+| Paging | About 25 rows per page: 278 rows took 12 pages |
+| Balances | One balance, `CLBD` |
+
+Still open:
+
+- Whether `entry_reference` stays the same for a movement across sessions (check after the first reconnect, before relying on it for the old rows).
+- The Cloudflare subrequest limit for the instance's plan.
+- Other banks of other users: each one repeats this probe before linking.
