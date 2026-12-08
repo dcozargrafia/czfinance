@@ -833,5 +833,21 @@
   "admin_invite_restrict_hint": "The invite works once, and only for an account with this email.",
   "admin_invite_email_sent": "Invite sent to {email}.",
   "admin_invite_email_failed": "The email couldn't be sent. Copy the link and share it yourself.",
-  "admin_invite_for": "For {email}"
+  "admin_invite_for": "For {email}",
+  "error_bank_sync_not_configured": "Bank sync is off on this instance: its operator hasn't set the encryption secret.",
+  "error_bank_key_invalid": "That file is not a PKCS#8 RSA private key. Upload the .pem file of your Enable Banking application.",
+  "bank_sync_title": "Bank sync",
+  "bank_sync_hint": "Connect your own bank accounts through your own Enable Banking application. Synced movements wait in a review inbox until you accept them.",
+  "bank_sync_disabled": "Bank sync is off on this instance: its operator hasn't set the encryption secret.",
+  "bank_sync_app_id": "Application ID",
+  "bank_sync_app_id_hint": "The application ID from your Enable Banking Control Panel.",
+  "bank_sync_private_key": "Private key (.pem)",
+  "bank_sync_private_key_hint": "The application's private key file. It is stored encrypted and never shown again.",
+  "bank_sync_callback": "Add {url} to the redirect URLs of your Enable Banking application.",
+  "bank_sync_security": "This key gives read access to your bank accounts, and the operator of this instance can technically read it. Upload it only if you trust them.",
+  "bank_sync_configured": "Application {appId}",
+  "bank_sync_add": "Add credentials",
+  "bank_sync_saved": "Credentials saved.",
+  "bank_sync_deleted": "Credentials deleted.",
+  "bank_sync_delete_hint": "The key is deleted and bank sync stops. You can upload it again."
 }

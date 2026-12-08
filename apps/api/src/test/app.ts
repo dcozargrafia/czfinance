@@ -1,3 +1,4 @@
+import type { AppEnv } from '../app-env.ts'
 import { openTestDb } from './fake-d1.ts'
 import './ts-imports.ts'
 
@@ -19,7 +20,7 @@ function noopBucket(): R2Bucket {
  * Lightweight HTTP harness around the real Hono `app` in `index.ts`, backed by in-memory SQLite
  * via `fake-d1.ts`.
  */
-export function createTestApp(envOverrides: Partial<CloudflareBindings> = {}) {
+export function createTestApp(envOverrides: Partial<AppEnv['Bindings']> = {}) {
   const { sqlite, d1 } = openTestDb()
   const db = createDb(d1)
   const env = {
@@ -27,7 +28,7 @@ export function createTestApp(envOverrides: Partial<CloudflareBindings> = {}) {
     DOCUMENTS: noopBucket(),
     BETTER_AUTH_SECRET: TEST_SECRET,
     ...envOverrides,
-  } as CloudflareBindings
+  } as AppEnv['Bindings']
 
   const request = (path: string, init?: RequestInit) =>
     app.request(new Request(`https://app.test${path}`, init), undefined, env)

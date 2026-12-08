@@ -10,6 +10,7 @@ import { authConfigRoutes } from './features/auth/auth-config.routes'
 import { calendarRoutes } from './features/calendar/calendar.routes'
 import { balanceAdjustmentsRoutes } from './features/balance-adjustments/balance-adjustments.routes'
 import { balancesRoutes } from './features/balances/balances.routes'
+import { bankSyncRoutes } from './features/bank-sync/bank-sync.routes'
 import { budgetsRoutes } from './features/budgets/budgets.routes'
 import { categoriesRoutes } from './features/categories/categories.routes'
 import { counterpartiesRoutes } from './features/counterparties/counterparties.routes'
@@ -67,6 +68,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/onboarding', onboardingRoutes)
   .route('/api/accounts', accountsRoutes)
   .route('/api/balances', balancesRoutes)
+  .route('/api/bank-sync', bankSyncRoutes)
   .route('/api/categories', categoriesRoutes)
   .route('/api/counterparties', counterpartiesRoutes)
   .route('/api/transactions', transactionsRoutes)
