@@ -2,9 +2,10 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { isoDateTime } from '../../shared/dates'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { fromCents, moneyAmount } from '../../shared/money'
 import { sourceRefOf } from '../accounts/source'
+import type { PushEffects } from '../push/send-push'
 import { toTransactionView, transactionValues } from '../transactions/create-transaction'
 import { transaction } from '../transactions/transaction.schema'
 import { nextDueDate } from './next-due-date'
@@ -50,7 +51,12 @@ async function advance(db: Db, userId: string, item: typeof recurringExpense.$in
 }
 
 /** Records this occurrence as a real expense and moves to the next due date (design D11). */
-export async function confirmRecurringExpense(db: Db, userId: string, input: z.infer<typeof confirmRecurringExpenseInput>) {
+export async function confirmRecurringExpense(
+  db: Db,
+  userId: string,
+  input: z.infer<typeof confirmRecurringExpenseInput>,
+  effects?: PushEffects,
+) {
   const item = await loadOwned(db, userId, input.id)
   const values = await transactionValues(db, userId, {
     type: 'expense',
@@ -71,7 +77,9 @@ export async function confirmRecurringExpense(db: Db, userId: string, input: z.i
       .insert(transaction)
       .values({ userId, ...values, recurringExpenseId: item.id })
       .returning()
-    return { transaction: toTransactionView(row!), nextDueOn: next }
+    const result = { transaction: toTransactionView(row!), nextDueOn: next }
+    await effects?.notify('expense')
+    return result
   } catch (error) {
     await db
       .update(recurringExpense)

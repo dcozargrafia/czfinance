@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { addContribution, addContributionInput } from './add-contribution'
 import { createGoal, createGoalInput } from './create-goal'
 import { deleteGoal } from './delete-goal'

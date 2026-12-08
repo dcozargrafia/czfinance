@@ -15,7 +15,7 @@ import {
 import { Badge } from '#/shared/ui/badge'
 import { Button } from '#/shared/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { toast } from 'sonner'
 import { NewTransferDialog } from './new-transfer-dialog'
@@ -47,10 +47,10 @@ export function TransfersPage() {
   const remove = useDeleteTransfer()
 
   return (
-    <>
+    <Sections>
       <PageHeader title={m.transfers_title()} actions={<NewTransferDialog trigger={<Button variant="outline">{m.transfers_new()}</Button>} />} />
 
-      <Section index="01" label={m.transfers_all()}>
+      <Section label={m.transfers_all()}>
         {transfers.isPending ? (
         <ListSkeleton rows={5} />
       ) : transfers.error ? (
@@ -162,6 +162,6 @@ export function TransfersPage() {
         </ul>
       )}
       </Section>
-    </>
+    </Sections>
   )
 }

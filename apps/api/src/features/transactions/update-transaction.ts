@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { fromCents } from '../../shared/money'
 import { sourceRefOf } from '../accounts/source'
 import { createTransactionInput, DESCRIPTION_MAX, TITLE_MAX, toTransactionView, transactionValues } from './create-transaction'

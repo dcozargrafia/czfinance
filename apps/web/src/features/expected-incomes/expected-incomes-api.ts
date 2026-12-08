@@ -1,13 +1,14 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
-import { invalidateSpending } from '#/shared/invalidate-spending'
+import { invalidateFor } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
 export type ExpectedIncome = InferResponseType<typeof api.api.incomes.$get, 200>[number]
 export type NewExpectedIncome = InferRequestType<typeof api.api.incomes.$post>['json']
 
 export const expectedIncomesQuery = queryOptions({
-  queryKey: ['expected-incomes'],
+  queryKey: [queryKeys.expectedIncomes],
   queryFn: async () => unwrap(api.api.incomes.$get()),
 })
 
@@ -19,10 +20,7 @@ export function useCreateExpectedIncome() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (json: NewExpectedIncome) => unwrap(api.api.incomes.$post({ json })),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: expectedIncomesQuery.queryKey })
-      invalidateSpending(queryClient)
-    },
+    onSuccess: () => void invalidateFor(queryClient, 'expectedIncomes'),
   })
 }
 
@@ -30,9 +28,6 @@ export function useDeleteExpectedIncome() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.incomes[':id'].$delete({ param: { id } })),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: expectedIncomesQuery.queryKey })
-      invalidateSpending(queryClient)
-    },
+    onSuccess: () => void invalidateFor(queryClient, 'expectedIncomes'),
   })
 }

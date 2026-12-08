@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/s
 import { Input } from '#/shared/ui/input'
 import { Label } from '#/shared/ui/label'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section } from '#/shared/ui/page'
+import { Section, Sections } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { useCreateTransfer } from '../transfers/transfers-api'
@@ -124,7 +124,7 @@ export function NewPocketPage({ productId }: { productId?: string }) {
   }
 
   return (
-    <>
+    <Sections>
       <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
         <div className="grid gap-4 lg:col-span-8">
           {backLink}
@@ -154,7 +154,7 @@ export function NewPocketPage({ productId }: { productId?: string }) {
         }}
       >
         {/* The amount comes first and large: the money set aside is the number that matters. */}
-        <Section index="01" label={m.label_amount()}>
+        <Section label={m.label_amount()}>
           <div className="grid max-w-xl gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
             <Label htmlFor="new-pocket-amount">{m.accounts_new_pocket_amount()}</Label>
             <div className="flex items-center gap-3">
@@ -174,7 +174,7 @@ export function NewPocketPage({ productId }: { productId?: string }) {
           </div>
         </Section>
 
-        <Section index="02" label={m.product_pocket()}>
+        <Section label={m.product_pocket()}>
           <FieldGroup className="max-w-xl">
             <Field>
               <FieldLabel htmlFor="new-pocket-name">{m.label_name()}</FieldLabel>
@@ -227,6 +227,6 @@ export function NewPocketPage({ productId }: { productId?: string }) {
           </div>
         </div>
       </form>
-    </>
+    </Sections>
   )
 }

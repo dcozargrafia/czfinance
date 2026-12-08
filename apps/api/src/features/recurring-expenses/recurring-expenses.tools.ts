@@ -1,7 +1,7 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
-import { sendPush } from '../push/send-push'
+import type { McpContext } from '../../shared/mcp-context'
+import { mcpPushEffects } from '../push/send-push'
 import {
   confirmRecurringExpense,
   confirmRecurringExpenseInput,
@@ -40,11 +40,9 @@ export const recurringExpenseTools = [
     name: 'confirm_recurring',
     description: 'Record a due recurring expense as a real expense (optionally with the real amount) and move it to its next due date.',
     inputSchema: confirmRecurringExpenseInput,
-  }).server<McpContext>(async (input, ctx) => {
-    const confirmed = await confirmRecurringExpense(ctx.context.db, ctx.context.userId, input)
-    await sendPush(ctx.context.db, ctx.context.userId, ctx.context.locale, ctx.context.push)
-    return confirmed
-  }),
+  }).server<McpContext>((input, ctx) =>
+    confirmRecurringExpense(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'skip_recurring',

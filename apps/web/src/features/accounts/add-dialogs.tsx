@@ -8,21 +8,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/s
 import { Input } from '#/shared/ui/input'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
-import { useCreateCashWallet, type CardInput, type ProductInput } from './accounts-api'
-
-/** Option labels are the API's own unions, so a rename breaks the build here. */
-export const productTypes = [
-  { value: 'savings', label: m.product_savings },
-  { value: 'checking', label: m.product_checking },
-  { value: 'payroll', label: m.product_payroll },
-  { value: 'investment', label: m.product_investment },
-  { value: 'other', label: m.product_other },
-] as const satisfies readonly { value: ProductInput['type']; label: () => string }[]
-
-export const cardKinds = [
-  { value: 'debit', label: m.card_debit },
-  { value: 'credit', label: m.card_credit },
-] as const satisfies readonly { value: CardInput['kind']; label: () => string }[]
+import { useCreateCashWallet } from './accounts-api'
 
 function CurrencySelect({ id, defaultValue, label }: { id: string; defaultValue: string; label: string }) {
   return (

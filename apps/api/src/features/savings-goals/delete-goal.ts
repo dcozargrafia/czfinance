@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { savingsContribution, savingsGoal } from './savings-goal.schema'
 
 /** Deletes a goal and what was put into it. */

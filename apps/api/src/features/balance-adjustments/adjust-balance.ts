@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { isoDateTime } from '../../shared/dates'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 import { currencyCode, fromCents, toCents } from '../../shared/money'
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source'
 import { computeBalances, computeBalancesAt, currentBalanceOf } from '../balances/compute-balances'
 import { getLedger } from '../balances/get-balances'
 import { assertCurrencyEnabled } from '../settings/get-settings'
+import type { PushEffects } from '../push/send-push'
 import { claimAdjustment } from './adjustment-claim'
 
 export const adjustBalanceInput = z.object({
@@ -32,7 +33,12 @@ export const adjustBalanceInput = z.object({
 })
 
 /** Sets the real balance by recording the difference; movements stay untouched (design D2). */
-export async function adjustBalance(db: Db, userId: string, input: z.infer<typeof adjustBalanceInput>) {
+export async function adjustBalance(
+  db: Db,
+  userId: string,
+  input: z.infer<typeof adjustBalanceInput>,
+  effects?: PushEffects,
+) {
   const source = await resolveSource(db, userId, input.source)
   // A debit card has no balance of its own: adjust its product instead.
   if (source.cardKind === 'debit') throw new AppError('credit_card_required')
@@ -84,5 +90,7 @@ export async function adjustBalance(db: Db, userId: string, input: z.infer<typeo
     adjustedAt,
   })
   const balance = currentBalanceOf(computeBalances(ledger), source.ref, currency)
+  // A zero delta already returned early above, so only real adjustments are announced.
+  await effects?.notify('balance_adjustment')
   return { delta: fromCents(delta), balance: fromCents(balance) }
 }

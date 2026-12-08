@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
+import { sourceKey } from '../../shared/source-key'
 import { bankAccount, card, cashWallet, product } from './account.schema'
 
 /**
@@ -85,5 +86,4 @@ export function sourceRefOf(columns: SourceColumns): SourceRef {
   return { type: 'card', id: columns.cardId! }
 }
 
-/** Stable map key for a source, e.g. "product:abc". */
-export const sourceKey = (ref: SourceRef) => `${ref.type}:${ref.id}`
+export { sourceKey }

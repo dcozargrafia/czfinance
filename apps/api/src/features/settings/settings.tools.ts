@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { getSettings } from './get-settings'
 
 // Read-only: language, currencies and timezone are changed in the web app.

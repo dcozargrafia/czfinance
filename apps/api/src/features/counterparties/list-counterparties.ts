@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { cardProduct, movementAmount, movementCurrency } from '../accounts/card-currency'
+import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency'
 import { card } from '../accounts/account.schema'
 import { transaction } from '../transactions/transaction.schema'
 import { counterpartyAggregates } from './counterparty-aggregates'

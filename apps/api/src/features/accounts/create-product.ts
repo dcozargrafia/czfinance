@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { currencyCode } from '../../shared/money'
 import { assertCurrencyEnabled } from '../settings/get-settings'
 import { PRODUCT_TYPES, YIELD_PAYOUTS, bankAccount, product } from './account.schema'

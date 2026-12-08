@@ -19,7 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/em
 import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
@@ -167,7 +167,7 @@ export function BudgetsPage() {
   const byId = new Map((categories.data ?? []).map((category) => [category.id, category]))
 
   return (
-    <>
+    <Sections>
       <PageHeader
         title={m.budgets_title()}
         actions={
@@ -177,7 +177,7 @@ export function BudgetsPage() {
         }
       />
 
-      <Section index="01" label={m.budgets_limits()}>
+      <Section label={m.budgets_limits()}>
         {budgets.isPending ? (
           <ListSkeleton rows={3} />
         ) : budgets.error ? (
@@ -199,6 +199,6 @@ export function BudgetsPage() {
           </ul>
         )}
       </Section>
-    </>
+    </Sections>
   )
 }

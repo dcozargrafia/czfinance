@@ -1,17 +1,16 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { InferResponseType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
+import { INVALIDATION_DRIVEN_STALE_MS } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
-/**
- * The server computes these from every movement. A write that moves money refreshes them (see
- * invalidateSpending), so between writes a few minutes old is current and needs no refetch.
- */
-const SPENDING_STALE_MS = 5 * 60 * 1000
+/** Derived from every movement; a write refreshes them through `invalidateFor`. */
+const SPENDING_STALE_MS = INVALIDATION_DRIVEN_STALE_MS
 
 export type SafeToSpend = InferResponseType<typeof api.api.spending['safe-to-spend']['$get'], 200>
 
 export const safeToSpendQuery = queryOptions({
-  queryKey: ['safe-to-spend'],
+  queryKey: [queryKeys.safeToSpend],
   queryFn: async () => unwrap(api.api.spending['safe-to-spend'].$get()),
   staleTime: SPENDING_STALE_MS,
 })
@@ -24,7 +23,7 @@ export function useSafeToSpend(options?: { enabled?: boolean }) {
 export type Forecast = InferResponseType<typeof api.api.spending.forecast.$get, 200>
 
 export const forecastQuery = queryOptions({
-  queryKey: ['forecast'],
+  queryKey: [queryKeys.forecast],
   queryFn: async () => unwrap(api.api.spending.forecast.$get()),
   staleTime: SPENDING_STALE_MS,
 })

@@ -16,6 +16,7 @@ Folders whose name says what they own are not listed below.
 
 ### API (`apps/api/src/features/`)
 
+- `admin/`: instance-level registration mode (`open` | `invite_only` | `closed`), demo toggle (`demoEnabled`), and SHA-256-hashed invite links (`/api/admin/settings`, `/api/admin/invites`). `invite-rules.ts` (pure) derives invite lifecycle status and hashes tokens; `auth-access.ts` wires D1 access hooks into `createAuth` at `index.ts` so `auth/` stays independent.
 - `onboarding/`: the wizard's single write (settings, currencies, categories, cash wallet).
 - `demo/`: the demo ledger a guest finds when it signs in. `demo-ledger.ts` (pure) is the plan — the months, the movements and the transfers; `seed-demo.ts` writes it in one batch; `move-guest-data.ts` moves a guest's ledger to the account it becomes when it signs up.
 - `accounts/`: banks, bank accounts, products, cash wallets, and cards. `source.ts` is the one place for where money is: ownership checks, currency, and the three-nullable-FK shape. `product-yield.ts` (pure) estimates what a product's balance earns from its annual rate.
@@ -36,10 +37,12 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 
 ### Web (`apps/web/src/features/`)
 
-- `auth/`: also the OAuth consent card, and the anonymous client that signs a guest in.
-- `landing/`: the signed-out home at `/`.
-- `demo/`: the "Try the demo" button and the seed call.
-- `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns.
+- `auth/`: also the OAuth consent card, and the anonymous client that signs a guest in. `session-gate.ts` (pure) is the one redirect decision for both `/_app` and `/onboarding`, and `settings/session-guard.ts` is its `beforeLoad` wiring (in `settings/` because it reads the settings query, and `auth/` imports no feature): the gates run before a page renders, so the shell only composes layout.
+- `admin/`: the super-admin console at `/admin` (registration mode, demo toggle, invites, and users).
+- `landing/`: the signed-out home at `/`, the only feature that imports `demo/`.
+- `demo/`: the "Try the demo" button, the seed call, and `use-guest-seed.ts`, the shell hook that gives a guest its demo ledger.
+- `onboarding/`: the first-run wizard.
+- `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns; `use-due-bill-announcement.ts` is the shell hook that fires the check once per open.
 - `accounts/`: also the adjust-balance dialog and the source picker other forms reuse.
 - `balances/`: the overview and the source detail page (`/accounts/$type/$id`).
 - `documents/`: the file section on the source detail page, which `balances/source-page.tsx` renders. No page of its own, and it imports only the `SourceRef` type from `accounts/`.
@@ -52,24 +55,28 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 
 `shared/api.ts` is the single Hono RPC client, with `unwrap()`.
 
+Every query key starts with a root from `shared/query-keys.ts`. A mutation refreshes data only through `invalidateFor(queryClient, change)` in `shared/invalidation.ts`, whose graph says which roots each kind of write makes stale; `invalidation.test.ts` fails when a root is left out of it.
+
 ## Dependency order
 
 A feature imports only from features earlier in this order:
 
 ```
-categories → settings → accounts → documents → counterparties → transactions
-           → recurring-expenses → balances → balance-adjustments → transfers → calendar
-           → card-statements → savings-goals → expected-incomes → spending → webhooks → budgets → demo → scheduled
+admin → categories → settings → accounts → onboarding → documents → counterparties → expected-incomes
+           → transactions → recurring-expenses → balances → balance-adjustments → transfers → calendar
+           → card-statements → savings-goals → spending → webhooks → budgets → demo → landing → scheduled → mcp
 ```
 
-`auth/` is a foundation in both apps (the API's `mcp/` and `push/` too), outside the order: any feature may import it.
+`auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.
 
-The API's `demo/` writes the rows of every feature's tables, so it sits last; the composition root (`index.ts`) wires its guest handoff, which keeps `auth/` from importing a feature.
+The API's `demo/` writes the rows of every feature's tables, so it sits near the end; the composition root (`index.ts`) wires its guest handoff, which keeps `auth/` from importing a feature.
 
-Six dependencies the order cannot express, the first two long-standing:
+The API's dependency order and explicit cross-order exceptions are enforced in CI by `apps/api/src/test/feature-boundaries.test.ts`:
 
 - **Table definitions point both ways.** A `*.schema.ts` declares foreign keys into another feature's tables, and the queries that read those tables import them the same way: `transactions/transaction.schema.ts` references `recurring-expenses` and `transfers`, and `balances/get-balances.ts` reads the `transfer` and `balance_adjustment` tables. Read these as data references; the order governs each feature's logic.
-- **The API's `categories/` reads the `transaction` table.** `delete-category` and `merge-categories` need to know whether a category still holds movements, so they read the `transaction` table. It is a data reference, like the table definitions that point both ways; the order still governs the feature's logic.
+- **The API's `accounts/update-product.ts` checks currency-lock references.** Changing a product's currency is refused when movements exist on it, so `update-product.ts` reads `transaction`, `transfer`, and `balance_adjustment` schemas.
+- **The API's `categories/` reads tables that reference a category.** `delete-category` and `merge-categories` check or reassign rows in `transaction`, `recurring_expense`, and `budget` schemas.
+- **The API's `counterparties/` aggregates movements per contact.** `list-counterparties` and `get-counterparty` read `transactions/transaction.schema` and `transactions/card-currency` to compute contact totals.
 - **The web `accounts/` and `balances/` slices reference each other.** `balances/` renders the account rows and the source detail page, and `accounts/sources.ts` reads balances through `balances-api`. Unwinding it means moving the source list and the balance query into `shared/`.
 - **The web `balances/`, `transfers/` and `accounts/` slices reference each other.** `balances/source-page.tsx` opens `transfers/new-transfer-dialog`, which pulls `accounts/sources`, and `accounts/new-pocket-page.tsx` creates a transfer through `transfers/transfers-api` to move money into a pocket, so `balances → transfers → accounts → balances` is a cycle the order cannot express. It is safe because no module runs anything at import time. Nothing else may add edges across the order.
 - **The web `counterparties/` and `transactions/` slices reference each other.** `counterparties/contact-page.tsx` renders the shared movement row and reads the contact list, and `transactions/new-transaction-dialog.tsx` reads the contact list to offer it, so `transactions → counterparties → transactions` is a cycle the order cannot express. It is safe because no module runs anything at import time. Unwinding it means moving `TransactionRow` into `shared/`.

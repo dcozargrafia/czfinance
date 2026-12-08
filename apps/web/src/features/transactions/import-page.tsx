@@ -13,7 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/fie
 import { Input } from '#/shared/ui/input'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { PageHeader, Section } from '#/shared/ui/page'
+import { PageHeader, Section, Sections } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#/shared/ui/table'
 import { Textarea } from '#/shared/ui/textarea'
@@ -118,7 +118,7 @@ export function ImportPage() {
   }
 
   return (
-    <>
+    <Sections>
       <nav aria-label={m.nav_transactions()} className="pt-6 md:pt-10">
         <Link to="/transactions" className="label-mono group inline-flex gap-2 text-muted-foreground hover:text-ink">
           <span aria-hidden className="transition-transform duration-500 group-hover:-translate-x-1">
@@ -132,7 +132,7 @@ export function ImportPage() {
         <p className="text-sm text-muted-foreground">{m.import_intro()}</p>
       </PageHeader>
 
-      <Section index="01" label={m.import_statement()}>
+      <Section label={m.import_statement()}>
         <FieldGroup className="max-w-2xl">
           <SourceSelect
             id="import-source"
@@ -171,7 +171,7 @@ export function ImportPage() {
       </Section>
 
       {table.headers.length > 0 && (
-        <Section index="02" label={m.import_columns()}>
+        <Section label={m.import_columns()}>
           <FieldGroup className="max-w-2xl sm:grid sm:grid-cols-2">
             <ColumnField
               id="import-column-date"
@@ -213,7 +213,6 @@ export function ImportPage() {
       )}
 
       <Section
-        index={table.headers.length > 0 ? '03' : '02'}
         label={m.import_preview()}
         action={
           <Button variant="outline" disabled={!ready || !fresh.length || importRows.isPending} onClick={submit}>
@@ -284,6 +283,6 @@ export function ImportPage() {
           </div>
         )}
       </Section>
-    </>
+    </Sections>
   )
 }

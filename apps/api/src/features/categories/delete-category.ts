@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { budget } from '../budgets/budget.schema'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
 import { transaction } from '../transactions/transaction.schema'

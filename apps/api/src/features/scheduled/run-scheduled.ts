@@ -1,11 +1,12 @@
 import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Db } from '../../db'
+import { log } from '../../shared/log'
 import { session, user } from '../auth/auth.schema'
+import { guestOwnedTables } from '../demo/move-guest-data'
 import { userSettings } from '../settings/settings.schema'
 import { checkDueBills } from '../webhooks/check-due-bills'
 import { webhook } from '../webhooks/webhook.schema'
-import { guestOwnedTables } from './guest-owned-tables'
 import { guestCutoff } from './guest-retention'
 
 // Stay under D1's 50-query budget: guest cleanup, one candidate read, and up to three queries per check.
@@ -16,12 +17,11 @@ const REMINDER_BATCH_SIZE = Math.floor((50 - guestOwnedTables.length - 2) / 3)
  * bills of each user who asked for a reminder and has an active hook, so a reminder does not wait for the
  * user to open the app. A guest or a bill check that fails is logged, and the rest still run.
  */
-export async function runScheduled(db: Db) {
-  const now = new Date()
+export async function runScheduled(db: Db, now = new Date()) {
   try {
     await deleteAbandonedGuests(db, now)
   } catch (error) {
-    console.error('scheduled guest delete failed', error)
+    log.error('scheduled.guest_delete_failed', { job: 'guest_cleanup', error })
   }
 
   const day = Math.floor(now.getTime() / 86_400_000)
@@ -45,7 +45,7 @@ export async function runScheduled(db: Db) {
     try {
       await checkDueBills(db, userId, settings)
     } catch (error) {
-      console.error('scheduled bill check failed', userId, error)
+      log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error })
     }
   }
 }

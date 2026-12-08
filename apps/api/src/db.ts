@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/d1'
 import * as accountSchema from './features/accounts/account.schema'
+import * as adminSchema from './features/admin/admin.schema'
 import * as authSchema from './features/auth/auth.schema'
 import * as balanceAdjustmentSchema from './features/balance-adjustments/balance-adjustment.schema'
 import * as budgetSchema from './features/budgets/budget.schema'
@@ -19,6 +20,7 @@ import * as webhookSchema from './features/webhooks/webhook.schema'
 // Composition root for the database: every feature's *.schema.ts is registered here.
 export const schema = {
   ...authSchema,
+  ...adminSchema,
   ...settingsSchema,
   ...accountSchema,
   ...cardStatementSchema,

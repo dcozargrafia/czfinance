@@ -2,13 +2,14 @@ import { and, eq, gte, inArray, lt } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { isoDate, isoDateTime } from '../../shared/dates'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 import type { Locale } from '../../shared/locale'
 import { moneyAmount, toCents } from '../../shared/money'
 import { resolveSource, sourceColumns, sourceRef, type SourceRef } from '../accounts/source'
 import { category } from '../categories/category.schema'
 import { categoryName, systemCategoryId } from '../categories/system-categories'
 import { requireSettings } from '../settings/get-settings'
+import type { PushEffects } from '../push/send-push'
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction'
 import { dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts'
 import { TRANSACTION_TYPES, transaction } from './transaction.schema'
@@ -84,6 +85,7 @@ export async function importTransactions(
   userId: string,
   locale: Locale,
   input: ImportTransactionsInput,
+  effects?: PushEffects,
 ): Promise<ImportView> {
   const [source, { timezone }] = await Promise.all([
     resolveSource(db, userId, input.source),
@@ -148,6 +150,8 @@ export async function importTransactions(
       ),
     )
     await db.batch([statements[0]!, ...statements.slice(1)])
+    // A preview or all-duplicate import changes nothing, so only a real import is announced.
+    await effects?.notify('import')
   }
   return { created: fresh.length, skipped: rows.length - fresh.length, rows: preview }
 }

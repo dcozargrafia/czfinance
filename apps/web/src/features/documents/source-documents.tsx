@@ -25,9 +25,8 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Section, rowsClass } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import type { SourceRef } from '../accounts/sources'
+import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES } from '@dqfinance/api/constants'
 import {
-  DOCUMENT_ACCEPT,
-  MAX_DOCUMENT_BYTES,
   downloadDocument,
   useDeleteDocument,
   useDocuments,
@@ -146,7 +145,7 @@ function DeleteDocument({ file, source }: { file: SourceDocument; source: Source
 }
 
 /** The files attached to one source: contract, terms, fee table (#5). */
-export function SourceDocuments({ source, index }: { source: SourceRef; index: string }) {
+export function SourceDocuments({ source }: { source: SourceRef }) {
   const documents = useDocuments(source)
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -171,7 +170,6 @@ export function SourceDocuments({ source, index }: { source: SourceRef; index: s
 
   return (
     <Section
-      index={index}
       label={m.source_documents()}
       action={
         <DialogPanel

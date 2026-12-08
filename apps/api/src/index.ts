@@ -3,6 +3,8 @@ import { Hono } from 'hono'
 import type { AppEnv } from './app-env'
 import { createDb, schema } from './db'
 import { accountsRoutes } from './features/accounts/accounts.routes'
+import { adminRoutes } from './features/admin/admin.routes'
+import { createDbAuthAccess } from './features/admin/auth-access'
 import { createAuth } from './features/auth/auth'
 import { authConfigRoutes } from './features/auth/auth-config.routes'
 import { calendarRoutes } from './features/calendar/calendar.routes'
@@ -11,6 +13,8 @@ import { balancesRoutes } from './features/balances/balances.routes'
 import { budgetsRoutes } from './features/budgets/budgets.routes'
 import { categoriesRoutes } from './features/categories/categories.routes'
 import { counterpartiesRoutes } from './features/counterparties/counterparties.routes'
+import { demoRoutes } from './features/demo/demo.routes'
+import { guestDataHandoff } from './features/demo/move-guest-data.ts'
 import { documentsRoutes } from './features/documents/documents.routes'
 import { mcpRoutes } from './features/mcp/mcp.routes'
 import { onboardingRoutes } from './features/onboarding/onboarding.routes'
@@ -27,9 +31,16 @@ import { webhooksRoutes } from './features/webhooks/webhooks.routes'
 import { onError } from './shared/http'
 import { resolveLocale } from './shared/locale'
 
-const app = new Hono<AppEnv>()
-  // Public flags the web reads before anyone signs in.
+// Public routes that need no Better Auth bootstrap; DB is wired only when bound so env-less tests work.
+const publicRoutes = new Hono<AppEnv>()
+  .use(async (c, next) => {
+    if (c.env?.DB) c.set('db', createDb(c.env.DB))
+    await next()
+  })
   .route('/api/auth-config', authConfigRoutes)
+
+// Routes that require per-request DB, Better Auth, and locale context.
+const bootstrappedRoutes = new Hono<AppEnv>()
   .use(async (c, next) => {
     // Per request, never cached per isolate: Better Auth starts D1 I/O on init, and Workers
     // hang when a request awaits I/O that belongs to another request.
@@ -37,13 +48,21 @@ const app = new Hono<AppEnv>()
     c.set('db', db)
     c.set(
       'auth',
-      createAuth(c.env, new URL(c.req.url).origin, drizzleAdapter(db, { provider: 'sqlite', schema })),
+      createAuth(
+        c.env,
+        new URL(c.req.url).origin,
+        drizzleAdapter(db, { provider: 'sqlite', schema }),
+        guestDataHandoff(db),
+        createDbAuthAccess(db, c.env),
+      ),
     )
     c.set('locale', resolveLocale(c.req.header('accept-language')))
+    c.set('requestId', c.req.header('cf-ray') ?? crypto.randomUUID())
     await next()
   })
   // Better Auth serves sign-in, OAuth 2.1 endpoints, JWKS and the RFC 8414 / RFC 9728 discovery documents.
   .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => c.var.auth.handler(c.req.raw))
+  .route('/api/admin', adminRoutes)
   .route('/api/settings', settingsRoutes)
   .route('/api/onboarding', onboardingRoutes)
   .route('/api/accounts', accountsRoutes)
@@ -63,8 +82,10 @@ const app = new Hono<AppEnv>()
   .route('/api/webhooks', webhooksRoutes)
   .route('/api/budgets', budgetsRoutes)
   .route('/api/push-subscriptions', pushRoutes)
+  .route('/api/demo', demoRoutes)
   .route('/mcp', mcpRoutes)
-  .onError(onError)
+
+const app = new Hono<AppEnv>().route('/', publicRoutes).route('/', bootstrappedRoutes).onError(onError)
 
 export { createDb } from './db'
 export { runScheduled } from './features/scheduled/run-scheduled'

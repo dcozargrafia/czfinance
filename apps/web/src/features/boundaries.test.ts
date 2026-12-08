@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const featuresRoot = dirname(fileURLToPath(import.meta.url))
+
+// Same order as docs/architecture.md#dependency-order; keep both in sync.
+const ORDER = [
+  'admin',
+  'categories',
+  'settings',
+  'accounts',
+  'onboarding',
+  'documents',
+  'counterparties',
+  'expected-incomes',
+  'transactions',
+  'recurring-expenses',
+  'balances',
+  'balance-adjustments',
+  'transfers',
+  'calendar',
+  'card-statements',
+  'savings-goals',
+  'spending',
+  'webhooks',
+  'budgets',
+  'demo',
+  'landing',
+  'scheduled',
+]
+
+// A foundation is outside the order: any feature may import it.
+const FOUNDATIONS = new Set(['auth'])
+
+// Documented cycles: a backward edge is allowed when both features are in the same group.
+const ALLOWED_CYCLES = [
+  ['accounts', 'balances'],
+  ['accounts', 'balances', 'transfers'],
+  ['counterparties', 'transactions'],
+]
+
+// Documented edges the order cannot express: the overview opens spending, spending never reads back.
+const ALLOWED_EDGES = [['balances', 'spending']]
+
+const positions = new Map(ORDER.map((feature, index) => [feature, index]))
+const importPattern = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return sourceFiles(path)
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts') ? [path] : []
+  })
+}
+
+/** The feature a specifier points at, or undefined when it leaves `features/`. */
+function targetFeature(file: string, specifier: string): string | undefined {
+  const fromAlias = specifier.startsWith('#/')
+  if (!fromAlias && !specifier.startsWith('.')) return undefined
+  // `#/` is `apps/web/src/`, so its base is the parent of `features/`.
+  const base = fromAlias ? resolve(featuresRoot, '..') : dirname(file)
+  const path = resolve(base, fromAlias ? specifier.slice(2) : specifier)
+  if (!path.startsWith(featuresRoot + sep)) return undefined
+  return relative(featuresRoot, path).split(sep)[0]
+}
+
+function isPageFile(file: string, specifier: string): boolean {
+  const base = specifier.startsWith('#/') ? resolve(featuresRoot, '..') : dirname(file)
+  const path = resolve(base, specifier.startsWith('#/') ? specifier.slice(2) : specifier)
+  return basename(path).replace(/\.tsx?$/, '').endsWith('-page')
+}
+
+function collectViolations(): string[] {
+  const violations: string[] = []
+  for (const file of sourceFiles(featuresRoot)) {
+    const from = relative(featuresRoot, file).split(sep)[0]
+    if (FOUNDATIONS.has(from) === false && positions.has(from) === false) {
+      violations.push(`${relative(featuresRoot, file)}: unknown feature "${from}"`)
+      continue
+    }
+    const source = readFileSync(file, 'utf8')
+    for (const [, specifier] of source.matchAll(importPattern)) {
+      const to = targetFeature(file, specifier)
+      if (!to || to === from) continue
+      const edge = `${relative(featuresRoot, file)}: ${from} → ${to} (${specifier})`
+      if (FOUNDATIONS.has(from)) {
+        violations.push(`${edge}: a foundation imports a feature`)
+        continue
+      }
+      if (FOUNDATIONS.has(to)) continue
+      if (isPageFile(file, specifier)) {
+        violations.push(`${edge}: imports another feature's page file`)
+        continue
+      }
+      if (!positions.has(to)) {
+        violations.push(`${edge}: unknown feature`)
+        continue
+      }
+      if (positions.get(to)! > positions.get(from)!) {
+        const cycle = ALLOWED_CYCLES.some((group) => group.includes(from) && group.includes(to))
+        const edgeAllowed = ALLOWED_EDGES.some(([allowedFrom, allowedTo]) => allowedFrom === from && allowedTo === to)
+        if (!cycle && !edgeAllowed) violations.push(`${edge}: imports a later feature`)
+      }
+    }
+  }
+  return violations
+}
+
+test('features import only from earlier features, and never another feature page file', () => {
+  const violations = collectViolations()
+  assert.deepEqual(violations, [], `\n${violations.join('\n')}\n`)
+})

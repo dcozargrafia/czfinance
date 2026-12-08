@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 import { publicUrl } from '../../shared/public-url'
 import { pushSubscription } from './push-subscription.schema'
 

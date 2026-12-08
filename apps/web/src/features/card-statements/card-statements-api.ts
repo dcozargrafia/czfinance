@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
-import { invalidateSpending } from '#/shared/invalidate-spending'
+import { invalidateFor } from '#/shared/invalidation'
 
 export type NewCardStatement = InferRequestType<(typeof api.api)['card-statements']['$post']>['json']
 
@@ -10,6 +10,6 @@ export function useRecordCardStatement() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (json: NewCardStatement) => unwrap(api.api['card-statements'].$post({ json })),
-    onSuccess: () => invalidateSpending(queryClient),
+    onSuccess: () => void invalidateFor(queryClient, 'spending'),
   })
 }

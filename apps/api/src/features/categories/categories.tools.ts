@@ -1,5 +1,5 @@
 import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../mcp/mcp-context'
+import type { McpContext } from '../../shared/mcp-context'
 import { createCategory, createCategoryInput } from './create-category'
 import { deleteCategory, deleteCategoryInput } from './delete-category'
 import { listCategories, listCategoriesInput } from './list-categories'

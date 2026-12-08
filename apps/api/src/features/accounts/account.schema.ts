@@ -1,18 +1,17 @@
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { ownerId } from '../auth/owner'
-import { PALETTE_COLORS } from '../../shared/appearance'
 import { cents, createdAt, id } from '../../shared/schema-columns'
+import {
+  CARD_BRANDS,
+  CARD_COLORS,
+  CARD_KINDS,
+  INTEREST_RATE_PERIODS,
+  PRODUCT_TYPES,
+  YIELD_PAYOUTS,
+} from './account-constants'
 
-export const PRODUCT_TYPES = ['savings', 'checking', 'payroll', 'investment', 'other', 'pocket'] as const
-/** How often a product's interest is paid. */
-export const YIELD_PAYOUTS = ['daily', 'monthly'] as const
-export const CARD_KINDS = ['debit', 'credit'] as const
-export const CARD_BRANDS = ['visa', 'mastercard', 'amex', 'diners', 'other'] as const
-/** How a card states its interest: `monthly` (MV) or `annual` (EA). */
-export const INTEREST_RATE_PERIODS = ['monthly', 'annual'] as const
-/** Presentation only: the UI maps a name to a token. */
-export const CARD_COLORS = PALETTE_COLORS
+export { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, PRODUCT_TYPES, YIELD_PAYOUTS }
 
 export const bank = sqliteTable(
   'bank',

@@ -3,12 +3,14 @@ import type { InferRequestType, InferResponseType } from 'hono/client'
 import { m } from '#/shared/i18n'
 import { api, unwrap } from '#/shared/api'
 import { toast } from 'sonner'
+import { invalidateFor } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
 export type Webhook = InferResponseType<typeof api.api.webhooks.$get, 200>[number]
 export type NewWebhook = InferRequestType<typeof api.api.webhooks.$post>['json']
 
 export const webhooksQuery = queryOptions({
-  queryKey: ['webhooks'],
+  queryKey: [queryKeys.webhooks],
   queryFn: async () => unwrap(api.api.webhooks.$get()),
 })
 
@@ -20,7 +22,7 @@ export function useCreateWebhook() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (json: NewWebhook) => unwrap(api.api.webhooks.$post({ json })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: webhooksQuery.queryKey }),
+    onSuccess: () => invalidateFor(queryClient, 'webhooks'),
   })
 }
 
@@ -28,7 +30,7 @@ export function useDeleteWebhook() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.webhooks[':id'].$delete({ param: { id } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: webhooksQuery.queryKey }),
+    onSuccess: () => invalidateFor(queryClient, 'webhooks'),
   })
 }
 

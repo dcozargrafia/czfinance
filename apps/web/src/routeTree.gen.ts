@@ -18,6 +18,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
+import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
 import { Route as AppContactsRouteImport } from './routes/_app/contacts'
@@ -77,6 +78,11 @@ const SignUpRoute = SignUpRouteImport.update({
 const AppAccountsRoute = AppAccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBudgetsRoute = AppBudgetsRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accounts': typeof AppAccountsRoute
+  '/admin': typeof AppAdminRoute
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
   '/contacts': typeof AppContactsRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/accounts': typeof AppAccountsRoute
+  '/admin': typeof AppAdminRoute
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
   '/contacts': typeof AppContactsRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/_app/accounts': typeof AppAccountsRoute
+  '/_app/admin': typeof AppAdminRoute
   '/_app/budgets': typeof AppBudgetsRoute
   '/_app/calendar': typeof AppCalendarRoute
   '/_app/contacts': typeof AppContactsRoute
@@ -251,6 +260,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accounts'
+    | '/admin'
     | '/budgets'
     | '/calendar'
     | '/contacts'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/accounts'
+    | '/admin'
     | '/budgets'
     | '/calendar'
     | '/contacts'
@@ -304,6 +315,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/_app/accounts'
+    | '/_app/admin'
     | '/_app/budgets'
     | '/_app/calendar'
     | '/_app/contacts'
@@ -396,6 +408,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AppAccountsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/budgets': {
@@ -515,6 +534,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRoute
+  AppAdminRoute: typeof AppAdminRoute
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCalendarRoute: typeof AppCalendarRoute
   AppContactsRoute: typeof AppContactsRoute
@@ -535,6 +555,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountsRoute: AppAccountsRoute,
+  AppAdminRoute: AppAdminRoute,
   AppBudgetsRoute: AppBudgetsRoute,
   AppCalendarRoute: AppCalendarRoute,
   AppContactsRoute: AppContactsRoute,

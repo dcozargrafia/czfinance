@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
-import { transaction } from '../transactions/transaction.schema'
-import { product } from './account.schema'
+import { product } from '../accounts/account.schema'
+import { transaction } from './transaction.schema'
 
 /**
  * The currency rule of a movement, in one place. A foreign card charge is expressed in the card's
