@@ -1,0 +1,38 @@
+# Bank sync with per-user Enable Banking credentials
+
+Each user may connect their own European bank accounts through their own Enable Banking application; synced movements wait in a review inbox. Fork-only feature for family and trusted users.
+Design (read it fully, it is part of the spec): [docs/plans/2026-12-08-enable-banking-byo-design.md](../../docs/plans/2026-12-08-enable-banking-byo-design.md). Branch `feat/enable-banking-byo`, worktree `.worktrees/enable-banking-byo`.
+
+## Specs
+
+- **S1** — Bring your own credentials: "con la posibilidad de que el usuario que lo quiera utilizar traiga sus propias credenciales de Enable Banking". Each user stores their own application ID and private key; the instance holds no aggregator credentials. Opt-in: a user who never sets credentials sees no behavior change.
+- **S2** — The private key is stored encrypted (AES-GCM-256, random 12-byte IV per write, key from the Worker secret `BANK_CREDENTIALS_KEY`, `user_id` as additional authenticated data), never returned by any route, never logged. Without the secret, bank sync is off and the settings section says so. (Design: "Security".)
+- **S3** — Several banks in one DQFinance account: "esto lo podemos hacer con varias cuentas (diferentes bancos) dentro de mi cuenta en dqfinance?" One credential per user, any number of bank connections, each with its own 180-day consent.
+- **S4** — Choosing accounts: "a lo mejor solo queremos vincular una de las dos (en este caso solo quiero vincular en la app la cuenta hucha)". Only accounts mapped to a product are fetched; the settings page explains unlinking an account in the Enable Banking Control Panel for banks that share every account (Santander). Accounts are identified across reconnects by `identification_hash`.
+- **S5** — Review inbox: synced movements are not booked until the user accepts them (decision: "Bandeja de revisión").
+- **S6** — Transfers between own accounts are suggested as a pair, never paired silently (decision: "Sugerir emparejarlas").
+- **S7** — First version covers accounts only, no cards (decision: "Solo cuentas, sin tarjetas").
+- **S8** — Dedup: `transaction.external_id` = `entry_reference`, else `transaction_id`; a row with neither is not stored. Existing CSV/manual duplicate rules still apply.
+- **S9** — Daily sync in the scheduled run, `BOOK` rows only, within the D1 query budget; expiry reminder before `valid_until`.
+- **S10** — Project invariants hold: amounts as positive integer cents via `toCents`, every query filtered by `userId` from the session, balances computed (bank balance shown, never stored).
+
+## Tasks
+
+| ID | Specs | Task | Route | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1, S2, S10 | Encryption helper (`shared/`), `bank_credential` table + migration, credentials routes (put, status, delete), Settings → Bank sync section (app ID + `.pem` upload, presence only) | worker; high risk (security): own commit, verify, review | — |
+| T2 | S3, S4, S10 | Connect flow: `aspsps`, `auth`, callback with single-use `state`, `bank_connection`, `bank_account_link`, link-to-product UI, initial 90-day fetch at link time | — | — |
+| T3 | S8 | `transaction.external_id` + partial unique index; `importTransactions` accepts `externalId` | — | — |
+| T4 | S5, S9 | Sync step in the scheduled run, `bank_sync_row`, row mapping | — | — |
+| T5 | S5, S6 | Review inbox: accept, dismiss, transfer pairing | — | — |
+| T6 | S9 | Expiry reminder push, delete flow, docs | — | — |
+
+## Log
+
+- **L1** (2026-12-08, user): "quiero explorar la opción de Enable Banking en mi instancia (en mi fork) con la posibilidad de que el usuario que lo quiera utilizar traiga sus propias credenciales de Enable Banking. NO tengo pensado distribuir esta aplicación a muchos usuarios, solo familia y gente de confianza"
+- **L2** (user): "todo esto en un worktree aparte, por supuesto"
+- **L3** (user decisions): review inbox; suggest transfer pairs; accounts only, no cards; design document first.
+- **L4** (user): "esto lo podemos hacer con varias cuentas (diferentes bancos) dentro de mi cuenta en dqfinance?"
+- **L5** (user): "a lo mejor solo queremos vincular una de las dos (en este caso solo quiero vincular en la app la cuenta hucha)"
+- **L6** Validation with Openbank, CaixaBank and Banco Santander recorded in the design ("Validation results"); commits `e609141`..`f399796` on `docs/enable-banking-byo`.
+- **L7** (user): "dale" — start implementation with T1.
