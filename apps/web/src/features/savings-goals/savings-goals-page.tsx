@@ -18,7 +18,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/em
 import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
 import { reachesGoal } from './goal-reached'
@@ -227,7 +227,7 @@ export function SavingsGoalsPage() {
   const goals = useSavingsGoals()
 
   return (
-    <>
+    <Sections>
       <PageHeader
         title={m.savings_title()}
         actions={
@@ -237,7 +237,7 @@ export function SavingsGoalsPage() {
         }
       />
 
-      <Section index="01" label={m.savings_goals_label()}>
+      <Section label={m.savings_goals_label()}>
         {goals.isPending ? (
           <ListSkeleton rows={3} />
         ) : goals.error ? (
@@ -259,6 +259,6 @@ export function SavingsGoalsPage() {
           </ul>
         )}
       </Section>
-    </>
+    </Sections>
   )
 }

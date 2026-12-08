@@ -1,7 +1,7 @@
 import { and, eq, notExists, or } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { currencyCode } from '../../shared/money'
 import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema'
 import { assertCurrencyEnabled } from '../settings/get-settings'

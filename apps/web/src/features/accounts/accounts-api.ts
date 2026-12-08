@@ -1,7 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
-import { invalidateSpending } from '#/shared/invalidate-spending'
+import { invalidateFor } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
 export type AccountsTree = InferResponseType<typeof api.api.accounts.$get, 200>
 
@@ -11,7 +12,7 @@ type ProductRow = Account['products'][number]
 export type CardRow = ProductRow['cards'][number]
 
 export const accountsQuery = queryOptions({
-  queryKey: ['accounts'],
+  queryKey: [queryKeys.accounts],
   queryFn: async () => unwrap(api.api.accounts.$get()),
 })
 
@@ -26,11 +27,7 @@ function useAccountMutation<TVariables, TResult = unknown>(
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: accountsQuery.queryKey })
-      void queryClient.invalidateQueries({ queryKey: ['balances'] })
-      invalidateSpending(queryClient)
-    },
+    onSuccess: () => void invalidateFor(queryClient, 'accounts'),
   })
 }
 
@@ -99,10 +96,15 @@ export const listProducts = (tree: AccountsTree | undefined): ProductInfo[] =>
 export const findProduct = (tree: AccountsTree | undefined, id: string) =>
   listProducts(tree).find((product) => product.id === id)
 
+const treeProducts = (tree: AccountsTree | undefined) =>
+  tree?.banks.flatMap((bank) => bank.accounts).flatMap((account) => account.products) ?? []
+
 /** The card behind a source page: brand, color and last 4, which balances does not carry. */
 export const findCard = (tree: AccountsTree | undefined, id: string) =>
-  tree?.banks
-    .flatMap((bank) => bank.accounts)
-    .flatMap((account) => account.products)
+  treeProducts(tree)
     .flatMap((product) => product.cards)
     .find((card) => card.id === id)
+
+/** The product a card belongs to: a debit card spends from it (design D4). */
+export const findCardProduct = (tree: AccountsTree | undefined, cardId: string) =>
+  treeProducts(tree).find((product) => product.cards.some((card) => card.id === cardId))

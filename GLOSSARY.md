@@ -39,3 +39,6 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Guest** (Invitado) | A user with no email the person owns, created by the "Try the demo" button. Explores the app with the demo ledger; cannot connect an AI agent. Becomes a real account when it signs up, and keeps what it recorded. |
 | **Demo ledger** (Demo) | The sample data a guest finds: six months of movements, a bank with two products, a cash wallet, a credit card, contacts, and three recurring expenses. Fixed, so every guest sees the same numbers. |
 | **Landing** | The signed-out home at `/`: the promise, how it works, an assistant connected over MCP, the feature list, the real screens, and the way in. |
+| **Super admin** (Administrador) | The instance operator (`role = 'super_admin'`). Controls registration mode, demo availability, invites, and user access from `/admin`. |
+| **Registration mode** (Modo de registro) | Instance policy controlling who can create an account: `open`, `invite_only`, or `closed`. |
+| **Invite** (Invitación) | A revocable, optionally expiring and use-limited token (stored as a SHA-256 hash) that allows sign-up in `invite_only` mode. |

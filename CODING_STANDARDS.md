@@ -17,6 +17,8 @@
 
 New non-trivial logic (money, FX, dates, ownership, branching) ships with a `node:test` file beside it (`*.test.ts`, run by `pnpm test`). Keep pure rules in their own files, apart from the database work, so they test without D1.
 
+UI flows that write through the API (a multi-mutation form, a preview then commit, an inline error) get a component smoke test (`*.test.tsx`, run by `pnpm test` too). It renders with Testing Library against `src/test/fake-api.ts`, which stands in for `shared/api.ts` and records each call, so no Worker is needed. Mock a heavy child (`DialogPanel`, a combobox) when only the flow's logic is under test.
+
 ## Errors
 
 Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` in the same file.

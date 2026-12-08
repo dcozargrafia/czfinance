@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { budget } from './budget.schema'
 
 /** Removes the limit of a category. The movements it counted stay. */

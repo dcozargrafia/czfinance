@@ -1,17 +1,21 @@
 import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router'
-import { House, Landmark, Plus, ReceiptText, Repeat, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Locale } from '#/shared/i18n'
-import { authClient } from '#/features/auth/auth-client'
+import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client'
+import { appGate } from '#/features/settings/session-guard'
 import { useSettings } from '#/features/settings/settings-api'
 import { usePushUpdates } from '#/features/settings/push-api'
+import { ApiError } from '#/shared/api'
 import { setUserTimeZone } from '#/shared/dates'
-import { useCheckDueBills } from '#/features/settings/webhooks-api'
+import { useGuestSeed } from '#/features/demo/use-guest-seed'
+import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement'
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
-import { ApiError } from '#/shared/api'
 import { currentLocale, m, switchLocale } from '#/shared/i18n'
+import { menuFor, tabs } from '#/shared/navigation'
+import { ErrorState, NotFoundState } from '#/shared/ui/route-state'
 import { Avatar, AvatarFallback } from '#/shared/ui/avatar'
 import { Logo } from '#/shared/ui/logo'
 import { Button } from '#/shared/ui/button'
@@ -28,72 +32,47 @@ import {
   DropdownMenuTrigger,
 } from '#/shared/ui/dropdown-menu'
 
-// Shell + guard for every signed-in page. The session lives on the API origin, so it is checked client-side.
+// Shell for every signed-in page. The session lives on the API origin, so the gate runs in the
+// browser, before anything renders, and every page it lets through may assume both are settled.
 export const Route = createFileRoute('/_app')({
   ssr: false,
+  beforeLoad: appGate,
+  errorComponent: ErrorState,
+  notFoundComponent: NotFoundState,
   component: AppLayout,
 })
-
-const links = [
-  { to: '/overview', label: m.nav_overview },
-  { to: '/transactions', label: m.nav_transactions },
-  { to: '/accounts', label: m.nav_accounts },
-  { to: '/transfers', label: m.nav_transfers },
-  { to: '/recurring', label: m.nav_recurring },
-  { to: '/calendar', label: m.nav_calendar },
-  { to: '/savings', label: m.nav_savings },
-  { to: '/budgets', label: m.nav_budgets },
-  { to: '/contacts', label: m.nav_contacts },
-  { to: '/settings', label: m.nav_settings },
-] as const
-
-// The four destinations people open daily, in the top bar and the bottom bar; the rest live in the menu.
-const tabs = [
-  { to: '/overview', label: m.nav_overview, icon: House },
-  { to: '/transactions', label: m.nav_transactions, icon: ReceiptText },
-  { to: '/accounts', label: m.nav_accounts, icon: Landmark },
-  { to: '/recurring', label: m.nav_recurring, icon: Repeat },
-] as const
-
-// The menu carries what has no tab: importing a statement is a task, not a destination.
-const menuLinks = [...links, { to: '/transactions/import', label: m.transactions_import }] as const
 
 function AppLayout() {
   const { data: session, isPending } = authClient.useSession()
   const settings = useSettings({ enabled: Boolean(session) })
   usePushUpdates(session?.user.id)
-  const { mutate: checkDueBills } = useCheckDueBills()
-  const announcedDueBills = useRef(false)
+  // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
+  const isGuest = Boolean(session?.user.isAnonymous)
 
   // The user's saved language wins over the browser's, once per change.
   useEffect(() => {
     if (settings.data && settings.data.locale !== currentLocale()) switchLocale(settings.data.locale as Locale)
   }, [settings.data])
 
-  // The app tells the user's own automation when a bill falls due, once per open. The mutation state
-  // must NOT be in the dependencies: `isPending` returning to false is itself a change, so the effect
-  // would fire again on every result and post forever.
-  useEffect(() => {
-    if (!session || (settings.data?.reminderLeadDays ?? 0) <= 0 || announcedDueBills.current) return
-    announcedDueBills.current = true
-    checkDueBills()
-  }, [session, settings.data, checkDueBills])
+  // A guest with no ledger gets the demo, not the wizard.
+  useGuestSeed(isGuest && !settings.isPending && !settings.isFetching && !settings.data)
+  // A guest cannot have webhooks, so there is nothing to announce.
+  useDueBillAnnouncement(Boolean(session) && !isGuest && (settings.data?.reminderLeadDays ?? 0) > 0)
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
   setUserTimeZone(settings.data?.timezone)
 
-  if (isPending || (session && settings.isPending)) return <div className="min-h-dvh" aria-busy="true" />
+  // `beforeLoad` owns the redirects; this covers only the session settling in the client store,
+  // and the moment it ends mid-visit (sign-out, or a settings refetch that finds the session expired).
+  if (isPending) return <div className="min-h-dvh" aria-busy="true" />
   if (!session) return <Navigate to="/sign-in" />
   if (settings.error instanceof ApiError && settings.error.status === 401) return <Navigate to="/sign-in" />
-  // Only decide "needs onboarding" once the answer is settled: right after onboarding the cache still
-  // holds the previous null while the invalidation refetches.
-  if (!settings.isPending && !settings.isFetching && !settings.data) return <Navigate to="/onboarding" />
 
   return (
     <SidebarProvider>
       {/* Desktop rail. Below `xl` the shell keeps the top bar and the bottom bar. */}
       <div className="hidden xl:block">
-        <AppSidebar />
+        <AppSidebar admin={session.user.role === SUPER_ADMIN} />
       </div>
       <SidebarInset id="main" className="min-h-dvh">
         <header className="sticky top-0 z-40 border-b border-line bg-canvas">
@@ -121,6 +100,17 @@ function AppLayout() {
             </div>
           </div>
         </header>
+
+        {isGuest && (
+          <div className="border-b border-line bg-surface">
+            <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+              <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
+              <Link to="/sign-up" className="label-mono link-draw text-ink">
+                {m.auth_link_sign_up()}
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div className="container-page pb-32 xl:pb-24">
           <Outlet />
@@ -166,6 +156,8 @@ function AppLayout() {
 
 /** Full-screen menu with every destination as a large numbered link, at every size. */
 function MenuDialog({ name, email }: { name: string; email: string }) {
+  const { data: session } = authClient.useSession()
+  const items = menuFor(session?.user.role === SUPER_ADMIN)
   const [open, setOpen] = useState(false)
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -182,7 +174,7 @@ function MenuDialog({ name, email }: { name: string; email: string }) {
           </div>
           <nav aria-label={m.nav_main()} className="container-page flex-1 overflow-y-auto py-6">
             <ul className="divide-y divide-line border-y border-line">
-              {menuLinks.map((link, index) => (
+              {items.map((link, index) => (
                 <li key={link.to}>
                   <Link
                     to={link.to}

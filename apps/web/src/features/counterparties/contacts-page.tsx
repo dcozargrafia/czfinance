@@ -10,7 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/em
 import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ import {
   type CounterpartyKind,
   type NewCounterparty,
 } from './counterparties-api'
-import { useDebounced } from './use-debounced'
+import { useDebounced } from '#/shared/hooks/use-debounced'
 import type { CompareContact } from './compare-points'
 
 type KindFilter = CounterpartyKind | 'all'
@@ -146,7 +146,7 @@ export function ContactsPage() {
     })
 
   return (
-    <>
+    <Sections>
       <PageHeader
         title={m.contacts_title()}
         actions={
@@ -186,7 +186,6 @@ export function ContactsPage() {
 
       {contacts.data && contacts.data.length > 0 && (
         <Section
-          index="01"
           label={m.contacts_compare()}
           action={
             compare.length > 0 ? (
@@ -244,7 +243,7 @@ export function ContactsPage() {
           </Empty>
         )
       ) : (
-        <Section index="02" label={m.contacts_all()}>
+        <Section label={m.contacts_all()}>
           <ul className={rowsClass}>
             {contacts.data.map((contact) => {
               const selected = compare.includes(contact.id)
@@ -265,6 +264,6 @@ export function ContactsPage() {
           </ul>
         </Section>
       )}
-    </>
+    </Sections>
   )
 }

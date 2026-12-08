@@ -1,15 +1,22 @@
-/** The one secret that opens registration; optional, so a deployment decides by setting it. */
-export type InviteCodeEnv = {
+/** Optional env secrets for static invite fallback and existing-deployment super_admin promotion. */
+export type AccessEnv = {
   SIGNUP_INVITE_CODE?: string
+  SUPER_ADMIN_EMAIL?: string
 }
 
 /**
- * The configured invite code, trimmed, or null when registration is closed.
- * Unset and blank both close it: opening registration has to be an explicit act.
+ * The configured static invite code, trimmed, or null when unset/blank.
+ * Kept from issue #33 so deployments using a Worker secret keep working alongside DB invites.
  */
-export function inviteCodeFrom(env: InviteCodeEnv): string | null {
+export function inviteCodeFrom(env: AccessEnv): string | null {
   const code = env.SIGNUP_INVITE_CODE?.trim() ?? ''
   return code === '' ? null : code
+}
+
+/** Normalized SUPER_ADMIN_EMAIL, or null when unset/blank. */
+export function superAdminEmailFrom(env: AccessEnv): string | null {
+  const email = env.SUPER_ADMIN_EMAIL?.trim().toLowerCase() ?? ''
+  return email === '' ? null : email
 }
 
 /**

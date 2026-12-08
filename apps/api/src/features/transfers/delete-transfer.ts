@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { transaction } from '../transactions/transaction.schema'
 import { transfer } from './transfer.schema'
 

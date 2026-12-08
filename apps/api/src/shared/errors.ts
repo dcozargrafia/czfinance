@@ -1,0 +1,85 @@
+import * as m from '@dqfinance/i18n/messages'
+import type { Locale } from './locale'
+
+export const ERROR_CODES = [
+  'unauthorized',
+  'invalid_input',
+  'not_found',
+  'internal',
+  'onboarding_required',
+  'already_onboarded',
+  'primary_currency_required',
+  'currency_not_enabled',
+  'source_not_found',
+  'bank_not_found',
+  'bank_account_not_found',
+  'product_not_found',
+  'product_currency_locked',
+  'card_not_found',
+  'category_not_found',
+  'category_kind_mismatch',
+  'category_system',
+  'category_has_transactions',
+  'category_in_use',
+  'category_merge_same',
+  'counterparty_not_found',
+  'primary_amount_required',
+  'credit_card_required',
+  'same_source',
+  'received_amount_required',
+  'amount_required',
+  'transfer_not_found',
+  'transfer_already_received',
+  'recurring_not_found',
+  'savings_goal_not_found',
+  'expected_income_not_found',
+  'webhook_not_found',
+  'webhook_limit',
+  'guest_not_allowed',
+  'recurring_already_confirmed',
+  'balance_changed',
+  'budget_not_found',
+  'push_not_configured',
+  'push_subscription_owned',
+  'document_not_found',
+  'document_type_not_allowed',
+  'document_too_large',
+  'pocket_parent_required',
+  'pocket_type_required',
+  'pocket_parent_invalid',
+  'pocket_currency_mismatch',
+  'pocket_type_locked',
+  'card_on_pocket',
+  'transaction_not_found',
+  'transaction_from_transfer',
+  'statement_dates_required',
+  'forbidden',
+  'invite_not_found',
+  'demo_disabled',
+] as const
+
+export type ErrorCode = (typeof ERROR_CODES)[number]
+
+/** A failure the caller can act on. Its code is stable; transport layers translate the message. */
+export class AppError extends Error {
+  // Written out instead of constructor parameter properties: those are not erasable syntax, and a
+  // test that imports this module under Node's strip-only TypeScript loader would die on them.
+  readonly code: ErrorCode
+  readonly status: number
+  readonly issues?: unknown
+
+  constructor(code: ErrorCode, status = 400, issues?: unknown) {
+    super(code)
+    this.code = code
+    this.status = status
+    this.issues = issues
+  }
+}
+
+export const errorMessage = (code: ErrorCode, locale: Locale) => m[`error_${code}`]({}, { locale })
+
+/** Throws AppError(code, 404) when a row lookup came back empty. */
+export function found<T>(row: T | undefined, code: ErrorCode): T {
+  if (row === undefined) throw new AppError(code, 404)
+  return row
+}

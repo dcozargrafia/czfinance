@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../mcp/mcp-context'
-import { schedulePush } from '../push/send-push'
+import type { McpContext } from '../../shared/mcp-context'
+import { mcpPushEffects } from '../push/send-push'
 import { createTransaction, createTransactionInput } from './create-transaction'
 import { deleteTransaction, deleteTransactionInput } from './delete-transaction'
 import { importTransactions, importTransactionsInput } from './import-transactions'
@@ -16,26 +16,18 @@ export const transactionTools = [
     description:
       "Record an income or expense on one of the user's sources. Not for moving money between their own sources: use create_transfer.",
     inputSchema: createTransactionInput,
-  }).server<McpContext>(async (input, ctx) => {
-    const { db, userId, locale, push, waitUntil } = ctx.context
-    const created = await createTransaction(db, userId, input)
-    await schedulePush(waitUntil, db, userId, locale, push, created.type)
-    return created
-  }),
+  }).server<McpContext>((input, ctx) =>
+    createTransaction(ctx.context.db, ctx.context.userId, input, {}, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'import_transactions',
     description:
       'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
     inputSchema: importTransactionsInput,
-  }).server<McpContext>(async (input, ctx) => {
-    const { db, userId, locale, push, waitUntil } = ctx.context
-    const imported = await importTransactions(db, userId, locale, input)
-    if (imported.created > 0) {
-      await schedulePush(waitUntil, db, userId, locale, push, 'import')
-    }
-    return imported
-  }),
+  }).server<McpContext>((input, ctx) =>
+    importTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'list_transactions',

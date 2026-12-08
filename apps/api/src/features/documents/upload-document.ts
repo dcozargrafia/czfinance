@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 import { SOURCE_TYPES, resolveSource, sourceColumns, sourceRefOf } from '../accounts/source'
 import { isAllowedDocumentType, MAX_DOCUMENT_BYTES, mediaType } from './document-rules'
 import type { DocumentBucket } from './document-bucket'
@@ -26,20 +26,26 @@ export async function uploadDocument(bucket: DocumentBucket, db: Db, userId: str
   // The key never comes from the file name; namespacing by owner keeps one user's objects apart.
   const r2Key = `${userId}/${id}`
   // Object first: an object without a row is invisible, a row without its object is a broken download.
+  // If the D1 insert fails, clean up the R2 object best-effort so no orphan blob leaks.
   await bucket.put(r2Key, input.file, { httpMetadata: { contentType } })
-  const [row] = await db
-    .insert(document)
-    .values({
-      id,
-      userId,
-      ...sourceColumns(source.ref),
-      name: (input.name ?? input.file.name) || 'document',
-      contentType,
-      sizeBytes: input.file.size,
-      r2Key,
-    })
-    .returning()
-  return toDocumentView(row!)
+  try {
+    const [row] = await db
+      .insert(document)
+      .values({
+        id,
+        userId,
+        ...sourceColumns(source.ref),
+        name: (input.name ?? input.file.name) || 'document',
+        contentType,
+        sizeBytes: input.file.size,
+        r2Key,
+      })
+      .returning()
+    return toDocumentView(row!)
+  } catch (err) {
+    await bucket.delete(r2Key).catch(() => {})
+    throw err
+  }
 }
 
 export const toDocumentView = (row: typeof document.$inferSelect) => ({

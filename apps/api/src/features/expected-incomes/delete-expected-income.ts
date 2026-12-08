@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { expectedIncome } from './expected-income.schema'
 
 /** Deletes an expected income. The movements it produced stay. */

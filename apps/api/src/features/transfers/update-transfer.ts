@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { AppError, found } from '../../shared/http'
+import { AppError, found } from '../../shared/errors'
 import { fromCents, moneyAmount, toCents } from '../../shared/money'
 import { resolveSource, sourceColumns, type SourceRef } from '../accounts/source'
 import { category } from '../categories/category.schema'

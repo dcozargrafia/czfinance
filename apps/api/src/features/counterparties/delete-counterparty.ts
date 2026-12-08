@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
-import { found } from '../../shared/http'
+import { found } from '../../shared/errors'
 import { counterparty } from './counterparty.schema'
 
 export const deleteCounterpartyInput = z.object({ id: z.string().min(1) })

@@ -1,6 +1,6 @@
 import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../mcp/mcp-context'
-import { sendPush } from '../push/send-push'
+import type { McpContext } from '../../shared/mcp-context'
+import { mcpPushEffects } from '../push/send-push'
 import { createTransfer, createTransferInput } from './create-transfer'
 import { deleteTransfer, deleteTransferInput } from './delete-transfer'
 import { listTransfers, listTransfersInput } from './list-transfers'
@@ -13,11 +13,9 @@ export const transferTools = [
     description:
       "Move money between two of their own sources: between accounts, a cash withdrawal or deposit, or a credit card payment. Never for money sent to another person: that is an expense (create_transaction).",
     inputSchema: createTransferInput,
-  }).server<McpContext>(async (input, ctx) => {
-    const created = await createTransfer(ctx.context.db, ctx.context.userId, input)
-    await sendPush(ctx.context.db, ctx.context.userId, ctx.context.locale, ctx.context.push, 'transfer')
-    return created
-  }),
+  }).server<McpContext>((input, ctx) =>
+    createTransfer(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'list_transfers',
@@ -33,11 +31,9 @@ export const transferTools = [
     description: 'Mark an in-transit transfer as arrived at its destination.',
     inputSchema: markTransferReceivedInput,
     metadata: { annotations: { idempotentHint: false } },
-  }).server<McpContext>(async (input, ctx) => {
-    const received = await markTransferReceived(ctx.context.db, ctx.context.userId, input)
-    await sendPush(ctx.context.db, ctx.context.userId, ctx.context.locale, ctx.context.push, 'transfer_received')
-    return received
-  }),
+  }).server<McpContext>((input, ctx) =>
+    markTransferReceived(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'update_transfer',

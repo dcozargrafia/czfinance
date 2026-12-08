@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
-import { api, unwrap } from '#/shared/api'
 import { m } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
@@ -10,6 +8,7 @@ import { Input } from '#/shared/ui/input'
 import { Separator } from '#/shared/ui/separator'
 import { Spinner } from '#/shared/ui/spinner'
 import { authClient, isOAuthFlow, isOAuthSearch } from './auth-client'
+import { useAuthConfig } from './auth-config-api'
 import { AuthLink } from './auth-link'
 import { LocaleSwitch } from './locale-switch'
 import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule'
@@ -18,25 +17,21 @@ export function SignUpForm() {
   const navigate = useNavigate()
   const { searchStr } = useLocation()
   const oauthFlow = isOAuthSearch(searchStr)
+  // An invite link is `/sign-up?invite=<token>`; the field starts with it.
+  const invite = new URLSearchParams(searchStr).get('invite') ?? ''
+  const { data: config, refetch: refetchConfig } = useAuthConfig()
+  // The first account is always allowed: it becomes the administrator, so no code and no closed door.
+  const closed = config?.registrationMode === 'closed' && !config.needsSetup
+  const inviteRequired = config?.registrationMode === 'invite_only' && !config.needsSetup
   const { refetch: refetchSession } = authClient.useSession()
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
-  // Registration is closed unless the server holds an invite code, and it says which of the two it is.
-  const { data: config } = useQuery({
-    queryKey: ['auth-config'],
-    queryFn: async () => await unwrap(api.api['auth-config'].$get()),
-  })
-  const inviteRequired = config?.signUpRequiresInviteCode ?? false
 
   const problem = passwordProblem(password, confirmPassword)
   const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined
-  const ready =
-    password.length >= MIN_PASSWORD_LENGTH &&
-    password === confirmPassword &&
-    (!inviteRequired || inviteCode.trim() !== '')
+  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,12 +42,13 @@ export function SignUpForm() {
     let result
     try {
       // `confirmPassword` and `inviteCode` are not part of Better Auth's type, but the server checks them before the route runs.
+      const inviteCode = String(form.get('inviteCode') ?? invite)
       const body = {
         name: String(form.get('name')),
         email: String(form.get('email')),
         password,
         confirmPassword,
-        inviteCode: inviteCode.trim(),
+        ...(inviteCode && { inviteCode }),
       }
       result = await authClient.signUp.email(body)
     } catch {
@@ -61,6 +57,9 @@ export function SignUpForm() {
     }
     if (result.error) {
       setPending(false)
+      if (result.error.code === 'REGISTRATION_CLOSED' || result.error.code === 'SIGNUP_INVITE_CODE_INVALID') {
+        void refetchConfig()
+      }
       return setError(result.error.message ?? m.error_generic())
     }
     // During an OAuth flow the auth client redirects back to the agent on its own.
@@ -70,11 +69,26 @@ export function SignUpForm() {
     void navigate({ to: '/overview' })
   }
 
+  if (closed) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{m.auth_registration_closed_title()}</CardTitle>
+          <CardDescription>{m.auth_registration_closed()}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AuthLink to="/sign-in">{m.auth_link_sign_in()}</AuthLink>
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{m.auth_sign_up_title()}</CardTitle>
         {oauthFlow && <CardDescription>{m.auth_oauth_notice()}</CardDescription>}
+        {config?.needsSetup && <CardDescription>{m.auth_first_admin_notice()}</CardDescription>}
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit}>
@@ -117,15 +131,8 @@ export function SignUpForm() {
             </Field>
             {inviteRequired && (
               <Field>
-                <FieldLabel htmlFor="inviteCode">{m.label_invite_code()}</FieldLabel>
-                <Input
-                  id="inviteCode"
-                  name="inviteCode"
-                  autoComplete="off"
-                  value={inviteCode}
-                  onChange={(event) => setInviteCode(event.target.value)}
-                  required
-                />
+                <FieldLabel htmlFor="inviteCode">{m.auth_invite_code()}</FieldLabel>
+                <Input id="inviteCode" name="inviteCode" defaultValue={invite} autoComplete="off" required />
               </Field>
             )}
             <FieldError>{error}</FieldError>

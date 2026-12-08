@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { createContext, useContext, useId, useMemo } from 'react'
 import { cn } from 'cn'
 import { m } from '#/shared/i18n'
 import { Logo } from '#/shared/ui/logo'
@@ -55,24 +56,51 @@ export function PageHeader({
   )
 }
 
+/** Assigns `01`, `02`, … to the `<Section>`s that render, in render order. */
+const nextSectionNumber = createContext<((id: string) => string) | null>(null)
+
+/**
+ * Wraps a page's sections. Each `<Section>` takes the next number when it renders, so a section
+ * that renders only sometimes leaves no gap. `start` lets a page number its lede first (the
+ * overview's total balance is `01`).
+ */
+export function Sections({ start = 1, children }: { start?: number; children: React.ReactNode }) {
+  // A new allocator per render: a page re-render recomputes the visible order, while a section
+  // that re-renders on its own (a form saving) keeps the number it already has.
+  const next = useMemo(() => {
+    const assigned = new Map<string, string>()
+    return (id: string) => {
+      let value = assigned.get(id)
+      if (!value) {
+        value = String(start + assigned.size).padStart(2, '0')
+        assigned.set(id, value)
+      }
+      return value
+    }
+  }, [children, start])
+  return <nextSectionNumber.Provider value={next}>{children}</nextSectionNumber.Provider>
+}
+
 /**
  * A block of a page. The rail layout puts the label in columns 1-3 and the content in 4-12 on
  * desktop. Space separates sections, never lines.
  * The label is always a two-line heading: the `// 0X` index above it, the label in `type-heading`.
+ * The index comes from the enclosing `<Sections>`; a page never hardcodes it.
  */
 export function Section({
-  index,
   label,
   action,
   className,
   children,
 }: {
-  index: string
   label: string
   action?: React.ReactNode
   className?: string
   children: React.ReactNode
 }) {
+  const next = useContext(nextSectionNumber)
+  const id = useId()
+  const index = next?.(id)
   return (
     <section className={cn('grid gap-5 py-8 md:py-12 lg:grid-cols-12 lg:gap-x-12', className)}>
       {/* The heading is two lines: on mobile the action sits beside the name, not the index. */}

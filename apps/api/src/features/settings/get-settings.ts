@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm'
 import type { Db } from '../../db'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 import { userCurrency, userSettings } from './settings.schema'
 
 export type Settings = typeof userSettings.$inferSelect & { currencies: string[] }

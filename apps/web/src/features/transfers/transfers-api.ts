@@ -1,7 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { api, unwrap } from '#/shared/api'
-import { invalidateSpending } from '#/shared/invalidate-spending'
+import { invalidateFor } from '#/shared/invalidation'
+import { queryKeys } from '#/shared/query-keys'
 
 export type Transfer = InferResponseType<typeof api.api.transfers.$get, 200>[number]
 export type NewTransfer = InferRequestType<typeof api.api.transfers.$post>['json']
@@ -9,7 +10,7 @@ export type TransferFilters = InferRequestType<typeof api.api.transfers.$get>['q
 
 export const transfersQuery = (filters: TransferFilters = {}) =>
   queryOptions({
-    queryKey: ['transfers', filters],
+    queryKey: [queryKeys.transfers, filters],
     queryFn: async () => unwrap(api.api.transfers.$get({ query: filters })),
   })
 
@@ -19,12 +20,7 @@ export function useTransfers(filters?: TransferFilters) {
 
 function useInvalidateTransfers() {
   const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['transfers'] })
-    void queryClient.invalidateQueries({ queryKey: ['balances'] })
-    void queryClient.invalidateQueries({ queryKey: ['transactions'] })
-    invalidateSpending(queryClient)
-  }
+  return () => void invalidateFor(queryClient, 'money')
 }
 
 export function useCreateTransfer() {

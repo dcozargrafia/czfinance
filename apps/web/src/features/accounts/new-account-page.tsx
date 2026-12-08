@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/s
 import { Input } from '#/shared/ui/input'
 import { Label } from '#/shared/ui/label'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section } from '#/shared/ui/page'
+import { Section, Sections } from '#/shared/ui/page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import { Spinner } from '#/shared/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
@@ -21,16 +21,14 @@ import {
   useCreateProduct,
   type ProductInput,
 } from './accounts-api'
-import { productTypes } from './add-dialogs'
+import { productTypes } from './account-options'
+import { planNewAccount, sameName } from './plan-new-account'
 import { percentToBps } from './rates'
 import { suggestedBanks } from './suggested-banks'
 
 /** The sentinel of the existing-account select: it reveals the field that creates the row instead. */
 const NEW = 'new'
 const FORM_ID = 'new-account-form'
-
-/** A bank name matches without case or accent: "bancolombia" is "Bancolombia". */
-const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
 
 /**
  * #7: a whole account as a page. The opening balance is the first and largest field, and it is
@@ -96,33 +94,35 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
     try {
       const name = text.trim()
       const productName = String(form.get('productName') ?? '').trim() || typeLabel
-      let chosenBank = matchedBank?.id
+      const opening = Number(form.get('openingBalance') ?? 0)
+      const plan = planNewAccount({
+        name,
+        matchedBankId: matchedBank?.id,
+        createdBank: createdBank ?? undefined,
+        accountChoice,
+        creatingAccount,
+        createdAccount: createdAccount ?? undefined,
+        openingBalance: opening,
+      })
+      let chosenBank = plan.bankId
       if (!chosenBank) {
         // A retry after a partial failure reuses what the first attempt created.
-        if (createdBank && sameName(createdBank.name, name)) {
-          chosenBank = createdBank.id
-        } else {
-          const row = await createBank.mutateAsync({ name })
-          setCreatedBank({ id: row.id, name })
-          chosenBank = row.id
-          created.push(m.toast_bank_created())
-        }
+        const row = await createBank.mutateAsync({ name })
+        setCreatedBank({ id: row.id, name })
+        chosenBank = row.id
+        created.push(m.toast_bank_created())
       }
-      let chosenAccount = creatingAccount ? undefined : accountChoice
+      let chosenAccount = plan.accountId
       if (!chosenAccount) {
-        if (createdAccount && createdAccount.bankId === chosenBank) {
-          chosenAccount = createdAccount.id
-        } else {
-          const last4 = String(form.get('last4') ?? '').trim()
-          const row = await createBankAccount.mutateAsync({
-            bankId: chosenBank,
-            name: productName,
-            last4: last4 || undefined,
-          })
-          setCreatedAccount({ id: row.id, bankId: chosenBank })
-          chosenAccount = row.id
-          created.push(m.toast_account_created())
-        }
+        const last4 = String(form.get('last4') ?? '').trim()
+        const row = await createBankAccount.mutateAsync({
+          bankId: chosenBank,
+          name: productName,
+          last4: last4 || undefined,
+        })
+        setCreatedAccount({ id: row.id, bankId: chosenBank })
+        chosenAccount = row.id
+        created.push(m.toast_account_created())
       }
       const rate = String(form.get('annualRate')).trim()
       const product = await createProduct.mutateAsync({
@@ -134,8 +134,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
       })
       created.push(m.toast_product_created())
 
-      const opening = Number(form.get('openingBalance') ?? 0)
-      if (opening !== 0) {
+      if (plan.adjustBalance) {
         await adjust.mutateAsync({ source: { type: 'product', id: product.id }, observedBalance: opening, expectedBalance: 0 })
         created.push(m.toast_balance_adjusted())
       }
@@ -150,7 +149,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
   }
 
   return (
-    <>
+    <Sections>
       <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
         <div className="grid gap-4 lg:col-span-8">
           <nav aria-label={m.nav_accounts()}>
@@ -182,7 +181,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
         }}
       >
         {/* The amount comes first and large: the opening balance is the number that matters. */}
-        <Section index="01" label={m.label_balance()}>
+        <Section label={m.label_balance()}>
           <div className="grid max-w-xl gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
             <Label htmlFor="new-opening-balance">{m.accounts_new_opening()}</Label>
             <div className="flex items-center gap-3">
@@ -215,7 +214,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
           </div>
         </Section>
 
-        <Section index="02" label={m.accounts_new_bank_account()}>
+        <Section label={m.accounts_new_bank_account()}>
           <FieldGroup className="max-w-xl">
             <Field>
               <FieldLabel htmlFor="new-bank">{m.label_bank()}</FieldLabel>
@@ -278,7 +277,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
           </FieldGroup>
         </Section>
 
-        <Section index="03" label={m.accounts_new_product_label()}>
+        <Section label={m.accounts_new_product_label()}>
           <FieldGroup className="max-w-xl">
             <Field>
               <span className="label-mono text-muted-foreground">{m.label_product_type()}</span>
@@ -326,6 +325,6 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
           </div>
         </div>
       </form>
-    </>
+    </Sections>
   )
 }

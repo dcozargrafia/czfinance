@@ -1,6 +1,6 @@
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from '../../app-env'
-import { AppError } from '../../shared/http'
+import { AppError } from '../../shared/errors'
 
 // Cookie-session guard for the web app's REST routes. MCP traffic uses OAuth bearer tokens instead (see features/mcp).
 export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
