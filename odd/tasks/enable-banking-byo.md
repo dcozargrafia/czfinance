@@ -20,7 +20,7 @@ Design (read it fully, it is part of the spec): [docs/plans/2026-12-08-enable-ba
 
 | ID | Specs | Task | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2, S10 | Encryption helper (`shared/`), `bank_credential` table + migration, credentials routes (put, status, delete), Settings → Bank sync section (app ID + `.pem` upload, presence only) | worker; high risk (security): own commit, verify, review | — |
+| T1 | S1, S2, S10 | Encryption helper (`shared/`), `bank_credential` table + migration, credentials routes (put, status, delete), Settings → Bank sync section (app ID + `.pem` upload, presence only) | worker; high risk (security): verify pass (S1, S2, S10); native review blocked (reviewer model) | `5006394` (table), `69bd6cf` (encryption + routes), `0e80a9c` (settings UI) |
 | T2 | S3, S4, S10 | Connect flow: `aspsps`, `auth`, callback with single-use `state`, `bank_connection`, `bank_account_link`, link-to-product UI, initial 90-day fetch at link time | — | — |
 | T3 | S8 | `transaction.external_id` + partial unique index; `importTransactions` accepts `externalId` | — | — |
 | T4 | S5, S9 | Sync step in the scheduled run, `bank_sync_row`, row mapping | — | — |
@@ -36,3 +36,5 @@ Design (read it fully, it is part of the spec): [docs/plans/2026-12-08-enable-ba
 - **L5** (user): "a lo mejor solo queremos vincular una de las dos (en este caso solo quiero vincular en la app la cuenta hucha)"
 - **L6** Validation with Openbank, CaixaBank and Banco Santander recorded in the design ("Validation results"); commits `e609141`..`f399796` on `docs/enable-banking-byo`.
 - **L7** (user): "dale" — start implementation with T1.
+- **L8** T1: full checks green (check-types; api 528/528, web 117/117 + vitest 9/9, scripts 8/8; build). Independent verify: S1, S2, S10 pass; advisory "malformed secret → 500" fixed test-first (secret not 32 bytes counts as absent, 503). Commit split in three so the native review fits its context budget (the generated migration snapshot exceeded it). Native review lineage `review-d4130ac6bbd1ae17` started with consent; the reliability reviewer (nan/deepseek-v4-flash) exhausted its output budget on reasoning and returned no verdict. Slots reoffered; pending a human decision on the reviewer model.
+- **L9** (user): "hemos pensado/decidido a nivel de UI en la aplicación cómo vamos a implementar? no pido que lo hagas ahora, solo a grandes rasgos cuál sería la mejor solución o que me propongas varias"
