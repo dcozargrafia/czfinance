@@ -95,3 +95,12 @@ test('a row of another user is never dismissed by the caller (S10)', async () =>
   assert.equal(syncRows(sqlite)[0]!.status, 'pending')
   assert.equal(await pending(request, cookie), 1)
 })
+
+test('a whole inbox can be dismissed at once, past D1’s 100 bound parameters (S5)', async () => {
+  const { request, sqlite, cookie, userId } = await mappedUser()
+  const rowIds = Array.from({ length: 120 }, (_, index) =>
+    seedSyncRow(sqlite, userId, { linkId: 'uid-a', externalId: `ref-${index}`, title: `Movimiento ${index}` }),
+  )
+
+  assert.deepEqual(await dismiss(request, cookie, rowIds), { dismissed: 120 })
+})
