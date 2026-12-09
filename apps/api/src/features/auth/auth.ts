@@ -308,6 +308,9 @@ export function createAuth(
       window: 60,
       max: 60,
       customRules: {
+        // A read, not a credential check: the shell re-reads it on every navigation and preload,
+        // and the base rule (60 per minute) throttled ordinary use of a signed-in app.
+        '/get-session': false,
         '/sign-in/email': { window: 300, max: 10 },
         '/request-password-reset': { window: 3600, max: 5 },
         // A code short enough to guess in a few thousand tries stays out of reach.

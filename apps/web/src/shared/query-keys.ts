@@ -6,6 +6,7 @@ export const queryKeys = {
   accounts: 'accounts',
   authConfig: 'auth-config',
   balances: 'balances',
+  bankSync: 'bank-sync',
   budgets: 'budgets',
   categories: 'categories',
   counterparties: 'counterparties',

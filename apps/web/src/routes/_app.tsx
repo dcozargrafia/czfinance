@@ -11,6 +11,7 @@ import { ApiError } from '#/shared/api'
 import { setUserTimeZone } from '#/shared/dates'
 import { useGuestSeed } from '#/features/demo/use-guest-seed'
 import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement'
+import { useInboxCount } from '#/features/bank-sync/inbox-api'
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
 import { currentLocale, m, switchLocale } from '#/shared/i18n'
@@ -45,6 +46,9 @@ export const Route = createFileRoute('/_app')({
 function AppLayout() {
   const { data: session, isPending } = authClient.useSession()
   const settings = useSettings({ enabled: Boolean(session) })
+  // The pending review count belongs in the navigation everywhere, so the shell asks for it once.
+  const inbox = useInboxCount(Boolean(session))
+  const inboxCount = inbox.data?.pending ?? 0
   usePushUpdates(session?.user.id)
   // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
   const isGuest = Boolean(session?.user.isAnonymous)
@@ -72,7 +76,7 @@ function AppLayout() {
     <SidebarProvider>
       {/* Desktop rail. Below `xl` the shell keeps the top bar and the bottom bar. */}
       <div className="hidden xl:block">
-        <AppSidebar admin={session.user.role === SUPER_ADMIN} />
+        <AppSidebar admin={session.user.role === SUPER_ADMIN} inboxCount={inboxCount} />
       </div>
       <SidebarInset id="main" className="min-h-dvh">
         <header className="sticky top-0 z-40 border-b border-line bg-canvas">
@@ -94,7 +98,7 @@ function AppLayout() {
               />
               <ThemeToggle />
               <div className="xl:hidden">
-                <MenuDialog name={session.user.name} email={session.user.email} />
+                <MenuDialog name={session.user.name} email={session.user.email} inboxCount={inboxCount} />
               </div>
               <ProfileMenu name={session.user.name} email={session.user.email} />
             </div>
@@ -155,7 +159,7 @@ function AppLayout() {
 }
 
 /** Full-screen menu with every destination as a large numbered link, at every size. */
-function MenuDialog({ name, email }: { name: string; email: string }) {
+function MenuDialog({ name, email, inboxCount }: { name: string; email: string; inboxCount: number }) {
   const { data: session } = authClient.useSession()
   const items = menuFor(session?.user.role === SUPER_ADMIN)
   const [open, setOpen] = useState(false)
@@ -187,6 +191,9 @@ function MenuDialog({ name, email }: { name: string; email: string }) {
                     <span className="type-heading transition-transform duration-500 group-hover:translate-x-2">
                       {link.label()}
                     </span>
+                    {link.to === '/inbox' && inboxCount > 0 && (
+                      <span className="label-mono text-signal tabular-nums">{inboxCount}</span>
+                    )}
                   </Link>
                 </li>
               ))}

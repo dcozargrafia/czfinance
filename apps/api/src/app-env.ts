@@ -15,6 +15,9 @@ export type AppEnv = {
     SIGNUP_INVITE_CODE?: string
     // Optional email promoted to super_admin on sign-in when an existing deployment has no super_admin yet.
     SUPER_ADMIN_EMAIL?: string
+    // Seals the bank credentials users upload: base64 of 32 random bytes
+    // (`openssl rand -base64 32`). Absent means bank sync is off, and the settings section says so.
+    BANK_CREDENTIALS_KEY?: string
     // Transactional email: optional. Absent or incomplete means email is off; EMAIL_PROVIDER
     // picks one provider when it is set. See features/email/email-sender.ts.
   } & EmailEnv

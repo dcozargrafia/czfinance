@@ -103,8 +103,9 @@ export function Section({
   const index = next?.(id)
   return (
     <section className={cn('grid gap-5 py-8 md:py-12 lg:grid-cols-12 lg:gap-x-12', className)}>
-      {/* The heading is two lines: on mobile the action sits beside the name, not the index. */}
-      <div className="flex items-end justify-between gap-4 lg:col-span-3 lg:flex-col lg:items-start lg:justify-start">
+      {/* The heading is two lines: on mobile the action sits beside the name, not the index, and
+          takes a line of its own when it does not fit, so a wide action never crushes the label. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 lg:col-span-3 lg:flex-col lg:items-start lg:justify-start">
         <h2 className="grid min-w-0 gap-2">
           <Eyebrow index={index} />
           <span className="type-heading font-medium break-words text-ink">{label}</span>

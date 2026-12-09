@@ -27,6 +27,7 @@ const ORDER = [
   'spending',
   'webhooks',
   'budgets',
+  'bank-sync',
   'demo',
   'landing',
   'scheduled',
@@ -43,7 +44,11 @@ const ALLOWED_CYCLES = [
 ]
 
 // Documented edges the order cannot express: the overview opens spending, spending never reads back.
-const ALLOWED_EDGES = [['balances', 'spending']]
+// The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
+const ALLOWED_EDGES = [
+  ['balances', 'spending'],
+  ['balances', 'bank-sync'],
+]
 
 const positions = new Map(ORDER.map((feature, index) => [feature, index]))
 const importPattern = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g

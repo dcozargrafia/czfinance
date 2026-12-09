@@ -49,6 +49,14 @@ export const importTransactionsInput = z.object({
 
 export type ImportTransactionsInput = z.infer<typeof importTransactionsInput>
 
+/**
+ * What the import writes for one row: the public row, plus the bank's movement id. Only the bank
+ * sync sends it; HTTP and MCP keep `importTransactionsInput`, which drops what is not in it.
+ */
+export type ImportTransactionsCommand = Omit<ImportTransactionsInput, 'rows'> & {
+  rows: Array<ImportTransactionsInput['rows'][number] & { externalId?: string }>
+}
+
 export type ImportRowView = {
   type: 'income' | 'expense'
   amount: number
@@ -73,6 +81,7 @@ type ParsedRow = {
   title: string | null
   description: string | null
   categoryId?: string
+  externalId: string | null
 }
 
 /**
@@ -84,7 +93,7 @@ export async function importTransactions(
   db: Db,
   userId: string,
   locale: Locale,
-  input: ImportTransactionsInput,
+  input: ImportTransactionsCommand,
   effects?: PushEffects,
 ): Promise<ImportView> {
   const [source, { timezone }] = await Promise.all([
@@ -99,10 +108,12 @@ export async function importTransactions(
     title: row.title || null,
     description: row.description || null,
     categoryId: row.categoryId,
+    externalId: row.externalId || null,
   }))
 
-  const [existing, categories] = await Promise.all([
+  const [existing, takenExternalIds, categories] = await Promise.all([
     existingMovements(db, userId, source.ref, rows, timezone),
+    externalIdsTaken(db, userId, rows),
     categoriesOf(db, userId, locale, rows),
   ])
   const verdicts = duplicateFlags(
@@ -112,9 +123,11 @@ export async function importTransactions(
       occurredAt: row.at,
       title: row.title,
       description: row.description,
+      externalId: row.externalId,
     })),
     existing,
     timezone,
+    takenExternalIds,
   )
   const preview = rows.map((row, index) => ({
     type: row.type,
@@ -146,6 +159,7 @@ export async function importTransactions(
           title: row.title,
           description: row.description,
           occurredAt: row.at,
+          externalId: row.externalId,
         })),
       ),
     )
@@ -160,8 +174,8 @@ export async function importTransactions(
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value)
 
-/** 10 bound columns per row, kept well under D1's 100-variable statement limit. */
-const ROWS_PER_STATEMENT = 8
+/** 13 bound columns per row, so 7 rows keep one INSERT under D1's 100-variable limit. */
+const ROWS_PER_STATEMENT = 7
 
 const chunks = <T>(rows: T[], size: number) =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size))
@@ -197,6 +211,25 @@ async function existingMovements(
         lt(transaction.occurredAt, window.end),
       ),
     )
+}
+
+/**
+ * The bank ids of this batch that the user already has recorded, on any source and any day: a bank
+ * id identifies the movement on its own, so the fingerprint day window cannot narrow it.
+ */
+async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Promise<string[]> {
+  const ids = [...new Set(rows.flatMap((row) => (row.externalId ? [row.externalId] : [])))]
+  if (!ids.length) return []
+  // One of D1's 100 binds is reserved for the owner.
+  const found = await Promise.all(
+    chunks(ids, 99).map((chunk) =>
+      db
+        .select({ externalId: transaction.externalId })
+        .from(transaction)
+        .where(and(eq(transaction.userId, userId), inArray(transaction.externalId, chunk))),
+    ),
+  )
+  return found.flat().flatMap((row) => (row.externalId ? [row.externalId] : []))
 }
 
 type ResolvedCategory = { id: string; name: string }

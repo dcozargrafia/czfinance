@@ -13,6 +13,8 @@ export type MovementFingerprint = {
   occurredAt: Date
   title: string | null
   description: string | null
+  /** The bank's own movement id, when the row came from a sync: it identifies the movement on its own. */
+  externalId?: string | null
 }
 
 /** The calendar day an instant belongs to, in the user's timezone. */
@@ -58,14 +60,17 @@ export type DuplicateVerdict = { duplicate: boolean; possible: boolean }
 
 /**
  * Flags the rows that are a movement already recorded on the same source, either in the
- * database or earlier in the same batch, and the rows that only look like one. Pure: no
- * D1, so the rule tests on its own.
+ * database or earlier in the same batch, and the rows that only look like one. A row that
+ * carries the bank's movement id is a duplicate when that id is taken, before any fingerprint
+ * check. Pure: no D1, so the rule tests on its own.
  */
 export function duplicateFlags(
   batch: MovementFingerprint[],
   existing: MovementFingerprint[],
   timeZone: string,
+  takenExternalIds: Iterable<string> = [],
 ): DuplicateVerdict[] {
+  const taken = new Set(takenExternalIds)
   const key = (m: MovementFingerprint) => `${m.type}|${m.amountCents}|${dayOf(timeZone, m.occurredAt)}`
   const byKey = new Map<string, MovementFingerprint[]>()
   const remember = (row: MovementFingerprint) => {
@@ -76,6 +81,9 @@ export function duplicateFlags(
   existing.forEach(remember)
 
   return batch.map((row) => {
+    if (row.externalId && taken.has(row.externalId)) return { duplicate: true, possible: false }
+    // A skipped row never writes its id, so it must not let a later row carry the same one.
+    if (row.externalId) taken.add(row.externalId)
     const bucket = byKey.get(key(row)) ?? []
     const duplicate = bucket.some((other) => compare(other, row) === 'same')
     // Nothing says it is the same movement, so it is imported and only shown as a possible one.

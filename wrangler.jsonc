@@ -38,5 +38,7 @@
   "secrets": {
     "required": ["BETTER_AUTH_SECRET"]
   }
-  // Secrets (set with `wrangler secret put`, or in .dev.vars locally): BETTER_AUTH_SECRET
+  // Secrets (set with `wrangler secret put`, or in .dev.vars locally): BETTER_AUTH_SECRET.
+  // Optional: VAPID_* (push), the email provider's secrets, and BANK_CREDENTIALS_KEY (bank sync:
+  // `openssl rand -base64 32`, absent means the feature is off). See apps/api/src/app-env.ts.
 }

@@ -38,4 +38,4 @@ Client and server both reject a missing or different confirm, and a password sho
 
 ## Not done, on purpose
 
-In-memory rate limit (per isolate). No timezone on balance history. No MCP document bytes. No multi-ledger. No push of `wrangler.jsonc`.
+No timezone on balance history. No MCP document bytes. No multi-ledger. No push of `wrangler.jsonc`.

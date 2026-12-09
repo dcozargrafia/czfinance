@@ -9,6 +9,7 @@ import { ForecastChart } from '#/features/spending/forecast-chart'
 import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
+import { useInboxCount } from '#/features/bank-sync/inbox-api'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
@@ -64,6 +65,7 @@ export function OverviewPage() {
   const balances = useBalances()
   const settings = useSettings()
   const pending = useRecurringExpenses(true)
+  const inbox = useInboxCount()
   const recent = useTransactions({ limit: 8 })
   usePrefetchQuery(safeToSpendQuery)
   usePrefetchQuery(forecastQuery)
@@ -120,6 +122,13 @@ export function OverviewPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {inbox.data && inbox.data.pending > 0 && (
+              <p>
+                <Link to="/inbox" className="label-mono link-draw text-ink">
+                  {m.inbox_count({ count: inbox.data.pending })}
+                </Link>
+              </p>
             )}
             {inTransit.length > 0 && (
               <div className="grid gap-3">

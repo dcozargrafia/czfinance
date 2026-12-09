@@ -1,5 +1,17 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
+import {
+  BANK_KEY,
+  connectCredentials,
+  movementOf,
+  seedConsent,
+  seedProduct,
+  seedSettings,
+  syncRows,
+  transactionsPage,
+} from '../../test/bank-sync-provider.ts'
+import { seedPushSubscription, vapidConfig } from '../../test/push-provider.ts'
+import { createTestApp } from '../../test/app.ts'
 import { todayIn } from '../../shared/dates.ts'
 import { openTestDb } from '../../test/fake-d1.ts'
 import { seedCardUser, TIMEZONE, USER_ID } from '../../test/seed.ts'
@@ -172,13 +184,15 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
     })
     const db = createDb(d1)
     const seen = new Set<string>()
-    for (const time of [now, now + DAY_MS]) {
+    for (const time of [now, now + DAY_MS, now + 2 * DAY_MS]) {
       mock.timers.setTime(time)
       checked.length = 0
       queries.mock.resetCalls()
       await runScheduled(db)
       const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'))
-      assert.equal(checked.length, 9)
+      // Four, not eight: bank_sync_row joined guestOwnedTables, each owned table costs a query of the
+      // cleanup, and the bank step keeps a third of what is left.
+      assert.equal(checked.length, 4)
       assert.equal(reads.length, 1 + checked.length)
       assert.equal(new Set(checked).size, checked.length)
       for (const id of checked) seen.add(id)
@@ -186,5 +200,141 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
     assert.deepEqual(seen, new Set(users))
   } finally {
     mock.timers.reset()
+  }
+})
+
+test('the bank step runs only with the instance secret, and syncs a linked account when it has one (S1, S2)', async () => {
+  const { db, request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { userId, cookie } = await signUp()
+  seedProduct(sqlite, userId, 'product-eur')
+  await connectCredentials(request, cookie)
+  seedConsent(sqlite, userId, { id: 'connection-1' }, [
+    { hash: 'hash-a', uid: 'uid-a', productId: 'product-eur' },
+  ])
+  const calls: string[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    calls.push(String(input))
+    return transactionsPage([movementOf()])
+  }) as typeof fetch
+  try {
+    await runScheduled(db)
+    assert.deepEqual(calls, [], 'without the secret bank sync is off, and nothing is fetched')
+    assert.deepEqual(syncRows(sqlite), [])
+
+    await runScheduled(db, undefined, { bankSecret: BANK_KEY })
+    assert.deepEqual(calls, ['https://api.enablebanking.com/accounts/uid-a/transactions?date_from=' + shiftDay(todayIn('UTC'), -90)])
+    assert.equal(syncRows(sqlite).length, 1)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', async () => {
+  const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const now = Date.parse('2026-11-29T13:17:00Z')
+  const due = shiftDay(todayIn('UTC', new Date(now)), 1)
+  // Ten users with a bill inside their lead time and a hook that receives it: three queries each.
+  for (let index = 0; index < 10; index += 1) {
+    const id = `bill-${index}`
+    const run = (sql: string, ...params: (string | number)[]) => app.sqlite.prepare(sql).run(...params)
+    run(`INSERT INTO user (id, name, email, email_verified, is_anonymous, created_at, updated_at) VALUES (?, ?, ?, 0, 0, ?, ?)`, id, id, `${id}@example.test`, now, now)
+    run(`INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', 1, 3)`, id, TIMEZONE)
+    run(`INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES (?, ?, 'https://receiver.example.com', 'secret', 1, 1)`, `hook-${id}`, id)
+    run(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`, `bank-${id}`, id)
+    run(`INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Checking', 1)`, `account-${id}`, id, `bank-${id}`)
+    run(`INSERT INTO product (id, user_id, bank_account_id, type, name, currency, created_at) VALUES (?, ?, ?, 'checking', 'Card', 'COP', 1)`, `product-${id}`, id, `account-${id}`)
+    run(`INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES (?, ?, ?, 'credit', 'Visa', 1)`, `card-${id}`, id, `product-${id}`)
+    run(`INSERT INTO category (id, user_id, name, kind, created_at) VALUES (?, ?, 'Food', 'expense', 1)`, `category-${id}`, id)
+    run(`INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES (?, ?, 'Gym', 5000000, 'COP', ?, ?, 'monthly', ?, ?, 1, 1)`, `due-${id}`, id, `card-${id}`, `category-${id}`, due, due)
+  }
+  // Six users with a linked account: more than the bank cohort, so a full cohort runs. The first
+  // one's consent ends inside its last week, so the expiry reminder also has a full cohort.
+  for (let index = 0; index < 6; index += 1) {
+    const { userId, cookie } = await app.signUp(`saver-${index}@example.com`)
+    // A user reaches /accounts through onboarding, so a connection always comes with settings.
+    seedSettings(app.sqlite, userId)
+    seedProduct(app.sqlite, userId, `product-${userId}`)
+    await connectCredentials(app.request, cookie)
+    seedConsent(
+      app.sqlite,
+      userId,
+      { id: `connection-${index}`, validUntil: index === 0 ? now + 5 * DAY_MS : undefined },
+      [{ hash: `hash-${index}`, uid: `uid-${index}`, productId: `product-${userId}` }],
+    )
+  }
+  const saver = (app.sqlite.prepare(`SELECT user_id AS userId FROM bank_connection WHERE id = 'connection-0'`).get() as {
+    userId: string
+  }).userId
+  const pushEndpoint = seedPushSubscription(app.sqlite, saver)
+  const fetched: string[] = []
+  let delivered = 0
+  const pushed: string[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = new URL(String(input))
+    if (url.origin !== 'https://api.enablebanking.com') {
+      if (url.origin === 'https://push.example.com') pushed.push(url.toString())
+      else delivered += 1
+      return new Response(null, { status: 204 })
+    }
+    fetched.push(url.pathname)
+    return transactionsPage([movementOf()])
+  }) as typeof fetch
+
+  const prepare = app.d1.prepare.bind(app.d1)
+  let statements = 0
+  // Drizzle prepares every statement once, batched or not, so counting the prepares counts the run.
+  mock.method(app.d1, 'prepare', (sql: string) => {
+    statements += 1
+    return prepare(sql)
+  })
+  try {
+    await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push: vapidConfig() })
+    mock.restoreAll()
+
+    assert.equal(delivered, 4, 'the bill reminders keep the larger share of the budget')
+    assert.deepEqual(pushed, [pushEndpoint], 'one expiring consent is reminded once')
+    assert.equal(fetched.length, 2, 'the bank cohort is bounded, and truncated to its size')
+    assert.equal(syncRows(app.sqlite).length, 2)
+    // 49 with these cohorts: 26 guest statements, three cohort reads (bills, bank sync, expiry),
+    // four bill checks at three queries each, two syncs at three, and one reminder at two. The
+    // expiry reminder's share is what the bank cohort gave up: 21 shared / bills 12 + bank 6 + expiry 2.
+    assert.ok(statements <= 50, `the run spent ${statements} queries`)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('one user’s bank sync that fails is logged, and the next user still syncs (S9)', async () => {
+  const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const users: string[] = []
+  for (const index of [0, 1]) {
+    const { userId, cookie } = await app.signUp(`broken-${index}@example.com`)
+    seedProduct(app.sqlite, userId, `product-${userId}`)
+    await connectCredentials(app.request, cookie)
+    seedConsent(app.sqlite, userId, { id: `connection-${index}` }, [
+      { hash: `hash-${index}`, uid: `uid-${index}`, productId: `product-${userId}` },
+    ])
+    users.push(userId)
+  }
+  // The first user's key cannot be opened any more: their sync fails before it reaches the provider.
+  app.sqlite.prepare(`UPDATE bank_credential SET key_ciphertext = 'not-a-ciphertext' WHERE user_id = ?`).run(users[0]!)
+  const original = globalThis.fetch
+  globalThis.fetch = (async () => transactionsPage([movementOf()])) as typeof fetch
+  const log = mock.method(console, 'error', () => {})
+  try {
+    await runScheduled(app.db, new Date('2026-11-29T13:17:00Z'), { bankSecret: BANK_KEY })
+    const events = log.mock.calls.map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
+    mock.restoreAll()
+
+    assert.ok(events.some((event) => event.event === 'scheduled.bank_sync_failed' && event.userId === users[0]))
+    assert.deepEqual(
+      syncRows(app.sqlite).map((row) => row.user_id),
+      [users[1]],
+      'the user whose sync threw did not stop the run',
+    )
+  } finally {
+    globalThis.fetch = original
   }
 })
