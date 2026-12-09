@@ -37,8 +37,23 @@ type AcceptedCandidate = {
   productCurrency: string | null
 }
 
-/** The user's pending rows among those asked for, with the product and currency a booking needs. */
-function pendingRows(db: Db, userId: string, ids: string[]) {
+/** D1 takes 100 bound parameters per statement: the owner, the status and the product's owner leave 90 ids. */
+const ROWS_PER_STATEMENT = 90
+
+/**
+ * The user's pending rows among those asked for, with the product and currency a booking needs.
+ * One statement per 90 ids: a whole inbox selected at once is hundreds of rows, and a single
+ * `in (…)` with all of them is past what D1 accepts.
+ */
+async function pendingRows(db: Db, userId: string, ids: string[]) {
+  const chunks = []
+  for (let index = 0; index < ids.length; index += ROWS_PER_STATEMENT) {
+    chunks.push(await pendingRowsPage(db, userId, ids.slice(index, index + ROWS_PER_STATEMENT)))
+  }
+  return chunks.flat()
+}
+
+function pendingRowsPage(db: Db, userId: string, ids: string[]) {
   return db
     .select({
       id: bankSyncRow.id,
@@ -108,11 +123,8 @@ export async function acceptRows(
 ): Promise<AcceptRowsResult> {
   const ids = [...new Set(input.rowIds)]
   const skipped = new Map<string, SkipReason>()
-  // One of D1's 100 binds is reserved for the owner.
-  const candidates: AcceptedCandidate[] = []
-  for (let index = 0; index < ids.length; index += 99) {
-    candidates.push(...(await pendingRows(db, userId, ids.slice(index, index + 99))))
-  }
+  // `pendingRows` splits the read itself: a whole inbox is more rows than one statement takes.
+  const candidates = await pendingRows(db, userId, ids)
   const byId = new Map(candidates.map((row) => [row.id, row]))
   // The request's rows that are not the user's pending rows: another user's, or already dealt with.
   for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending')

@@ -17,8 +17,9 @@ export type DismissRowsInput = z.infer<typeof dismissRowsInput>
 export async function dismissRows(db: Db, userId: string, input: DismissRowsInput): Promise<{ dismissed: number }> {
   const ids = [...new Set(input.rowIds)]
   let dismissed = 0
-  // One of D1's 100 binds is reserved for the owner.
-  for (let index = 0; index < ids.length; index += 99) {
+  // D1 takes 100 bound parameters per statement: the new status, the owner and the pending filter
+  // take three of them, which leaves 97 ids.
+  for (let index = 0; index < ids.length; index += 97) {
     const rows = await db
       .update(bankSyncRow)
       .set({ status: 'dismissed' })
@@ -26,7 +27,7 @@ export async function dismissRows(db: Db, userId: string, input: DismissRowsInpu
         and(
           eq(bankSyncRow.userId, userId),
           eq(bankSyncRow.status, 'pending'),
-          inArray(bankSyncRow.id, ids.slice(index, index + 99)),
+          inArray(bankSyncRow.id, ids.slice(index, index + 97)),
         ),
       )
       .returning({ id: bankSyncRow.id })
