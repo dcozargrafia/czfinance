@@ -169,6 +169,13 @@
       "when": 1796834493324,
       "tag": "0023_wooden_winter_soldier",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796836292931,
+      "tag": "0024_melted_jigsaw",
+      "breakpoints": true
     }
   ]
 }

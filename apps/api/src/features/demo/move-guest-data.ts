@@ -6,6 +6,7 @@ import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.sch
 import { bankCredential } from '../bank-sync/bank-credential.schema.ts'
 import { bankConnection } from '../bank-sync/bank-connection.schema.ts'
 import { bankAccountLink } from '../bank-sync/bank-account-link.schema.ts'
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema.ts'
 import { user } from '../auth/auth.schema.ts'
 import { budget } from '../budgets/budget.schema.ts'
 import { cardStatement } from '../card-statements/card-statement.schema.ts'
@@ -50,6 +51,7 @@ export const guestOwnedTables = [
   budget,
   bankConnection,
   bankAccountLink,
+  bankSyncRow,
 ]
 
 /**

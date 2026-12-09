@@ -6,6 +6,7 @@ import * as balanceAdjustmentSchema from './features/balance-adjustments/balance
 import * as bankSyncSchema from './features/bank-sync/bank-credential.schema'
 import * as bankConnectionSchema from './features/bank-sync/bank-connection.schema'
 import * as bankAccountLinkSchema from './features/bank-sync/bank-account-link.schema'
+import * as bankSyncRowSchema from './features/bank-sync/bank-sync-row.schema'
 import * as budgetSchema from './features/budgets/budget.schema'
 import * as cardStatementSchema from './features/card-statements/card-statement.schema'
 import * as categorySchema from './features/categories/category.schema'
@@ -35,6 +36,7 @@ export const schema = {
   ...bankSyncSchema,
   ...bankConnectionSchema,
   ...bankAccountLinkSchema,
+  ...bankSyncRowSchema,
   ...recurringExpenseSchema,
   ...pushSubscriptionSchema,
   ...documentsSchema,
