@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { formatDay, isoToDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import {
   AlertDialog,
@@ -104,11 +105,21 @@ function CredentialsForm() {
 
 /**
  * What is stored: only the application ID is shown, and the way to the bank connections it enables.
- * Deleting the key turns bank sync off, and says so when it fails.
+ * Deleting the key turns bank sync off, removes the connections it carried, and says plainly when a
+ * consent is still live at the bank.
  */
 function Configured({ appId }: { appId: string }) {
   const remove = useDeleteBankCredentials()
-  const [error, setError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
+
+  // A consent that could not be revoked is still live at the bank until its expiry, and that is the
+  // one thing the user has to act on: it stays on screen, not in a toast that disappears.
+  const announce = ({ revoked, validUntil }: { revoked: boolean; validUntil: string | null }) => {
+    if (revoked) return toast.success(m.bank_sync_deleted())
+    // Without a stored expiry the consent still needs revoking, so the warning cannot wait for a date.
+    if (!validUntil) return setNotice(m.bank_sync_deleted_unrevoked_undated())
+    setNotice(m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay(validUntil)) }))
+  }
 
   return (
     <div className="grid gap-4">
@@ -131,8 +142,8 @@ function Configured({ appId }: { appId: string }) {
                 variant="destructive"
                 onClick={() =>
                   remove.mutate(undefined, {
-                    onSuccess: () => toast.success(m.bank_sync_deleted()),
-                    onError: (failure) => setError(failure.message),
+                    onSuccess: announce,
+                    onError: (failure) => setNotice(failure.message),
                   })
                 }
               >
@@ -142,9 +153,9 @@ function Configured({ appId }: { appId: string }) {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-      {error && (
+      {notice && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {notice}
         </p>
       )}
       <div className="grid gap-2">

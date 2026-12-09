@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BankSyncSection } from '#/features/settings/bank-sync-section'
+import { formatDay, isoToDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { calls, fail, resetApi, respond } from '#/test/fake-api'
 
@@ -93,6 +94,7 @@ describe('bank sync settings', () => {
 
   it('shows only the application id once configured, and deletes the credential', async () => {
     respond('bank-sync.credentials.$get', { enabled: true, configured: true, appId: 'app-123' })
+    respond('bank-sync.credentials.$delete', { enabled: true, configured: false, appId: null, revoked: true, validUntil: null })
     renderSection()
 
     expect(await screen.findByText(m.bank_sync_configured({ appId: 'app-123' }))).toBeTruthy()
@@ -102,5 +104,49 @@ describe('bank sync settings', () => {
     fireEvent.click(deletes.at(-1)!)
 
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('bank-sync.credentials.$delete'))).toBe(true))
+  })
+
+  it('warns with the expiry when a bank consent could not be revoked (S2)', async () => {
+    respond('bank-sync.credentials.$get', { enabled: true, configured: true, appId: 'app-123' })
+    respond('bank-sync.credentials.$delete', {
+      enabled: true,
+      configured: false,
+      appId: null,
+      revoked: false,
+      validUntil: '2027-06-01T10:00:00.000Z',
+    })
+    renderSection()
+
+    const deletes = await screen.findAllByRole('button', { name: m.action_delete() })
+    fireEvent.click(deletes.at(-1)!)
+
+    const warning = await screen.findByRole('alert')
+    expect(warning.textContent).toBe(
+      m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay('2027-06-01T10:00:00.000Z')) }),
+    )
+    // Both catalogs carry the warning, and each says the consent is still live at the bank.
+    expect(m.bank_sync_deleted_unrevoked({ date: '1 jun 2027' }, { locale: 'es' })).toContain('1 jun 2027')
+    expect(m.bank_sync_deleted_unrevoked({ date: '1 jun 2027' }, { locale: 'es' })).not.toBe(
+      m.bank_sync_deleted_unrevoked({ date: '1 jun 2027' }),
+    )
+  })
+
+  it('warns even when an unrevoked consent has no recorded expiry (S2)', async () => {
+    respond('bank-sync.credentials.$get', { enabled: true, configured: true, appId: 'app-123' })
+    respond('bank-sync.credentials.$delete', {
+      enabled: true,
+      configured: false,
+      appId: null,
+      revoked: false,
+      validUntil: null,
+    })
+    renderSection()
+
+    const deletes = await screen.findAllByRole('button', { name: m.action_delete() })
+    fireEvent.click(deletes.at(-1)!)
+
+    // No date to show, and still no success: the consent may be live at the bank.
+    const warning = await screen.findByRole('alert')
+    expect(warning.textContent).toBe(m.bank_sync_deleted_unrevoked_undated())
   })
 })
