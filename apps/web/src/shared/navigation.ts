@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumn,
   FileUp,
   House,
+  Inbox,
   Landmark,
   PiggyBank,
   ReceiptText,
@@ -22,6 +23,8 @@ import { m } from '#/shared/i18n'
 const destinations = [
   { to: '/overview', label: m.nav_overview, icon: House, inRail: true, inTabs: true, inMenu: true },
   { to: '/transactions', label: m.nav_transactions, icon: ReceiptText, inRail: true, inTabs: true, inMenu: true },
+  // The review inbox sits beside the movements it becomes (S12).
+  { to: '/inbox', label: m.nav_inbox, icon: Inbox, inRail: true, inTabs: false, inMenu: true },
   { to: '/transactions/import', label: m.transactions_import, icon: FileUp, inRail: true, inTabs: false, inMenu: true },
   { to: '/accounts', label: m.nav_accounts, icon: Landmark, inRail: true, inTabs: true, inMenu: true },
   { to: '/transfers', label: m.nav_transfers, icon: ArrowLeftRight, inRail: true, inTabs: false, inMenu: true },

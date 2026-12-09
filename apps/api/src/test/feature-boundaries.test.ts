@@ -28,6 +28,7 @@ const FEATURE_ORDER = [
   'spending',
   'webhooks',
   'budgets',
+  'bank-sync',
   'demo',
   'scheduled',
   'mcp',

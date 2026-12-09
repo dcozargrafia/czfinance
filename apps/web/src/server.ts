@@ -1,4 +1,4 @@
-import api, { createDb, runScheduled } from '@dqfinance/api'
+import api, { createDb, pushConfigFrom, runScheduled } from '@dqfinance/api'
 import { paraglideMiddleware } from '@dqfinance/i18n/server'
 import handler from '@tanstack/react-start/server-entry'
 
@@ -17,8 +17,19 @@ export default {
       isApiPath(new URL(request.url).pathname) ? api.fetch(...args) : handler.fetch(request),
     )
   },
-  // The daily cron (`triggers` in wrangler.jsonc): deletes abandoned guests and checks bill reminders.
+  // The daily cron (`triggers` in wrangler.jsonc): deletes abandoned guests, checks bill reminders,
+  // and syncs the bank accounts whose turn it is. The secret is what unseals a user's bank key.
   scheduled(_controller: unknown, env: CloudflareBindings, ctx: { waitUntil(promise: Promise<unknown>): void }) {
-    ctx.waitUntil(runScheduled(createDb(env.DB)))
+    // Optional secrets, so they are not among the generated bindings: apps/api's AppEnv declares them
+    // the same way. Absent keys turn the feature off instead of throwing.
+    const secrets = env as {
+      BANK_CREDENTIALS_KEY?: string
+      VAPID_PUBLIC_KEY?: string
+      VAPID_PRIVATE_KEY?: string
+      VAPID_SUBJECT?: string
+    }
+    ctx.waitUntil(
+      runScheduled(createDb(env.DB), undefined, { bankSecret: secrets.BANK_CREDENTIALS_KEY, push: pushConfigFrom(secrets) }),
+    )
   },
 }

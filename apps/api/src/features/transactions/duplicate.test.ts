@@ -99,6 +99,49 @@ test('earlier rows of the same batch count', () => {
   )
 })
 
+test('an external id the user already has makes the row a duplicate whatever the row says', () => {
+  // The bank's own movement id identifies it: type, amount, day and text are not consulted.
+  const verdicts = duplicateFlags(
+    [row({ externalId: 'ref-1', type: 'income', amountCents: 1, title: 'Carulla' })],
+    [],
+    BOGOTA,
+    ['ref-1'],
+  )
+  assert.deepEqual(verdicts, [{ duplicate: true, possible: false }])
+})
+
+test('an external id repeated in the batch leaves one movement', () => {
+  const verdicts = duplicateFlags(
+    [row({ externalId: 'ref-1' }), row({ externalId: 'ref-1' }), row({ externalId: 'ref-2' })],
+    [],
+    BOGOTA,
+  )
+  assert.deepEqual(
+    verdicts.map((verdict) => verdict.duplicate),
+    [false, true, false],
+  )
+})
+
+test('an external id on a row skipped by its fingerprint is still taken, so it is never written twice', () => {
+  const verdicts = duplicateFlags(
+    [row({ title: 'Exito', externalId: 'ref-1' }), row({ title: 'Carulla', externalId: 'ref-1' })],
+    [row({ title: 'Exito' })],
+    BOGOTA,
+  )
+  assert.deepEqual(
+    verdicts.map((verdict) => verdict.duplicate),
+    [true, true],
+  )
+})
+
+test('a row without an external id keeps the fingerprint rule', () => {
+  const verdicts = duplicateFlags([row({ title: 'Exito' }), row({ title: 'Carulla' })], [], BOGOTA, ['ref-1'])
+  assert.deepEqual(
+    verdicts.map((verdict) => verdict.duplicate),
+    [false, false],
+  )
+})
+
 test('the day is the one of the user timezone, not the one of UTC', () => {
   // 2026-10-18T02:00Z is October 17 in Bogotá.
   const existing = [row({ occurredAt: new Date('2026-10-18T02:00:00Z'), title: 'Exito' })]

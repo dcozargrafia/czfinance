@@ -1,0 +1,2 @@
+ALTER TABLE `transaction` ADD `external_id` text;--> statement-breakpoint
+CREATE UNIQUE INDEX `transaction_user_external_idx` ON `transaction` (`user_id`,`external_id`) WHERE "transaction"."external_id" is not null;

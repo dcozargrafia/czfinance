@@ -56,6 +56,16 @@ export const ERROR_CODES = [
   'forbidden',
   'invite_not_found',
   'demo_disabled',
+  'bank_sync_not_configured',
+  'bank_key_invalid',
+  'bank_credentials_missing',
+  'bank_provider_error',
+  'bank_connection_not_found',
+  'bank_account_link_not_found',
+  'bank_product_currency_mismatch',
+  'bank_sync_row_not_found',
+  'bank_sync_row_unmapped',
+  'bank_pair_not_suggested',
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]

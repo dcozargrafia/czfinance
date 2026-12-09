@@ -24,3 +24,16 @@ test('every write kind has its own localized title and the shared body', () => {
   assert.match(pushCopy('import', 'en').title, /import/i)
   assert.match(pushCopy('import', 'es').title, /importa/i)
 })
+
+test('the bank consent reminder says the consent is about to expire and what to do, in both languages (S9)', () => {
+  const en = pushCopy('bank_consent_expiring', 'en')
+  const es = pushCopy('bank_consent_expiring', 'es')
+  assert.match(en.title, /consent/i)
+  assert.match(en.title, /expir/i)
+  assert.match(en.body, /reconnect/i)
+  assert.match(es.title, /consentimiento/i)
+  assert.match(es.title, /caduc/i)
+  assert.match(es.body, /reconecta/i)
+  // It announces no movement, so it does not reuse the body that says balances changed.
+  assert.notEqual(en.body, pushCopy('expense', 'en').body)
+})

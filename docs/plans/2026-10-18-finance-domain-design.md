@@ -136,6 +136,8 @@ One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, oc
 
 Agents parse the statement themselves and always preview first (`docs/mcp.md#importing-a-statement`).
 
+Bank sync (`importTransactions` only, never the CSV route or the MCP tool) passes an internal `externalId` per row, the bank's movement id; a row whose id the user already has, on any source and any day, or earlier in the same batch, is a duplicate before the fingerprint check, and the id is stored in `transaction.external_id`.
+
 ## Documents
 
 A file attached to a source: contract, terms, or fee table. PDF or a common image, up to 10 MB, in the R2 bucket `DOCUMENTS` under `user_id/random-id` (the object key never comes from the uploaded name). Rows live in `document` with the same three-nullable-FK source shape. The download route streams the object with its `Content-Type` and an attachment `Content-Disposition`, after the ownership check. Upload and download stay in the web app; agents only list them.

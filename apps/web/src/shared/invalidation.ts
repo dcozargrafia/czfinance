@@ -32,6 +32,7 @@ export const invalidationGraph = {
   savingsGoals: [k.savingsGoals, ...spending],
   settings: [k.settings],
   webhooks: [k.webhooks],
+  bankSync: [k.bankSync],
   /** Every date the server returns is in the user's time zone; onboarding and the demo write a whole ledger. */
   allUserData: userData,
 } satisfies Record<string, readonly QueryRoot[]>
