@@ -14,3 +14,4 @@ minimumReleaseAgeExclude:
   - '@tanstack/db@0.15.1'
   - '@tanstack/query-db-collection@1.4.7'
   - '@tanstack/react-db@0.5.11'
+  - '@cozardev/tokens@0.1.0'
