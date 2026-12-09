@@ -23,6 +23,11 @@ export const bankConnection = sqliteTable(
     status: text('status', { enum: CONNECTION_STATUSES }).notNull(),
     /** The single-use `state` of an unfinished connection. */
     authState: text('auth_state'),
+    /**
+     * The `valid_until` already announced, so one expiry is reminded once: the reminder compares it
+     * with `validUntil` instead of a boolean, so a reconnect's new consent is announced again.
+     */
+    remindedFor: timestamp('reminded_for'),
     createdAt: createdAt(),
   },
   (table) => [
