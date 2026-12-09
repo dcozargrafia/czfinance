@@ -4,7 +4,7 @@ This fork tracks [diegoquinfa/dqfinance](https://github.com/diegoquinfa/dqfinanc
 
 **Rule:** a divergence is a difference in **content**, not a commit upstream happens not to have. Every actual difference gets a row; a change with no row is a bug in this document.
 
-Checked against `upstream/develop` at `31cde7d`, on 2026-12-09: ten files, 182 added lines and 12 removed.
+Checked against `upstream/develop` at `31cde7d`, on 2026-12-09: 126 files, 32,056 added lines and 78 removed. Most of it is one feature, D6.
 
 ## How to refresh this file
 
@@ -30,6 +30,7 @@ Who keeps this true: whoever opens the pull request. `AGENTS.md` and `CODING_STA
 | D3 | This fork's branch protection | `docs/branching.md` | `8e73a3d` | Describes `main` protected with pull requests only, admins enforced, and merges through the GitHub UI | Never. It documents this fork's repository settings |
 | D4 | Gentle Graph artifacts ignored | `.gitignore` | `b49e123` | A local indexing tool's regenerable files | Never |
 | D5 | The pre-commit hook is executable | `.githooks/pre-commit` (mode `100644` → `100755`) | `1f11c14` | Without the bit, `git` never runs the hook and the 5,000-token size check silently does nothing | **Candidate:** if upstream has the same mode, every contributor is skipping the hook. Worth checking before anything else |
+| D6 | Bank sync with each user's own Enable Banking credentials | `apps/api/src/features/bank-sync/`, `apps/web/src/features/bank-sync/`, migrations `0021`–`0025`, `transaction.external_id`, `bank_connection.reminded_for`, the i18n keys, `docs/plans/2026-12-08-enable-banking-byo-design.md` | `feat/enable-banking-byo` (PR #10), plus the D1-limit hotfix `71ef77c` (PR #13) | European open banking is what this instance needs (PSD2); upstream targets Colombia, where open finance is still being phased in by the regulator. 61 of the 126 files are this feature | **Keep local for now.** The parts worth proposing later are the credential storage (AES-GCM with the user id as AAD) and the authorization callback; the rest depends on European regulation upstream has no use for |
 
 ## Already settled
 
@@ -47,8 +48,6 @@ Listed so nobody re-proposes or re-merges them. None of these appears in the dif
 **Dropped here** — a divergence that stopped being one because we gave it up:
 
 - The Spain Spanish copy of the catalog (`6ab8f39`). The realignment `bb7b564` overwrote it with upstream's neutral Spanish, so the catalog matches upstream again. Re-applying it means a new decision and a new proposal, not a merge.
-
-Bank sync (PR #10) is not in this table yet: it lands with that pull request. Once merged it becomes a row of its own, keeping local for now, with the credential storage and the callback as the parts worth proposing later.
 
 ## Sending a change back upstream
 
