@@ -29,15 +29,22 @@ If a row's paths stop showing in the diff, upstream took it (or we dropped it): 
 | D4 | Gentle Graph artifacts ignored | `.gitignore` | `b49e123` | A local indexing tool's regenerable files | Never |
 | D5 | The pre-commit hook is executable | `.githooks/pre-commit` (mode `100644` → `100755`) | `1f11c14` | Without the bit, `git` never runs the hook and the 5,000-token size check silently does nothing | **Candidate:** if upstream has the same mode, every contributor is skipping the hook. Worth checking before anything else |
 
-## Already in upstream
+## Already settled
 
-Listed so nobody re-proposes or re-merges them. None of these appears in the diff; each arrived upstream by a different commit than ours (or never was ours):
+Listed so nobody re-proposes or re-merges them. None of these appears in the diff, but they got there in three different ways, and the difference matters when planning the next one:
 
-- The light theme with its two-palette token layer.
-- Invite-gated sign-up and the removal of the guest demo — upstream shipped its own version (`b2dda01`, "superadmin console, dynamic registration mode, and invites").
-- The Spain Spanish copy of the catalog.
-- The hydration warning from the theme script.
-- The upstream realignment bookkeeping (`bb7b564`, `34e7f23`, `2083bdb`): merges of upstream into `develop` are not divergences by definition.
+**Landed upstream from this fork** — the route works, it has been walked twice:
+
+- The light theme with its two-palette token layer (`c080fb8` here, `6665939` upstream, merged as upstream PR #54 from `dcozargrafia/feat/light-theme`).
+- The invite guards: capped uses under concurrent sign-ups and the role-change check (upstream PR #56 from `dcozargrafia/fix/superadmin-invite-guards`, `d1d52c1`).
+
+**Upstream's own version, which we adopted** — not ours, and a reminder that building something here does not mean building it differently:
+
+- Invite-gated sign-up and the removal of the guest demo. Upstream shipped its own admin console and registration modes (`b2dda01`, merged in `fcf96f0`), and the realignment `bb7b564` replaced this fork's auth-side version with it.
+
+**Dropped here** — a divergence that stopped being one because we gave it up:
+
+- The Spain Spanish copy of the catalog (`6ab8f39`). The realignment `bb7b564` overwrote it with upstream's neutral Spanish, so the catalog matches upstream again. Re-applying it means a new decision and a new proposal, not a merge.
 
 Bank sync (PR #10) is not in this table yet: it lands with that pull request. Once merged it becomes a row of its own, keeping local for now, with the credential storage and the callback as the parts worth proposing later.
 
