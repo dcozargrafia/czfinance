@@ -19,6 +19,8 @@ git range-diff upstream/develop~5..upstream/develop develop~5..develop
 
 If a row's paths stop showing in the diff, upstream took it (or we dropped it): delete the row. If a new path appears, add the row before opening the pull request that introduces it.
 
+Who keeps this true: whoever opens the pull request. `AGENTS.md` and `CODING_STANDARDS.md` make it part of the change, and `.github/pull_request_template.md` asks for it on every pull request, so neither an agent nor a person has to remember this file exists.
+
 ## Divergences
 
 | # | What | Files | Our commits | Why | Upstream |
