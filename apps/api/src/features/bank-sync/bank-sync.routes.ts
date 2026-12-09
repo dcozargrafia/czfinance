@@ -43,7 +43,9 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   })
   .get('/connections', async (c) => c.json(await listConnections(c.var.db, c.var.userId)))
   .patch('/links/:id', jsonBody(updateLinkInput), async (c) =>
-    c.json(await updateLink(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'))),
+    c.json(
+      await updateLink(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), c.env.BANK_CREDENTIALS_KEY),
+    ),
   )
   .delete('/connections/:id', async (c) =>
     c.json(await deleteConnection(c.var.db, c.var.userId, c.req.param('id'), c.env.BANK_CREDENTIALS_KEY)),

@@ -3,21 +3,43 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import type { Db } from '../../db'
 import { log } from '../../shared/log'
 import { session, user } from '../auth/auth.schema'
+import { bankSyncSecret } from '../bank-sync/save-credentials'
+import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts'
 import { guestOwnedTables } from '../demo/move-guest-data'
 import { userSettings } from '../settings/settings.schema'
 import { checkDueBills } from '../webhooks/check-due-bills'
 import { webhook } from '../webhooks/webhook.schema'
 import { guestCutoff } from './guest-retention'
 
-// Stay under D1's 50-query budget: guest cleanup, one candidate read, and up to three queries per check.
-const REMINDER_BATCH_SIZE = Math.floor((50 - guestOwnedTables.length - 2) / 3)
+/**
+ * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup takes one
+ * statement per owned table plus the user rows, each job reads its cohort with one query, a bill
+ * check costs three, and a bank sync three (one account read that carries the credential, one insert
+ * for every movement it found, one update for every window it moves). What is left is shared: the reminders keep two thirds, because they
+ * serve every user who asked for one, and bank sync takes the rest.
+ */
+const QUERY_BUDGET = 50
+const GUEST_CLEANUP_QUERIES = guestOwnedTables.length + 1
+const COHORT_READ_QUERIES = 2
+const BILL_QUERIES_PER_USER = 3
+const BANK_QUERIES_PER_USER = 3
+const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES
+
+// Adding a table to guestOwnedTables costs a query here, so the reminders' cohort shrinks with it.
+const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER)
+const BANK_BATCH_SIZE = Math.floor(
+  (SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER) / BANK_QUERIES_PER_USER,
+)
 
 /**
  * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
  * bills of each user who asked for a reminder and has an active hook, so a reminder does not wait for the
- * user to open the app. A guest or a bill check that fails is logged, and the rest still run.
+ * user to open the app. Finally it syncs the bank accounts of the users whose turn it is, so new movements
+ * reach the review inbox without the user doing anything. A guest, a bill check or a bank account that
+ * fails is logged, and the rest still run. Without the instance secret bank sync is off (S2), so the step
+ * is skipped and a user who never configured one sees no behavior change (S1).
  */
-export async function runScheduled(db: Db, now = new Date()) {
+export async function runScheduled(db: Db, now = new Date(), options: { bankSecret?: string } = {}) {
   try {
     await deleteAbandonedGuests(db, now)
   } catch (error) {
@@ -46,6 +68,16 @@ export async function runScheduled(db: Db, now = new Date()) {
       await checkDueBills(db, userId, settings)
     } catch (error) {
       log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error })
+    }
+  }
+
+  if (bankSyncSecret(options.bankSecret)) {
+    for (const { userId } of await bankSyncCohort(db, { day, size: BANK_BATCH_SIZE, now })) {
+      try {
+        await syncBankAccounts(db, userId, options.bankSecret, now)
+      } catch (error) {
+        log.error('scheduled.bank_sync_failed', { job: 'bank_sync', userId, error })
+      }
     }
   }
 }

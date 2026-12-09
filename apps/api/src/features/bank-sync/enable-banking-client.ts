@@ -30,6 +30,30 @@ export type ProviderAccount = {
   account_id?: { iban?: string | null } | null
 }
 
+/** One movement of an account, as `GET /accounts/{uid}/transactions` returns it. */
+export type ProviderTransaction = {
+  /** The provider's stable movement id; the design's validation found it on every row. */
+  entry_reference?: string | null
+  transaction_id?: string | null
+  /** `BOOK` is money that moved; `PDNG` is not booked yet. */
+  status?: string | null
+  /** `CRDT` credits the account, `DBIT` debits it. */
+  credit_debit_indicator?: string | null
+  transaction_amount?: { amount?: string; currency?: string } | null
+  booking_date?: string | null
+  remittance_information?: string | string[] | null
+  creditor?: { name?: string | null } | null
+  debtor?: { name?: string | null } | null
+}
+
+/** One page of movements: about 25 rows, and the key that asks for the next page. */
+export type ProviderTransactionsPage = {
+  transactions?: ProviderTransaction[]
+  continuation_key?: string | null
+}
+
+export type TransactionsQuery = { dateFrom: string; continuationKey?: string }
+
 export type ProviderSession = {
   session_id: string
   access?: { valid_until?: string }
@@ -50,6 +74,7 @@ export type BankProvider = {
   /** Returns the URL the browser is sent to so the user can authorize at their bank. */
   startAuth(body: StartAuthBody): Promise<string>
   createSession(code: string): Promise<ProviderSession>
+  transactions(accountUid: string, query: TransactionsQuery): Promise<ProviderTransactionsPage>
   revokeSession(sessionId: string): Promise<void>
 }
 
@@ -148,6 +173,18 @@ export function enableBanking(
       const answer = await call<ProviderSession>('POST', '/sessions', { code })
       if (typeof answer?.session_id !== 'string') throw new AppError('bank_provider_error', 502)
       return answer
+    },
+    async transactions(accountUid, { dateFrom, continuationKey }) {
+      const params = new URLSearchParams({ date_from: dateFrom })
+      if (continuationKey) params.set('continuation_key', continuationKey)
+      // The account uid is a session handle, so a failure event names the template, not the path.
+      const answer = await call<ProviderTransactionsPage>(
+        'GET',
+        `/accounts/${encodeURIComponent(accountUid)}/transactions?${params}`,
+        undefined,
+        '/accounts/:id/transactions',
+      )
+      return answer ?? {}
     },
     async revokeSession(sessionId) {
       await call('DELETE', `/sessions/${encodeURIComponent(sessionId)}`, undefined, '/sessions/:id')

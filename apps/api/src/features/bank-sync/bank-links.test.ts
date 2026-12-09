@@ -36,12 +36,12 @@ test('a link maps to an owned product of its own currency, and unmaps again (S4)
 
     const mapped = await request(`/api/bank-sync/links/${link!.id}`, stored(cookie, { productId: 'product-eur' }, 'PATCH'))
     assert.equal(mapped.status, 200)
-    assert.deepEqual(await mapped.json(), { id: link!.id, productId: 'product-eur' })
+    assert.deepEqual(await mapped.json(), { id: link!.id, productId: 'product-eur', firstSync: 'done' })
     assert.equal(linkRows(sqlite)[0]!.product_id, 'product-eur')
 
     const unmapped = await request(`/api/bank-sync/links/${link!.id}`, stored(cookie, { productId: null }, 'PATCH'))
     assert.equal(unmapped.status, 200)
-    assert.deepEqual(await unmapped.json(), { id: link!.id, productId: null })
+    assert.deepEqual(await unmapped.json(), { id: link!.id, productId: null, firstSync: null })
     assert.equal(linkRows(sqlite)[0]!.product_id, null)
   } finally {
     provider.restore()

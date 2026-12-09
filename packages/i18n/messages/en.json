@@ -883,6 +883,7 @@
   "bank_connections_product": "Product",
   "bank_connections_pick_product": "Choose a product",
   "bank_connections_mapped": "Bank account mapped.",
+  "bank_connections_first_sync_failed": "Mapped, but the first sync did not finish. The daily sync tries again.",
   "bank_connections_picker_title": "Connect a bank",
   "bank_connections_picker_hint": "Choose the bank to connect. The consent lasts as long as the bank allows.",
   "bank_connections_search": "Search a bank",

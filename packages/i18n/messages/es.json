@@ -883,6 +883,7 @@
   "bank_connections_product": "Producto",
   "bank_connections_pick_product": "Elige un producto",
   "bank_connections_mapped": "Cuenta bancaria vinculada.",
+  "bank_connections_first_sync_failed": "Vinculada, pero la primera sincronización no terminó. La sincronización diaria lo intentará de nuevo.",
   "bank_connections_picker_title": "Conectar un banco",
   "bank_connections_picker_hint": "Elige el banco que quieres conectar. El consentimiento dura lo que permita el banco.",
   "bank_connections_search": "Buscar un banco",

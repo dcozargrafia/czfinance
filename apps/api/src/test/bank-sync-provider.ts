@@ -47,6 +47,8 @@ export const jsonOfBase64url = (value: string) =>
 export type ProviderCall = {
   method: string
   path: string
+  /** The query string as a plain object: the sync's window and its page key. */
+  query: Record<string, string>
   body: Record<string, unknown> | undefined
   token: string
   /** The bound the client gave the request, so a stub can answer only when it fires. */
@@ -102,6 +104,7 @@ export function stubProvider(provider: Provider) {
     const call = {
       method: init?.method ?? 'GET',
       path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
       body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
       token: (headers.get('authorization') ?? '').replace('Bearer ', ''),
       signal: init?.signal ?? null,
@@ -119,6 +122,21 @@ export function stubProvider(provider: Provider) {
   }
 }
 
+/** A page of movements in the shape `GET /accounts/{uid}/transactions` answers with. */
+export const transactionsPage = (transactions: unknown[], continuationKey?: string) =>
+  json(continuationKey === undefined ? { transactions } : { transactions, continuation_key: continuationKey })
+
+/** A movement with the columns the design's validation found on every row. */
+export const movementOf = (overrides: Record<string, unknown> = {}) => ({
+  entry_reference: 'ref-1',
+  status: 'BOOK',
+  credit_debit_indicator: 'DBIT',
+  transaction_amount: { amount: '45.50', currency: 'EUR' },
+  booking_date: '2026-11-20',
+  remittance_information: ['Compra'],
+  ...overrides,
+})
+
 /** The provider a happy path talks to: two banks, auth URLs that carry the state back, sessions. */
 export const happyProvider =
   (session: () => unknown): Provider =>
@@ -126,6 +144,8 @@ export const happyProvider =
     if (call.path === '/aspsps') return json({ aspsps: [SAN_A, OPENBANK] })
     if (call.path === '/auth') return json({ url: `https://bank.example/authorize?state=${String(call.body?.state)}` })
     if (call.path === '/sessions' && call.method === 'POST') return json(session())
+    // Mapping an account fetches its last 90 days: a happy path has nothing to bring.
+    if (call.path.endsWith('/transactions')) return json({ transactions: [] })
     if (call.path.startsWith('/sessions/') && call.method === 'DELETE') return json({})
     return json({ error: 'UNEXPECTED', message: 'not part of the test' }, 418)
   }
@@ -217,3 +237,70 @@ export const redirectPath = (res: Response) => {
   const location = new URL(res.headers.get('location')!)
   return `${location.origin}${location.pathname}${location.search}`
 }
+
+/** A live consent with the accounts a callback would have left, written straight into D1. */
+export function seedConsent(
+  sqlite: DatabaseSync,
+  userId: string,
+  consent: {
+    id: string
+    aspspName?: string
+    createdAt?: number
+    validUntil?: number | null
+    status?: 'active' | 'expired'
+  },
+  links: { hash: string; uid: string; currency?: string; productId: string | null; syncedThrough?: string | null }[],
+) {
+  sqlite
+    .prepare(
+      `INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, session_id, valid_until, status, created_at) VALUES (?, ?, ?, 'ES', 'session-1', ?, ?, ?)`,
+    )
+    .run(
+      consent.id,
+      userId,
+      consent.aspspName ?? 'Banco Santander',
+      consent.validUntil ?? 1_800_000_000_000,
+      consent.status ?? 'active',
+      consent.createdAt ?? 1,
+    )
+  for (const link of links) {
+    sqlite
+      .prepare(
+        `INSERT INTO bank_account_link (id, user_id, connection_id, identification_hash, eb_account_uid, display_name, currency, iban_last4, product_id, synced_through) VALUES (?, ?, ?, ?, ?, 'Cuenta', ?, '1332', ?, ?)`,
+      )
+      .run(link.uid, userId, consent.id, link.hash, link.uid, link.currency ?? 'EUR', link.productId, link.syncedThrough ?? null)
+  }
+}
+
+export type SyncRow = {
+  id: string
+  user_id: string
+  link_id: string
+  external_id: string
+  type: string
+  amount_cents: number
+  booked_on: string
+  title: string | null
+  description: string | null
+  status: string
+  transaction_id: string | null
+  pair_row_id: string | null
+}
+
+export const syncRows = (sqlite: DatabaseSync) =>
+  sqlite
+    .prepare(
+      'select id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, transaction_id, pair_row_id from bank_sync_row order by external_id, id',
+    )
+    .all() as SyncRow[]
+
+/** Where each link's window stands, by link id. */
+export const linkWindows = (sqlite: DatabaseSync) =>
+  Object.fromEntries(
+    (
+      sqlite.prepare('select id, synced_through from bank_account_link order by id').all() as {
+        id: string
+        synced_through: string | null
+      }[]
+    ).map((row) => [row.id, row.synced_through]),
+  )
