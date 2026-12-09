@@ -63,32 +63,41 @@ function pendingRows(db: Db, userId: string, ids: string[]) {
 
 /**
  * Marks the rows the import booked as accepted, each pointing at the movement its bank id became.
- * One statement: the movement is found by the id the row carries, and a row the import skipped
- * (a duplicate) gets no transaction, so it stays pending for the user to dismiss.
+ * One statement, and only while the row waits and its bank id is a movement of the user's. A row the
+ * import skipped because that movement is already in the ledger was booked by an attempt that stopped
+ * before this mark, so it is accepted here and a retry converges; a row whose duplicate has no bank id
+ * gets no movement, stays pending, and only the user can dismiss it.
  */
 async function markAccepted(db: Db, userId: string, rowIds: string[]) {
-  await db.run(sql`
-    update ${bankSyncRow}
-    set ${sql.identifier(bankSyncRow.status.name)} = 'accepted',
-        ${sql.identifier(bankSyncRow.transactionId.name)} = (
-          select ${sql.identifier(transaction.id.name)} from ${transaction}
-          where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
-        )
-    where ${bankSyncRow.userId} = ${userId}
-      and ${bankSyncRow.status} = 'pending'
-      and ${bankSyncRow.id} in (select value from json_each(${JSON.stringify(rowIds)}))
-      and exists (
-        select 1 from ${transaction}
+  const marked = await db
+    .update(bankSyncRow)
+    .set({
+      status: 'accepted',
+      transactionId: sql`(
+        select ${transaction.id} from ${transaction}
         where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
-      )
-  `)
+      )`,
+    })
+    .where(
+      and(
+        eq(bankSyncRow.userId, userId),
+        eq(bankSyncRow.status, 'pending'),
+        sql`${bankSyncRow.id} in (select value from json_each(${JSON.stringify(rowIds)}))`,
+        sql`exists (
+          select 1 from ${transaction}
+          where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
+        )`,
+      ),
+    )
+    .returning({ id: bankSyncRow.id })
+  return new Set(marked.map((row) => row.id))
 }
 
 /**
  * Books the rows the user accepted (S5): each account's rows through the statement import, on the
  * product its link maps to and carrying the bank's movement id, so a second accept books nothing.
  * A row whose account is unmapped, or whose product took another currency since, is skipped with
- * the reason; a row the user already recorded is skipped as a duplicate and stays pending.
+ * the reason; a row the user already recorded by hand is skipped as a duplicate and stays pending.
  */
 export async function acceptRows(
   db: Db,
@@ -131,12 +140,17 @@ export async function acceptRows(
     }
     const preview = await importTransactions(db, userId, locale, command, effects)
     const booked: string[] = []
+    const duplicated: string[] = []
     preview.rows.forEach((row, index) => {
-      if (row.duplicate) skipped.set(rows[index]!.id, 'duplicate')
+      if (row.duplicate) duplicated.push(rows[index]!.id)
       else booked.push(rows[index]!.id)
     })
     // Marked per product, right after its import: a later failure leaves this account consistent.
-    if (booked.length) await markAccepted(db, userId, booked)
+    // A duplicate whose bank id is already in the ledger is marked too, so an accept that stopped
+    // between the import and the mark converges on retry instead of reporting a clearance it cannot take.
+    const toMark = [...booked, ...duplicated]
+    const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>()
+    for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate')
     accepted += preview.created
   }
 

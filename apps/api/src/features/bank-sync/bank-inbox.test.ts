@@ -133,6 +133,48 @@ test('a row the user already recorded is flagged a duplicate, and only looks lik
   assert.equal(view.pending, 2, 'a duplicate waits in the inbox until it is dismissed')
 })
 
+/**
+ * Counts the statements that create a system category, so the test can tell one creation from one per
+ * account: two of them at once is the race the fake database serializes away but D1 may not.
+ */
+function countCategoryInserts(d1: D1Database) {
+  const prepared = d1.prepare.bind(d1)
+  let count = 0
+  d1.prepare = ((sql: string) => {
+    if (/^insert into "category"/.test(sql)) count += 1
+    return prepared(sql)
+  }) as D1Database['prepare']
+  return () => count
+}
+
+test('a first visit with several accounts resolves the system category once and keeps every verdict (S12)', async () => {
+  const { request, cookie, sqlite, userId, d1 } = await twoBanks()
+  // Nothing recorded on Openbank yet; the user already has the CaixaBank movement by hand.
+  seedMovement(sqlite, userId, { productId: 'product-caixabank', title: 'Cajero' })
+  seedSyncRow(sqlite, userId, { linkId: 'link-openbank', externalId: 'ref-spent', title: 'Compra' })
+  seedSyncRow(sqlite, userId, { linkId: 'link-caixabank', externalId: 'ref-same', title: 'Cajero' })
+  const systemCategories = () =>
+    (sqlite.prepare('select system_key from category where system_key is not null').all() as { system_key: string }[]).map(
+      (row) => row.system_key,
+    )
+  assert.deepEqual(systemCategories(), [])
+  const categoryInserts = countCategoryInserts(d1)
+
+  const view = await inbox(request, cookie)
+
+  // One system category, the one the expense rows name, created once for the whole request.
+  assert.deepEqual(systemCategories(), ['other_expense'])
+  assert.equal(categoryInserts(), 1)
+  assert.deepEqual(
+    view.groups.flatMap((group) => group.rows.map((row) => [row.title, row.duplicate, row.possibleDuplicate])),
+    [
+      ['Cajero', true, false],
+      ['Compra', false, false],
+    ],
+  )
+  assert.equal(transactionRows(sqlite).length, 1, 'the preview writes no movement')
+})
+
 test('two halves of the same transfer are suggested, never paired silently (S6)', async () => {
   const { request, cookie, sqlite, userId } = await twoBanks()
   const expense = seedSyncRow(sqlite, userId, {

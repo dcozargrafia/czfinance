@@ -112,6 +112,22 @@ test('accepting the same rows twice books nothing the second time (S5)', async (
   assert.equal(inbox.pending, 0)
 })
 
+test('a retry after the movement was booked but its row not marked converges instead of calling it a duplicate (S5)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  const row = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-spent' })
+  await accept(request, cookie, [row])
+  const movementId = transactionRows(sqlite)[0]!.id
+  // What a failure between the import and the mark leaves: the movement exists, the row still waits.
+  sqlite.prepare(`update bank_sync_row set status = 'pending', transaction_id = null where id = ?`).run(row)
+
+  assert.deepEqual(await accept(request, cookie, [row]), { accepted: 0, skipped: [] })
+  assert.equal(transactionRows(sqlite).length, 1, 'the retry books no second movement')
+  assert.deepEqual(
+    syncRows(sqlite).map((row) => [row.external_id, row.status, row.transaction_id]),
+    [['ref-spent', 'accepted', movementId]],
+  )
+})
+
 test('a row the user already recorded is reported a duplicate, left pending, and books nothing (S5)', async () => {
   const { request, cookie, sqlite, userId } = await user()
   seedMovement(sqlite, userId, { productId: 'product-eur', title: 'Compra' })

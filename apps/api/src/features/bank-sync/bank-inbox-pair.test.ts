@@ -95,6 +95,54 @@ test('accept-pair books one transfer between the two accounts and marks both row
   assert.equal(transferRows(scenario.sqlite).length, 1, 'a second accept books no second transfer')
 })
 
+test('two accepts of the same pair racing book one transfer, not two (S6)', async () => {
+  const scenario = await twoBanks()
+  const ids = pairOf(scenario)
+  raceTheTwoAccepts(scenario.d1)
+
+  // Two requests that both read the rows while they still waited, then both tried to book them.
+  const [first, second] = await Promise.all([acceptPair(scenario, ids), acceptPair(scenario, ids)])
+
+  assert.equal(transferRows(scenario.sqlite).length, 1, 'exactly one transfer is written for the pair')
+  assert.equal(transactionRows(scenario.sqlite).length, 0)
+  assert.deepEqual(
+    syncRows(scenario.sqlite).map((row) => [row.external_id, row.status, row.pair_row_id === null]),
+    [
+      ['ref-in', 'accepted', false],
+      ['ref-out', 'accepted', false],
+    ],
+  )
+  // The request that lost the race booked nothing, so it finds nothing left to accept.
+  assert.deepEqual([first.status, second.status].sort(), [200, 404])
+  const loser = first.status === 404 ? first : second
+  assert.equal(((await loser.json()) as { code: string }).code, 'bank_sync_row_not_found')
+})
+
+/**
+ * Holds each accept-pair write until both racing requests have read their two halves: the interleaving
+ * the reviewer described, where neither sees the other's write before building its batch. D1 runs the
+ * two batches one after the other; only the order they reach that point in is what a test has to force.
+ */
+function raceTheTwoAccepts(d1: D1Database) {
+  const reads = 4 // each accept reads its expense half and its income half
+  const prepared = d1.prepare.bind(d1)
+  const batch = d1.batch.bind(d1)
+  let seen = 0
+  const waiters: (() => void)[] = []
+  d1.prepare = ((sql: string) => {
+    if (/^select\b[\s\S]*from "bank_sync_row"/.test(sql)) {
+      seen += 1
+      if (seen === reads) for (const wake of waiters.splice(0)) wake()
+    }
+    return prepared(sql)
+  }) as D1Database['prepare']
+  d1.batch = (async (statements: { sql: string }[]) => {
+    const books = statements.some((statement) => /insert into "transfer"/.test(statement.sql))
+    if (books && seen < reads) await new Promise<void>((wake) => waiters.push(wake))
+    return batch(statements as never)
+  }) as unknown as D1Database['batch']
+}
+
 /** Rejects one pair the suggestion rule does not make, writing nothing. */
 async function rejects(
   seed: (scenario: Scenario) => { expenseRowId: string; incomeRowId: string },

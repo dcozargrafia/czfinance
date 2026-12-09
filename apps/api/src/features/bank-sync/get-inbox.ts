@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
+import { systemCategoryId } from '../categories/system-categories'
 import { importTransactions } from '../transactions/import-transactions'
 import { bankAccountLink } from './bank-account-link.schema'
 import { bankConnection } from './bank-connection.schema'
@@ -162,6 +163,19 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
   const groups = groupsOf(rows)
   for (const { view } of groups) view.rows = view.rows.map((row) => ({ ...row, pairRowId: pairOfRow.get(row.id) ?? null }))
 
+  // Each dry run books under the system category of a row's type, creating it on first use. Resolved
+  // once here, before the parallel work, so a first visit with several accounts cannot create it
+  // from two of them at the same time.
+  const systemCategories = new Map<'income' | 'expense', string>()
+  for (const { view, rows: accountRows } of groups) {
+    if (!view.productId) continue
+    for (const row of accountRows) {
+      if (systemCategories.has(row.type)) continue
+      const key = row.type === 'income' ? 'other_income' : 'other_expense'
+      systemCategories.set(row.type, await systemCategoryId(db, userId, key))
+    }
+  }
+
   await Promise.all(
     groups.map(async ({ view, rows: accountRows }) => {
       // An unmapped account has no product to check the duplicates of, and nowhere to book them.
@@ -176,6 +190,7 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
           title: row.title ?? undefined,
           description: row.description ?? undefined,
           externalId: row.externalId,
+          categoryId: systemCategories.get(row.type),
         })),
       })
       view.rows = preview.rows.map((row, index) => ({
