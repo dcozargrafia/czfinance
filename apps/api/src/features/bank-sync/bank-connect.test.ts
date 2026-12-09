@@ -176,6 +176,34 @@ test('a provider that never answers is bounded by a timeout and reads as a provi
   }
 })
 
+test('a body that aborts after its headers is a provider error, never a 500 (R3-001)', async (t) => {
+  const { request, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { cookie } = await signUp()
+  await connectCredentials(request, cookie)
+  // The headers arrive within the bound and the body then dies the way an expired request does.
+  const provider = stubProvider(
+    () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.error(new DOMException('The operation timed out.', 'TimeoutError')),
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+  )
+  const log = t.mock.method(console, 'error', () => {})
+  try {
+    const res = await request('/api/bank-sync/aspsps', { headers: { cookie } })
+    assert.equal(res.status, 502)
+    assert.equal(((await res.json()) as { code: string }).code, 'bank_provider_error')
+    assert.deepEqual(
+      log.mock.calls.map((call) => (JSON.parse(String(call.arguments[0])) as { event: string }).event),
+      ['bank_sync.provider_error'],
+    )
+  } finally {
+    provider.restore()
+  }
+})
+
 test('connecting stores a single-use state and asks the provider for an auth URL (S3)', async () => {
   const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const { userId, cookie } = await signUp()

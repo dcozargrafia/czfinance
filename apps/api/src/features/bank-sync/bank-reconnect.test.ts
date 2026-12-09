@@ -142,6 +142,48 @@ test('a link write that fails revokes the new session and keeps the old consent 
   }
 })
 
+test('a revoke that fails keeps the new session on the failed row for a later delete (R1-001)', async (t) => {
+  const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { cookie } = await signUp()
+  await connectCredentials(request, cookie)
+  // The bank did create a session, the link write fails, and the revoke of that session fails too.
+  const provider = stubProvider((call) =>
+    call.method === 'DELETE'
+      ? json({ error: 'INTERNAL_ERROR', message: 'session store unavailable' }, 500)
+      : happyProvider(() =>
+          sessionOf('session-1', [
+            { hash: 'hash-a', uid: 'uid-a', iban: 'ES9121000418450200051332', name: 'Ana' },
+            { hash: 'hash-b', uid: 'uid-b', iban: 'ES7620770024003102575766', name: 'Hucha' },
+          ]),
+        )(call),
+  )
+  const log = t.mock.method(console, 'error', () => {})
+  try {
+    const { state } = await startConnection(request, cookie, provider)
+    const prepare = sqlite.prepare.bind(sqlite)
+    let linkWrites = 0
+    t.mock.method(sqlite, 'prepare', (sql: string) => {
+      if (sql.includes('insert into "bank_account_link"') && (linkWrites += 1) === 2) throw new Error('disk full')
+      return prepare(sql)
+    })
+
+    const res = await request(`/api/bank-sync/callback?code=c1&state=${state}`, { headers: { cookie } })
+    assert.equal(redirectPath(res), 'https://app.test/accounts?bankSync=error')
+    assert.deepEqual(provider.of('/sessions/session-1').map((call) => call.method), ['DELETE'])
+    const events = log.mock.calls.map((call) => String(call.arguments[0]))
+    t.mock.restoreAll()
+
+    const [row] = connectionRows(sqlite)
+    assert.equal(row!.status, 'failed')
+    assert.equal(row!.session_id, 'session-1', 'a consent the bank still holds is not forgotten')
+    assert.deepEqual(linkRows(sqlite), [], 'the accounts of a connection that failed are not linked')
+    assert.ok(events.some((line) => line.includes('bank_sync.callback_session_not_revoked')))
+    assert.ok(!events.some((line) => line.includes('session-1')), 'the session id never reaches a log')
+  } finally {
+    provider.restore()
+  }
+})
+
 test('a status write that fails still ends in the error redirect, never a 500 (R3)', async (t) => {
   const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const { cookie } = await signUp()

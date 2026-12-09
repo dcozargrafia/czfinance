@@ -124,7 +124,14 @@ export function enableBanking(
       throw new AppError('bank_provider_error', 502)
     }
     if (response.status === 204) return undefined
-    return (await response.json()) as T
+    try {
+      return (await response.json()) as T
+    } catch {
+      // Headers that arrive and a body that stalls or aborts after them are the same provider
+      // failure as an unreachable one, seen later: every caller reads one 502, never a raw 500.
+      log.error('bank_sync.provider_error', { status: response.status, method, route })
+      throw new AppError('bank_provider_error', 502)
+    }
   }
 
   return {

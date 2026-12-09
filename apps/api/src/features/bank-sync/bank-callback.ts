@@ -128,11 +128,16 @@ export async function completeConnection(
     // and error name only; this event only says the browser lost the flow.
     log.error('bank_sync.callback_failed')
     try {
-      // A session the bank knows about but this app no longer keeps must not outlive the flow: it
-      // is revoked and forgotten before the connection says it failed.
+      // A session the bank knows about but this app no longer keeps must not outlive the flow.
+      // Only a revoke the bank confirmed forgets its id: a failed one stays on the failed row, where
+      // delete-connection can still find it and try again.
       if (created) {
-        await revokeStoredSession(db, userId, created.session_id, secret)
-        await db.update(bankConnection).set({ sessionId: null }).where(eq(bankConnection.id, pending.id))
+        const revoked = await revokeStoredSession(db, userId, created.session_id, secret)
+        if (!revoked) log.error('bank_sync.callback_session_not_revoked')
+        await db
+          .update(bankConnection)
+          .set({ sessionId: revoked ? null : created.session_id })
+          .where(eq(bankConnection.id, pending.id))
       }
     } catch (error) {
       log.error('bank_sync.callback_recovery_failed', { error })
