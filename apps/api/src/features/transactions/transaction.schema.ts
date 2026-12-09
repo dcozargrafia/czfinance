@@ -1,4 +1,5 @@
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { ownerId } from '../auth/owner'
 import { card, cashWallet, product } from '../accounts/account.schema'
 import { category } from '../categories/category.schema'
@@ -38,6 +39,8 @@ export const transaction = sqliteTable(
     // in one go.
     installmentMonths: integer('installment_months'),
     occurredAt: timestamp('occurred_at').notNull(),
+    // The bank's own movement id, for the movements that came from a sync; null for the rest.
+    externalId: text('external_id'),
     createdAt: createdAt(),
   },
   (table) => [
@@ -47,5 +50,9 @@ export const transaction = sqliteTable(
     index('transaction_transfer_user_idx').on(table.transferId, table.userId),
     index('transaction_card_user_occurred_idx').on(table.cardId, table.userId, table.occurredAt),
     index('transaction_category_user_occurred_idx').on(table.categoryId, table.userId, table.occurredAt),
+    // One movement per bank id: a row without one is never constrained.
+    uniqueIndex('transaction_user_external_idx')
+      .on(table.userId, table.externalId)
+      .where(sql`${table.externalId} is not null`),
   ],
 )

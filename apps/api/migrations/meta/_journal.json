@@ -162,6 +162,13 @@
       "when": 1796766154355,
       "tag": "0022_dashing_wiccan",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796834493324,
+      "tag": "0023_wooden_winter_soldier",
+      "breakpoints": true
     }
   ]
 }
