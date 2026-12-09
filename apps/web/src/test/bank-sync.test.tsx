@@ -149,4 +149,31 @@ describe('bank sync settings', () => {
     const warning = await screen.findByRole('alert')
     expect(warning.textContent).toBe(m.bank_sync_deleted_unrevoked_undated())
   })
+
+  it('keeps the warning after the form replaces the configured view (S2)', async () => {
+    respond('bank-sync.credentials.$get', { enabled: true, configured: true, appId: 'app-123' })
+    respond('bank-sync.credentials.$delete', {
+      enabled: true,
+      configured: false,
+      appId: null,
+      revoked: false,
+      validUntil: '2027-06-01T10:00:00.000Z',
+    })
+    renderSection()
+    // The refetch after the delete now reports no credentials, which swaps the configured view for the form.
+    respond('bank-sync.credentials.$get', { enabled: true, configured: false, appId: null })
+
+    const deletes = await screen.findAllByRole('button', { name: m.action_delete() })
+    fireEvent.click(deletes.at(-1)!)
+
+    const warning = await screen.findByRole('alert')
+    expect(warning.textContent).toContain(
+      m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay('2027-06-01T10:00:00.000Z')) }),
+    )
+    // And it is still there once the form has replaced the view it was reported from.
+    await waitFor(() => expect(screen.queryByRole('button', { name: m.action_delete() })).toBeNull())
+    expect(screen.getByRole('alert').textContent).toContain(
+      m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay('2027-06-01T10:00:00.000Z')) }),
+    )
+  })
 })

@@ -108,17 +108,16 @@ function CredentialsForm() {
  * Deleting the key turns bank sync off, removes the connections it carried, and says plainly when a
  * consent is still live at the bank.
  */
-function Configured({ appId }: { appId: string }) {
+function Configured({ appId, onNotice }: { appId: string; onNotice: (notice: string | undefined) => void }) {
   const remove = useDeleteBankCredentials()
-  const [notice, setNotice] = useState<string>()
 
   // A consent that could not be revoked is still live at the bank until its expiry, and that is the
   // one thing the user has to act on: it stays on screen, not in a toast that disappears.
   const announce = ({ revoked, validUntil }: { revoked: boolean; validUntil: string | null }) => {
     if (revoked) return toast.success(m.bank_sync_deleted())
     // Without a stored expiry the consent still needs revoking, so the warning cannot wait for a date.
-    if (!validUntil) return setNotice(m.bank_sync_deleted_unrevoked_undated())
-    setNotice(m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay(validUntil)) }))
+    if (!validUntil) return onNotice(m.bank_sync_deleted_unrevoked_undated())
+    onNotice(m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay(validUntil)) }))
   }
 
   return (
@@ -143,7 +142,7 @@ function Configured({ appId }: { appId: string }) {
                 onClick={() =>
                   remove.mutate(undefined, {
                     onSuccess: announce,
-                    onError: (failure) => setNotice(failure.message),
+                    onError: (failure) => onNotice(failure.message),
                   })
                 }
               >
@@ -153,11 +152,6 @@ function Configured({ appId }: { appId: string }) {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-      {notice && (
-        <p role="alert" className="text-sm text-destructive">
-          {notice}
-        </p>
-      )}
       <div className="grid gap-2">
         <div>
           <Button variant="link" asChild>
@@ -176,6 +170,9 @@ function Configured({ appId }: { appId: string }) {
 /** Settings → Bank sync: the user's own Enable Banking application credentials. */
 export function BankSyncSection() {
   const credentials = useBankCredentials()
+  // A consent that could not be revoked outlives the delete that reported it: the form replaces the
+  // configured view, so the warning has to live above both of them or the user never sees it.
+  const [notice, setNotice] = useState<string>()
 
   return (
     <Section label={m.bank_sync_title()}>
@@ -190,8 +187,13 @@ export function BankSyncSection() {
           {credentials.data.enabled ? (
             <>
               <p className="text-sm text-muted-foreground">{m.bank_sync_hint()}</p>
+              {notice && (
+                <p role="alert" className="text-sm text-destructive">
+                  {notice}
+                </p>
+              )}
               {credentials.data.configured && credentials.data.appId ? (
-                <Configured appId={credentials.data.appId} />
+                <Configured appId={credentials.data.appId} onNotice={setNotice} />
               ) : (
                 <CredentialsForm />
               )}
