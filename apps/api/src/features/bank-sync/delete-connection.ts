@@ -7,14 +7,15 @@ import { revokeStoredSession } from './revoke-session'
 
 /**
  * Removes a connection and its links. The session is revoked at the bank first, best effort: the
- * user asked for the rows gone, and an unreachable bank must not keep them.
+ * user asked for the rows gone, and an unreachable bank must not keep them. `revoked` says whether
+ * the consent is gone at the bank too; a connection that never reached one has nothing left there.
  */
 export async function deleteConnection(
   db: Db,
   userId: string,
   connectionId: string,
   secret: string | undefined,
-): Promise<{ id: string }> {
+): Promise<{ id: string; revoked: boolean }> {
   await refuseGuest(db, userId)
   const row = found(
     await db
@@ -24,10 +25,10 @@ export async function deleteConnection(
       .get(),
     'bank_connection_not_found',
   )
-  if (row.sessionId) await revokeStoredSession(db, userId, row.sessionId, secret)
+  const revoked = row.sessionId ? await revokeStoredSession(db, userId, row.sessionId, secret) : true
   // The links go with the connection: their foreign key cascades.
   await db
     .delete(bankConnection)
     .where(and(eq(bankConnection.id, connectionId), eq(bankConnection.userId, userId)))
-  return { id: connectionId }
+  return { id: connectionId, revoked }
 }

@@ -875,6 +875,7 @@
   "bank_connections_remove_title": "¿Eliminar {bank}?",
   "bank_connections_remove_hint": "La conexión y sus cuentas se eliminan aquí y el consentimiento se revoca en tu banco. Los movimientos ya registrados se quedan.",
   "bank_connections_removed": "Conexión bancaria eliminada.",
+  "bank_connections_removed_unrevoked": "Eliminada aquí, pero no se pudo revocar el consentimiento en tu banco; caduca el {date} o revócalo en el panel de Enable Banking.",
   "bank_connections_connected": "Banco conectado.",
   "bank_connections_error": "No se pudo completar la conexión bancaria. Inténtalo de nuevo.",
   "bank_connections_not_synced": "Sin sincronizar",

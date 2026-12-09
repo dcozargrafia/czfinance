@@ -45,12 +45,21 @@ async function claimState(db: Db, userId: string, state: string | undefined) {
   return claimed[0]
 }
 
-/** Ends a connection whose authorization never became a consent: it can be retried, not waited for. */
-const markFailed = (db: Db, id: string) =>
-  db.update(bankConnection).set({ status: 'failed' }).where(eq(bankConnection.id, id))
+/**
+ * Ends a connection whose authorization never became a consent: it can be retried, not waited for.
+ * A row that keeps its old status is not worth a 500 in the browser's face.
+ */
+async function markFailed(db: Db, id: string) {
+  try {
+    await db.update(bankConnection).set({ status: 'failed' }).where(eq(bankConnection.id, id))
+  } catch (error) {
+    log.error('bank_sync.callback_status_failed', { error })
+  }
+}
 
-/** Writes the accounts of a fresh session, keeping the product mapping of an account seen before. */
-async function upsertLinks(db: Db, userId: string, connectionId: string, session: ProviderSession) {
+/** The accounts of a fresh session, as writes that join the connection's own in one transaction. */
+function linkWrites(db: Db, userId: string, connectionId: string, session: ProviderSession) {
+  const writes = []
   for (const account of session.accounts ?? []) {
     const hash = account.identification_hash
     const currency = account.currency
@@ -65,14 +74,17 @@ async function upsertLinks(db: Db, userId: string, connectionId: string, session
     }
     // The identity is the hash, not the session's uid: a reconnect updates the handle and keeps
     // the product the user chose.
-    await db
-      .insert(bankAccountLink)
-      .values({ userId, identificationHash: hash, ...values })
-      .onConflictDoUpdate({
-        target: [bankAccountLink.userId, bankAccountLink.identificationHash],
-        set: values,
-      })
+    writes.push(
+      db
+        .insert(bankAccountLink)
+        .values({ userId, identificationHash: hash, ...values })
+        .onConflictDoUpdate({
+          target: [bankAccountLink.userId, bankAccountLink.identificationHash],
+          set: values,
+        }),
+    )
   }
+  return writes
 }
 
 /**
@@ -96,17 +108,43 @@ export async function completeConnection(
     return 'error'
   }
 
+  let created: ProviderSession | undefined
   try {
     const bank = enableBanking(await readCredentials(db, userId, secret))
-    const session = await bank.createSession(code)
-    const validUntil = session.access?.valid_until ? new Date(session.access.valid_until) : null
-    await db
-      .update(bankConnection)
-      .set({ sessionId: session.session_id, validUntil, status: 'active' })
-      .where(eq(bankConnection.id, pending.id))
+    created = await bank.createSession(code)
+    const validUntil = created.access?.valid_until ? new Date(created.access.valid_until) : null
+    // The consent and the accounts it shares land together or not at all: one transaction, written
+    // before the old consent is revoked, so no failure here leaves the user without the consent
+    // they already had, nor with half of the accounts of a connection that then fails.
+    await db.batch([
+      db
+        .update(bankConnection)
+        .set({ sessionId: created.session_id, validUntil, status: 'active' })
+        .where(eq(bankConnection.id, pending.id)),
+      ...linkWrites(db, userId, pending.id, created),
+    ])
+  } catch {
+    // The client and readCredentials already logged what failed, with the provider's status code
+    // and error name only; this event only says the browser lost the flow.
+    log.error('bank_sync.callback_failed')
+    try {
+      // A session the bank knows about but this app no longer keeps must not outlive the flow: it
+      // is revoked and forgotten before the connection says it failed.
+      if (created) {
+        await revokeStoredSession(db, userId, created.session_id, secret)
+        await db.update(bankConnection).set({ sessionId: null }).where(eq(bankConnection.id, pending.id))
+      }
+    } catch (error) {
+      log.error('bank_sync.callback_recovery_failed', { error })
+    }
+    await markFailed(db, pending.id)
+    return 'error'
+  }
 
-    // Spain allows one live authentication per bank, so a new consent replaces the previous session
-    // instead of leaving it to expire at the bank.
+  // The new consent is in place from here on, so retiring the old one is best effort and never undoes
+  // it. Spain allows one live authentication per bank, so a new consent replaces the previous session
+  // instead of leaving it to expire at the bank.
+  try {
     const previous = await db
       .select({ id: bankConnection.id, sessionId: bankConnection.sessionId })
       .from(bankConnection)
@@ -123,14 +161,8 @@ export async function completeConnection(
       if (other.sessionId) await revokeStoredSession(db, userId, other.sessionId, secret)
       await db.update(bankConnection).set({ status: 'expired' }).where(eq(bankConnection.id, other.id))
     }
-
-    await upsertLinks(db, userId, pending.id, session)
-    return 'connected'
-  } catch {
-    // The client and readCredentials already logged what failed, with the provider's status code
-    // and error name only; this event only says the browser lost the flow.
-    log.error('bank_sync.callback_failed')
-    await markFailed(db, pending.id)
-    return 'error'
+  } catch (error) {
+    log.error('bank_sync.previous_consent_retire_failed', { error })
   }
+  return 'connected'
 }

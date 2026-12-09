@@ -5,6 +5,8 @@ import { importRs256Key } from './private-key'
 const API_ORIGIN = 'https://api.enablebanking.com'
 /** The token lives one hour; every call signs its own, so no cached token can outlive its key. */
 const JWT_LIFETIME_SECONDS = 3600
+/** A provider that never answers must not hold the request open; one bound for every call. */
+const REQUEST_TIMEOUT_MS = 15_000
 
 /** PSD2's baseline consent, for a bank that does not say how long it allows. */
 export const DEFAULT_CONSENT_DAYS = 90
@@ -90,12 +92,26 @@ export function enableBanking(
   credentials: EnableBankingCredentials,
   fetchImpl: typeof fetch = globalThis.fetch,
 ): BankProvider {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T | undefined> {
-    const response = await fetchImpl(`${API_ORIGIN}${path}`, {
-      method,
-      headers: { authorization: `Bearer ${await signBankJwt(credentials)}`, 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
+  /**
+   * One provider call. `route` is the template a failure event names: `path` can carry the session
+   * id (on a revoke) and never reaches a log.
+   */
+  async function call<T>(method: string, path: string, body?: unknown, route = path): Promise<T | undefined> {
+    const token = await signBankJwt(credentials)
+    let response: Response
+    try {
+      response = await fetchImpl(`${API_ORIGIN}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+    } catch {
+      // A timeout or a transport failure is the provider being unreachable: the same answer as an
+      // error status, read by every caller as a provider failure.
+      log.error('bank_sync.provider_error', { method, route })
+      throw new AppError('bank_provider_error', 502)
+    }
     if (!response.ok) {
       // The status and the error name only: a provider body can carry account data, and the token
       // and the key never reach a log.
@@ -103,7 +119,7 @@ export function enableBanking(
         status: response.status,
         name: await providerErrorName(response),
         method,
-        path,
+        route,
       })
       throw new AppError('bank_provider_error', 502)
     }
@@ -127,7 +143,7 @@ export function enableBanking(
       return answer
     },
     async revokeSession(sessionId) {
-      await call('DELETE', `/sessions/${encodeURIComponent(sessionId)}`)
+      await call('DELETE', `/sessions/${encodeURIComponent(sessionId)}`, undefined, '/sessions/:id')
     },
   }
 }

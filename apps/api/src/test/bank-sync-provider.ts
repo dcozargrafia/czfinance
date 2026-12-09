@@ -49,6 +49,8 @@ export type ProviderCall = {
   path: string
   body: Record<string, unknown> | undefined
   token: string
+  /** The bound the client gave the request, so a stub can answer only when it fires. */
+  signal: AbortSignal | null
 }
 
 export const SAN_A = {
@@ -102,6 +104,7 @@ export function stubProvider(provider: Provider) {
       path: url.pathname,
       body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
       token: (headers.get('authorization') ?? '').replace('Bearer ', ''),
+      signal: init?.signal ?? null,
     }
     calls.push(call)
     return provider(call)

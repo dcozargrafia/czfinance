@@ -5,11 +5,9 @@ import {
   connectCredentials,
   connectionRows,
   happyProvider,
-  stored,
   json,
   linkRows,
   redirectPath,
-  seedProduct,
   sessionOf,
   startConnection,
   stubProvider,
@@ -245,80 +243,6 @@ test('a callback whose stored credential is gone ends in the error redirect, wit
     assert.equal(row!.status, 'failed')
     assert.equal(row!.auth_state, null)
     assert.equal(row!.session_id, null)
-  } finally {
-    provider.restore()
-  }
-})
-
-test('a failed revoke of the replaced session still leaves the new consent active and connected (D9)', async () => {
-  const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
-  const { cookie } = await signUp()
-  await connectCredentials(request, cookie)
-  let sessionId = 'session-1'
-  let uid = 'uid-first'
-  const provider = stubProvider((call) =>
-    call.method === 'DELETE'
-      ? json({ error: 'INTERNAL_ERROR', message: 'session store unavailable' }, 500)
-      : happyProvider(() => sessionOf(sessionId, [{ hash: 'hash-a', uid, iban: 'ES9121000418450200051332', name: 'Ana' }]))(call),
-  )
-  try {
-    const first = await startConnection(request, cookie, provider)
-    const connected = await request(`/api/bank-sync/callback?code=c1&state=${first.state}`, { headers: { cookie } })
-    assert.equal(redirectPath(connected), 'https://app.test/accounts?bankSync=connected')
-
-    sessionId = 'session-2'
-    uid = 'uid-second'
-    const second = await startConnection(request, cookie, provider)
-    const res = await request(`/api/bank-sync/callback?code=c2&state=${second.state}`, { headers: { cookie } })
-    assert.equal(redirectPath(res), 'https://app.test/accounts?bankSync=connected')
-
-    const connections = connectionRows(sqlite)
-    assert.deepEqual(
-      connections.filter((row) => row.status === 'active').map((row) => row.session_id),
-      ['session-2'],
-    )
-    assert.equal(connections.find((row) => row.status === 'expired')!.session_id, 'session-1')
-    assert.deepEqual(provider.of('/sessions/session-1').map((call) => call.method), ['DELETE'])
-    assert.deepEqual(linkRows(sqlite).map((link) => link.eb_account_uid), ['uid-second'])
-  } finally {
-    provider.restore()
-  }
-})
-
-test('reconnecting keeps the product mapping, by identification hash (S4)', async () => {
-  const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
-  const { userId, cookie } = await signUp()
-  seedProduct(sqlite, userId, 'product-1')
-  await connectCredentials(request, cookie)
-  let uid = 'uid-first'
-  let sessionId = 'session-1'
-  const provider = stubProvider(
-    happyProvider(() => sessionOf(sessionId, [{ hash: 'hash-a', uid, iban: 'ES9121000418450200051332', name: 'Ana' }])),
-  )
-  try {
-    const first = await startConnection(request, cookie, provider)
-    await request(`/api/bank-sync/callback?code=c1&state=${first.state}`, { headers: { cookie } })
-    const [link] = linkRows(sqlite)
-    const mapped = await request(`/api/bank-sync/links/${link!.id}`, stored(cookie, { productId: 'product-1' }, 'PATCH'))
-    assert.equal(mapped.status, 200)
-
-    uid = 'uid-second'
-    sessionId = 'session-2'
-    const second = await startConnection(request, cookie, provider)
-    const res = await request(`/api/bank-sync/callback?code=c2&state=${second.state}`, { headers: { cookie } })
-    assert.equal(redirectPath(res), 'https://app.test/accounts?bankSync=connected')
-
-    const links = linkRows(sqlite)
-    assert.equal(links.length, 1, 'the same account is one link, not a second one')
-    assert.equal(links[0]!.product_id, 'product-1')
-    assert.equal(links[0]!.eb_account_uid, 'uid-second')
-
-    const connections = connectionRows(sqlite)
-    assert.equal(connections.length, 2)
-    const active = connections.filter((row) => row.status === 'active')
-    assert.deepEqual(active.map((row) => row.session_id), ['session-2'])
-    assert.equal(connections.find((row) => row.status === 'expired')!.session_id, 'session-1')
-    assert.deepEqual(provider.of('/sessions/session-1').map((call) => call.method), ['DELETE'])
   } finally {
     provider.restore()
   }

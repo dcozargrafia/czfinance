@@ -74,7 +74,7 @@ test('removing a connection revokes its session and deletes its links, and nobod
   }
 })
 
-test('removing a connection still works when the provider fails to revoke it (best effort)', async () => {
+test('removing a connection says the consent stayed when the provider fails to revoke it (R4)', async () => {
   const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const { cookie } = await signUp()
   await connectCredentials(request, cookie)
@@ -87,7 +87,66 @@ test('removing a connection still works when the provider fails to revoke it (be
     const [row] = connectionRows(sqlite)
     const res = await request(`/api/bank-sync/connections/${row!.id}`, { method: 'DELETE', headers: { cookie } })
     assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { id: row!.id, revoked: false })
     assert.deepEqual(connectionRows(sqlite), [])
+  } finally {
+    provider.restore()
+  }
+})
+
+test('a failed revoke logs the route template, never the session id (R1-001)', async (t) => {
+  const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { cookie } = await signUp()
+  await connectCredentials(request, cookie)
+  const provider = stubProvider((call) =>
+    call.method === 'DELETE'
+      ? json({ error: 'INTERNAL_ERROR', message: 'session store unavailable' }, 500)
+      : happyProvider(() => sessionOf('session-1', []))(call),
+  )
+  const log = t.mock.method(console, 'error', () => {})
+  try {
+    const { state } = await startConnection(request, cookie, provider)
+    await request(`/api/bank-sync/callback?code=c1&state=${state}`, { headers: { cookie } })
+    const [row] = connectionRows(sqlite)
+    const res = await request(`/api/bank-sync/connections/${row!.id}`, { method: 'DELETE', headers: { cookie } })
+    assert.deepEqual(await res.json(), { id: row!.id, revoked: false })
+
+    const events = log.mock.calls.map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
+    const providerError = events.find((event) => event.event === 'bank_sync.provider_error')
+    assert.equal(providerError?.method, 'DELETE')
+    assert.equal(providerError?.route, '/sessions/:id')
+    assert.equal(providerError?.path, undefined, 'the concrete path carries the session id')
+    assert.ok(!JSON.stringify(log.mock.calls).includes('session-1'), 'no session id reaches a log')
+  } finally {
+    provider.restore()
+  }
+})
+
+test('a revoke that cannot read the key still removes the rows and says the consent stayed (R4)', async (t) => {
+  const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { cookie } = await signUp()
+  await connectCredentials(request, cookie)
+  const provider = stubProvider(happyProvider(() => sessionOf('session-1', [])))
+  const log = t.mock.method(console, 'error', () => {})
+  try {
+    const { state } = await startConnection(request, cookie, provider)
+    await request(`/api/bank-sync/callback?code=c1&state=${state}`, { headers: { cookie } })
+    const [row] = connectionRows(sqlite)
+    // The key goes first: the session can no longer be revoked, and the rows still go.
+    const removed = await request('/api/bank-sync/credentials', { method: 'DELETE', headers: { cookie } })
+    assert.equal(removed.status, 200)
+
+    const res = await request(`/api/bank-sync/connections/${row!.id}`, { method: 'DELETE', headers: { cookie } })
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { id: row!.id, revoked: false })
+    assert.deepEqual(connectionRows(sqlite), [])
+    assert.deepEqual(provider.of('/sessions/session-1'), [], 'nothing is sent without a readable key')
+    assert.ok(
+      log.mock.calls.some(
+        (call) => (JSON.parse(String(call.arguments[0])) as { event: string }).event === 'bank_sync.session_revoke_failed',
+      ),
+    )
+    assert.ok(!JSON.stringify(log.mock.calls).includes('session-1'), 'no session id reaches a log')
   } finally {
     provider.restore()
   }

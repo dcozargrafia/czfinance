@@ -145,6 +145,37 @@ test('a provider failure is a 502 that carries no provider text and no token (S1
   }
 })
 
+test('a provider that never answers is bounded by a timeout and reads as a provider error (R4)', { timeout: 5_000 }, async (t) => {
+  const { request, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { cookie } = await signUp()
+  await connectCredentials(request, cookie)
+  // The bound is what is under test, not fifteen seconds of real wait: the signal is already
+  // aborted when the stub sees it, so the call fails the way an expired request does.
+  const timeouts = t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    assert.equal(ms, 15_000)
+    const controller = new AbortController()
+    controller.abort(new DOMException('Timed out', 'TimeoutError'))
+    return controller.signal
+  })
+  const log = t.mock.method(console, 'error', () => {})
+  const provider = stubProvider((call) => {
+    call.signal?.throwIfAborted()
+    return new Promise<Response>(() => {})
+  })
+  try {
+    const res = await request('/api/bank-sync/aspsps', { headers: { cookie } })
+    assert.equal(res.status, 502)
+    assert.equal(((await res.json()) as { code: string }).code, 'bank_provider_error')
+    assert.equal(timeouts.mock.callCount(), 1)
+    assert.deepEqual(
+      log.mock.calls.map((call) => (JSON.parse(String(call.arguments[0])) as { event: string }).event),
+      ['bank_sync.provider_error'],
+    )
+  } finally {
+    provider.restore()
+  }
+})
+
 test('connecting stores a single-use state and asks the provider for an auth URL (S3)', async () => {
   const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const { userId, cookie } = await signUp()

@@ -158,6 +158,11 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
 /** Confirms and removes a connection: the consent goes too, the booked movements stay. */
 function RemoveConnection({ connection }: { connection: BankConnectionRow }) {
   const remove = useDeleteBankConnection()
+  // Only a consent that reached the bank has an expiry to announce; without one nothing is left there.
+  const announce = ({ revoked }: { revoked: boolean }) => {
+    if (revoked || !connection.validUntil) return toast.success(m.bank_connections_removed())
+    toast.error(m.bank_connections_removed_unrevoked({ date: formatDay(isoToDay(connection.validUntil)) }))
+  }
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -176,7 +181,7 @@ function RemoveConnection({ connection }: { connection: BankConnectionRow }) {
             variant="destructive"
             onClick={() =>
               remove.mutate(connection.id, {
-                onSuccess: () => toast.success(m.bank_connections_removed()),
+                onSuccess: announce,
                 onError: (failure) => toast.error(failure.message),
               })
             }

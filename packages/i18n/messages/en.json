@@ -875,6 +875,7 @@
   "bank_connections_remove_title": "Remove {bank}?",
   "bank_connections_remove_hint": "The connection and its accounts are removed here and the consent is revoked at your bank. Booked movements stay.",
   "bank_connections_removed": "Bank connection removed.",
+  "bank_connections_removed_unrevoked": "Removed here, but the bank consent could not be revoked; it expires on {date} or revoke it in the Enable Banking Control Panel.",
   "bank_connections_connected": "Bank connected.",
   "bank_connections_error": "The bank connection could not be completed. Try again.",
   "bank_connections_not_synced": "Not synced",

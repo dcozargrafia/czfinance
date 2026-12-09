@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatDay, isoToDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { BankConnectionsSection } from '#/features/accounts/bank-connections-section'
 import { toast } from 'sonner'
@@ -196,6 +197,7 @@ describe('bank connections', () => {
 
   it('removes a connection once the user confirms', async () => {
     renderSection()
+    respond('bank-sync.connections.:id.$delete', { id: 'connection-1', revoked: true })
 
     // The confirm sits after the trigger; the mocked dialog renders both.
     const remove = await screen.findAllByRole('button', { name: m.bank_connections_remove() })
@@ -204,6 +206,20 @@ describe('bank connections', () => {
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('bank-sync.connections.:id.$delete'))).toBe(true))
     const call = calls.find((entry) => entry.path.endsWith('bank-sync.connections.:id.$delete'))
     expect(call?.args[0]).toEqual({ param: { id: 'connection-1' } })
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.bank_connections_removed()))
+  })
+
+  it('says the consent stayed when the bank revoke did not happen, with its expiry (R4)', async () => {
+    renderSection()
+    respond('bank-sync.connections.:id.$delete', { id: 'connection-1', revoked: false })
+
+    const remove = await screen.findAllByRole('button', { name: m.bank_connections_remove() })
+    fireEvent.click(remove.at(-1)!)
+
+    const date = formatDay(isoToDay(CONNECTIONS[0]!.validUntil!))
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(m.bank_connections_removed_unrevoked({ date })),
+    )
   })
 
   it('says so when the connection cannot be removed', async () => {
