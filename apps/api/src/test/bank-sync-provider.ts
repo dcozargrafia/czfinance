@@ -272,6 +272,121 @@ export function seedConsent(
   }
 }
 
+/** The user's settings: onboarding done, in UTC unless the test says otherwise. */
+export function seedSettings(sqlite: DatabaseSync, userId: string, timezone = 'UTC', primaryCurrency = 'EUR') {
+  sqlite
+    .prepare(
+      `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at) VALUES (?, 'ES', 'en', ?, ?, 1)`,
+    )
+    .run(userId, timezone, primaryCurrency)
+  sqlite.prepare(`INSERT INTO user_currency (user_id, code, created_at) VALUES (?, ?, 1)`).run(userId, primaryCurrency)
+}
+
+/** One movement waiting in the inbox, in the shape a fetch stores it. */
+export function seedSyncRow(
+  sqlite: DatabaseSync,
+  userId: string,
+  row: {
+    id?: string
+    linkId: string
+    externalId: string
+    type?: 'income' | 'expense'
+    amountCents?: number
+    bookedOn?: string
+    title?: string | null
+    description?: string | null
+    status?: 'pending' | 'accepted' | 'dismissed'
+  },
+) {
+  const id = row.id ?? crypto.randomUUID()
+  sqlite
+    .prepare(
+      `INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    )
+    .run(
+      id,
+      userId,
+      row.linkId,
+      row.externalId,
+      row.type ?? 'expense',
+      row.amountCents ?? 4550,
+      row.bookedOn ?? '2026-11-20',
+      row.title === undefined ? 'Compra' : row.title,
+      row.description ?? null,
+      row.status ?? 'pending',
+    )
+  return id
+}
+
+/** A movement the user already has on a product, for the duplicate rules to find. */
+export function seedMovement(
+  sqlite: DatabaseSync,
+  userId: string,
+  movement: {
+    id?: string
+    productId: string
+    type?: 'income' | 'expense'
+    amountCents?: number
+    currency?: string
+    title?: string | null
+    occurredAt?: number
+  },
+) {
+  const categoryId = `category-${movement.id ?? movement.productId}`
+  sqlite
+    .prepare(`INSERT OR IGNORE INTO category (id, user_id, name, kind, created_at) VALUES (?, ?, 'Food', ?, 1)`)
+    .run(categoryId, userId, movement.type ?? 'expense')
+  sqlite
+    .prepare(
+      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      movement.id ?? crypto.randomUUID(),
+      userId,
+      movement.type ?? 'expense',
+      movement.amountCents ?? 4550,
+      movement.currency ?? 'EUR',
+      movement.productId,
+      categoryId,
+      movement.title ?? null,
+      movement.occurredAt ?? Date.parse('2026-11-20T12:00:00Z'),
+    )
+}
+
+export const transactionRows = (sqlite: DatabaseSync) =>
+  sqlite
+    .prepare(
+      'select id, user_id, type, amount_cents, currency, product_id, category_id, title, external_id, occurred_at from "transaction" order by external_id, id',
+    )
+    .all() as {
+    id: string
+    user_id: string
+    type: string
+    amount_cents: number
+    currency: string
+    product_id: string | null
+    category_id: string
+    title: string | null
+    external_id: string | null
+    occurred_at: number
+  }[]
+
+export const transferRows = (sqlite: DatabaseSync) =>
+  sqlite
+    .prepare(
+      'select id, user_id, from_product_id, to_product_id, sent_amount_cents, sent_currency, received_amount_cents, sent_at from transfer order by id',
+    )
+    .all() as {
+    id: string
+    user_id: string
+    from_product_id: string | null
+    to_product_id: string | null
+    sent_amount_cents: number
+    sent_currency: string
+    received_amount_cents: number
+    sent_at: number
+  }[]
+
 export type SyncRow = {
   id: string
   user_id: string
