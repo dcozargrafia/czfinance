@@ -83,7 +83,13 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
   const choose = (productId: string | null) =>
     update.mutate(
       { id: link.id, json: { productId } },
-      { onSuccess: () => toast.success(m.bank_connections_mapped()) },
+      {
+        onSuccess: ({ firstSync }) =>
+          // The mapping is saved either way; only the fetch it triggered can have failed.
+          firstSync === 'failed'
+            ? toast.error(m.bank_connections_first_sync_failed())
+            : toast.success(m.bank_connections_mapped()),
+      },
     )
 
   return (

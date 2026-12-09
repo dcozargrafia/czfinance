@@ -195,6 +195,19 @@ describe('bank connections', () => {
     expect(call?.args[0]).toEqual({ param: { id: 'link-unmapped' }, json: { productId: 'product-eur' } })
   })
 
+  it('says a first sync did not finish, without undoing the mapping (S5)', async () => {
+    renderSection()
+    respond('bank-sync.links.:id.$patch', { id: 'link-unmapped', productId: 'product-eur', firstSync: 'failed' })
+
+    fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_pick_product() }))
+    fireEvent.click(screen.getByRole('button', { name: /Hucha/ }))
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(m.bank_connections_first_sync_failed()),
+    )
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalledWith(m.bank_connections_mapped())
+  })
+
   it('removes a connection once the user confirms', async () => {
     renderSection()
     respond('bank-sync.connections.:id.$delete', { id: 'connection-1', revoked: true })

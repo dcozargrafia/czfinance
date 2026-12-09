@@ -17,8 +17,12 @@ export default {
       isApiPath(new URL(request.url).pathname) ? api.fetch(...args) : handler.fetch(request),
     )
   },
-  // The daily cron (`triggers` in wrangler.jsonc): deletes abandoned guests and checks bill reminders.
+  // The daily cron (`triggers` in wrangler.jsonc): deletes abandoned guests, checks bill reminders,
+  // and syncs the bank accounts whose turn it is. The secret is what unseals a user's bank key.
   scheduled(_controller: unknown, env: CloudflareBindings, ctx: { waitUntil(promise: Promise<unknown>): void }) {
-    ctx.waitUntil(runScheduled(createDb(env.DB)))
+    // An optional secret, absent when the instance leaves bank sync off (S2), so it is not one of the
+    // generated bindings: apps/api's AppEnv declares it the same way.
+    const bankSecret = (env as { BANK_CREDENTIALS_KEY?: string }).BANK_CREDENTIALS_KEY
+    ctx.waitUntil(runScheduled(createDb(env.DB), undefined, { bankSecret }))
   },
 }
