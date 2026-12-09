@@ -22,7 +22,7 @@ The 2026-10-20 incident had no reset path. The user asked for Cloudflare, Resend
 ## Out of scope
 
 - Required email verification (would lock existing users).
-- A new D1 rate-limit table. Better Auth's in-memory limiter stays. shortcut: per-isolate only, upgrade if reset spam shows up.
+- A hand-written D1 rate-limit table: Better Auth's `storage: 'database'` keeps its counters in its own `rate_limit` table, so the limit holds across isolates.
 - Multi-ledger profiles (domain decision).
 - Foreign-currency import rows, document MCP upload/download (web-only by design), calendar week/heatmap/projected balance.
 - Balance-history timezone (no timezone is stored; a new setting is a product decision, not done).
