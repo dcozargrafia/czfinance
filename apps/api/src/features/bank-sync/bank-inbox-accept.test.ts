@@ -180,3 +180,20 @@ test('a row of another user is not one of the caller’s pending rows (S10)', as
   assert.equal(transactionRows(sqlite).length, 0)
   assert.equal(syncRows(sqlite)[0]!.status, 'pending')
 })
+
+test('a whole inbox can be accepted at once, past D1’s 100 bound parameters (S5)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  // The user presses "select all" on their bank's 90 days: more rows than D1 takes binds in one statement.
+  const rowIds = Array.from({ length: 120 }, (_, index) =>
+    seedSyncRow(sqlite, userId, {
+      linkId: 'link-main',
+      externalId: `ref-${index}`,
+      amountCents: 1000 + index,
+      bookedOn: '2026-11-20',
+      title: `Movimiento ${index}`,
+    }),
+  )
+
+  assert.deepEqual(await accept(request, cookie, rowIds), { accepted: 120, skipped: [] })
+  assert.equal(transactionRows(sqlite).length, 120)
+})
