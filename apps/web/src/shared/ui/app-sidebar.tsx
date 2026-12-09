@@ -18,8 +18,9 @@ import {
 /**
  * The desktop rail: every destination with its mono label, collapsible to icons.
  * Below `xl` the shell keeps the top bar and the bottom bar, so this never renders.
+ * `inboxCount` is the pending review count the shell fetched; this file imports no feature.
  */
-export function AppSidebar({ admin = false }: { admin?: boolean }) {
+export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean; inboxCount?: number }) {
   const items = railFor(admin)
   return (
     <nav aria-label={m.nav_main()}>
@@ -43,6 +44,9 @@ export function AppSidebar({ admin = false }: { admin?: boolean }) {
                     >
                       <Icon aria-hidden strokeWidth={1.5} />
                       <span className="label-mono group-data-[collapsible=icon]:sr-only">{label()}</span>
+                      {to === '/inbox' && inboxCount > 0 && (
+                        <span className="label-mono text-signal group-data-[collapsible=icon]:sr-only">{inboxCount}</span>
+                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

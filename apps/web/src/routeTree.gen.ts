@@ -22,6 +22,7 @@ import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
 import { Route as AppContactsRouteImport } from './routes/_app/contacts'
+import { Route as AppInboxRouteImport } from './routes/_app/inbox'
 import { Route as AppIncomesRouteImport } from './routes/_app/incomes'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
@@ -98,6 +99,11 @@ const AppCalendarRoute = AppCalendarRouteImport.update({
 const AppContactsRoute = AppContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => AppRoute,
 } as any)
 const AppIncomesRoute = AppIncomesRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
   '/contacts': typeof AppContactsRoute
+  '/inbox': typeof AppInboxRoute
   '/incomes': typeof AppIncomesRoute
   '/overview': typeof AppOverviewRoute
   '/recurring': typeof AppRecurringRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
   '/contacts': typeof AppContactsRoute
+  '/inbox': typeof AppInboxRoute
   '/incomes': typeof AppIncomesRoute
   '/overview': typeof AppOverviewRoute
   '/recurring': typeof AppRecurringRoute
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   '/_app/budgets': typeof AppBudgetsRoute
   '/_app/calendar': typeof AppCalendarRoute
   '/_app/contacts': typeof AppContactsRoute
+  '/_app/inbox': typeof AppInboxRoute
   '/_app/incomes': typeof AppIncomesRoute
   '/_app/overview': typeof AppOverviewRoute
   '/_app/recurring': typeof AppRecurringRoute
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/budgets'
     | '/calendar'
     | '/contacts'
+    | '/inbox'
     | '/incomes'
     | '/overview'
     | '/recurring'
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/budgets'
     | '/calendar'
     | '/contacts'
+    | '/inbox'
     | '/incomes'
     | '/overview'
     | '/recurring'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/_app/budgets'
     | '/_app/calendar'
     | '/_app/contacts'
+    | '/_app/inbox'
     | '/_app/incomes'
     | '/_app/overview'
     | '/_app/recurring'
@@ -438,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContactsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inbox': {
+      id: '/_app/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/incomes': {
       id: '/_app/incomes'
       path: '/incomes'
@@ -538,6 +557,7 @@ interface AppRouteChildren {
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCalendarRoute: typeof AppCalendarRoute
   AppContactsRoute: typeof AppContactsRoute
+  AppInboxRoute: typeof AppInboxRoute
   AppIncomesRoute: typeof AppIncomesRoute
   AppOverviewRoute: typeof AppOverviewRoute
   AppRecurringRoute: typeof AppRecurringRoute
@@ -559,6 +579,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBudgetsRoute: AppBudgetsRoute,
   AppCalendarRoute: AppCalendarRoute,
   AppContactsRoute: AppContactsRoute,
+  AppInboxRoute: AppInboxRoute,
   AppIncomesRoute: AppIncomesRoute,
   AppOverviewRoute: AppOverviewRoute,
   AppRecurringRoute: AppRecurringRoute,
