@@ -51,6 +51,15 @@ Change a generated file by rerunning its generator: `features/auth/auth.schema.t
 2. Add a route file under `src/routes/_app/` that only composes the feature page component.
 3. Take primitives from `#/shared/ui`; add new ones with `pnpm dlx shadcn@latest add <name>`, run from `apps/web`.
 
+## Diverging from upstream
+
+This fork tracks `diegoquinfa/dqfinance` as `upstream`. A change upstream does not have is a divergence, and divergences are recorded, not remembered.
+
+- Add or edit its row in [docs/fork.md](./docs/fork.md) in the same pull request that introduces or changes it: what it is, the files, the commits, why it exists, and its `Upstream` status (candidate, keep local, or never).
+- What counts is the **content**: `git diff --stat upstream/develop develop`. A commit upstream does not have is not by itself a divergence, since the same change can land there through a cherry-pick, a squash or a merge from `main`.
+- When upstream takes our work, put the pull request link in the row. When we drop a change of ours, delete the row instead of leaving it as history.
+- Merge `upstream/develop` into `develop` at least once a month, and walk the table in that merge.
+
 ## Pre-commit: file size
 
 `.githooks/pre-commit` refuses a commit when a staged file exceeds **5,000 tokens** (1 token = 4 bytes, so 20,000 bytes).
