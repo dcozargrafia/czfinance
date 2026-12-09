@@ -59,8 +59,51 @@ export function schedulePush(waitUntil: WaitUntil | undefined, ...args: Paramete
 const PUSH_BATCH_SIZE = 5
 
 /**
- * One notification after a write that changes balances. It never throws: the write already landed, so a
- * failed push is logged and the remaining subscriptions are still tried.
+ * Delivers one notification to the subscriptions a caller already read, five at a time. It never
+ * throws: the write already landed, so a failed push is logged and the remaining subscriptions are
+ * still tried.
+ */
+export async function deliverPush(
+  db: Db,
+  userId: string,
+  subscriptions: (typeof pushSubscription.$inferSelect)[],
+  locale: Locale,
+  config: PushConfig,
+  kind: PushKind,
+) {
+  const message: PushMessage = {
+    data: pushCopy(kind, locale),
+    options: { ttl: 60, urgency: 'normal' },
+  }
+  const deliver = async (row: (typeof subscriptions)[number]) => {
+    try {
+      // Recheck stored endpoints before fetching them.
+      if (!publicUrl(row.endpoint)) {
+        log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
+        return
+      }
+      const payload = await buildPushPayload(
+        message,
+        { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
+        config,
+      )
+      const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
+      if (expiredPushStatus(response.status)) {
+        await db.delete(pushSubscription).where(eq(pushSubscription.id, row.id))
+      } else if (!response.ok) {
+        log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
+      }
+    } catch (error) {
+      log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
+    }
+  }
+  for (let i = 0; i < subscriptions.length; i += PUSH_BATCH_SIZE) {
+    await Promise.all(subscriptions.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
+  }
+}
+
+/**
+ * One notification after a write that changes balances, to every subscription of the user.
  */
 export async function sendPush(
   db: Db,
@@ -72,35 +115,7 @@ export async function sendPush(
   if (!config) return
   try {
     const subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId))
-    const message: PushMessage = {
-      data: pushCopy(kind, locale),
-      options: { ttl: 60, urgency: 'normal' },
-    }
-    const deliver = async (row: (typeof subscriptions)[number]) => {
-      try {
-        // Recheck stored endpoints before fetching them.
-        if (!publicUrl(row.endpoint)) {
-          log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
-          return
-        }
-        const payload = await buildPushPayload(
-          message,
-          { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
-          config,
-        )
-        const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
-        if (expiredPushStatus(response.status)) {
-          await db.delete(pushSubscription).where(eq(pushSubscription.id, row.id))
-        } else if (!response.ok) {
-          log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
-        }
-      } catch (error) {
-        log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
-      }
-    }
-    for (let i = 0; i < subscriptions.length; i += PUSH_BATCH_SIZE) {
-      await Promise.all(subscriptions.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
-    }
+    await deliverPush(db, userId, subscriptions, locale, config, kind)
   } catch (error) {
     log.error('push.notification_failed', { userId, error })
   }

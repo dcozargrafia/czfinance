@@ -223,15 +223,16 @@ test('two callbacks with the same state at once exchange the code once and open 
   }
 })
 
-test('a callback whose stored credential is gone ends in the error redirect, without asking the provider (S2)', async () => {
+test('a callback whose stored credential cannot be read ends in the error redirect, without asking the provider (S2)', async () => {
   const { request, sqlite, signUp } = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const { cookie } = await signUp()
   await connectCredentials(request, cookie)
   const provider = stubProvider(happyProvider(() => sessionOf('s', [])))
   try {
     const { state } = await startConnection(request, cookie, provider)
-    const removed = await request('/api/bank-sync/credentials', { method: 'DELETE', headers: { cookie } })
-    assert.equal(removed.status, 200)
+    // Removing the credentials now removes the connection too, so the key is what is left unreadable
+    // between the auth request and the callback.
+    sqlite.prepare("UPDATE bank_credential SET key_ciphertext = 'not-a-ciphertext'").run()
     const sent = provider.calls.length
 
     const res = await request(`/api/bank-sync/callback?code=code-1&state=${state}`, { headers: { cookie } })

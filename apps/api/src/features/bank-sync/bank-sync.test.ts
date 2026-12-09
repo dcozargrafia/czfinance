@@ -226,7 +226,14 @@ test('deleting removes the credential, and deleting nothing is not an error', as
 
   const removed = await request('/api/bank-sync/credentials', { method: 'DELETE', headers: { cookie } })
   assert.equal(removed.status, 200)
-  assert.deepEqual(await removed.json(), { enabled: true, configured: false, appId: null })
+  // Nothing was stored, so no consent existed to revoke.
+  assert.deepEqual(await removed.json(), {
+    enabled: true,
+    configured: false,
+    appId: null,
+    revoked: true,
+    validUntil: null,
+  })
   assert.equal(credentialRow(sqlite, userId), undefined)
 
   const again = await request('/api/bank-sync/credentials', { method: 'DELETE', headers: { cookie } })

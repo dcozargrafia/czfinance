@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import { BANK_KEY, connectCredentials, movementOf, seedConsent, seedProduct, syncRows, transactionsPage } from '../../test/bank-sync-provider.ts'
+import {
+  BANK_KEY,
+  connectCredentials,
+  movementOf,
+  seedConsent,
+  seedProduct,
+  seedSettings,
+  syncRows,
+  transactionsPage,
+} from '../../test/bank-sync-provider.ts'
+import { seedPushSubscription, vapidConfig } from '../../test/push-provider.ts'
 import { createTestApp } from '../../test/app.ts'
 import { todayIn } from '../../shared/dates.ts'
 import { openTestDb } from '../../test/fake-d1.ts'
@@ -238,22 +248,34 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
     run(`INSERT INTO category (id, user_id, name, kind, created_at) VALUES (?, ?, 'Food', 'expense', 1)`, `category-${id}`, id)
     run(`INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES (?, ?, 'Gym', 5000000, 'COP', ?, ?, 'monthly', ?, ?, 1, 1)`, `due-${id}`, id, `card-${id}`, `category-${id}`, due, due)
   }
-  // Six users with a linked account: more than the bank cohort, so a full cohort runs.
+  // Six users with a linked account: more than the bank cohort, so a full cohort runs. The first
+  // one's consent ends inside its last week, so the expiry reminder also has a full cohort.
   for (let index = 0; index < 6; index += 1) {
     const { userId, cookie } = await app.signUp(`saver-${index}@example.com`)
+    // A user reaches /accounts through onboarding, so a connection always comes with settings.
+    seedSettings(app.sqlite, userId)
     seedProduct(app.sqlite, userId, `product-${userId}`)
     await connectCredentials(app.request, cookie)
-    seedConsent(app.sqlite, userId, { id: `connection-${index}` }, [
-      { hash: `hash-${index}`, uid: `uid-${index}`, productId: `product-${userId}` },
-    ])
+    seedConsent(
+      app.sqlite,
+      userId,
+      { id: `connection-${index}`, validUntil: index === 0 ? now + 5 * DAY_MS : undefined },
+      [{ hash: `hash-${index}`, uid: `uid-${index}`, productId: `product-${userId}` }],
+    )
   }
+  const saver = (app.sqlite.prepare(`SELECT user_id AS userId FROM bank_connection WHERE id = 'connection-0'`).get() as {
+    userId: string
+  }).userId
+  const pushEndpoint = seedPushSubscription(app.sqlite, saver)
   const fetched: string[] = []
   let delivered = 0
+  const pushed: string[] = []
   const original = globalThis.fetch
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input))
     if (url.origin !== 'https://api.enablebanking.com') {
-      delivered += 1
+      if (url.origin === 'https://push.example.com') pushed.push(url.toString())
+      else delivered += 1
       return new Response(null, { status: 204 })
     }
     fetched.push(url.pathname)
@@ -268,13 +290,16 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
     return prepare(sql)
   })
   try {
-    await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY })
+    await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push: vapidConfig() })
     mock.restoreAll()
 
-    assert.equal(delivered, 4, 'the reminders keep the larger share of the budget')
-    assert.equal(fetched.length, 3, 'the bank cohort is bounded, and truncated to its size')
-    assert.equal(syncRows(app.sqlite).length, 3)
-    // 49 with these cohorts: 26 guest statements, two cohort reads, four bill checks and three syncs.
+    assert.equal(delivered, 4, 'the bill reminders keep the larger share of the budget')
+    assert.deepEqual(pushed, [pushEndpoint], 'one expiring consent is reminded once')
+    assert.equal(fetched.length, 2, 'the bank cohort is bounded, and truncated to its size')
+    assert.equal(syncRows(app.sqlite).length, 2)
+    // 49 with these cohorts: 26 guest statements, three cohort reads (bills, bank sync, expiry),
+    // four bill checks at three queries each, two syncs at three, and one reminder at two. The
+    // expiry reminder's share is what the bank cohort gave up: 21 shared / bills 12 + bank 6 + expiry 2.
     assert.ok(statements <= 50, `the run spent ${statements} queries`)
   } finally {
     globalThis.fetch = original

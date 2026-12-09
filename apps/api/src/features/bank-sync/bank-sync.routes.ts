@@ -27,9 +27,7 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   .put('/credentials', jsonBody(saveCredentialsInput), async (c) =>
     c.json(await saveCredentials(c.var.db, c.var.userId, c.req.valid('json'), c.env.BANK_CREDENTIALS_KEY)),
   )
-  .delete('/credentials', async (c) =>
-    c.json(await deleteCredentials(c.var.db, c.var.userId, bankSyncSecret(c.env.BANK_CREDENTIALS_KEY) !== null)),
-  )
+  .delete('/credentials', async (c) => c.json(await deleteCredentials(c.var.db, c.var.userId, c.env.BANK_CREDENTIALS_KEY)))
   .get('/aspsps', queryParams(aspspsQuery), async (c) =>
     c.json(await listAspsps(c.var.db, c.var.userId, c.req.valid('query').country, c.env.BANK_CREDENTIALS_KEY)),
   )

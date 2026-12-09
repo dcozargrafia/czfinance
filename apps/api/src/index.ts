@@ -91,6 +91,7 @@ const app = new Hono<AppEnv>().route('/', publicRoutes).route('/', bootstrappedR
 
 export { createDb } from './db'
 export { runScheduled } from './features/scheduled/run-scheduled'
+export { pushConfigFrom } from './features/push/push-config'
 
 export type AppType = typeof app
 

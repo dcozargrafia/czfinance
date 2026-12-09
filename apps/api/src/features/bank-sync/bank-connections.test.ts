@@ -132,9 +132,8 @@ test('a revoke that cannot read the key still removes the rows and says the cons
     const { state } = await startConnection(request, cookie, provider)
     await request(`/api/bank-sync/callback?code=c1&state=${state}`, { headers: { cookie } })
     const [row] = connectionRows(sqlite)
-    // The key goes first: the session can no longer be revoked, and the rows still go.
-    const removed = await request('/api/bank-sync/credentials', { method: 'DELETE', headers: { cookie } })
-    assert.equal(removed.status, 200)
+    // The key becomes unreadable: the session can no longer be revoked, and the rows still go.
+    sqlite.prepare("UPDATE bank_credential SET key_ciphertext = 'not-a-ciphertext'").run()
 
     const res = await request(`/api/bank-sync/connections/${row!.id}`, { method: 'DELETE', headers: { cookie } })
     assert.equal(res.status, 200)

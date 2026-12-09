@@ -248,17 +248,20 @@ export function seedConsent(
     createdAt?: number
     validUntil?: number | null
     status?: 'active' | 'expired'
+    /** Each consent carries its own session at the bank; a connection that never finished has none. */
+    sessionId?: string | null
   },
   links: { hash: string; uid: string; currency?: string; productId: string | null; syncedThrough?: string | null }[],
 ) {
   sqlite
     .prepare(
-      `INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, session_id, valid_until, status, created_at) VALUES (?, ?, ?, 'ES', 'session-1', ?, ?, ?)`,
+      `INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, session_id, valid_until, status, created_at) VALUES (?, ?, ?, 'ES', ?, ?, ?, ?)`,
     )
     .run(
       consent.id,
       userId,
       consent.aspspName ?? 'Banco Santander',
+      consent.sessionId === undefined ? 'session-1' : consent.sessionId,
       consent.validUntil ?? 1_800_000_000_000,
       consent.status ?? 'active',
       consent.createdAt ?? 1,
@@ -296,12 +299,14 @@ export function seedSyncRow(
     title?: string | null
     description?: string | null
     status?: 'pending' | 'accepted' | 'dismissed'
+    /** The movement this row was booked as, once accepted. */
+    transactionId?: string | null
   },
 ) {
   const id = row.id ?? crypto.randomUUID()
   sqlite
     .prepare(
-      `INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, transaction_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
     .run(
       id,
@@ -314,6 +319,7 @@ export function seedSyncRow(
       row.title === undefined ? 'Compra' : row.title,
       row.description ?? null,
       row.status ?? 'pending',
+      row.transactionId ?? null,
     )
   return id
 }
