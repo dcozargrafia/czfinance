@@ -32,6 +32,7 @@ The lockup never goes below `h-7`. The bowl is a hairline outline, so under abou
 7. **Foreign-currency charges show both numbers.** A card charge in another currency shows what the card owes as the amount, with the original charge in mono below it. Card debt, net worth and reports stay in the card's currency.
 8. **Currencies never mix.** There are no FX rates, so totals are per currency. The primary currency leads; others appear as smaller lines.
 9. **The UI speaks the user's language.** Every string comes from `packages/i18n`; there are no literals.
+10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`).
 
 ## Color
 
@@ -145,6 +146,6 @@ Before signing in, the language follows the browser and the Paraglide cookie. Af
 - One `h1` per page (the overview's is `sr-only`); section labels are `h2`.
 - Every form control has a label. Icon-only buttons and links have an `sr-only` name.
 - Amounts include a screen-reader prefix ("Income: ", "Expense: ") so color is never the only signal.
-- Decorative markers (the section LED, `↳`, `→`, `/`, row indices) are `aria-hidden`.
+- Decorative markers (the section LED, `↳`, `→`, `/`, the partial's `▲`/`▼`, row indices) are `aria-hidden`.
 - Loading regions use `aria-busy`. Errors use `role="alert"`.
 - `html` sets `color-scheme` from the theme (`light`, or `dark` for the system's choice and for the reader's), so native controls, scrollbars and form widgets follow the page instead of the system. Lists are `Select` or `Combobox`, never a native `<select>`, whose dropdown Windows paints with the system theme.
