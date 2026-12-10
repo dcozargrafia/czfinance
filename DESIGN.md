@@ -32,6 +32,7 @@ The lockup never goes below `h-7`. The bowl is a hairline outline, so under abou
 7. **Foreign-currency charges show both numbers.** A card charge in another currency shows what the card owes as the amount, with the original charge in mono below it. Card debt, net worth and reports stay in the card's currency.
 8. **Currencies never mix.** There are no FX rates, so totals are per currency. The primary currency leads; others appear as smaller lines.
 9. **The UI speaks the user's language.** Every string comes from `packages/i18n`; there are no literals.
+10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`).
 
 ## Color
 
@@ -48,7 +49,7 @@ Two themes with one palette of roles. Use the tokens by name (`bg-canvas`, `text
 | `faint` | Decorative only: `/` separators, row indices, arrows at rest |
 | `line` / `line-strong` | Hairlines / chip and outline-button borders |
 | `line-control` (= `input`) | The boundary of a form control, held to 3:1 (WCAG 1.4.11) |
-| `signal` (= `ring`) | The `//` marker of section labels, the active tab mark, focus, hover of the primary button. Slate, from the cozar mark |
+| `signal` (= `ring`) | The section LED (the square before section labels), the active tab mark, focus, hover of the primary button. Slate, from the cozar mark |
 | `destructive` | Errors only |
 
 Two tokens are the app's own and live in `styles.css`, because the system knows nothing of money:
@@ -92,10 +93,10 @@ The numbers are the package's `--type-*` tokens; the utilities only read them. T
 - One container: `container-page` (max 1360px, gutters 20 / 48 / 80px).
 - 12 columns with `gap-x-12` from `lg`. **Controlled asymmetry:** labels left, content right.
 - `Section` (`shared/ui/page.tsx`) has one layout, `rail`: the heading in columns 1-3, content in 4-12, and its action ("View all →", "Add account") under the heading. Below `lg` it collapses to one column with the action beside the heading. When the action is too wide for the space beside the heading, it takes its own line instead of crushing the label.
-- Every `Section` is the same block, on every page, including the signed-in detail pages: the heading is two lines, `// 0X` with the number in `signal` above the label in `type-heading` (`ink`), and the action sits under the label in the rail. The number is sequential per page, starting at 01, and skips nothing; a section without a number is a defect. `<Sections>` assigns it in render order, so no page writes an index, and a section that renders only sometimes (like the import columns step) takes the next free number, so the visible sequence never skips a number. The page h1 stays `type-title` and is never numbered. The one documented exception is the overview's `01` total balance: it is the page's lede, a bare mono eyebrow above the display amount, not a `Section`, and the only number on that page that is not a section heading. On the overview the sections pair their content in two columns from `lg` (a chart beside its figures, a list beside its list) instead of stacking full width, and `<Sections>` numbers them in the order that renders, because "To confirm" renders only when it has items. The summary band's two columns are a container query at 64rem, not a viewport breakpoint, so it stacks whenever the content column is under 1024px (the rail makes that happen at 1280).
+- Every `Section` is the same block, on every page, including the signed-in detail pages: the heading is two lines, the section LED (a square `signal` mark about 7×7, never round) and `0X` with the number in `signal` above the label in `type-heading` (`ink`), and the action sits under the label in the rail. The number is sequential per page, starting at 01, and skips nothing; a section without a number is a defect. `<Sections>` assigns it in render order, so no page writes an index, and a section that renders only sometimes (like the import columns step) takes the next free number, so the visible sequence never skips a number. The page h1 stays `type-title` and is never numbered. The one documented exception is the overview's `01` total balance: it is the page's lede, a bare mono eyebrow above the display amount, not a `Section`, and the only number on that page that is not a section heading. On the overview the sections pair their content in two columns from `lg` (a chart beside its figures, a list beside its list) instead of stacking full width, and `<Sections>` numbers them in the order that renders, because "To confirm" renders only when it has items. The summary band's two columns are a container query at 64rem, not a viewport breakpoint, so it stacks whenever the content column is under 1024px (the rail makes that happen at 1280).
 - Sections are separated by space (`py-8 md:py-12`), never by lines or alternating backgrounds.
 - Lists are hairline rows (`rowsClass`: a line above every row and one closing the list). Never one box per item.
-- Corners are square everywhere (every `--radius-*` reads the package's `--radius`, which is 0). `rounded-full` remains only for dots.
+- Corners are square everywhere (every `--radius-*` reads the package's `--radius`, which is 0). `rounded-full` remains only for dots. The one exception is the cut: every button but `link` (navigation) has its bottom-right corner cut at 45° (`btn-cut`: `corner-shape: bevel`, sized by `--cut-sm`, `--cut-md` and `--cut-lg` in `styles.css` (4, 6 and 8px) for small, default and large buttons, including the bottom bar's "+"); where the browser has no `corner-shape` the button stays square. Never `clip-path`, which would clip the border and the focus outline.
 - Mobile first: the main content leaves room for the bottom bar (`pb-32`), and dialogs become bottom sheets.
 
 ## Shell
@@ -145,6 +146,6 @@ Before signing in, the language follows the browser and the Paraglide cookie. Af
 - One `h1` per page (the overview's is `sr-only`); section labels are `h2`.
 - Every form control has a label. Icon-only buttons and links have an `sr-only` name.
 - Amounts include a screen-reader prefix ("Income: ", "Expense: ") so color is never the only signal.
-- Decorative markers (`//`, `↳`, `→`, `/`, row indices) are `aria-hidden`.
+- Decorative markers (the section LED, `↳`, `→`, `/`, the partial's `▲`/`▼`, row indices) are `aria-hidden`.
 - Loading regions use `aria-busy`. Errors use `role="alert"`.
 - `html` sets `color-scheme` from the theme (`light`, or `dark` for the system's choice and for the reader's), so native controls, scrollbars and form widgets follow the page instead of the system. Lists are `Select` or `Combobox`, never a native `<select>`, whose dropdown Windows paints with the system theme.

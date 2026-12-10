@@ -4,14 +4,15 @@ import { cn } from 'cn'
 import { m } from '#/shared/i18n'
 import { Logo } from '#/shared/ui/logo'
 
-/** `// 01`: the lilac marker opens a block; the text (when given) stays muted.
- * A span, not a paragraph: it also lives inside the `h2` of a section heading. */
+/** `■ 01`: the section LED (a square `signal` mark, never round) opens a block; the text (when given)
+ * stays muted. A span, not a paragraph: it also lives inside the `h2` of a section heading. */
 export function Eyebrow({ index, children, className }: { index?: string; children?: React.ReactNode; className?: string }) {
   return (
     <span className={cn('label-mono block text-muted-foreground', className)}>
       {index && (
         <span aria-hidden className="mr-2 text-signal">
-          // {index}
+          <span className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+          {index}
         </span>
       )}
       {children}
@@ -84,7 +85,7 @@ export function Sections({ start = 1, children }: { start?: number; children: Re
 /**
  * A block of a page. The rail layout puts the label in columns 1-3 and the content in 4-12 on
  * desktop. Space separates sections, never lines.
- * The label is always a two-line heading: the `// 0X` index above it, the label in `type-heading`.
+ * The label is always a two-line heading: the LED and `0X` index above it, the label in `type-heading`.
  * The index comes from the enclosing `<Sections>`; a page never hardcodes it.
  */
 export function Section({
