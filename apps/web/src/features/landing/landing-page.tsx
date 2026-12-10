@@ -48,7 +48,7 @@ export function LandingPage() {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
-          <Logo className="h-6 sm:h-7" />
+          <Logo />
           <div className="flex items-center gap-3 sm:gap-4">
             <LocaleLinks />
             {/* bg-origin-content keeps the drawn underline under the text while the padding widens the tap target. */}
@@ -76,9 +76,7 @@ export function LandingPage() {
           <div className="container-page relative grid min-h-[calc(100dvh-4rem)] content-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-12">
             <div className="grid gap-8 lg:col-span-7">
               <span className="label-mono animate-rise text-muted-foreground">
-                <span aria-hidden className="mr-2 text-signal">
-                  //
-                </span>
+                <span aria-hidden className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
                 {m.landing_hero_eyebrow()}
               </span>
               <h1 className="type-display font-medium">
