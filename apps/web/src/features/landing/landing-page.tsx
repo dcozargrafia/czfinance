@@ -14,10 +14,12 @@ import { ConnectSteps } from './connect-steps'
 import { FeatureGrid } from './feature-grid'
 import { LedgerField } from './ledger-field'
 import { LiveLedger } from './live-ledger'
-import { OpenSource, REPO } from './open-source'
 import { Reveal, RisingWords } from './motion'
 import { ScreensShowcase } from './screens-showcase'
 import { ScrollStatement } from './scroll-statement'
+
+/** This fork's repository: the code CZFinance runs, with its README and the upstream MIT license. */
+const REPO = 'https://github.com/dcozargrafia/dqfinance'
 
 /**
  * The signed-out home: what the app is, how it works, what an assistant does with it, and how to
@@ -154,9 +156,6 @@ export function LandingPage() {
             </Reveal>
           </Section>
 
-          <Section label={m.landing_section_open()}>
-            <OpenSource />
-          </Section>
         </div>
 
         <section className="relative mt-12 border-t border-line">
