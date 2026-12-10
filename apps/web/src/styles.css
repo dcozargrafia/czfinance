@@ -7,7 +7,7 @@
 
 /*
  * The palette, both themes, the shadcn aliases, the type scale and the motion curve come from
- * @cozardev/tokens (its DESIGN.md is the source of truth). This file keeps only what is DQFinance's
+ * @cozardev/tokens (its DESIGN.md is the source of truth). This file keeps only what is CZFinance's
  * own: the money colors, the Tailwind mapping of the tokens to classes, the utilities and the base.
  */
 :root {
