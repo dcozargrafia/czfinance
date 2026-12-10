@@ -574,6 +574,7 @@
   "period_previous": "Periodo anterior",
   "period_next": "Periodo siguiente",
   "period_months": "{count}M",
+  "period_vs": "vs {period}",
   "history_title": "Evolución del saldo",
   "history_range": "Rango de la evolución del saldo",
   "history_month": "Mes",

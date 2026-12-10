@@ -142,7 +142,7 @@ function AppLayout() {
                 trigger={
                   <button
                     type="button"
-                    className="flex size-full items-center justify-center bg-ink text-canvas transition-colors hover:bg-signal"
+                    className="btn-cut flex size-full items-center justify-center bg-ink text-canvas transition-colors [--cut:var(--cut-lg)] hover:bg-signal"
                   >
                     <Plus aria-hidden className="size-5" />
                     <span className="sr-only">{m.transactions_new()}</span>
