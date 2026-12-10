@@ -2,6 +2,8 @@
 
 This fork tracks [diegoquinfa/dqfinance](https://github.com/diegoquinfa/dqfinance) as `upstream`. This file lists every place where `develop` no longer matches `upstream/develop`, so a sync from upstream, or a pull request back to it, starts from a known list.
 
+**Standing:** CZFinance is its own product that started as a fork. Upstream is a read-only reference: we take from it a defect fix or a security fix that matters to this instance, and nothing else, and never to stay level with it. No sync runs on a schedule, and parity is not a goal. `upstream` stays configured so that this file can still be refreshed and so that anything worth proposing back has a route.
+
 **Rule:** a divergence is a difference in **content**, not a commit upstream happens not to have. Every actual difference gets a row; a change with no row is a bug in this document.
 
 Checked against `upstream/develop` at `31cde7d`, on 2026-12-09: 126 files, 32,056 added lines and 78 removed. Most of it is one feature, D6.

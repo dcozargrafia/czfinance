@@ -19,7 +19,7 @@ import { ScreensShowcase } from './screens-showcase'
 import { ScrollStatement } from './scroll-statement'
 
 /** This fork's repository: the code CZFinance runs, with its README and the upstream MIT license. */
-const REPO = 'https://github.com/dcozargrafia/dqfinance'
+const REPO = 'https://github.com/dcozargrafia/czfinance'
 
 /**
  * The signed-out home: what the app is, how it works, what an assistant does with it, and how to
