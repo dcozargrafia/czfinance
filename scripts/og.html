@@ -11,10 +11,11 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>DQFinance</title>
+    <title>CZFinance</title>
     <style>
-      @import url('/node_modules/@fontsource-variable/geist/index.css');
-      @import url('/node_modules/@fontsource-variable/geist-mono/index.css');
+      @import url('/node_modules/@fontsource/ibm-plex-sans/400.css');
+      @import url('/node_modules/@fontsource/ibm-plex-sans/500.css');
+      @import url('/node_modules/@fontsource/ibm-plex-mono/400.css');
       * {
         margin: 0;
         padding: 0;
@@ -29,7 +30,7 @@
       body {
         background: #0a0a0a;
         color: #f0f0ec;
-        font-family: 'Geist Variable', system-ui, sans-serif;
+        font-family: 'IBM Plex Sans', system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         position: relative;
       }
@@ -50,8 +51,15 @@
         padding: 0 64px;
         gap: 48px;
       }
+      /* The card is always dark, so the lockup's ink and muted are set here: through an <img> it would
+         follow the OS theme instead. The accent keeps the brand slate from the file. */
       .lockup {
         height: 48px;
+        --cozar-ink: #f0f0ec;
+        --cozar-muted: #9d9d98;
+      }
+      .lockup svg {
+        height: 100%;
         width: auto;
         display: block;
       }
@@ -69,7 +77,7 @@
         position: absolute;
         left: 64px;
         bottom: 52px;
-        font-family: 'Geist Mono Variable', ui-monospace, monospace;
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
         font-size: 14px;
         letter-spacing: 0.16em;
         text-transform: uppercase;
@@ -82,9 +90,10 @@
         overflow: hidden;
         border-left: 1px solid #232323;
       }
+      /* The capture is 1440px wide scaled to 1080 (0.75): -192px starts it past the 256px rail. */
       .shot img {
         position: absolute;
-        left: -127px;
+        left: -192px;
         top: 0;
         width: 1080px;
         display: block;
@@ -94,7 +103,7 @@
   <body>
     <div class="frame">
       <div>
-        <img class="lockup" src="/logo.svg" alt="DQFinance" />
+        <div class="lockup" id="lockup"></div>
         <h1>
           Tu dinero,<br />
           <span class="muted">registrado por ti o por tu asistente de IA.</span>
@@ -102,6 +111,14 @@
       </div>
       <div class="shot"><img src="/screens/overview.png" alt="" /></div>
     </div>
-    <p class="foot">github.com/diegoquinfa/dqfinance</p>
+    <p class="foot">github.com/dcozargrafia/dqfinance</p>
+    <script>
+      fetch('/logo.svg')
+        .then((response) => {
+          if (!response.ok) throw new Error(`/logo.svg answered ${response.status}`)
+          return response.text()
+        })
+        .then((svg) => (document.getElementById('lockup').innerHTML = svg))
+    </script>
   </body>
 </html>

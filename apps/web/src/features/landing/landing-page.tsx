@@ -4,7 +4,7 @@ import { ArrowDown } from 'lucide-react'
 import { cn } from 'cn'
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
-import { Logo } from '#/shared/ui/logo'
+import { Logo, LogoMark } from '#/shared/ui/logo'
 import { Section, Sections } from '#/shared/ui/page'
 import { authClient } from '#/features/auth/auth-client'
 import { signUpOffered, useAuthConfig } from '#/features/auth/auth-config-api'
@@ -14,10 +14,12 @@ import { ConnectSteps } from './connect-steps'
 import { FeatureGrid } from './feature-grid'
 import { LedgerField } from './ledger-field'
 import { LiveLedger } from './live-ledger'
-import { OpenSource, REPO } from './open-source'
 import { Reveal, RisingWords } from './motion'
 import { ScreensShowcase } from './screens-showcase'
 import { ScrollStatement } from './scroll-statement'
+
+/** This fork's repository: the code CZFinance runs, with its README and the upstream MIT license. */
+const REPO = 'https://github.com/dcozargrafia/dqfinance'
 
 /**
  * The signed-out home: what the app is, how it works, what an assistant does with it, and how to
@@ -46,7 +48,9 @@ export function LandingPage() {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
-          <Logo className="h-6 sm:h-7" />
+          {/* Under 160px the lockup gives way to the monogram (brand kit), and a phone's bar has no room for 170. */}
+          <Logo className="hidden sm:inline-block" />
+          <LogoMark className="sm:hidden" label={m.app_name()} />
           <div className="flex items-center gap-3 sm:gap-4">
             <LocaleLinks />
             {/* bg-origin-content keeps the drawn underline under the text while the padding widens the tap target. */}
@@ -74,9 +78,7 @@ export function LandingPage() {
           <div className="container-page relative grid min-h-[calc(100dvh-4rem)] content-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-12">
             <div className="grid gap-8 lg:col-span-7">
               <span className="label-mono animate-rise text-muted-foreground">
-                <span aria-hidden className="mr-2 text-signal">
-                  //
-                </span>
+                <span aria-hidden className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
                 {m.landing_hero_eyebrow()}
               </span>
               <h1 className="type-display font-medium">
@@ -154,9 +156,6 @@ export function LandingPage() {
             </Reveal>
           </Section>
 
-          <Section label={m.landing_section_open()}>
-            <OpenSource />
-          </Section>
         </div>
 
         <section className="relative mt-12 border-t border-line">

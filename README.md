@@ -1,10 +1,10 @@
-# DQFinance
+# CZFinance
 
 Personal finance tracker with an OAuth-protected MCP server, so AI agents can read and record your transactions.
 
-![DQFinance connected to Grok over MCP: the assistant records an expense and summarizes the month's groceries](./docs/images/assistant-connected.png)
+CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. What differs from upstream, and why, is listed in [docs/fork.md](./docs/fork.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/diegoquinfa/dqfinance)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dcozargrafia/dqfinance)
 
 One Cloudflare Worker serves both apps from one origin:
 
@@ -67,7 +67,7 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 
 **Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
 
-| Provider | Secrets, plus `EMAIL_FROM` (for example `DQFinance <no-reply@example.com>`) |
+| Provider | Secrets, plus `EMAIL_FROM` (for example `CZFinance <no-reply@example.com>`) |
 | --- | --- |
 | Cloudflare Email Service | the `EMAIL` binding (already in `wrangler.jsonc`): only `EMAIL_FROM`; or REST with `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 | Resend | `RESEND_API_KEY` |
@@ -85,4 +85,4 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 
 ## License
 
-[MIT](./LICENSE).
+[MIT](./LICENSE), for the source code only. The CZFinance and cozar names, logos and icons are not licensed under it: see [TRADEMARKS.md](./TRADEMARKS.md).

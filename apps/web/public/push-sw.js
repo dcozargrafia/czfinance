@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = {}
   }
-  const title = typeof payload.title === 'string' ? payload.title : 'DQFinance'
+  const title = typeof payload.title === 'string' ? payload.title : 'CZFinance'
   const body = typeof payload.body === 'string' ? payload.body : undefined
 
   event.waitUntil(

@@ -1,4 +1,4 @@
-# DQFinance — coding standards
+# CZFinance — coding standards
 
 ## Naming
 
