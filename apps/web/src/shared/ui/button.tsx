@@ -3,28 +3,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 
-// Square, flat. The primary is ink on canvas and turns lilac on hover; lilac never fills a resting button.
+// Square, flat, with the cut (`btn-cut`) on every variant but `link`, which is navigation. The primary is ink
+// on canvas and turns `signal` on hover; `signal` never fills a resting button.
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 text-sm font-medium whitespace-nowrap transition-colors duration-300 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-ink text-canvas hover:bg-signal",
-        destructive: "border border-destructive text-destructive hover:bg-destructive hover:text-canvas",
-        outline: "border border-line-strong text-ink hover:border-ink",
-        secondary: "bg-surface text-ink hover:bg-line",
-        ghost: "text-muted-foreground hover:bg-surface hover:text-ink",
+        default: "btn-cut bg-ink text-canvas hover:bg-signal",
+        destructive: "btn-cut border border-destructive text-destructive hover:bg-destructive hover:text-canvas",
+        outline: "btn-cut border border-line-strong text-ink hover:border-ink",
+        secondary: "btn-cut bg-surface text-ink hover:bg-line",
+        ghost: "btn-cut text-muted-foreground hover:bg-surface hover:text-ink",
         link: "link-draw text-ink",
       },
       size: {
+        // --cut sizes the corner cut with the button: 4px small, 6px default (the utility's fallback), 8px large.
         default: "h-11 px-5 has-[>svg]:px-4",
-        xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-[52px] px-7 has-[>svg]:px-5",
+        xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 [--cut:4px] [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5 [--cut:4px]",
+        lg: "h-[52px] px-7 has-[>svg]:px-5 [--cut:8px]",
         icon: "size-11",
-        "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-9",
-        "icon-lg": "size-[52px]",
+        "icon-xs": "size-7 [--cut:4px] [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-9 [--cut:4px]",
+        "icon-lg": "size-[52px] [--cut:8px]",
       },
     },
     defaultVariants: {

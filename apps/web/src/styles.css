@@ -121,6 +121,18 @@
   }
 }
 
+/*
+ * The cut means "this is pressed": a button's bottom-right corner cut at 45°, never on navigation.
+ * corner-shape, not clip-path, so the border and the focus outline follow the cut; without support the
+ * button stays square.
+ */
+@utility btn-cut {
+  @supports (corner-shape: bevel) {
+    corner-shape: bevel;
+    border-bottom-right-radius: var(--cut, 6px);
+  }
+}
+
 /* Underline drawn left to right on hover, kept on the current page. */
 @utility link-draw {
   background-image: linear-gradient(currentColor, currentColor);
