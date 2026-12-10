@@ -14,11 +14,6 @@
   /* light-dark() follows the color-scheme the package sets per theme, so one line covers both. */
   --income: light-dark(#1c7f52, #6fd09c);
   --expense: var(--ink);
-  /* The button cut per size. A system decision living here until @cozardev/tokens ships it: change
-     the numbers only here. */
-  --cut-sm: 4px;
-  --cut-md: 6px;
-  --cut-lg: 8px;
 }
 
 /*
@@ -56,17 +51,6 @@
   --color-ring: var(--ring);
   --color-income: var(--income);
   --color-expense: var(--expense);
-
-  /* The package sets one --radius; Tailwind's rounded-* read their own steps, so each reads it.
-     rounded-full stays for the status dot. */
-  --radius-xs: var(--radius);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-  --radius-3xl: var(--radius);
-  --radius-4xl: var(--radius);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
