@@ -6,6 +6,8 @@ People open the app to answer "where did my money go?" and "did I record that?".
 
 The palette, both themes, the type scale, spacing, radius and motion come from `@cozardev/tokens`; its `DESIGN.md` (in `node_modules/@cozardev/tokens/`) is the source of truth for them. `apps/web/src/styles.css` imports the package and keeps only what is CZFinance's own: `income` and `expense`, the Tailwind mapping of the tokens to classes, the utilities and the base layer. This file explains how the app uses them. When this file and `styles.css` disagree, fix whichever one is wrong in the same change; a value the package owns changes in the package.
 
+A token change, new or edited, follows one path: change it in the `@cozardev/tokens` repository and publish a version from there (GitHub Actions, trusted publishing), then bump it here with `pnpm --filter @dqfinance/web add -E @cozardev/tokens@<version>`, update its pin under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, and delete whatever app copy the new version makes redundant. Never declare a token in `styles.css` while the package catches up: a copy here is the drift this rule prevents.
+
 ## Logo
 
 The mark is the **cz monogram** of the cozar brand: an orthogonal `c` in `ink` and a `z` whose diagonal runs at 45° in the `/` direction, in the brand slate. The lockup sets `FINANCE` beside it in IBM Plex Mono 400, uppercase, tracked 0.16em, its capitals half the monogram's height with the baseline on the monogram's bottom edge, in `muted-foreground`: the mark speaks in scale, the name in the app's technical voice.

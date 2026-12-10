@@ -17,6 +17,7 @@ Always use the skill ponytail
 
 - **Money** is integer cents (`amount_cents`), always positive; `type` carries the sign. Convert with `toCents`/`fromCents` from `apps/api/src/shared/money.ts`. Cents for every currency, not ISO minor units: ICU reports 0 digits for COP.
 - **Ownership:** every query on user data filters by `userId`, taken only from the session (`requireSession`) or the MCP token's `sub`.
+- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [DESIGN.md](./DESIGN.md). `styles.css` only maps tokens to Tailwind and holds the money colors (`--income`, `--expense`): no interim copy of a token "until the package ships it".
 - **Balances** are computed, never stored (design D1); editing one inserts a `balance_adjustment` (D2). Transfers and adjustments are never income or expense (D3).
 
 ## Read before
