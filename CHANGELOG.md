@@ -6,6 +6,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **CZFinance brand** (PR #19, PR #20) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added the cz monogram and its `CZFinance` lockup from the cozar brand kit, rendered inline by `Logo` and `LogoMark` so the mark follows the reader's theme, with the favicon, the Apple touch icon and the 512 px icon drawn from them.
+  - Regenerated `og.png` and the landing screenshots with the new brand.
+  - Added `TRADEMARKS.md`: the CZFinance and cozar names, logos and icons are trademarks and are not covered by the MIT License.
+- **Period partials under period totals** (`feat/cozar-traits`, PR #17, PR #18) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added the change of each period total against the previous period under its amount, in mono and `muted-foreground` (`▲ +124,30 € vs nov`), computed in integer cents, compared only inside one currency and drawn only where a real previous period exists and moved.
+  - Added `features/balances/partial.ts`, the pure rules behind it, with a `node --test` suite.
+
+### Changed
+
+- **The cozar design system replaces the inherited one** (PR #16) — **Daniel Cózar** (`@dcozargrafia`):
+  - Took the palette, both themes, the type scale, spacing, radius and motion from `@cozardev/tokens`; `styles.css` keeps only the money colours, the Tailwind mapping of the tokens, the utilities and the base layer.
+  - IBM Plex Sans and IBM Plex Mono replace Geist Sans and Geist Mono, and `signal` becomes the brand slate instead of the inherited lilac.
+  - Pinned `@babel/core` 7.29.7 for `@rolldown/plugin-babel`, so adding web dependencies cannot re-resolve its peer to Babel 8 and jump the React Compiler toolchain a major version.
+- **Section LED and button cut** (`feat/cozar-traits`, PR #17, PR #18) — **Daniel Cózar** (`@dcozargrafia`):
+  - Section headings open with a square `signal` LED and their `0X` index instead of the `//` marker.
+  - Every button but `link` has its bottom-right corner cut at 45° through `corner-shape: bevel`, sized per button size by `--cut-sm`, `--cut-md` and `--cut-lg`; a browser without `corner-shape` keeps the square corner.
+- **The product is called CZFinance** (PR #19) — **Daniel Cózar** (`@dcozargrafia`):
+  - The app name, the landing copy, the meta and OG text, the push notification fallback title and the MCP `serverInfo.name` now say CZFinance.
+  - On a phone the landing top bar shows the monogram alone, and `LogoMark` then carries the product name for screen readers.
+- **CZFinance is its own product, not a fork kept level with upstream** (PR #21) — **Daniel Cózar** (`@dcozargrafia`):
+  - The README and the landing link to this repository, and `LICENSE` adds the fork's copyright line next to Diego Quintana's, which the MIT text requires.
+  - `docs/fork.md` states the standing: upstream is a read-only reference for defect and security fixes, never a target to stay level with.
+  - Recorded the divergences this work adds there: D6 for bank sync (PR #15), D7 widened to the design traits (PR #17) and the new D8 for the CZFinance name and brand.
+
+### Removed
+
+- **The landing's open-source and self-host section** (PR #19) — **Daniel Cózar** (`@dcozargrafia`):
+  - Removed the `OpenSource` block, its copy in both catalogs and the "Deploy to Cloudflare" pitch.
+- **The one-click deploy button and the instructions for running this somewhere else** (PR #21) — **Daniel Cózar** (`@dcozargrafia`):
+  - The README documents deploying this instance only; self-hosting instructions live in upstream's README.
+
+### Fixed
+
+- **Brand assets** (PR #19, PR #20) — **Daniel Cózar** (`@dcozargrafia`):
+  - The SVG files use the brand kit's prefixed classes, so the copies served from `public/` keep their colours instead of falling back to the unstyled defaults.
+  - The lockup is measured by its height, the kit's minimum being 16 px, instead of by its width.
+  - `scripts/og.html` fails loudly when `/logo.svg` does not load, and its footer names the czfinance repository.
+- **Period partials** (PR #18) — **Daniel Cózar** (`@dcozargrafia`):
+  - A partial is drawn only when both period queries settled with their own data, so a placeholder or an error from the previous key no longer draws a delta.
+  - The compared month is named by its short month even on the current period.
+
 ## [0.1.0] - 2026-12-07
 
 First versioned release promoting `develop` to `main`.
