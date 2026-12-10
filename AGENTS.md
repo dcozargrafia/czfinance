@@ -11,7 +11,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 Always use the skill ponytail
 
-# DQFinance — agent rules
+# CZFinance — agent rules
 
 ## Invariants
 

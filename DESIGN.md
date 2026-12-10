@@ -1,10 +1,10 @@
-# DQFinance — Design
+# CZFinance — Design
 
 The UI is built on the cozar design system ([`@cozardev/tokens`](https://www.npmjs.com/package/@cozardev/tokens)), inspired by the editorial language of [diegoquinfa.dev](https://diegoquinfa.dev): a dark studio where numbers and type coexist. Hierarchy comes from **scale and tone**, not color: a balance can take half the screen while its metadata barely whispers below it. Lots of empty space, near-monochrome, one slate signal, square corners, hairlines between rows. No glass, glow, gradients in text, or decorative shadows.
 
 People open the app to answer "where did my money go?" and "did I record that?". Every screen answers those fast. Nothing competes with the numbers.
 
-The palette, both themes, the type scale, spacing, radius and motion come from `@cozardev/tokens`; its `DESIGN.md` (in `node_modules/@cozardev/tokens/`) is the source of truth for them. `apps/web/src/styles.css` imports the package and keeps only what is DQFinance's own: `income` and `expense`, the Tailwind mapping of the tokens to classes, the utilities and the base layer. This file explains how the app uses them. When this file and `styles.css` disagree, fix whichever one is wrong in the same change; a value the package owns changes in the package.
+The palette, both themes, the type scale, spacing, radius and motion come from `@cozardev/tokens`; its `DESIGN.md` (in `node_modules/@cozardev/tokens/`) is the source of truth for them. `apps/web/src/styles.css` imports the package and keeps only what is CZFinance's own: `income` and `expense`, the Tailwind mapping of the tokens to classes, the utilities and the base layer. This file explains how the app uses them. When this file and `styles.css` disagree, fix whichever one is wrong in the same change; a value the package owns changes in the package.
 
 ## Logo
 
@@ -38,7 +38,7 @@ The lockup never goes below `h-7`. The bowl is a hairline outline, so under abou
 
 Two themes with one palette of roles. Use the tokens by name (`bg-canvas`, `text-muted-foreground`, `border-line`), never raw hex. The values, the two dark selectors (system and reader's choice) and `color-scheme` live in `@cozardev/tokens`, not here. How the app uses each role:
 
-| Token | Role in DQFinance |
+| Token | Role in CZFinance |
 | --- | --- |
 | `canvas` (= `background`) | Page, bars, menu |
 | `raised` (= `card`, `popover`) | Dialogs, the auth panel |
@@ -124,7 +124,7 @@ Quiet and useful. `--ease-out-expo` (`cubic-bezier(0.16, 1, 0.3, 1)`), 300-600ms
 - `LedgerField`: a canvas of square `ink` dots behind the hero and the closing call to action, breathing with a slow wave, lit around the cursor, crossed now and then by a `signal` pulse along a row or column. It pauses off screen and in a hidden tab; with reduced motion it draws one still frame.
 - The hero's words rise out of their own line (`animate-word`), and the rest of it follows (`animate-rise`).
 - `LiveLedger`: movements arrive and the total eases to its new sum, so the hero shows that a balance is computed.
-- `AgentChat`: a scripted conversation in an assistant's own app (Grok, Claude, ChatGPT, Gemini, switchable), with the real tool names; a `signal` dot crosses the MCP line while a tool runs. It always says it is the assistant's app, never a DQFinance chatbot.
+- `AgentChat`: a scripted conversation in an assistant's own app (Grok, Claude, ChatGPT, Gemini, switchable), with the real tool names; a `signal` dot crosses the MCP line while a tool runs. It always says it is the assistant's app, never a CZFinance chatbot.
 - `ScrollStatement`: "How it works" is one `type-title` paragraph whose words go from 16 % to full `ink` as it scrolls past, instead of numbered columns.
 - `ConnectSteps`: the three steps to connect an assistant as a timeline a `signal` node walks down; each step shows what happens there (the address typing in, the real consent permissions ticking, the connection) instead of a paragraph.
 - `FeatureGrid`: the features as a ruled grid (lines between cells, never boxes), each with a small looping drawing in `ink`, `soft` and one `signal` touch, a title and one line. The drawings loop with `alternate` and end built, so reduced motion leaves them whole.

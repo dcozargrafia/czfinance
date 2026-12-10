@@ -1,4 +1,4 @@
-# DQFinance — Screens
+# CZFinance — Screens
 
 What each route holds. The design system itself (tokens, type, layout, rules) is in [DESIGN.md](../DESIGN.md);
 the component catalogue is in [components.md](./components.md).
