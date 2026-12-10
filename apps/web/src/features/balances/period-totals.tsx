@@ -33,10 +33,14 @@ export function PeriodTotals({
   const before = useTransactionSummary(previous?.filters ?? filters)
   const totals = totalsIn(summary.data ?? [], currency)
   const previousTotals = totalsIn(before.data ?? [], currency)
-  // A partial needs a real previous period: the query settled, and the currency is still reached now
-  // (a currency only the previous period reached has no line today).
+  // A partial needs both periods real: each query settled with its own data (not the previous key's
+  // placeholder), and the currency still reached now (a currency only the previous period reached has
+  // no line today).
   const compared =
     previous &&
+    summary.data !== undefined &&
+    !summary.isPlaceholderData &&
+    !summary.error &&
     before.data !== undefined &&
     !before.isPending &&
     !before.isPlaceholderData &&
@@ -147,7 +151,7 @@ function periodLabel(period: Period, offset: number, range: { from: string; to: 
 /** The previous period as a partial names it: a month is its short name ("vs nov"), being always the one
  * right before, so the long form with its year would only wrap the line. */
 function comparedLabel(period: Period, offset: number, range: { from: string; to: string }) {
-  if (period !== 'month' || offset === 0) return periodLabel(period, offset, range)
+  if (period !== 'month') return periodLabel(period, offset, range)
   return format(currentLocale(), { month: 'short' }, dayDate(range.from))
 }
 

@@ -12,7 +12,8 @@ export function reached(rows: Summary, currency: string) {
 /**
  * The change of one total against the previous period: which way it went, the sign that goes before
  * the amount, and how much it moved, always positive. Undefined when nothing moved, so a period that
- * repeated itself draws no line. Cents, so decimals never drift.
+ * repeated itself draws no line. Takes and returns major units (what the summary holds); the
+ * subtraction runs in integer cents, so decimals never drift.
  */
 export function partial(current: number, previous: number): Partial | undefined {
   const cents = Math.round(current * 100) - Math.round(previous * 100)
