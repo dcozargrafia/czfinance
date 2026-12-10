@@ -114,7 +114,10 @@
     <p class="foot">github.com/dcozargrafia/dqfinance</p>
     <script>
       fetch('/logo.svg')
-        .then((response) => response.text())
+        .then((response) => {
+          if (!response.ok) throw new Error(`/logo.svg answered ${response.status}`)
+          return response.text()
+        })
         .then((svg) => (document.getElementById('lockup').innerHTML = svg))
     </script>
   </body>
