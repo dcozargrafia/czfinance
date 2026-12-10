@@ -14,6 +14,11 @@
   /* light-dark() follows the color-scheme the package sets per theme, so one line covers both. */
   --income: light-dark(#1c7f52, #6fd09c);
   --expense: var(--ink);
+  /* The button cut per size. A system decision living here until @cozardev/tokens ships it: change
+     the numbers only here. */
+  --cut-sm: 4px;
+  --cut-md: 6px;
+  --cut-lg: 8px;
 }
 
 /*
@@ -129,7 +134,7 @@
 @utility btn-cut {
   @supports (corner-shape: bevel) {
     corner-shape: bevel;
-    border-bottom-right-radius: var(--cut, 6px);
+    border-bottom-right-radius: var(--cut, var(--cut-md));
   }
 }
 

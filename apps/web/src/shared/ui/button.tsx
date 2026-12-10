@@ -18,15 +18,16 @@ const buttonVariants = cva(
         link: "link-draw text-ink",
       },
       size: {
-        // --cut sizes the corner cut with the button: 4px small, 6px default (the utility's fallback), 8px large.
+        // --cut picks the corner cut for the size: --cut-sm small, --cut-lg large, --cut-md (the utility's
+        // fallback) otherwise. The numbers live in styles.css.
         default: "h-11 px-5 has-[>svg]:px-4",
-        xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 [--cut:4px] [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5 [--cut:4px]",
-        lg: "h-[52px] px-7 has-[>svg]:px-5 [--cut:8px]",
+        xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 [--cut:var(--cut-sm)] [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5 [--cut:var(--cut-sm)]",
+        lg: "h-[52px] px-7 has-[>svg]:px-5 [--cut:var(--cut-lg)]",
         icon: "size-11",
-        "icon-xs": "size-7 [--cut:4px] [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-9 [--cut:4px]",
-        "icon-lg": "size-[52px] [--cut:8px]",
+        "icon-xs": "size-7 [--cut:var(--cut-sm)] [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-9 [--cut:var(--cut-sm)]",
+        "icon-lg": "size-[52px] [--cut:var(--cut-lg)]",
       },
     },
     defaultVariants: {
