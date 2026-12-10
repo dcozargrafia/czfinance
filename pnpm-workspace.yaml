@@ -14,3 +14,9 @@ minimumReleaseAgeExclude:
   - '@tanstack/db@0.15.1'
   - '@tanstack/query-db-collection@1.4.7'
   - '@tanstack/react-db@0.5.11'
+  - '@cozardev/tokens@0.1.0'
+
+# Keeps the React Compiler path (@rolldown/plugin-babel) on Babel 7: adding unrelated web deps made
+# pnpm re-resolve its peer to Babel 8, a major toolchain jump nobody asked for.
+overrides:
+  '@rolldown/plugin-babel>@babel/core': 7.29.7
