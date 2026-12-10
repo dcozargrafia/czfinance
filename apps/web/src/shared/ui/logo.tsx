@@ -20,9 +20,19 @@ export function Logo({ className }: { className?: string }) {
   return <span className={cn(svgFit, className)} style={brandColors} dangerouslySetInnerHTML={{ __html: lockup }} />
 }
 
-/** The cz monogram alone, for slots too small for the lockup. Decorative: its container names it. */
-export function LogoMark({ className }: { className?: string }) {
+/**
+ * The cz monogram alone, for slots too narrow for the lockup. Decorative unless `label` names it, for
+ * when no container does.
+ */
+export function LogoMark({ className, label }: { className?: string; label?: string }) {
   return (
-    <span aria-hidden className={cn(svgFit, className)} style={brandColors} dangerouslySetInnerHTML={{ __html: mark }} />
+    <span
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn(svgFit, className)}
+      style={brandColors}
+      dangerouslySetInnerHTML={{ __html: mark }}
+    />
   )
 }

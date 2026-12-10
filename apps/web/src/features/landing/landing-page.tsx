@@ -4,7 +4,7 @@ import { ArrowDown } from 'lucide-react'
 import { cn } from 'cn'
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
-import { Logo } from '#/shared/ui/logo'
+import { Logo, LogoMark } from '#/shared/ui/logo'
 import { Section, Sections } from '#/shared/ui/page'
 import { authClient } from '#/features/auth/auth-client'
 import { signUpOffered, useAuthConfig } from '#/features/auth/auth-config-api'
@@ -48,7 +48,9 @@ export function LandingPage() {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas">
         <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-6">
-          <Logo />
+          {/* Under 160px the lockup gives way to the monogram (brand kit), and a phone's bar has no room for 170. */}
+          <Logo className="hidden sm:inline-block" />
+          <LogoMark className="sm:hidden" label={m.app_name()} />
           <div className="flex items-center gap-3 sm:gap-4">
             <LocaleLinks />
             {/* bg-origin-content keeps the drawn underline under the text while the padding widens the tap target. */}
