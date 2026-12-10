@@ -61,16 +61,16 @@ Two themes with one palette of roles. Use the tokens by name (`bg-canvas`, `text
 
 Two tokens are the app's own and live in `styles.css`, because the system knows nothing of money:
 
-| Token | Dark | Light | Role |
-| --- | --- | --- | --- |
-| `income` | `#6fd09c` | `#1c7f52` | Income amounts only (one `light-dark()` pair) |
-| `expense` | = `ink` | = `ink` | Expense amounts |
+| Token | Role |
+| --- | --- |
+| `income` | Income amounts only (one `light-dark()` pair; the values are in `styles.css`) |
+| `expense` | Expense amounts (= `ink` in both themes) |
 
 The shadcn names (`background`, `card`, `primary`...) map onto these values so the primitives keep working; `signal` exists because shadcn's `accent` is a hover background.
 
 Rules:
 
-- **The reader picks the theme, not the component.** No `prefers-color-scheme` and no `dark:` variant inside a component: the palette swaps in `styles.css` and every surface reads a token, so a hardcoded `dark:` variant is a bug.
+- **The reader picks the theme, not the component.** No `prefers-color-scheme` and no `dark:` variant inside a component: the package swaps the palette per theme and every surface reads a token, so a hardcoded `dark:` variant is a bug.
 - The choice is a cookie, not a setting: `theme`, holding `system`, `light` or `dark`, written by the shell button and the Settings picker (one preference, two doors) and read by a script in `<head>` so the first paint is already correct. With no choice, the system decides.
 - Contrast lives in a few points: the primary button, the big numbers, small `signal` marks. Never `signal` backgrounds, icons, or resting buttons.
 - Every text pair passes WCAG AA in both themes. `faint` is never used for text a person must read.
@@ -78,32 +78,32 @@ Rules:
 
 ## Typography
 
-**IBM Plex Sans** for everything a person reads; **IBM Plex Mono** (`label-mono`: 11px, uppercase, 0.16em tracking) for the technical voice: navigation, section indexes, form labels, dates, metadata, tags. Do not invent other mono sizes.
+**IBM Plex Sans** for everything a person reads; **IBM Plex Mono** (`label-mono`: mono, uppercase, with the package's label tracking) for the technical voice: navigation, section indexes, form labels, dates, metadata, tags. Do not invent other mono sizes.
 
 Two weights only: 400 and 500. Never bold; emphasize by raising the tone (`muted-foreground` → `ink`).
 
-| Utility | Size | Use |
+| Utility | Package token | Use |
 | --- | --- | --- |
-| `type-display` | clamp 40 → 76px | The hero balance, a source's balance |
-| `type-title` | clamp 32 → 56px | Page h1 (a source's name), the amount field, the auth statement |
-| `type-heading` | clamp 24 → 36px | Section labels, net worth, period totals, menu links |
-| `type-heading-sm` | 20px | Dialog and panel titles, row names from `sm` up |
-| `text-base` / `text-sm` | 16 / 14px | Rows and prose / hints and errors |
-| `label-mono` | 11px mono | All metadata |
+| `type-display` | `--type-display-*` | The hero balance, a source's balance |
+| `type-title` | `--type-title-*` | Page h1 (a source's name), the amount field, the auth statement |
+| `type-heading` | `--type-heading-*` | Section labels, net worth, period totals, menu links |
+| `type-heading-sm` | `--type-heading-sm-*` | Dialog and panel titles, row names from `sm` up |
+| `text-base` / `text-sm` | Tailwind's own | Rows and prose / hints and errors |
+| `label-mono` | `--type-label-*` | All metadata |
 
 A masked last 4 is always `••••` (four bullets) in `label-mono`, on every screen.
 
-The numbers are the package's `--type-*` tokens; the utilities only read them. The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge) would read `text-display` as a color and drop it next to `text-ink`.
+The numbers are the package's `--type-*` tokens and live in its `DESIGN.md`, never here; the utilities only read them. The scale is `@utility type-*`, not `--text-*` theme sizes: `cn` (tailwind-merge) would read `text-display` as a color and drop it next to `text-ink`.
 
 ## Layout
 
-- One container: `container-page` (max 1360px, gutters 20 / 48 / 80px).
+- One container: `container-page`, the package's `--container-page` width with its `--space-page` gutters.
 - 12 columns with `gap-x-12` from `lg`. **Controlled asymmetry:** labels left, content right.
 - `Section` (`shared/ui/page.tsx`) has one layout, `rail`: the heading in columns 1-3, content in 4-12, and its action ("View all →", "Add account") under the heading. Below `lg` it collapses to one column with the action beside the heading. When the action is too wide for the space beside the heading, it takes its own line instead of crushing the label.
 - Every `Section` is the same block, on every page, including the signed-in detail pages: the heading is two lines, the section LED (a square `signal` mark about 7×7, never round) and `0X` with the number in `signal` above the label in `type-heading` (`ink`), and the action sits under the label in the rail. The number is sequential per page, starting at 01, and skips nothing; a section without a number is a defect. `<Sections>` assigns it in render order, so no page writes an index, and a section that renders only sometimes (like the import columns step) takes the next free number, so the visible sequence never skips a number. The page h1 stays `type-title` and is never numbered. The one documented exception is the overview's `01` total balance: it is the page's lede, a bare mono eyebrow above the display amount, not a `Section`, and the only number on that page that is not a section heading. On the overview the sections pair their content in two columns from `lg` (a chart beside its figures, a list beside its list) instead of stacking full width, and `<Sections>` numbers them in the order that renders, because "To confirm" renders only when it has items. The summary band's two columns are a container query at 64rem, not a viewport breakpoint, so it stacks whenever the content column is under 1024px (the rail makes that happen at 1280).
 - Sections are separated by space (`py-8 md:py-12`), never by lines or alternating backgrounds.
 - Lists are hairline rows (`rowsClass`: a line above every row and one closing the list). Never one box per item.
-- Corners are square everywhere (every `--radius-*` reads the package's `--radius`, which is 0). `rounded-full` remains only for dots. The one exception is the cut: every button but `link` (navigation) has its bottom-right corner cut at 45° (`btn-cut`: `corner-shape: bevel`, sized by the package's `--cut-sm`, `--cut-md` and `--cut-lg` (4, 6 and 8px) for small, default and large buttons, including the bottom bar's "+"); where the browser has no `corner-shape` the button stays square. Never `clip-path`, which would clip the border and the focus outline.
+- Corners are square everywhere (every `--radius-*` reads the package's `--radius`, which is 0). `rounded-full` remains only for dots. The one exception is the cut: every button but `link` (navigation) has its bottom-right corner cut at 45° (`btn-cut`: `corner-shape: bevel`, sized by the package's `--cut-sm`, `--cut-md` and `--cut-lg` for small, default and large buttons, including the bottom bar's "+"); where the browser has no `corner-shape` the button stays square. Never `clip-path`, which would clip the border and the focus outline.
 - Mobile first: the main content leaves room for the bottom bar (`pb-32`), and dialogs become bottom sheets.
 
 ## Shell
@@ -124,7 +124,7 @@ transfers, recurring, the calendar, contacts and settings.
 
 ## Motion
 
-Quiet and useful. `--ease-out-expo` (`cubic-bezier(0.16, 1, 0.3, 1)`), 300-600ms, only `transform`, `opacity` and color. Underlines draw left to right; row titles and arrows shift in their direction; dialogs fade and rise. Skeletons pulse. A 3.5 % film grain sits in a fixed, inert layer. `prefers-reduced-motion` stops every transition and animation.
+Quiet and useful. `--ease-out-expo`, with the package's `--duration-quick` and `--duration-link`, and only `transform`, `opacity` and color. Underlines draw left to right; row titles and arrows shift in their direction; dialogs fade and rise. Skeletons pulse. A 3.5 % film grain sits in a fixed, inert layer. `prefers-reduced-motion` stops every transition and animation.
 
 **The landing is the one exception.** It sells the app, so it performs, still in the same tokens and still only `transform`, `opacity` and color (`features/landing`):
 
