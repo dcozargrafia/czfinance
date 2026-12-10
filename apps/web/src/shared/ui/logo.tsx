@@ -12,7 +12,7 @@ import mark from './brand/logo-mark.svg?raw'
  */
 const brandColors = { '--cozar-ink': 'var(--ink)', '--cozar-muted': 'var(--muted-foreground)' } as CSSProperties
 
-// h-8 keeps the lockup at 170px wide: the brand kit's minimum is 160px, under which the monogram stands alone.
+// The kit measures the product lockup by height, 16px minimum; h-8 draws it at 32px.
 const svgFit = 'inline-block h-8 [&>svg]:h-full [&>svg]:w-auto'
 
 /** The CZFinance lockup: the cz monogram and FINANCE. Named by the SVG's own title. */
