@@ -87,4 +87,4 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 
 ## License
 
-[MIT](./LICENSE).
+[MIT](./LICENSE), for the source code only. The CZFinance and cozar names, logos and icons are not licensed under it: see [TRADEMARKS.md](./TRADEMARKS.md).
