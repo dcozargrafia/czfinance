@@ -925,6 +925,7 @@
   "toast_inbox_pair": "Transferencia registrada.",
   "bank_connections_not_synced": "Sin sincronizar",
   "bank_connections_synced": "Sincronizado",
+  "bank_connections_first_sync_pending": "Pendiente de primera sincronización",
   "bank_connections_product": "Producto",
   "bank_connections_pick_product": "Elige un producto",
   "bank_connections_mapped": "Cuenta bancaria vinculada.",

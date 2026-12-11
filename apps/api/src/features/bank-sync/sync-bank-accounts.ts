@@ -131,6 +131,9 @@ export async function syncBankAccounts(db: Db, userId: string, secret: string | 
 /**
  * The first fetch of an account the user just mapped: 90 days, in the mapping request and with the
  * user present, never in the cron (design "Link accounts").
+ *
+ * The pair of events it logs is how a first fetch that never finished becomes visible: a `started`
+ * with no `finished` is a fetch the runtime cut, the one case no later line can report.
  */
 export async function syncMappedLink(
   db: Db,
@@ -139,8 +142,20 @@ export async function syncMappedLink(
   secret: string | undefined,
   now = new Date(),
 ): Promise<'done' | 'failed'> {
-  const { links, failures } = await run(db, userId, secret, now, linkId)
-  return links === 1 && failures === 0 ? 'done' : 'failed'
+  const startedAt = Date.now()
+  log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId })
+  const { links, movements, failures } = await run(db, userId, secret, now, linkId)
+  // A link with no target left (no consent, no readable key) is as unfinished as a failed fetch.
+  const outcome = links === 1 && failures === 0 ? 'done' : 'failed'
+  log.info('bank_sync.first_fetch_finished', {
+    job: 'bank_sync',
+    linkId,
+    outcome,
+    links,
+    movements,
+    elapsedMs: Date.now() - startedAt,
+  })
+  return outcome
 }
 
 /**

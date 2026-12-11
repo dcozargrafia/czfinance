@@ -7,9 +7,14 @@ import {
   happyProvider,
   json,
   linkRows,
+  movementOf,
+  seedConsent,
+  seedProduct,
   sessionOf,
   startConnection,
+  stored,
   stubProvider,
+  transactionsPage,
 } from '../../test/bank-sync-provider.ts'
 import { createTestApp } from '../../test/app.ts'
 
@@ -36,10 +41,38 @@ test('the connection list shows only the caller’s own, with its links (S10)', 
     assert.equal(mine.length, 1)
     assert.equal(mine[0]!.aspspName, 'Banco Santander')
     assert.equal(mine[0]!.status, 'active')
-    assert.deepEqual(mine[0]!.links, [{ id: mine[0]!.links[0]!.id, ibanLast4: '1332', currency: 'EUR', productId: null, displayName: 'Ana' }])
+    assert.deepEqual(mine[0]!.links, [
+      { id: mine[0]!.links[0]!.id, ibanLast4: '1332', currency: 'EUR', productId: null, displayName: 'Ana', syncedThrough: null },
+    ])
 
     const theirs = await request('/api/bank-sync/connections', { headers: { cookie: bob.cookie } })
     assert.deepEqual(await theirs.json(), [])
+  } finally {
+    provider.restore()
+  }
+})
+
+test('the connection list says how far each account has synced (S5, S10)', async () => {
+  const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
+  const { userId, cookie } = await app.signUp()
+  seedProduct(app.sqlite, userId, 'product-eur', 'EUR')
+  await connectCredentials(app.request, cookie)
+  seedConsent(app.sqlite, userId, { id: 'connection-1' }, [{ hash: 'hash-a', uid: 'uid-a', productId: null }])
+  const provider = stubProvider((call) =>
+    call.path === '/accounts/uid-a/transactions' ? transactionsPage([movementOf()]) : json({ error: 'UNEXPECTED' }, 418),
+  )
+  const windows = async () =>
+    (
+      (await (await app.request('/api/bank-sync/connections', { headers: { cookie } })).json()) as {
+        links: { syncedThrough: string | null }[]
+      }[]
+    )[0]!.links.map((link) => link.syncedThrough)
+  try {
+    assert.deepEqual(await windows(), [null], 'an account that never fetched says so')
+
+    await app.request('/api/bank-sync/links/uid-a', stored(cookie, { productId: 'product-eur' }, 'PATCH'))
+
+    assert.deepEqual(await windows(), ['2026-11-20'], 'the last booked day the fetch saw')
   } finally {
     provider.restore()
   }

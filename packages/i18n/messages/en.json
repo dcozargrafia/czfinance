@@ -907,6 +907,7 @@
   "toast_inbox_pair": "Transfer recorded.",
   "bank_connections_not_synced": "Not synced",
   "bank_connections_synced": "Synced",
+  "bank_connections_first_sync_pending": "Pending first sync",
   "bank_connections_product": "Product",
   "bank_connections_pick_product": "Choose a product",
   "bank_connections_mapped": "Bank account mapped.",
