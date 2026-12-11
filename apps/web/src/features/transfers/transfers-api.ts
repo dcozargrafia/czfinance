@@ -46,3 +46,12 @@ export function useDeleteTransfer() {
     onSuccess: invalidate,
   })
 }
+
+/** Puts the movements a conversion deleted back, and the transfer goes with them (S5). */
+export function useUndoTransferConversion() {
+  const invalidate = useInvalidateTransfers()
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(api.api.transfers[':id']['undo-conversion'].$post({ param: { id } })),
+    onSuccess: invalidate,
+  })
+}

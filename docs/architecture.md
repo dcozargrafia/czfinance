@@ -20,7 +20,7 @@ Folders whose name says what they own are not listed below.
 - `onboarding/`: the wizard's single write (settings, currencies, categories, cash wallet).
 - `demo/`: the demo ledger a guest finds when it signs in. `demo-ledger.ts` (pure) is the plan — the months, the movements and the transfers; `seed-demo.ts` writes it in one batch; `move-guest-data.ts` moves a guest's ledger to the account it becomes when it signs up.
 - `accounts/`: banks, bank accounts, products, cash wallets, and cards. `source.ts` is the one place for where money is: ownership checks, currency, and the three-nullable-FK shape. `product-yield.ts` (pure) estimates what a product's balance earns from its annual rate.
-- `transfers/`: also fees, the in-transit state, and FX settlement.
+- `transfers/`: also fees, the in-transit state, FX settlement, and turning a movement into a transfer: `convert-to-transfer.ts` deletes the movements and writes one transfer in a single batch (design D3), keeping their exact rows on `converted_from` so `undo-transfer-conversion.ts` puts them back.
 - `documents/`: files attached to a source (contract, terms, fee table) in R2. `document-rules.ts` (pure) holds the accepted types and the size limit; upload and download stay in the web app, since agents cannot carry binary.
 - `transactions/`: the movements, their source and their date. `installments.ts` (pure) holds how an expense the user spread over several months is seen in parts; `search-terms.ts` (pure) holds which words of a search carry meaning.
 - `balances/`: `compute-balances.ts` (pure) is the one place for every balance, debt, cost basis, in-transit rule, and the as-of-date history. Also owns the list tools (`list_accounts`, `get_balance_history`).

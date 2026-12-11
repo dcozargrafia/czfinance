@@ -71,3 +71,13 @@ Out of scope, another session owns it: a movement linked to a recurring expense 
 **L3** — Verificado que `transaction.transfer_id` sólo apunta a comisiones y diferencias de cambio (`create-transfer.ts:105`); las patas de una transferencia no son transacciones, viven en la tabla `transfer`. La frase del encargo «Una pata es un transaction con transferId» describe el vínculo auxiliar, no la pata. Confirma D-A.
 
 **L4** — `bank_sync_row.transaction_id` es `on delete set null` (`bank-sync-row.schema.ts:35`), así que convertir un movimiento importado del banco deja la fila de bandeja sin apuntar a nada; el snapshot guarda los ids para devolverlos al deshacer (D-B).
+
+**L5** — Slice boundaries on `feat/convert-to-transfer`:
+- `4db9086` `feat(transfers): turn a movement into a transfer` — T1-T5: migración `0026`, `converted-movements.ts`, `convert-to-transfer.ts` con sus 15 tests, `undo-transfer-conversion.ts`, rutas, códigos de error, catálogos, `converted` en `list-transfers.ts`. 650 tests de API en verde (635 + 15).
+- `255b4fb` `feat(mcp): convert a movement into a transfer from a tool` — T6.
+- T7 y T9 van en un commit del lado web, delegado a un writer por el backstop de contexto.
+- Checks de las dos primeras slices: `pnpm check-types`, `NODE_OPTIONS=--no-warnings pnpm test` (650 api + 123 vitest + 8 scripts, 0 fallos), `pnpm build`.
+
+**L6** — Red por regla, comprobado antes de cerrar T2: desactivar las guardas deja en rojo las seis pruebas que las cubren (cuotas, recurrente, ya cuelga de una transferencia, tipos, importe, moneda, tarjeta-origen). La del cargo de tarjeta sigue en verde sin su guarda explícita porque `movementSource` lanza el mismo código: la regla queda clavada por el camino real, no por la línea redundante.
+
+**L7** — El primer test que corrió en rojo encontró un bug: el rechazo de tarjeta-origen se aplicaba también cuando la tarjeta era el destino, así que ningún gasto podía convertirse en pago de tarjeta. Corregido en `convert-to-transfer.ts`.

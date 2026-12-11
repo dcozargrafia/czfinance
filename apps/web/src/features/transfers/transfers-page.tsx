@@ -20,7 +20,7 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { toast } from 'sonner'
 import { NewTransferDialog } from './new-transfer-dialog'
 import { transferSideLabel } from './transfer-side'
-import { useDeleteTransfer, useMarkTransferReceived, useTransfers, type Transfer } from './transfers-api'
+import { useDeleteTransfer, useMarkTransferReceived, useTransfers, useUndoTransferConversion, type Transfer } from './transfers-api'
 
 const typeLabels: Record<Transfer['type'], () => string> = {
   own_same_bank: m.transfer_type_own_same_bank,
@@ -44,6 +44,7 @@ function TransferBadges({ transfer }: { transfer: Transfer }) {
 export function TransfersPage() {
   const transfers = useTransfers({ limit: 100 })
   const markReceived = useMarkTransferReceived()
+  const undoConversion = useUndoTransferConversion()
   const remove = useDeleteTransfer()
 
   return (
@@ -102,6 +103,21 @@ export function TransfersPage() {
                       onClick={() => markReceived.mutate(transfer.id)}
                     >
                       {m.transfers_mark_received()}
+                    </Button>
+                  )}
+                  {/* Undo puts back the movements this transfer replaced (S5). */}
+                  {transfer.converted && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={undoConversion.isPending}
+                      onClick={() =>
+                        undoConversion.mutate(transfer.id, {
+                          onSuccess: () => toast.success(m.toast_transfer_conversion_undone()),
+                        })
+                      }
+                    >
+                      {m.transfers_undo()}
                     </Button>
                   )}
                   <AlertDialog>
