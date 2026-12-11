@@ -100,3 +100,10 @@ Out of scope, another session owns it: a movement linked to a recurring expense 
 **L13** — Checks sobre el árbol commiteado con la feature completa: `pnpm check-types` limpio · **671 tests de API** · 129 node:test de web · 51 vitest en 11 archivos · 8 scripts · `pnpm build` OK · `feature-boundaries.test.ts` 2/2 con las dos aristas registradas.
 
 react-doctor marca 8 avisos y **ninguno es una regresión mía**: el `await` dentro del bucle está en `1d1dda9:175` (prexistente, `systemCategoryId` por grupo) y los 7 de `js-set-map-lookups` son el patrón `selected.includes(...)` del archivo, del que confirmé cuatro en la base. Arreglarlos es cambiar `selected` a un `Set` en toda la página: cambio aparte, no se mete acá.
+
+**L14** — Decisiones de Dani sobre los pendientes (2026-12-12), en `f25a718`:
+- (a) **Deshacer tras editar**: sigue disponible. Ya se comportaba así; sin cambios.
+- (b) **Avisar al convertir**: ambos diálogos dicen, sobre los botones, que el movimiento pierde su categoría y su contacto (el importe no cambia). Clave `transactions_convert_warning` en ambos catálogos.
+- (c) **Filtrar el picker**: `withoutSource` en `accounts/sources.ts` quita la cuenta donde ya está el dinero, comparando por `sourceKey` (tipo + id). La hoja de bandeja pasa el producto mapeado en lugar de una segunda copia del mismo dato (`mapped` → `productId` en `inbox-conversion.ts`).
+
+**L15** — Verificación visual sigue bloqueada, por una causa nueva: `wrangler dev` ya no aborta con `miniflare-email-store` (lo documentado), ahora falla el bundle del Worker con `Could not resolve "#tanstack-router-entry"` — el alias de tanstack-start que wrangler no conoce. Es infraestructura de dev ajena a la feature. El harness `apps/web/mock/` está gitignored y no existe en este worktree; recrearlo para bandeja/movimientos/transferencias es tarea aparte.
