@@ -20,7 +20,14 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { toast } from 'sonner'
 import { NewTransferDialog } from './new-transfer-dialog'
 import { transferSideLabel } from './transfer-side'
-import { useDeleteTransfer, useMarkTransferReceived, useTransfers, type Transfer } from './transfers-api'
+import {
+  useDeleteTransfer,
+  useMarkTransferReceived,
+  useTransfers,
+  useUndoInboxTransfer,
+  useUndoTransferConversion,
+  type Transfer,
+} from './transfers-api'
 
 const typeLabels: Record<Transfer['type'], () => string> = {
   own_same_bank: m.transfer_type_own_same_bank,
@@ -44,7 +51,17 @@ function TransferBadges({ transfer }: { transfer: Transfer }) {
 export function TransfersPage() {
   const transfers = useTransfers({ limit: 100 })
   const markReceived = useMarkTransferReceived()
+  const undoConversion = useUndoTransferConversion()
+  const undoInbox = useUndoInboxTransfer()
   const remove = useDeleteTransfer()
+
+  /**
+   * Undo depends on where the transfer came from: a converted one puts its movements back in the
+   * table, and one booked from the inbox puts its rows back to waiting there (S5).
+   */
+  const undoOf = (transfer: Transfer) => (transfer.converted ? undoConversion : undoInbox)
+  const toastOf = (transfer: Transfer) =>
+    transfer.converted ? m.toast_transfer_conversion_undone() : m.toast_transfer_inbox_undone()
 
   return (
     <Sections>
@@ -104,30 +121,48 @@ export function TransfersPage() {
                       {m.transfers_mark_received()}
                     </Button>
                   )}
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="sm" disabled={remove.isPending}>
-                        {m.action_delete()}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-                        <AlertDialogDescription>{m.transfers_delete_hint()}</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-                        <AlertDialogAction
-                          variant="destructive"
-                          onClick={() =>
-                            remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
-                          }
-                        >
+                  {/* Undo puts back what the transfer absorbed: its movements, or its inbox rows (S5). */}
+                  {(transfer.converted || transfer.fromInbox) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={undoConversion.isPending || undoInbox.isPending}
+                      onClick={() =>
+                        undoOf(transfer).mutate(transfer.id, {
+                          onSuccess: () => toast.success(toastOf(transfer)),
+                        })
+                      }
+                    >
+                      {m.transfers_undo()}
+                    </Button>
+                  )}
+                  {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
+                  {!transfer.fromInbox && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="sm" disabled={remove.isPending}>
                           {m.action_delete()}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
+                          <AlertDialogDescription>{m.transfers_delete_hint()}</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                          <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                              remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
+                            }
+                          >
+                            {m.action_delete()}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
                 </div>
                 {/* Line 2: the account behind each side. */}
                 {(from.detail || to.detail) && (

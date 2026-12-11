@@ -15,6 +15,8 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { PageHeader, rowsClass } from '#/shared/ui/page'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { toggleVariants } from '#/shared/ui/toggle-variants'
+import { ConvertToTransferDialog } from './convert-to-transfer-dialog'
+import { mergeProblem, type MergeProblem } from './convertible'
 import { NewTransactionDialog } from './new-transaction-dialog'
 import { parseSourceParam } from './source-param'
 import { TransactionRow } from './transaction-row'
@@ -22,6 +24,15 @@ import { useTransactions, type NewTransaction, type Transaction } from './transa
 
 type TypeFilter = NewTransaction['type'] | 'all'
 type Filters = { source: string; from: string; to: string }
+
+/** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
+const mergeProblems: Record<MergeProblem, () => string> = {
+  count: m.transactions_merge_pick_two,
+  not_convertible: m.transactions_merge_not_convertible,
+  types: m.transactions_merge_types,
+  amount: m.transactions_merge_amount,
+  currency: m.transactions_merge_currency,
+}
 
 /** Source and date range. Rendered inline on desktop and in a sheet on mobile, so the ids take a prefix. */
 function FilterFields({
@@ -162,6 +173,14 @@ export function TransactionsPage() {
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
   ].filter((chip) => !!chip)
 
+  // Two ticked rows become one transfer (S1d); the button says which rule keeps it off until then.
+  const [ticked, setTicked] = useState<string[]>([])
+  const tickedIds = new Set(ticked)
+  const pick = (id: string) =>
+    setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
+  const picked = (transactions.data ?? []).filter((transaction) => tickedIds.has(transaction.id))
+  const problem = mergeProblem(picked)
+
   return (
     <>
       <PageHeader
@@ -244,6 +263,25 @@ export function TransactionsPage() {
         </div>
       </section>
 
+      {ticked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 pb-8">
+          {picked[0] && (
+            <ConvertToTransferDialog
+              transaction={picked[0]}
+              counterpart={picked[1]}
+              trigger={
+                <Button variant="outline" disabled={problem !== null} title={problem ? mergeProblems[problem]() : undefined}>
+                  {m.transactions_merge()}
+                </Button>
+              }
+            />
+          )}
+          <Button variant="ghost" size="sm" onClick={() => setTicked([])}>
+            {m.action_clear()}
+          </Button>
+        </div>
+      )}
+
       {transactions.isPending ? (
         <ListSkeleton rows={6} />
       ) : transactions.error ? (
@@ -274,6 +312,7 @@ export function TransactionsPage() {
                     showDate={false}
                     // A source filter makes the source the same on every row.
                     showSource={!source}
+                    selection={{ checked: tickedIds.has(transaction.id), onToggle: () => pick(transaction.id) }}
                   />
                 ))}
               </ul>

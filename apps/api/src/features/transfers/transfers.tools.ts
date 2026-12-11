@@ -2,9 +2,11 @@ import { toolDefinition } from '@tanstack/ai'
 import type { McpContext } from '../../shared/mcp-context'
 import { mcpPushEffects } from '../push/send-push'
 import { createTransfer, createTransferInput } from './create-transfer'
+import { convertToTransfer, convertToTransferInput } from './convert-to-transfer'
 import { deleteTransfer, deleteTransferInput } from './delete-transfer'
 import { listTransfers, listTransfersInput } from './list-transfers'
 import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received'
+import { undoTransferConversion, undoTransferConversionInput } from './undo-transfer-conversion'
 import { updateTransfer, updateTransferToolInput } from './update-transfer'
 
 export const transferTools = [
@@ -25,6 +27,21 @@ export const transferTools = [
   }).server<McpContext>(async (input, ctx) => ({
     transfers: await listTransfers(ctx.context.db, ctx.context.userId, input),
   })),
+
+  toolDefinition({
+    name: 'convert_to_transfer',
+    description:
+      'Turn money that moved between their own sources into one transfer instead of an income and an expense. Pass a registered movement and the source on its other side, or two movements that are each other\'s half (one expense, one income, same amount and currency). Deleting them and booking one transfer is what stops it counting as income or expense. Refuses a purchase in instalments, a movement from a recurring expense, a card charge, and a fee or FX difference that already hangs off a transfer. Ask which source the other side is before calling, and confirm with the user first.',
+    inputSchema: convertToTransferInput,
+  }).server<McpContext>((input, ctx) => convertToTransfer(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'undo_transfer_conversion',
+    description:
+      'Undo a conversion: delete the transfer and put back the movements it replaced, exactly as they were, ids included. Any change made to the transfer since is discarded. Confirm with the user first.',
+    inputSchema: undoTransferConversionInput,
+    metadata: { annotations: { destructiveHint: true } },
+  }).server<McpContext>((input, ctx) => undoTransferConversion(ctx.context.db, ctx.context.userId, input.id)),
 
   toolDefinition({
     name: 'mark_transfer_received',
