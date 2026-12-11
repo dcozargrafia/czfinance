@@ -1,17 +1,29 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SourceSelect } from '#/features/accounts/source-select'
+import { cashAndProducts, findSource, transferDestinations, useSources } from '#/features/accounts/sources'
 import { formatDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney, formatSignedAmount } from '#/shared/money'
 import { Badge } from '#/shared/ui/badge'
 import { Button } from '#/shared/ui/button'
+import { DialogPanel } from '#/shared/ui/dialog-panel'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
+import { FieldError, FieldGroup } from '#/shared/ui/field'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import {
+  convertProblem,
+  pairProblem,
+  type ConvertProblem,
+  type ConvertibleRow,
+  type PairProblem,
+} from './inbox-conversion'
+import {
   useAcceptPair,
   useAcceptRows,
+  useAcceptTransfer,
   useDismissRows,
   useInbox,
   type AcceptResult,
@@ -86,6 +98,92 @@ function PairCard({ pair, onAccept, onSplit, busy }: { pair: InboxPair; onAccept
   )
 }
 
+/** Why "Convert to a transfer" is still off: the rule the ticked rows miss. */
+const convertProblems: Record<ConvertProblem, () => string> = {
+  count: m.inbox_convert_pick_one,
+  unmapped: m.inbox_convert_unmapped,
+  duplicate: m.inbox_convert_duplicate,
+}
+
+/** Why "Pair into one transfer" is still off: the rule the two ticked rows miss (S1b). */
+const pairProblems: Record<PairProblem, () => string> = {
+  count: m.transactions_merge_pick_two,
+  types: m.transactions_merge_types,
+  amount: m.transactions_merge_amount,
+  currency: m.transactions_merge_currency,
+  same_account: m.inbox_pair_same_account,
+  unmapped: m.inbox_convert_unmapped,
+  duplicate: m.inbox_convert_duplicate,
+}
+
+/** One waiting row becomes a transfer: the sheet asks for the side the bank did not send (S1a). */
+function ConvertRowDialog({
+  row,
+  trigger,
+  onConverted,
+}: {
+  row: InboxRow
+  trigger: React.ReactNode
+  onConverted: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <DialogPanel open={open} onOpenChange={setOpen} trigger={trigger} title={m.inbox_convert()}>
+      {(close) => <ConvertRowForm row={row} close={close} onConverted={onConverted} />}
+    </DialogPanel>
+  )
+}
+
+function ConvertRowForm({ row, close, onConverted }: { row: InboxRow; close: () => void; onConverted: () => void }) {
+  const { sources } = useSources()
+  const accept = useAcceptTransfer()
+  const [otherKey, setOtherKey] = useState('')
+  // An expense left this account, so the picker asks where the money arrived; an income arrived at
+  // it, so it asks where the money came from. Only the first offers credit cards: a card is debt
+  // taken on, never an origin, and the API refuses one on the other side.
+  const leaving = row.type === 'expense'
+  const other = findSource(sources, otherKey)
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!other) return
+    accept.mutate(
+      { rowId: row.id, otherSide: other.ref },
+      {
+        onSuccess: () => {
+          close()
+          onConverted()
+          toast.success(m.toast_transfer_converted())
+        },
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <FieldGroup>
+        <SourceSelect
+          id="inbox-convert-other-side"
+          label={leaving ? m.transactions_convert_to() : m.transactions_convert_from()}
+          options={leaving ? transferDestinations(sources) : cashAndProducts(sources)}
+          value={otherKey}
+          onChange={setOtherKey}
+        />
+        <FieldError>{accept.error?.message}</FieldError>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={close}>
+            {m.action_cancel()}
+          </Button>
+          <Button type="submit" disabled={accept.isPending || !other}>
+            {accept.isPending && <Spinner data-icon="inline-start" />}
+            {m.inbox_convert()}
+          </Button>
+        </div>
+      </FieldGroup>
+    </form>
+  )
+}
+
 /** #S12: what the banks sent, per account, waiting for the user to accept, dismiss or pair it. */
 export function InboxPage() {
   const inbox = useInbox()
@@ -123,6 +221,15 @@ export function InboxPage() {
     const row = rows.get(id)
     return row ? titleOf(row) : id
   }
+  // The ticked rows with the account each came from: what the conversion rules read (S1a, S1b).
+  const picked: ConvertibleRow[] = allGroups.flatMap((group) =>
+    group.rows
+      .filter((row) => selected.includes(row.id))
+      // The inbox keeps a recorded movement out of "select all", so it is never converted either.
+      .map((row) => ({ ...row, linkId: group.linkId, mapped: group.productId !== null, duplicate: row.duplicate })),
+  )
+  const convertIssue = convertProblem(picked)
+  const pairIssue = pairProblem(picked)
 
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
@@ -164,6 +271,25 @@ export function InboxPage() {
     acceptPair.mutate(
       { expenseRowId: pair.expenseRowId, incomeRowId: pair.incomeRowId },
       { onSuccess: () => toast.success(m.toast_inbox_pair()) },
+    )
+  }
+
+  /** Two rows the suggestion missed become one transfer between their two accounts (S1b). */
+  function onPair() {
+    const [first, second] = picked
+    if (!first || !second) return
+    acceptPair.mutate(
+      {
+        expenseRowId: first.type === 'expense' ? first.id : second.id,
+        incomeRowId: first.type === 'expense' ? second.id : first.id,
+        manual: true,
+      },
+      {
+        onSuccess: () => {
+          setSelected([])
+          toast.success(m.toast_inbox_pair())
+        },
+      },
     )
   }
 
@@ -219,6 +345,36 @@ export function InboxPage() {
               }
             >
               <div className="grid gap-8">
+                {picked.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {convertIssue === null ? (
+                      <ConvertRowDialog
+                        row={rows.get(picked[0]!.id)!}
+                        trigger={<Button variant="outline">{m.inbox_convert()}</Button>}
+                        onConverted={() => setSelected([])}
+                      />
+                    ) : (
+                      <Button
+                        variant="outline"
+                        disabled
+                        title={convertIssue ? convertProblems[convertIssue]() : undefined}
+                      >
+                        {m.inbox_convert()}
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      disabled={pairIssue !== null || acceptPair.isPending}
+                      title={pairIssue ? pairProblems[pairIssue]() : undefined}
+                      onClick={onPair}
+                    >
+                      {m.inbox_pair_manual()}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
+                      {m.action_clear()}
+                    </Button>
+                  </div>
+                )}
                 {groups.map((group) => {
                   const selectable = group.rows.filter((row) => !row.duplicate)
                   const allSelected = selectable.length > 0 && selectable.every((row) => selected.includes(row.id))

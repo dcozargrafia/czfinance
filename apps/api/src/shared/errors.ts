@@ -75,6 +75,7 @@ export const ERROR_CODES = [
   'bank_product_currency_mismatch',
   'bank_sync_row_not_found',
   'bank_sync_row_unmapped',
+  'bank_sync_row_duplicate',
   'bank_pair_not_suggested',
 ] as const
 

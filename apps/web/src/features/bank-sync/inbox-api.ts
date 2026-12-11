@@ -14,6 +14,9 @@ export type SkipReason = AcceptResult['skipped'][number]['reason']
 export type AcceptPairInput = InferRequestType<
   (typeof api.api)['bank-sync']['inbox']['accept-pair']['$post']
 >['json']
+export type AcceptTransferInput = InferRequestType<
+  (typeof api.api)['bank-sync']['inbox']['accept-transfer']['$post']
+>['json']
 
 const inboxKey = queryKeys.bankSync
 
@@ -69,6 +72,16 @@ export function useAcceptPair() {
   const invalidate = useInboxChanged()
   return useMutation({
     mutationFn: async (json: AcceptPairInput) => unwrap(api.api['bank-sync'].inbox['accept-pair'].$post({ json })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Books one waiting row as one side of a transfer, with the other side picked by hand (S1a). */
+export function useAcceptTransfer() {
+  const invalidate = useInboxChanged()
+  return useMutation({
+    mutationFn: async (json: AcceptTransferInput) =>
+      unwrap(api.api['bank-sync'].inbox['accept-transfer'].$post({ json })),
     onSuccess: invalidate,
   })
 }

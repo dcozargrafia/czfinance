@@ -864,7 +864,8 @@
   "error_bank_product_currency_mismatch": "El producto debe tener la misma moneda que la cuenta bancaria.",
   "error_bank_sync_row_not_found": "Ese movimiento ya no está esperando.",
   "error_bank_sync_row_unmapped": "Vincula esa cuenta bancaria a un producto en Cuentas antes de registrar sus movimientos.",
-  "error_bank_pair_not_suggested": "Esos dos movimientos no son las dos mitades de una transferencia: hace falta un gasto y un ingreso del mismo importe y la misma moneda, en dos cuentas distintas, con un día de diferencia como mucho.",
+  "error_bank_sync_row_duplicate": "Ese movimiento ya está registrado en la cuenta, así que convertirlo en transferencia lo contaría dos veces. Descártalo.",
+  "error_bank_pair_not_suggested": "Esos dos movimientos no son las dos mitades de una transferencia: hace falta un gasto y un ingreso del mismo importe y la misma moneda, en dos cuentas distintas.",
   "bank_sync_title": "Sincronización bancaria",
   "bank_sync_hint": "Conecta tus propias cuentas bancarias con tu propia aplicación de Enable Banking. Los movimientos sincronizados esperan en una bandeja de revisión hasta que los aceptas.",
   "bank_sync_disabled": "La sincronización bancaria está desactivada en esta instancia: su operador no ha configurado el secreto de cifrado.",
@@ -926,6 +927,12 @@
   "inbox_pair_label": "{from} → {to}, {amount}",
   "inbox_pair_accept": "Una transferencia",
   "inbox_pair_split": "Separar",
+  "inbox_convert": "Convertir en transferencia",
+  "inbox_convert_pick_one": "Marca un movimiento para convertirlo solo.",
+  "inbox_convert_unmapped": "Vincula la cuenta a un producto en Cuentas antes de convertir sus movimientos.",
+  "inbox_convert_duplicate": "Este movimiento ya está registrado, así que convertirlo lo contaría dos veces.",
+  "inbox_pair_manual": "Emparejar en una transferencia",
+  "inbox_pair_same_account": "Los dos movimientos tienen que estar en cuentas distintas.",
   "toast_inbox_accepted": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

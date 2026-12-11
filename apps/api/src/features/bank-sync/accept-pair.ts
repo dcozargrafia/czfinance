@@ -3,53 +3,28 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import { startOfDayIn } from '../../shared/day-range'
 import { AppError, found } from '../../shared/errors'
+import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
 import { requireSettings } from '../settings/get-settings'
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
 import { transfer } from '../transfers/transfer.schema'
 import { transaction } from '../transactions/transaction.schema'
-import { product } from '../accounts/account.schema'
-import { bankAccountLink } from './bank-account-link.schema'
 import { bankSyncRow } from './bank-sync-row.schema'
-import { isSuggestedPair } from './suggest-pairs'
+import { pendingRow, alreadyRecorded } from './pending-row'
+import { isPairShape, isSuggestedPair } from './suggest-pairs'
 
 export const acceptPairInput = z
   .object({
     expenseRowId: z.string().min(1).describe('The row the money left on'),
     incomeRowId: z.string().min(1).describe('The row the same amount arrived on'),
+    manual: z
+      .boolean()
+      .optional()
+      .describe('The user paired two rows the suggestion missed: only the one-day window is not checked'),
   })
   .describe('The two halves of one transfer between the user’s own accounts')
 
 export type AcceptPairInput = z.infer<typeof acceptPairInput>
-
-/** The row with the account it came from, only while it still waits in the inbox. */
-function pendingRow(db: Db, userId: string, id: string) {
-  return db
-    .select({
-      id: bankSyncRow.id,
-      type: bankSyncRow.type,
-      amountCents: bankSyncRow.amountCents,
-      bookedOn: bankSyncRow.bookedOn,
-      currency: bankAccountLink.currency,
-      linkId: bankAccountLink.id,
-      productId: bankAccountLink.productId,
-      productCurrency: product.currency,
-    })
-    .from(bankSyncRow)
-    .innerJoin(
-      bankAccountLink,
-      and(eq(bankAccountLink.id, bankSyncRow.linkId), eq(bankAccountLink.userId, bankSyncRow.userId)),
-    )
-    .leftJoin(product, and(eq(product.id, bankAccountLink.productId), eq(product.userId, userId)))
-    .where(
-      and(
-        eq(bankSyncRow.id, id),
-        eq(bankSyncRow.userId, userId),
-        eq(bankSyncRow.status, 'pending'),
-      ),
-    )
-    .get()
-}
 
 /**
  * The transfer, written only while both of its rows wait in the inbox.
@@ -94,17 +69,30 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
  * a failure leaves neither booked nor accepted, and a second accept finds nothing pending. The
  * transfer is guarded by both rows still waiting, so two racing accepts write exactly one.
  *
- * Only the shape the inbox suggests is accepted: opposite types, the same amount and currency, two
- * different accounts, booked within a day of each other.
+ * Only the shape the inbox suggests is accepted by default: opposite types, the same amount and
+ * currency, two different accounts, booked within a day of each other. A pair the user makes by
+ * hand (`manual`) drops only that last window (S1b): every other rule still holds.
+ *
+ * A row the user already recorded on that account is never one of the halves: converting or
+ * pairing it would leave the recorded movement in the ledger and add the same money again as a
+ * transfer, which is what D3 and S8 forbid.
  */
-export async function acceptPair(db: Db, userId: string, input: AcceptPairInput): Promise<{ transferId: string }> {
+export async function acceptPair(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  input: AcceptPairInput,
+): Promise<{ transferId: string }> {
   const expense = found(await pendingRow(db, userId, input.expenseRowId), 'bank_sync_row_not_found')
   const income = found(await pendingRow(db, userId, input.incomeRowId), 'bank_sync_row_not_found')
-  if (!isSuggestedPair(expense, income)) throw new AppError('bank_pair_not_suggested')
+  const pairable = input.manual ? isPairShape(expense, income) : isSuggestedPair(expense, income)
+  if (!pairable) throw new AppError('bank_pair_not_suggested')
   if (!expense.productId || !income.productId) throw new AppError('bank_sync_row_unmapped')
   // The product's currency can change while the row waits; booking then would use the wrong money.
   if (expense.productCurrency !== expense.currency || income.productCurrency !== income.currency)
     throw new AppError('bank_product_currency_mismatch')
+  if (await alreadyRecorded(db, userId, locale, expense)) throw new AppError('bank_sync_row_duplicate', 409)
+  if (await alreadyRecorded(db, userId, locale, income)) throw new AppError('bank_sync_row_duplicate', 409)
 
   const transferInput: CreateTransferInput = {
     from: { type: 'product', id: expense.productId },
@@ -115,11 +103,15 @@ export async function acceptPair(db: Db, userId: string, input: AcceptPairInput)
   }
   const id = crypto.randomUUID()
   const { values, linked } = await transferRows(db, userId, id, transferInput)
-  /** Marks both halves in one statement, and only while both still wait: both are paired, or neither is. */
+  /**
+   * Marks both halves in one statement, and only while both still wait: both are paired, or neither
+   * is. Each row keeps the transfer it became, so a leg that arrives later can be absorbed (S3).
+   */
   const claim = db
     .update(bankSyncRow)
     .set({
       status: 'accepted',
+      transferId: id,
       pairRowId: sql`case ${bankSyncRow.id} when ${expense.id} then ${income.id} else ${expense.id} end`,
     })
     .where(

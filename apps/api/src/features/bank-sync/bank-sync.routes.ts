@@ -5,6 +5,7 @@ import { requireSession } from '../auth/require-session'
 import { getWaitUntil, httpPushEffects } from '../push/send-push'
 import { acceptPair, acceptPairInput } from './accept-pair'
 import { acceptRows, acceptRowsInput } from './accept-rows'
+import { acceptTransfer, acceptTransferInput } from './accept-transfer'
 import { bankCallbackQuery, completeConnection } from './bank-callback'
 import { deleteConnection } from './delete-connection'
 import { deleteCredentials } from './delete-credentials'
@@ -90,5 +91,9 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   )
   // The two halves of a transfer between the user's own accounts become one transfer, never two movements.
   .post('/inbox/accept-pair', jsonBody(acceptPairInput), async (c) =>
-    c.json(await acceptPair(c.var.db, c.var.userId, c.req.valid('json'))),
+    c.json(await acceptPair(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'))),
+  )
+  // One waiting row whose other leg is not in the inbox yet: the user names the other side.
+  .post('/inbox/accept-transfer', jsonBody(acceptTransferInput), async (c) =>
+    c.json(await acceptTransfer(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'))),
   )
