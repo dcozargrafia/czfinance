@@ -30,6 +30,7 @@ const ORDER = [
   'bank-sync',
   'demo',
   'landing',
+  'legal',
   'scheduled',
 ]
 

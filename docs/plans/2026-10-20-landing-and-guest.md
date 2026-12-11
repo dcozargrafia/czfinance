@@ -10,7 +10,11 @@ Decisions taken with the user before the work started:
 | "A theme to use" | The landing uses the app's current dark theme. No light mode: [DESIGN.md](../../DESIGN.md) decides "Dark only". |
 | How deep the guest goes | A guest signs in as an anonymous user and finds the app **seeded with sample data**. Full app, no MCP. |
 | Where the images come from | **Real screenshots** of the running app, plus a composed Open Graph image. Nothing invented. |
-| Privacy and terms | The footer links to the **repository** (LICENSE, README). No new legal pages. |
+| Privacy and terms | The footer links to the **repository** (LICENSE, README), plus **Privacy** and **Terms** pages. |
+
+Changed 2026-12-11: the original decision was "no new legal pages", but Enable Banking marks `privacy_url` and
+`terms_url` as required for a production application, and this instance already uses Enable Banking for bank sync.
+The two pages were added as public routes (`/privacy`, `/terms`) linked from the landing footer.
 
 ## What the feedback asked for
 
