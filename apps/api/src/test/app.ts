@@ -30,8 +30,10 @@ export function createTestApp(envOverrides: Partial<AppEnv['Bindings']> = {}) {
     ...envOverrides,
   } as AppEnv['Bindings']
 
-  const request = (path: string, init?: RequestInit) =>
-    app.request(new Request(`https://app.test${path}`, init), undefined, env)
+  // The execution context is what a Worker keeps working after the browser leaves; tests that need
+  // it pass their own, and every other request runs as one without it.
+  const request = (path: string, init?: RequestInit, executionCtx?: ExecutionContext) =>
+    app.request(new Request(`https://app.test${path}`, init), undefined, env, executionCtx)
 
   /** Signs up a real user through Better Auth and returns the session Cookie header + userId. */
   async function signUp(email = 'ana@example.com', password = 'password123', name = 'Ana') {

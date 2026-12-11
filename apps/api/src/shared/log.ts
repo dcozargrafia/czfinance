@@ -14,16 +14,17 @@ function serializeFields(fields: Record<string, unknown>) {
   return out
 }
 
-/** Minimal structured JSON logger for Worker/runtime error events. */
+/** Minimal structured JSON logger for Worker/runtime events. */
+function emit(level: 'info' | 'error', write: (line: string) => void, event: string, fields: Record<string, unknown>) {
+  write(JSON.stringify({ level, event, timestamp: new Date().toISOString(), ...serializeFields(fields) }))
+}
+
 export const log = {
+  /** Facts a later session reads as a timeline, such as the start and the end of a long fetch. */
+  info(event: string, fields: Record<string, unknown> = {}) {
+    emit('info', console.log, event, fields)
+  },
   error(event: string, fields: Record<string, unknown> = {}) {
-    console.error(
-      JSON.stringify({
-        level: 'error',
-        event,
-        timestamp: new Date().toISOString(),
-        ...serializeFields(fields),
-      }),
-    )
+    emit('error', console.error, event, fields)
   },
 }

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../../app-env'
 import { jsonBody, queryParams } from '../../shared/http'
 import { requireSession } from '../auth/require-session'
-import { httpPushEffects } from '../push/send-push'
+import { getWaitUntil, httpPushEffects } from '../push/send-push'
 import { acceptPair, acceptPairInput } from './accept-pair'
 import { acceptRows, acceptRowsInput } from './accept-rows'
 import { bankCallbackQuery, completeConnection } from './bank-callback'
@@ -47,7 +47,14 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   .get('/connections', async (c) => c.json(await listConnections(c.var.db, c.var.userId)))
   .patch('/links/:id', jsonBody(updateLinkInput), async (c) =>
     c.json(
-      await updateLink(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), c.env.BANK_CREDENTIALS_KEY),
+      await updateLink(
+        c.var.db,
+        c.var.userId,
+        c.req.param('id'),
+        c.req.valid('json'),
+        c.env.BANK_CREDENTIALS_KEY,
+        getWaitUntil(c),
+      ),
     ),
   )
   .delete('/connections/:id', async (c) =>
