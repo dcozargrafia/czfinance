@@ -76,8 +76,8 @@ importers:
         specifier: ^1.7.10
         version: 1.7.10(bab2f22bb7894994297d71c18e2ded6d)
       '@cozardev/tokens':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@dqfinance/api':
         specifier: workspace:*
         version: link:../api
@@ -608,8 +608,8 @@ packages:
     peerDependencies:
       solid-js: ^1.8
 
-  '@cozardev/tokens@0.1.0':
-    resolution: {integrity: sha512-NHbWamqpNwQTRvzsxcXdDZGaBu8BG7rheBr4dRU6z7iHnnUF5BVovCEuMJMjE/YBZeS09+G3Blgq1uFWfIiDjQ==}
+  '@cozardev/tokens@0.1.1':
+    resolution: {integrity: sha512-/nKoNi4490uuHiExTIbhUQ/vZOfOjLyD26y0yDzZwzvgz6C9NmdkDx5T0kc85y5YHoNm9tUdf3bOWyS8xSXTgA==}
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -5969,7 +5969,7 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       solid-js: 1.9.17
 
-  '@cozardev/tokens@0.1.0': {}
+  '@cozardev/tokens@0.1.1': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:

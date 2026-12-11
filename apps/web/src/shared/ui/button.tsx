@@ -19,7 +19,7 @@ const buttonVariants = cva(
       },
       size: {
         // --cut picks the corner cut for the size: --cut-sm small, --cut-lg large, --cut-md (the utility's
-        // fallback) otherwise. The numbers live in styles.css.
+        // fallback) otherwise. The numbers live in @cozardev/tokens.
         default: "h-11 px-5 has-[>svg]:px-4",
         xs: "h-7 gap-1 px-2 text-xs has-[>svg]:px-1.5 [--cut:var(--cut-sm)] [&_svg:not([class*='size-'])]:size-3",
         sm: "h-9 gap-1.5 px-3 has-[>svg]:px-2.5 [--cut:var(--cut-sm)]",
