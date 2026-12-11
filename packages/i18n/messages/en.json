@@ -726,7 +726,7 @@
   "landing_agent_note": "A guest can explore the app, but a guest cannot connect an agent.",
   "landing_footer_repo": "Repository",
   "landing_footer_license": "License",
-  "landing_footer_rights": "© {year} Diego Quintana",
+  "landing_footer_rights": "© {year} CZFinance",
   "landing_og_image_alt": "CZFinance: the overview of a personal ledger with its balance and recent movements.",
   "landing_hero_eyebrow": "Personal finance, open source, with an MCP server",
   "landing_hero_scroll": "See how it works",
