@@ -27,6 +27,11 @@ export const transfer = sqliteTable(
     // Purchase-day value released when paying foreign-currency card debt (design D7).
     costBasisCents: cents('cost_basis_cents'),
     note: text('note'),
+    // The movements this transfer was converted from, as JSON (converted-movements.ts validates it).
+    // Converting deletes them: a movement left in the ledger would count as income or expense in every
+    // aggregate that reads transactions, and D3 forbids a transfer from being either. Kept here so
+    // "Undo" can put the exact rows back instead of guessing at them.
+    convertedFrom: text('converted_from'),
     sentAt: timestamp('sent_at').notNull(),
     // Null while in transit.
     receivedAt: timestamp('received_at'),

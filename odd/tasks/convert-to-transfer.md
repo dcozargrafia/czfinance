@@ -1,0 +1,73 @@
+# Convertir un movimiento en transferencia
+
+Feature branch `feat/convert-to-transfer`, worktree `.worktrees/convert-to-transfer`, desde `origin/develop` (3615b8a).
+
+## Specs
+
+Requirement source: Dani's form decision of 2026-12-11, relayed by the coordinating session. The quoted lines are verbatim.
+
+- **S1** Cuatro sitios de conversión:
+  - (a) «bandeja bancaria, una fila suelta cuando la otra pata no está sincronizada»;
+  - (b) «bandeja, emparejar a mano dos filas que la sugerencia no detectó»;
+  - (c) «tabla de movimientos, un movimiento ya registrado»;
+  - (d) «tabla de movimientos, fusionar dos (gasto en A + ingreso en B)».
+- **S2** «Destino del otro lado: producto propio, efectivo o tarjeta de crédito.»
+- **S3** «Si el otro lado también está sincronizado y su pata llega DESPUÉS, la bandeja la reconoce y la absorbe en la transferencia sola.»
+- **S4** «Importes: v1 SOLO mismo importe y misma moneda. Comisión y divisa, después.»
+- **S5** «Reversible: sí, con "Deshacer" en la transferencia.»
+- **S6** «NO se pueden convertir: compras en cuotas, movimientos ligados a un gasto recurrente, cargos de tarjeta de crédito (son deuda, no salida de dinero), y comisiones o diferencias de cambio que ya cuelgan de una transferencia.»
+- **S7** «También como tool MCP.»
+- **S8** «Regla D3: una transferencia nunca es ingreso ni gasto.»
+- **S9** «transfer tiene from/to con exactlyOne y el check transfer_one_destination (producto, efectivo o tarjeta). sentAmountCents y receivedAmountCents existen, así que la divisa futura no exige migrar el modelo ahora.»
+
+Out of scope, another session owns it: a movement linked to a recurring expense stays unconvertible until that feature lands (S6 third clause is only the guard here).
+
+## Decisions
+
+- **D-A La conversión borra los movimientos y escribe la transferencia.** Es la única forma de cumplir S8 sin tocar `compute-balances.ts` ni los otros agregados (spending, budgets, dashboard, calendar): un movimiento que sigue en el libro cuenta como ingreso o gasto en todos ellos. La transferencia entra donde ya se leen las transferencias. Verificado: `balances/get-balances.ts:73-87` suma la tabla `transfer`.
+- **D-B Deshacer necesita la fila exacta.** Se guarda el movimiento borrado (y las filas de bandeja que lo apuntaban) en `transfer.converted_from`, JSON validado con zod. Sin esa copia, deshacer perdería título, categoría, contraparte y `external_id`.
+- **D-C La transferencia conserva el título del movimiento como `note`** cuando entra en 200 caracteres. `note` no tiene límite en el modelo pero `createTransferInput` limita a 200.
+- **D-D Deshacer se ofrece mientras `converted_from` exista**, aunque la transferencia se haya editado después: restaurar los movimientos descarta las ediciones. Decidido así por ser el camino más chico y reversible.
+- **D-E Origen de una conversión de (c)/(d) = producto o efectivo** (la fuente del movimiento). Una tarjeta no puede ser origen; queda excluida por S6.
+- **D-F La carrera se resuelve en el batch.** El insert de la transferencia se guarda con `exists (movimiento sin transfer_id)` y el delete de los movimientos con `exists (transferencia con ese id)`, el mismo patrón que `accept-pair.ts:61-99`.
+
+## Tasks
+
+| # | Task | Specs | Route |
+| --- | --- | --- | --- |
+| T1 | `transfer.converted_from` + migración generada | S5, S9 | inline |
+| T2 | `convert-to-transfer.ts`: un movimiento → transferencia, con los cuatro rechazos | S1c, S2, S4, S6, S8, S9 | inline |
+| T3 | `convert-to-transfer.ts`: fusionar dos movimientos (gasto en A + ingreso en B) | S1d, S4 | inline |
+| T4 | `undo-converted-transfer.ts`: restaurar los movimientos y borrar la transferencia | S5 | inline |
+| T5 | Rutas + códigos de error + catálogos i18n | S1, S5, S6 | inline |
+| T6 | Tool MCP `convert_to_transfer` y `undo_converted_transfer` | S7 | writer |
+| T7 | Web: tabla de movimientos, convertir y fusionar, con Deshacer | S1c, S1d, S5 | writer |
+| T8 | Bandeja: (a) fila suelta con destino elegido, (b) emparejar a mano; absorber la pata tardía | S1a, S1b, S3 | bloqueada por PR #28 |
+| T9 | `docs/fork.md`, `docs/architecture.md`, `GLOSSARY.md` | — | inline |
+| T10 | `pnpm check-types && NODE_OPTIONS=--no-warnings pnpm test && pnpm build` | — | inline |
+
+## Log
+
+**L1** — Encargo verbatim de la sesión coordinadora:
+
+> ## Convertir un movimiento en transferencia
+> Decidido por Dani (formulario, 2026-12-11):
+>
+> - Se puede convertir desde CUATRO sitios: (a) bandeja bancaria, una fila suelta cuando la otra pata no está sincronizada; (b) bandeja, emparejar a mano dos filas que la sugerencia no detectó; (c) tabla de movimientos, un movimiento ya registrado; (d) tabla de movimientos, fusionar dos (gasto en A + ingreso en B).
+> - Destino del otro lado: producto propio, efectivo o tarjeta de crédito.
+> - Si el otro lado también está sincronizado y su pata llega DESPUÉS, la bandeja la reconoce y la absorbe en la transferencia sola.
+> - Importes: v1 SOLO mismo importe y misma moneda. Comisión y divisa, después.
+> - Reversible: sí, con "Deshacer" en la transferencia.
+> - NO se pueden convertir: compras en cuotas, movimientos ligados a un gasto recurrente, cargos de tarjeta de crédito (son deuda, no salida de dinero), y comisiones o diferencias de cambio que ya cuelgan de una transferencia.
+> - También como tool MCP.
+>
+> ## Cómo trabajar
+> 3. COLISIÓN: hay un PR abierto (#28, fix/first-sync-survives-reload) que toca apps/api/src/features/bank-sync/{update-link.ts,sync-bank-accounts.ts,bank-sync.routes.ts,list-connections.ts}. No los edites al principio: arrancá por el modelo de transferencias, el lado de movimientos y la UI, y cuando #28 esté mergeado rebaseás para tocar la bandeja.
+> 4. docs/fork.md: si el cambio es una divergencia, actualizá su fila en el mismo commit.
+> 5. No pushees ni abras PR: commit en tu rama e informe (plan, archivos, checks, hash) a la coordinadora.
+
+**L2** — PR #28 toca además `shared/log.ts`, `test/app.ts`, `accounts-page.tsx`, `docs/fork.md` y los dos catálogos i18n (`git diff --stat 3615b8a origin/fix/first-sync-survives-reload`). T5 y T9 se commitean después del rebase, o al menos se revisa el conflicto.
+
+**L3** — Verificado que `transaction.transfer_id` sólo apunta a comisiones y diferencias de cambio (`create-transfer.ts:105`); las patas de una transferencia no son transacciones, viven en la tabla `transfer`. La frase del encargo «Una pata es un transaction con transferId» describe el vínculo auxiliar, no la pata. Confirma D-A.
+
+**L4** — `bank_sync_row.transaction_id` es `on delete set null` (`bank-sync-row.schema.ts:35`), así que convertir un movimiento importado del banco deja la fila de bandeja sin apuntar a nada; el snapshot guarda los ids para devolverlos al deshacer (D-B).

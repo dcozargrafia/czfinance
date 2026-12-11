@@ -131,6 +131,8 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
       fee: t.feeCents === null ? null : fromCents(t.feeCents),
       fxDifference: fx === 0 ? null : fromCents(fx),
       note: t.note,
+      // Undo is offered only for a transfer that absorbed a movement (S5).
+      converted: t.convertedFrom !== null,
       sentAt: t.sentAt.toISOString(),
       receivedAt: t.receivedAt?.toISOString() ?? null,
     }
