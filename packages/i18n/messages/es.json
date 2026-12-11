@@ -726,7 +726,7 @@
   "landing_agent_note": "Un invitado puede explorar la app, pero un invitado no puede conectar un agente.",
   "landing_footer_repo": "Repositorio",
   "landing_footer_license": "Licencia",
-  "landing_footer_rights": "© {year} Diego Quintana",
+  "landing_footer_rights": "© {year} CZFinance",
   "landing_og_image_alt": "CZFinance: el resumen de un libro personal con su saldo y los últimos movimientos.",
   "landing_hero_eyebrow": "Finanzas personales, código abierto, con servidor MCP",
   "landing_hero_scroll": "Mira cómo funciona",
