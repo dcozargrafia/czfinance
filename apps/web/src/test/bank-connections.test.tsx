@@ -285,6 +285,40 @@ describe('bank connections', () => {
     expect(screen.getByRole('button', { name: /Hucha/ }).getAttribute('aria-current')).toBeNull()
   })
 
+  it('syncs a mapped account on demand, and only a mapped one offers it (S1)', async () => {
+    renderSection()
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 3 })
+
+    const sync = await screen.findByRole('button', { name: m.bank_connections_sync_now() })
+    fireEvent.click(sync)
+
+    await waitFor(() => expect(calls.some((call) => call.path.endsWith('bank-sync.links.:id.sync.$post'))).toBe(true))
+    const call = calls.find((entry) => entry.path.endsWith('bank-sync.links.:id.sync.$post'))
+    expect(call?.args[0]).toEqual({ param: { id: 'link-mapped' } })
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.bank_connections_synced()))
+    // An account with no product is never fetched, so it has nothing to sync.
+    expect(screen.getAllByRole('button', { name: m.bank_connections_sync_now() })).toHaveLength(1)
+  })
+
+  it('says a sync brought nothing new (S1)', async () => {
+    renderSection()
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 0 })
+
+    fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_sync_now() }))
+
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.bank_connections_synced_none()))
+  })
+
+  it('says why a sync did not happen, in the words the API already translated (S3)', async () => {
+    renderSection()
+    const message = 'Your bank allows a few syncs a day. Wait a few hours before trying again.'
+    fail('bank-sync.links.:id.sync.$post', 429, 'bank_rate_limited', message)
+
+    fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_sync_now() }))
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledWith(message))
+  })
+
   it('tells how the authorization ended and takes the query away (D8)', async () => {
     renderSection('connected')
 

@@ -835,6 +835,8 @@
   "error_bank_key_invalid": "That file is not a PKCS#8 RSA private key. Upload the .pem file of your Enable Banking application.",
   "error_bank_credentials_missing": "Add your Enable Banking application ID and key in Settings, Bank sync, first.",
   "error_bank_provider_error": "Enable Banking could not complete that request. Try again in a moment.",
+  "error_bank_psu_headers_required": "Your bank asks who is making the request, and the app could not tell it. Open the app in your usual browser and try again.",
+  "error_bank_rate_limited": "Your bank allows only a few of these checks a day, and today's are spent. Wait a few hours before trying again; retrying now does not help.",
   "error_bank_connection_not_found": "That bank connection doesn't exist.",
   "error_bank_account_link_not_found": "That bank account isn't linked to this connection.",
   "error_bank_product_currency_mismatch": "The product has to hold the same currency as the bank account.",
@@ -919,5 +921,8 @@
   "bank_connections_consent_days": "{days} days of consent",
   "bank_connections_no_product": "There is no product in {currency} yet. Create one first, then map this account.",
   "bank_connections_no_accounts": "The bank shared no accounts. Add them in the Enable Banking Control Panel and reconnect.",
-  "bank_connections_unmap": "Do not sync this account"
+  "bank_connections_unmap": "Do not sync this account",
+  "bank_connections_sync_now": "Sync now",
+  "bank_connections_synced": "Synced. The new movements wait for you in the inbox.",
+  "bank_connections_synced_none": "Synced. There was nothing new."
 }
