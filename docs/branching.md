@@ -128,3 +128,14 @@ When cutting a release from `develop` to `main`:
    PR `develop` → `main`, and merge it with a **merge commit**.
 3. Tag the merge commit on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z"` and push the
    tag.
+
+What `pnpm version:bump` does and does not do, as measured in 0.2.0:
+
+- It leaves an **empty `## [Unreleased]`** above the dated section, ready for the
+  next release, rather than deleting the heading.
+- It is idempotent on the changelog: if `## [<next version>]` already exists it
+  skips the stamp, so a re-run after a failed commit does not duplicate it.
+- The date defaults to the **UTC** day; `--date YYYY-MM-DD` sets it.
+- It rewrites each manifest with `JSON.stringify(pkg, null, 2)`, so a manifest
+  that is not already in that shape gets reformatted.
+- It makes **no** git operation: the commit, the PR and the tag are yours.
