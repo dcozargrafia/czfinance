@@ -14,7 +14,9 @@ import { getCredentials } from './get-credentials'
 import { aspspsQuery, listAspsps } from './list-aspsps'
 import { listConnections } from './list-connections'
 import { bankSyncSecret, saveCredentials, saveCredentialsInput } from './save-credentials'
+import { psuHeadersFromRequest } from './psu-headers'
 import { startConnection, startConnectionInput } from './start-connection'
+import { syncLinkNow } from './sync-link-now'
 import { updateLink, updateLinkInput } from './update-link'
 
 // The user's own Enable Banking application: its credentials, its bank consents, and the accounts
@@ -53,6 +55,22 @@ export const bankSyncRoutes = new Hono<AppEnv>()
         c.req.param('id'),
         c.req.valid('json'),
         c.env.BANK_CREDENTIALS_KEY,
+        getWaitUntil(c),
+        // The mapping's first fetch runs with the user here, so it tells the bank who is asking.
+        psuHeadersFromRequest(c.req.raw.headers),
+      ),
+    ),
+  )
+  // The button that syncs one account now (S1). The daily sync keeps running; this complements it,
+  // and being told the user is there spends the attended quota instead.
+  .post('/links/:id/sync', async (c) =>
+    c.json(
+      await syncLinkNow(
+        c.var.db,
+        c.var.userId,
+        c.req.param('id'),
+        c.env.BANK_CREDENTIALS_KEY,
+        psuHeadersFromRequest(c.req.raw.headers),
         getWaitUntil(c),
       ),
     ),

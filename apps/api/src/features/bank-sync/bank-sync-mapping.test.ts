@@ -240,7 +240,9 @@ test('an account whose consent ran out still maps, and says the first sync could
 
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { id: 'uid-a', productId: 'product-eur', firstSync: 'failed' })
-    assert.deepEqual(provider.calls, [], 'a consent past its validity is never fetched')
+    // The attended fetch is the one that spends quota, so that is the call that must not happen: the
+    // bank list the PSU check reads is metadata, and it runs before the fetch is known to be pointless.
+    assert.deepEqual(provider.of('/accounts/uid-a/transactions'), [], 'a consent past its validity is never fetched')
     // No target is a failed first fetch too, and it is the one that used to leave no trace at all.
     const finished = records.find((record) => record.event === 'bank_sync.first_fetch_finished')
     assert.equal(finished?.outcome, 'failed')

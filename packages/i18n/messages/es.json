@@ -835,6 +835,8 @@
   "error_bank_key_invalid": "Ese archivo no es una clave privada RSA PKCS#8. Sube el archivo .pem de tu aplicación de Enable Banking.",
   "error_bank_credentials_missing": "Primero añade el ID de aplicación y la clave de Enable Banking en Ajustes, Sincronización bancaria.",
   "error_bank_provider_error": "Enable Banking no pudo completar esa solicitud. Inténtalo de nuevo en un momento.",
+  "error_bank_psu_headers_required": "Tu banco pregunta quién hace la consulta y la app no ha podido respondérselo. Abre la app en tu navegador habitual e inténtalo de nuevo.",
+  "error_bank_rate_limited": "Tu banco solo permite unas pocas consultas al día y las de hoy están agotadas. Espera unas horas antes de volver a intentarlo; reintentar ahora no sirve.",
   "error_bank_connection_not_found": "Esa conexión bancaria no existe.",
   "error_bank_account_link_not_found": "Esa cuenta bancaria no está vinculada a esta conexión.",
   "error_bank_product_currency_mismatch": "El producto debe tener la misma moneda que la cuenta bancaria.",
@@ -937,5 +939,8 @@
   "bank_connections_consent_days": "{days} días de consentimiento",
   "bank_connections_no_product": "Todavía no hay ningún producto en {currency}. Crea uno primero y luego vincula esta cuenta.",
   "bank_connections_no_accounts": "El banco no compartió ninguna cuenta. Añádelas en el panel de Enable Banking y vuelve a conectar.",
-  "bank_connections_unmap": "No sincronizar esta cuenta"
+  "bank_connections_unmap": "No sincronizar esta cuenta",
+  "bank_connections_sync_now": "Sincronizar ahora",
+  "bank_connections_synced": "Sincronizado. Los movimientos nuevos te esperan en la bandeja.",
+  "bank_connections_synced_none": "Sincronizado. No había nada nuevo."
 }

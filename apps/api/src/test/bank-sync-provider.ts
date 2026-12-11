@@ -53,6 +53,8 @@ export type ProviderCall = {
   token: string
   /** The bound the client gave the request, so a stub can answer only when it fires. */
   signal: AbortSignal | null
+  /** Every header the call carried, named the way `Headers` stores it (lowercase). */
+  headers: Record<string, string>
 }
 
 export const SAN_A = {
@@ -108,6 +110,7 @@ export function stubProvider(provider: Provider) {
       body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
       token: (headers.get('authorization') ?? '').replace('Bearer ', ''),
       signal: init?.signal ?? null,
+      headers: Object.fromEntries(headers.entries()),
     }
     calls.push(call)
     return provider(call)

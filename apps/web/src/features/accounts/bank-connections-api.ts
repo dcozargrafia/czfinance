@@ -49,6 +49,15 @@ export function useUpdateBankLink() {
   })
 }
 
+/** Syncs one mapped account now; the daily sync keeps running, this only complements it. */
+export function useSyncBankLink() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(api.api['bank-sync'].links[':id'].sync.$post({ param: { id } })),
+    onSuccess: () => invalidateFor(queryClient, 'bankSync'),
+  })
+}
+
 export function useDeleteBankConnection() {
   const queryClient = useQueryClient()
   return useMutation({

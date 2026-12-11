@@ -60,6 +60,8 @@ export const ERROR_CODES = [
   'bank_key_invalid',
   'bank_credentials_missing',
   'bank_provider_error',
+  'bank_psu_headers_required',
+  'bank_rate_limited',
   'bank_connection_not_found',
   'bank_account_link_not_found',
   'bank_product_currency_mismatch',

@@ -72,12 +72,24 @@ function linkTargets(db: Db, userId: string, now: Date, linkId?: string) {
     .orderBy(bankAccountLink.id)
 }
 
+export type SyncTrigger = 'mapping' | 'manual'
+
 /**
  * Syncs the user's linked accounts (S9): one provider fetch per account, and two statements for all
  * of them, whichever accounts and movements they brought. A link that fails at the provider is
  * logged and the next one still runs, so one unreachable bank never costs the others their day.
+ *
+ * A sync of one named link is a request the user is waiting on instead, so its failure leaves as an
+ * error they can read; `psuHeaders` only exists on those, and the cron never passes any.
  */
-async function run(db: Db, userId: string, secret: string | undefined, now: Date, linkId?: string) {
+async function run(
+  db: Db,
+  userId: string,
+  secret: string | undefined,
+  now: Date,
+  linkId?: string,
+  psuHeaders?: Record<string, string>,
+) {
   const rows = await linkTargets(db, userId, now, linkId)
   if (rows.length === 0) return empty
 
@@ -94,10 +106,11 @@ async function run(db: Db, userId: string, secret: string | undefined, now: Date
   let failures = 0
   for (const target of targets) {
     try {
-      fetches.push(await fetchLinkMovements(api, target, day))
+      fetches.push(await fetchLinkMovements(api, target, day, psuHeaders))
     } catch (error) {
       failures += 1
       log.error('bank_sync.link_failed', { job: 'bank_sync', linkId: target.linkId, error })
+      if (linkId !== undefined) throw error
     }
   }
 
@@ -129,11 +142,50 @@ export async function syncBankAccounts(db: Db, userId: string, secret: string | 
 }
 
 /**
+ * One account fetched on its own, with the pair of events that makes a fetch the runtime cut
+ * visible: a `started` with no `finished` is a fetch that never ended, the one case no later line
+ * can report. `trigger` says which path asked, so the timeline tells the button from the mapping.
+ * `psuHeaders` tells the bank a person is behind the call; the mapping and the button build them,
+ * the cron has none.
+ */
+export async function syncOneLink(
+  db: Db,
+  userId: string,
+  linkId: string,
+  secret: string | undefined,
+  now: Date,
+  trigger: SyncTrigger,
+  psuHeaders?: Record<string, string>,
+): Promise<{ outcome: 'done' | 'failed'; movements: number }> {
+  const startedAt = Date.now()
+  let outcome: 'done' | 'failed' = 'failed'
+  let links = 0
+  let movements = 0
+  log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId, trigger })
+  try {
+    const result = await run(db, userId, secret, now, linkId, psuHeaders)
+    links = result.links
+    movements = result.movements
+    // A link with no target left (no consent, no readable key) is as unfinished as a failed fetch.
+    outcome = links === 1 && result.failures === 0 ? 'done' : 'failed'
+    return { outcome, movements }
+  } finally {
+    // Also on the way out of a failure: the event pair stays closed whatever the caller reports.
+    log.info('bank_sync.first_fetch_finished', {
+      job: 'bank_sync',
+      linkId,
+      trigger,
+      outcome,
+      links,
+      movements,
+      elapsedMs: Date.now() - startedAt,
+    })
+  }
+}
+
+/**
  * The first fetch of an account the user just mapped: 90 days, in the mapping request and with the
  * user present, never in the cron (design "Link accounts").
- *
- * The pair of events it logs is how a first fetch that never finished becomes visible: a `started`
- * with no `finished` is a fetch the runtime cut, the one case no later line can report.
  */
 export async function syncMappedLink(
   db: Db,
@@ -141,20 +193,9 @@ export async function syncMappedLink(
   linkId: string,
   secret: string | undefined,
   now = new Date(),
+  psuHeaders?: Record<string, string>,
 ): Promise<'done' | 'failed'> {
-  const startedAt = Date.now()
-  log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId })
-  const { links, movements, failures } = await run(db, userId, secret, now, linkId)
-  // A link with no target left (no consent, no readable key) is as unfinished as a failed fetch.
-  const outcome = links === 1 && failures === 0 ? 'done' : 'failed'
-  log.info('bank_sync.first_fetch_finished', {
-    job: 'bank_sync',
-    linkId,
-    outcome,
-    links,
-    movements,
-    elapsedMs: Date.now() - startedAt,
-  })
+  const { outcome } = await syncOneLink(db, userId, linkId, secret, now, 'mapping', psuHeaders)
   return outcome
 }
 
