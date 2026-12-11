@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SourceSelect } from '#/features/accounts/source-select'
-import { cashAndProducts, findSource, transferDestinations, useSources } from '#/features/accounts/sources'
+import { cashAndProducts, findSource, transferDestinations, useSources, withoutSource, type SourceRef } from '#/features/accounts/sources'
 import { formatDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney, formatSignedAmount } from '#/shared/money'
@@ -138,22 +138,35 @@ const pairProblems: Record<PairProblem, () => string> = {
 /** One waiting row becomes a transfer: the sheet asks for the side the bank did not send (S1a). */
 function ConvertRowDialog({
   row,
+  ownProductId,
   trigger,
   onConverted,
 }: {
   row: InboxRow
+  /** The product the row's account is mapped to: the picker never offers it as the other side. */
+  ownProductId: string | null
   trigger: React.ReactNode
   onConverted: () => void
 }) {
   const [open, setOpen] = useState(false)
   return (
     <DialogPanel open={open} onOpenChange={setOpen} trigger={trigger} title={m.inbox_convert()}>
-      {(close) => <ConvertRowForm row={row} close={close} onConverted={onConverted} />}
+      {(close) => <ConvertRowForm row={row} ownProductId={ownProductId} close={close} onConverted={onConverted} />}
     </DialogPanel>
   )
 }
 
-function ConvertRowForm({ row, close, onConverted }: { row: InboxRow; close: () => void; onConverted: () => void }) {
+function ConvertRowForm({
+  row,
+  ownProductId,
+  close,
+  onConverted,
+}: {
+  row: InboxRow
+  ownProductId: string | null
+  close: () => void
+  onConverted: () => void
+}) {
   const { sources } = useSources()
   const accept = useAcceptTransfer()
   const [otherKey, setOtherKey] = useState('')
@@ -162,6 +175,9 @@ function ConvertRowForm({ row, close, onConverted }: { row: InboxRow; close: () 
   // taken on, never an origin, and the API refuses one on the other side.
   const leaving = row.type === 'expense'
   const other = findSource(sources, otherKey)
+  // The row already sits on its account's product, so the other side can never be that one.
+  const own: SourceRef | null = ownProductId ? { type: 'product', id: ownProductId } : null
+  const options = withoutSource(leaving ? transferDestinations(sources) : cashAndProducts(sources), own)
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -184,11 +200,12 @@ function ConvertRowForm({ row, close, onConverted }: { row: InboxRow; close: () 
         <SourceSelect
           id="inbox-convert-other-side"
           label={leaving ? m.transactions_convert_to() : m.transactions_convert_from()}
-          options={leaving ? transferDestinations(sources) : cashAndProducts(sources)}
+          options={options}
           value={otherKey}
           onChange={setOtherKey}
         />
         <FieldError>{accept.error?.message}</FieldError>
+        <p className="text-sm text-muted-foreground">{m.transactions_convert_warning()}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}
@@ -270,7 +287,7 @@ export function InboxPage() {
     group.rows
       .filter((row) => selected.includes(row.id))
       // The inbox keeps a recorded movement out of "select all", so it is never converted either.
-      .map((row) => ({ ...row, linkId: group.linkId, mapped: group.productId !== null, duplicate: row.duplicate })),
+      .map((row) => ({ ...row, linkId: group.linkId, productId: group.productId, duplicate: row.duplicate })),
   )
   const convertIssue = convertProblem(picked)
   const pairIssue = pairProblem(picked)
@@ -419,6 +436,7 @@ export function InboxPage() {
                     {convertIssue === null ? (
                       <ConvertRowDialog
                         row={rows.get(picked[0]!.id)!}
+                        ownProductId={picked[0]!.productId}
                         trigger={<Button variant="outline">{m.inbox_convert()}</Button>}
                         onConverted={() => setSelected([])}
                       />

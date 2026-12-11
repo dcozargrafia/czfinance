@@ -146,6 +146,10 @@ describe('converting a movement into a transfer', () => {
     // An expense left an account, so the picker asks where the money arrived.
     const picker = await screen.findByLabelText(m.transactions_convert_to())
     await screen.findByRole('option', { name: 'Destino · EUR' })
+    // The movement sits on Origen, so the other side can never be that same account.
+    expect(screen.queryByRole('option', { name: 'Origen · EUR' })).toBeNull()
+    // The movement is deleted and the transfer keeps no category or counterparty: say so before submitting.
+    expect(screen.getByText(m.transactions_convert_warning())).toBeTruthy()
     const readsBefore = countOf('balances.$get')
 
     fireEvent.change(picker, { target: { value: 'product:p2' } })

@@ -6,8 +6,8 @@ export type ConvertibleRow = {
   currency: string
   /** The account the row came from: two halves of one transfer are on two different ones. */
   linkId: string
-  /** The account is mapped to a product, so the transfer has somewhere to be booked. */
-  mapped: boolean
+  /** The product the account is mapped to, so the transfer has somewhere to be booked. */
+  productId: string | null
   /** The movement is already recorded on that account: converting it would count it twice. */
   duplicate: boolean
 }
@@ -23,7 +23,7 @@ export type ConvertProblem = 'count' | 'unmapped' | 'duplicate'
  */
 export function convertProblem(rows: ConvertibleRow[]): ConvertProblem | null {
   if (rows.length !== 1) return 'count'
-  if (!rows[0]!.mapped) return 'unmapped'
+  if (!rows[0]!.productId) return 'unmapped'
   if (rows[0]!.duplicate) return 'duplicate'
   return null
 }
@@ -44,7 +44,7 @@ export function pairProblem(rows: ConvertibleRow[]): PairProblem | null {
   if (first.amountCents !== second.amountCents) return 'amount'
   if (first.currency !== second.currency) return 'currency'
   if (first.linkId === second.linkId) return 'same_account'
-  if (!first.mapped || !second.mapped) return 'unmapped'
+  if (!first.productId || !second.productId) return 'unmapped'
   if (first.duplicate || second.duplicate) return 'duplicate'
   return null
 }

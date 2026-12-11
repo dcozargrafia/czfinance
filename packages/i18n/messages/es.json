@@ -451,6 +451,7 @@
   "transactions_convert_to": "¿Dónde llegó el dinero?",
   "transactions_convert_from": "¿De dónde salió el dinero?",
   "transactions_convert_merge_hint": "Los dos movimientos se convierten en una transferencia y salen del libro, porque una transferencia no es ingreso ni gasto. Deshazlo desde la transferencia.",
+  "transactions_convert_warning": "Un movimiento convertido pierde su categoría y su contacto; el importe no cambia.",
   "transactions_merge": "Fusionar en transferencia",
   "transactions_merge_pick_two": "Marca el gasto y el ingreso que son la otra pata entre sí.",
   "transactions_merge_select": "Elige {title} para la transferencia",

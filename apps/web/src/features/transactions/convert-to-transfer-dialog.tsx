@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SourceSelect } from '#/features/accounts/source-select'
-import { cashAndProducts, findSource, transferDestinations, useSources } from '#/features/accounts/sources'
+import { cashAndProducts, findSource, transferDestinations, useSources, withoutSource } from '#/features/accounts/sources'
 import { m } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { DialogPanel } from '#/shared/ui/dialog-panel'
@@ -55,6 +55,11 @@ function ConvertToTransferForm({
   // which is why only the destination offers credit cards.
   const arriving = transaction.type === 'expense'
   const other = findSource(sources, otherKey)
+  // The movement already sits on one account, so the other side can never be that one.
+  const options = withoutSource(
+    arriving ? transferDestinations(sources) : cashAndProducts(sources),
+    transaction.source,
+  )
   const ready = counterpart ? true : Boolean(other)
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -83,12 +88,13 @@ function ConvertToTransferForm({
           <SourceSelect
             id="convert-other-side"
             label={arriving ? m.transactions_convert_to() : m.transactions_convert_from()}
-            options={arriving ? transferDestinations(sources) : cashAndProducts(sources)}
+            options={options}
             value={otherKey}
             onChange={setOtherKey}
           />
         )}
         <FieldError>{convert.error?.message}</FieldError>
+        <p className="text-sm text-muted-foreground">{m.transactions_convert_warning()}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}

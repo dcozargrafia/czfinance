@@ -451,6 +451,7 @@
   "transactions_convert_to": "Where did the money arrive?",
   "transactions_convert_from": "Where did the money come from?",
   "transactions_convert_merge_hint": "The two movements become one transfer and leave the ledger, because a transfer is neither income nor expense. Undo it from the transfer.",
+  "transactions_convert_warning": "A converted movement loses its category and counterparty; the amount stays the same.",
   "transactions_merge": "Merge into a transfer",
   "transactions_merge_pick_two": "Tick the expense and the income that are the other side of each other.",
   "transactions_merge_select": "Pick {title} for the transfer",
