@@ -41,6 +41,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `auth/`: also the OAuth consent card, and the anonymous client that signs a guest in. `session-gate.ts` (pure) is the one redirect decision for both `/_app` and `/onboarding`, and `settings/session-guard.ts` is its `beforeLoad` wiring (in `settings/` because it reads the settings query, and `auth/` imports no feature): the gates run before a page renders, so the shell only composes layout.
 - `admin/`: the super-admin console at `/admin` (registration mode, demo toggle, invites, and users).
 - `landing/`: the signed-out home at `/`, the only feature that imports `demo/`.
+- `legal/`: the public privacy and terms pages (`/privacy`, `/terms`), a signed-out leaf that imports no other feature.
 - `demo/`: the "Try the demo" button, the seed call, and `use-guest-seed.ts`, the shell hook that gives a guest its demo ledger.
 - `onboarding/`: the first-run wizard.
 - `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns; `use-due-bill-announcement.ts` is the shell hook that fires the check once per open. The bank sync section uploads the user's own Enable Banking application key.
@@ -66,7 +67,7 @@ A feature imports only from features earlier in this order:
 ```
 admin → categories → settings → accounts → onboarding → documents → counterparties → expected-incomes
            → transactions → recurring-expenses → balances → balance-adjustments → transfers → calendar
-           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → landing → scheduled → mcp
+           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → landing → legal → scheduled → mcp
 ```
 
 `auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.
