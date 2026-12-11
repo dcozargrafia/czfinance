@@ -17,6 +17,9 @@ export type AcceptPairInput = InferRequestType<
 export type AcceptTransferInput = InferRequestType<
   (typeof api.api)['bank-sync']['inbox']['accept-transfer']['$post']
 >['json']
+export type AcceptIntoTransferInput = InferRequestType<
+  (typeof api.api)['bank-sync']['inbox']['accept-into-transfer']['$post']
+>['json']
 
 const inboxKey = queryKeys.bankSync
 
@@ -82,6 +85,16 @@ export function useAcceptTransfer() {
   return useMutation({
     mutationFn: async (json: AcceptTransferInput) =>
       unwrap(api.api['bank-sync'].inbox['accept-transfer'].$post({ json })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Carries the leg a later sync brought into the transfer that already holds its other one (S3). */
+export function useAcceptIntoTransfer() {
+  const invalidate = useInboxChanged()
+  return useMutation({
+    mutationFn: async (json: AcceptIntoTransferInput) =>
+      unwrap(api.api['bank-sync'].inbox['accept-into-transfer'].$post({ json })),
     onSuccess: invalidate,
   })
 }

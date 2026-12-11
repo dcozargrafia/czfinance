@@ -3,6 +3,7 @@ import type { AppEnv } from '../../app-env'
 import { jsonBody, queryParams } from '../../shared/http'
 import { requireSession } from '../auth/require-session'
 import { getWaitUntil, httpPushEffects } from '../push/send-push'
+import { acceptIntoTransfer, acceptIntoTransferInput } from './accept-into-transfer'
 import { acceptPair, acceptPairInput } from './accept-pair'
 import { acceptRows, acceptRowsInput } from './accept-rows'
 import { acceptTransfer, acceptTransferInput } from './accept-transfer'
@@ -18,6 +19,7 @@ import { bankSyncSecret, saveCredentials, saveCredentialsInput } from './save-cr
 import { psuHeadersFromRequest } from './psu-headers'
 import { startConnection, startConnectionInput } from './start-connection'
 import { syncLinkNow } from './sync-link-now'
+import { undoInboxTransfer } from './undo-inbox-transfer'
 import { updateLink, updateLinkInput } from './update-link'
 
 // The user's own Enable Banking application: its credentials, its bank consents, and the accounts
@@ -97,3 +99,9 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   .post('/inbox/accept-transfer', jsonBody(acceptTransferInput), async (c) =>
     c.json(await acceptTransfer(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'))),
   )
+  // The leg a later sync brought joins the transfer that already holds its other one, with no new booking.
+  .post('/inbox/accept-into-transfer', jsonBody(acceptIntoTransferInput), async (c) =>
+    c.json(await acceptIntoTransfer(c.var.db, c.var.userId, c.req.valid('json'))),
+  )
+  // Undo of a transfer booked from the inbox: its rows wait again instead of disappearing with it.
+  .post('/inbox/transfer/:id/undo', async (c) => c.json(await undoInboxTransfer(c.var.db, c.var.userId, c.req.param('id'))))

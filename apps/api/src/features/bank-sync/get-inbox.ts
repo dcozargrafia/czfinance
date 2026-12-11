@@ -4,6 +4,7 @@ import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
 import { systemCategoryId } from '../categories/system-categories'
 import { importTransactions } from '../transactions/import-transactions'
+import { absorbedLegs } from './absorbed-leg'
 import { bankAccountLink } from './bank-account-link.schema'
 import { bankConnection } from './bank-connection.schema'
 import { bankSyncRow } from './bank-sync-row.schema'
@@ -23,6 +24,11 @@ export type InboxRowView = {
   possibleDuplicate: boolean
   /** The other half of the transfer this row may be, when the suggestion rule finds one (S6). */
   pairRowId: string | null
+  /**
+   * The transfer this row completes, when its other leg was booked from an earlier sync (S3): the
+   * transfer it belongs to, and the bank of the account its other leg came from.
+   */
+  absorbedInto: { transferId: string; bank: string } | null
 }
 
 export type InboxGroupView = {
@@ -127,6 +133,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       duplicate: false,
       possibleDuplicate: false,
       pairRowId: null,
+      absorbedInto: null,
     })
   }
   return [...groups.values()]
@@ -150,7 +157,8 @@ function pairsOf(rows: PendingRow[]): InboxPairView[] {
 
 /**
  * What waits in the review inbox (S5, S12): the pending rows of every account, grouped by the
- * account they came from, the transfer suggestions, and the duplicate verdict of each row.
+ * account they came from, the transfer suggestions, the duplicate verdict of each row, and the
+ * transfer that already holds its other leg when it arrived in a later sync (S3).
  *
  * The verdicts come from the statement import's own dry run, so the inbox flags exactly what
  * accepting a row would do. Like that preview it writes no movement; it may create the system
@@ -161,7 +169,13 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
   const pairs = pairsOf(rows)
   const pairOfRow = new Map(pairs.flatMap((pair) => [[pair.expenseRowId, pair.incomeRowId], [pair.incomeRowId, pair.expenseRowId]]))
   const groups = groupsOf(rows)
-  for (const { view } of groups) view.rows = view.rows.map((row) => ({ ...row, pairRowId: pairOfRow.get(row.id) ?? null }))
+  const absorbed = await absorbedLegs(db, userId)
+  for (const { view } of groups)
+    view.rows = view.rows.map((row) => ({
+      ...row,
+      pairRowId: pairOfRow.get(row.id) ?? null,
+      absorbedInto: absorbed.get(row.id) ?? null,
+    }))
 
   // Each dry run books under the system category of a row's type, creating it on first use. Resolved
   // once here, before the parallel work, so a first visit with several accounts cannot create it

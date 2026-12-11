@@ -55,3 +55,13 @@ export function useUndoTransferConversion() {
     onSuccess: invalidate,
   })
 }
+
+/** Puts the rows a transfer booked from the inbox back to waiting, and the transfer goes with them (S5). */
+export function useUndoInboxTransfer() {
+  const invalidate = useInvalidateTransfers()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(api.api['bank-sync'].inbox.transfer[':id'].undo.$post({ param: { id } })),
+    onSuccess: invalidate,
+  })
+}

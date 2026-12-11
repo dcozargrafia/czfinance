@@ -29,6 +29,8 @@
   "error_amount_required": "El nuevo origen lleva su dinero en otra moneda: indica el monto en esa moneda.",
   "error_transfer_not_found": "Esa transferencia no existe.",
   "error_transfer_not_converted": "Esa transferencia no vino de un movimiento, así que no hay nada que deshacer.",
+  "error_transfer_not_from_inbox": "Esa transferencia no vino de la bandeja, así que no hay nada que devolver.",
+  "error_transfer_from_inbox_use_undo": "Esa transferencia vino de la bandeja del banco, así que deshazla en vez de borrarla: al deshacer sus movimientos vuelven a la bandeja; al borrarla los perderías.",
   "error_transfer_conversion_amount_mismatch": "Los dos movimientos tienen que ser por el mismo importe.",
   "error_transfer_conversion_currency_mismatch": "Las dos partes tienen que estar en la misma moneda.",
   "error_transfer_conversion_types_mismatch": "Para fusionar dos movimientos hacen falta un gasto y un ingreso.",
@@ -477,6 +479,7 @@
   "transfers_fx_note": "Diferencia en cambio {amount}",
   "transfers_same_source": "El origen y el destino deben ser distintos.",
   "transfers_undo": "Deshacer",
+  "toast_transfer_inbox_undone": "Deshecha: los movimientos vuelven a esperar en la bandeja.",
   "contacts_title": "Contactos",
   "contacts_new": "Nuevo contacto",
   "contacts_field_hint": "Elige uno de tus contactos o escribe uno nuevo.",
@@ -866,6 +869,7 @@
   "error_bank_sync_row_unmapped": "Vincula esa cuenta bancaria a un producto en Cuentas antes de registrar sus movimientos.",
   "error_bank_sync_row_duplicate": "Ese movimiento ya está registrado en la cuenta, así que convertirlo en transferencia lo contaría dos veces. Descártalo.",
   "error_bank_pair_not_suggested": "Esos dos movimientos no son las dos mitades de una transferencia: hace falta un gasto y un ingreso del mismo importe y la misma moneda, en dos cuentas distintas.",
+  "error_bank_sync_row_transfer_mismatch": "Ese movimiento ya no coincide con la transferencia: revisa el importe, la moneda y las dos cuentas.",
   "bank_sync_title": "Sincronización bancaria",
   "bank_sync_hint": "Conecta tus propias cuentas bancarias con tu propia aplicación de Enable Banking. Los movimientos sincronizados esperan en una bandeja de revisión hasta que los aceptas.",
   "bank_sync_disabled": "La sincronización bancaria está desactivada en esta instancia: su operador no ha configurado el secreto de cifrado.",
@@ -933,6 +937,8 @@
   "inbox_convert_duplicate": "Este movimiento ya está registrado, así que convertirlo lo contaría dos veces.",
   "inbox_pair_manual": "Emparejar en una transferencia",
   "inbox_pair_same_account": "Los dos movimientos tienen que estar en cuentas distintas.",
+  "inbox_absorbed": "La otra pata de una transferencia",
+  "inbox_absorbed_hint": "Su otra pata ya está en una transferencia que registraste. Llévala a esa transferencia para que el mismo dinero no cuente dos veces ni como gasto ni como ingreso.",
   "toast_inbox_accepted": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

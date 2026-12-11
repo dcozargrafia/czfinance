@@ -35,6 +35,8 @@ export const ERROR_CODES = [
   'transfer_conversion_currency_mismatch',
   'transfer_conversion_types_mismatch',
   'transfer_conversion_card_origin',
+  'transfer_not_from_inbox',
+  'transfer_from_inbox_use_undo',
   'recurring_not_found',
   'savings_goal_not_found',
   'expected_income_not_found',
@@ -77,6 +79,7 @@ export const ERROR_CODES = [
   'bank_sync_row_unmapped',
   'bank_sync_row_duplicate',
   'bank_pair_not_suggested',
+  'bank_sync_row_transfer_mismatch',
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
