@@ -28,7 +28,7 @@ import { wrapMcpTools } from './tool-handler'
 
 // Each feature contributes its tools here.
 const mcpServer = createMCPServer({
-  name: 'dqfinance',
+  name: 'czfinance',
   version: '0.2.0',
   tools: wrapMcpTools([
     ...settingTools,

@@ -1,10 +1,8 @@
-# DQFinance
+# CZFinance
 
 Personal finance tracker with an OAuth-protected MCP server, so AI agents can read and record your transactions.
 
-![DQFinance connected to Grok over MCP: the assistant records an expense and summarizes the month's groceries](./docs/images/assistant-connected.png)
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/diegoquinfa/dqfinance)
+CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. What differs from upstream, and why, is listed in [docs/fork.md](./docs/fork.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
 
 One Cloudflare Worker serves both apps from one origin:
 
@@ -57,17 +55,13 @@ Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading
 | Regenerate the Better Auth schema after changing plugins | `pnpm --filter @dqfinance/api auth:schema` |
 | Regenerate Worker binding types after editing `wrangler.jsonc` | `pnpm --filter @dqfinance/api cf-typegen` |
 
-## Deploy
+## Deploying this instance
 
-Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/branching.md](./docs/branching.md). The paths below use the same command by hand.
-
-**With the button:** it copies this repo to your GitHub account, creates the D1 database and R2 bucket, asks for `BETTER_AUTH_SECRET`, then runs `pnpm run build` and `pnpm run deploy` (migrations, then deploy). Every push to your copy deploys again.
-
-**By hand:** `wrangler d1 create dqfinance-db` (no id to copy: wrangler finds the database by name), `wrangler secret put BETTER_AUTH_SECRET`, then `pnpm build && pnpm run deploy`. Use `pnpm run deploy`: `pnpm deploy` is a built-in pnpm command.
+This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/branching.md](./docs/branching.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
 
 **Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
 
-| Provider | Secrets, plus `EMAIL_FROM` (for example `DQFinance <no-reply@example.com>`) |
+| Provider | Secrets, plus `EMAIL_FROM` (for example `CZFinance <no-reply@example.com>`) |
 | --- | --- |
 | Cloudflare Email Service | the `EMAIL` binding (already in `wrangler.jsonc`): only `EMAIL_FROM`; or REST with `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 | Resend | `RESEND_API_KEY` |
@@ -85,4 +79,4 @@ Pushes to `main` deploy: GitHub Actions runs `pnpm run build && pnpm run deploy`
 
 ## License
 
-[MIT](./LICENSE).
+[MIT](./LICENSE), for the source code only. The CZFinance and cozar names, logos and icons are not licensed under it: see [TRADEMARKS.md](./TRADEMARKS.md).

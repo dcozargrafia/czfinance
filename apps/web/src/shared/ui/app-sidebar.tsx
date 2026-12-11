@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { m } from '#/shared/i18n'
 import { railFor } from '#/shared/navigation'
-import { Logo } from '#/shared/ui/logo'
+import { Logo, LogoMark } from '#/shared/ui/logo'
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +28,7 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
         <SidebarHeader className="h-16 shrink-0 flex-row items-center border-b border-line px-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
           <Link to="/overview" aria-label={m.app_name()} className="flex items-center">
             <Logo className="group-data-[collapsible=icon]:hidden" />
-            <img src="/logo-mark.svg" alt="" aria-hidden className="hidden h-7 w-auto group-data-[collapsible=icon]:block" />
+            <LogoMark className="hidden group-data-[collapsible=icon]:block" />
           </Link>
         </SidebarHeader>
 

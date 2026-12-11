@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DQFinance"><rect width="512" height="512" fill="#0a0a0a"/><rect x="135.2" y="148.64" width="241.6" height="53.76" fill="#f0f0ec"/><rect x="135.2" y="309.6" width="241.6" height="53.76" fill="#f0f0ec"/><rect x="135.2" y="148.64" width="53.76" height="214.72" fill="#f0f0ec"/><rect x="323.04" y="76.8" width="53.76" height="286.56" fill="#f0f0ec"/><rect x="323.04" y="363.36" width="53.76" height="71.84" fill="#a78bfa"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 128" role="img">
+  <title>cozar</title>
+  <style>
+    .cozar-ink { fill: var(--cozar-ink, #1b1b16); }
+    .cozar-accent { fill: var(--cozar-accent, #68758a); }
+    @media (prefers-color-scheme: dark) {
+      .cozar-ink { fill: var(--cozar-ink, #f0f0ec); }
+    }
+  </style>
+  <path class="cozar-ink" d="M0 0H166V16H16V80H68.06L52.06 96H0Z"/>
+  <path class="cozar-accent" d="M166 16L70 112H166L150 128H31.37L143.37 16Z"/>
+</svg>

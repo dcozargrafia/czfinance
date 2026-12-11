@@ -1,16 +1,19 @@
 # Components
 
-`shared/ui` holds shadcn/ui primitives restyled with the tokens. The tokens, the type scale, the
-layout and the shell stay in [DESIGN.md](../DESIGN.md). Add a component with
+`shared/ui` holds shadcn/ui primitives restyled with the tokens. The palette, both themes, the type
+scale, spacing, radius, the cut and motion come from `@cozardev/tokens` (its own `DESIGN.md` has the
+values); how CZFinance uses them, the layout and the shell stay in
+[DESIGN.md](../DESIGN.md). Add a component with
 `pnpm dlx shadcn@latest add <name>` from `apps/web`, then run the checklist below.
 
 Checklist for every added component:
 
-- No `rounded-*`; `rounded-full` only for dots.
+- No `rounded-*`; `rounded-full` only for dots. The square comes from the package's `--radius` (0), which every `--radius-*` reads.
 - No `shadow-*`.
 - No `ring-*` focus styles and no `outline-none`: focus is the global 1px `signal` outline with a 4px offset (`styles.css`) plus the amount field's bottom line.
-- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Each one carries both themes in `styles.css`, so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
-- Form labels, metadata and the `// 0X` markers are `label-mono`; a section's label is `type-heading` in `ink`; weights stay 400 or 500.
+- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Both themes come from the package, except `income` and `expense`, which are the app's own in `styles.css`, so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
+- The cut (`btn-cut`) reads the package's `--cut` scale: a component sets `--cut` on itself, never a number.
+- Form labels, metadata and the `■ 0X` section markers are `label-mono`; a section's label is `type-heading` in `ink`; weights stay 400 or 500.
 - Lists stay hairline rows (`rowsClass`), not a box per item.
 - Every string comes from `packages/i18n`, both catalogs; hyphens, never em or en dashes.
 
@@ -32,7 +35,7 @@ Checklist for every added component:
 | `Spinner` | Only inside a pending button, next to its text; the button also gets `disabled`. |
 | `Separator` | A lone divider line, where a `border-t` used to be. List rows keep `divide-y` through `rowsClass`. |
 | `Toaster` (sonner) | Mounted once in the root route. A successful create confirms with `toast.success(...)`; never for reads. |
-| `PageHeader`, `Sections`, `Section`, `Eyebrow`, `FocusLayout` | `shared/ui/page.tsx`: the page h1, the rail sections, the `// 0X` marker, and the signed-out layout (two-tone statement + panel). A page wraps its sections in `<Sections>`; each `<Section>` takes the next number (`01`, `02`, …) in render order, so pages never write an index and a section that renders only sometimes leaves no gap. A section heading is two lines: the `// 0X` index above the label in `type-heading`. |
+| `PageHeader`, `Sections`, `Section`, `Eyebrow`, `FocusLayout` | `shared/ui/page.tsx`: the page h1, the rail sections, the `■ 0X` marker (the section LED), and the signed-out layout (two-tone statement + panel). A page wraps its sections in `<Sections>`; each `<Section>` takes the next number (`01`, `02`, …) in render order, so pages never write an index and a section that renders only sometimes leaves no gap. A section heading is two lines: the LED and `0X` index above the label in `type-heading`. |
 | `TransactionRow` | `features/transactions`: title in `ink`, mono metadata (`date / source / category`), the signed amount on the right. Every movement list uses it. |
 | `Chart` | `shared/ui/chart.tsx` wraps Recharts (the only chart dependency). Lines only: assets solid in `ink`, liabilities dashed in `muted-foreground`, so the dash tells them apart without relying on tone. A mono legend beside the title, a `line` grid, mono ticks with compact amounts on the Y axis (`150 mil`), a `line-strong` cursor, no area fills, no lilac, no animation. The tooltip is a square hairline panel with the month, then each series label beside its `formatMoney` value; the region carries an `aria-label` and the same points sit in an `sr-only` table beside it. |
 | `Table` | Data with more than two columns, like the statement import preview: mono headers, hairline rows, no box, no zebra. |

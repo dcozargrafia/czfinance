@@ -11,12 +11,13 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 Always use the skill ponytail
 
-# DQFinance — agent rules
+# CZFinance — agent rules
 
 ## Invariants
 
 - **Money** is integer cents (`amount_cents`), always positive; `type` carries the sign. Convert with `toCents`/`fromCents` from `apps/api/src/shared/money.ts`. Cents for every currency, not ISO minor units: ICU reports 0 digits for COP.
 - **Ownership:** every query on user data filters by `userId`, taken only from the session (`requireSession`) or the MCP token's `sub`.
+- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [DESIGN.md](./DESIGN.md). `styles.css` only maps tokens to Tailwind and holds the money colors (`--income`, `--expense`): no interim copy of a token "until the package ships it".
 - **Balances** are computed, never stored (design D1); editing one inserts a `balance_adjustment` (D2). Transfers and adjustments are never income or expense (D3).
 
 ## Read before
@@ -25,7 +26,7 @@ Always use the skill ponytail
 - Placing a file, importing across features, deriving a balance or a source, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md).
 - Writing an MCP tool, changing the OAuth flow, or creating the auth instance: [docs/mcp.md](./docs/mcp.md).
 - Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
-- Building UI: [DESIGN.md](./DESIGN.md) for tokens, type, layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
+- Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens (their values are in `@cozardev/tokens`), the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [the domain design](./docs/plans/2026-10-18-finance-domain-design.md).
 - Choosing what to build next: the domain design, then the [redesign follow-ups](./docs/plans/2026-10-19-web-redesign.md#follow-ups-not-built).
 - Changing something upstream does not have, or syncing from upstream: [docs/fork.md](./docs/fork.md), which lists every divergence and its upstream status.

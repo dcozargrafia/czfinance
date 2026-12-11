@@ -25,6 +25,13 @@ Merge style: **squash** into `develop` (one commit per feature). Release PRs
 `develop` → `main` use a **merge commit**, so `develop` stays an ancestor of
 `main` and the next release does not replay old commits.
 
+Stacked pull requests (a child PR whose base is its parent's branch) land only
+through `develop`: once the parent is merged, retarget the child to `develop`
+before merging it. Merged into the parent branch instead, the child's work stays
+there and never reaches `develop` (it happened with #17, recovered by a PR from
+`feat/cozar-tokens`). When the split is not needed for review, open the child
+against `develop` from the start.
+
 ## CI — `.github/workflows/ci.yml`
 
 | Event | `check` | `deploy-production` |

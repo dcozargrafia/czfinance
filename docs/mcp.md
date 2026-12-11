@@ -1,4 +1,4 @@
-# DQFinance — MCP server
+# CZFinance — MCP server
 
 The tools are listed under [Tools](#tools); the flow, the roles and the rules for writing one follow.
 
