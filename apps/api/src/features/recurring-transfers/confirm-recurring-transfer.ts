@@ -3,15 +3,15 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import { startOfDayIn } from '../../shared/day-range'
 import { todayIn } from '../../shared/dates'
-import { AppError, found } from '../../shared/errors'
+import { found } from '../../shared/errors'
 import { fromCents } from '../../shared/money'
 import { resolveSource } from '../accounts/source'
 import type { PushEffects } from '../push/send-push'
-import { nextDueDate } from '../recurring-expenses/next-due-date'
 import { requireSettings } from '../settings/get-settings'
 import { transaction } from '../transactions/transaction.schema'
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
 import { transfer } from '../transfers/transfer.schema'
+import { advanceRecurringTransfer } from './advance'
 import { recurringTransfer } from './recurring-transfer.schema'
 
 export const confirmRecurringTransferInput = z.object({
@@ -35,25 +35,6 @@ async function loadOwned(db: Db, userId: string, id: string) {
       .get(),
     'recurring_transfer_not_found',
   )
-}
-
-/** Advances the due date only if nobody else did it first (guards a double click). */
-async function advance(db: Db, userId: string, item: typeof recurringTransfer.$inferSelect) {
-  const next = nextDueDate(item.startsOn, item.nextDueOn, item.frequency)
-  const advanced = await db
-    .update(recurringTransfer)
-    .set({ nextDueOn: next })
-    .where(
-      and(
-        eq(recurringTransfer.id, item.id),
-        eq(recurringTransfer.userId, userId),
-        eq(recurringTransfer.nextDueOn, item.nextDueOn),
-      ),
-    )
-    .returning({ nextDueOn: recurringTransfer.nextDueOn })
-  // Somebody else moved it already: this confirmation (or skip) is not the one that counts.
-  if (advanced.length === 0) throw new AppError('recurring_transfer_already_confirmed', 409)
-  return next
 }
 
 /** One side of the row as the transfer writer reads it; a card is never a side (S3). */
@@ -105,7 +86,7 @@ export async function confirmRecurringTransfer(
   )
   // The date moves first, so a second click finds it already moved and stops. If the transfer then
   // fails, the date goes back where it was: the due date waits to be confirmed again.
-  const next = await advance(db, userId, item)
+  const next = await advanceRecurringTransfer(db, userId, item)
   try {
     const insertTransfer = db.insert(transfer).values({ ...values, recurringTransferId: item.id })
     // One batch: the transfer and its linked entries are written together or not at all.
@@ -127,5 +108,5 @@ export async function skipRecurringTransfer(
   userId: string,
   input: z.infer<typeof skipRecurringTransferInput>,
 ) {
-  return { nextDueOn: await advance(db, userId, await loadOwned(db, userId, input.id)) }
+  return { nextDueOn: await advanceRecurringTransfer(db, userId, await loadOwned(db, userId, input.id)) }
 }

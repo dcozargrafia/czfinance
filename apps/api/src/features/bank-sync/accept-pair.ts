@@ -5,6 +5,7 @@ import { startOfDayIn } from '../../shared/day-range'
 import { AppError, found } from '../../shared/errors'
 import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
+import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer'
 import { requireSettings } from '../settings/get-settings'
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
 import { transfer } from '../transfers/transfer.schema'
@@ -134,5 +135,19 @@ export async function acceptPair(
   const [inserted] = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
   // Nothing was inserted: another request booked the pair first, so nothing is left to accept.
   if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found')
+  /**
+   * The legs may be the ones a recurring transfer was waiting for (S2): the transfer is already
+   * written, so the recognition only moves that row and stamps which due date it settled. A pair is
+   * always product to product, and the day the money left is the day the bank booked it.
+   */
+  await recognizeRecurringTransfer(db, userId, id, {
+    fromProductId: expense.productId,
+    fromCashWalletId: null,
+    toProductId: income.productId,
+    toCashWalletId: null,
+    amountCents: expense.amountCents,
+    currency: expense.currency,
+    bookedOn: expense.bookedOn,
+  })
   return { transferId: id }
 }
