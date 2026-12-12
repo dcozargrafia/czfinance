@@ -20,8 +20,9 @@ import { guestCutoff } from './guest-retention'
  * one insert for every movement it found, one update for every window it moves), and an expiry
  * reminder three (the subscription read, the `reminded_for` write, and the delete of an endpoint
  * that answered gone). What is left is shared: the bill reminders keep two thirds, because they
- * serve every user who asked for one, and of the last third the daily sync takes two parts to the
- * expiry reminder's one, since a reminder only reaches a consent inside its last week.
+ * serve every user who asked for one, and the rest goes to the daily sync and the expiry reminder,
+ * which keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor
+ * of zero would switch the reminder off instead of shrinking it.
  */
 const QUERY_BUDGET = 50
 const GUEST_CLEANUP_QUERIES = guestOwnedTables.length + 1
@@ -34,7 +35,9 @@ const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIE
 // Adding a table to guestOwnedTables costs a query here, so the cohorts shrink with it.
 const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER)
 const REST_QUERIES = SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER
-const EXPIRY_BATCH_SIZE = Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER)
+// At least one slot: the floor used to drop the reminder to 0 when one more table joined
+// guestOwnedTables, which silently switched the consent reminder off instead of shrinking it.
+const EXPIRY_BATCH_SIZE = Math.max(1, Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER))
 const BANK_BATCH_SIZE = Math.floor((REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER)
 
 /**

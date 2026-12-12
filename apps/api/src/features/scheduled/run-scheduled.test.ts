@@ -295,18 +295,19 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
 
     assert.equal(delivered, 4, 'the bill reminders keep the larger share of the budget')
     assert.deepEqual(pushed, [pushEndpoint], 'one expiring consent is reminded once')
-    assert.equal(fetched.length, 2, 'the bank cohort is bounded, and truncated to its size')
-    assert.equal(syncRows(app.sqlite).length, 2)
-    // 49 with these cohorts: 26 guest statements, three cohort reads (bills, bank sync, expiry),
-    // four bill checks at three queries each, two syncs at three, and one reminder at two. The
-    // expiry reminder's share is what the bank cohort gave up: 21 shared / bills 12 + bank 6 + expiry 2.
+    assert.equal(fetched.length, 1, 'the bank cohort is bounded, and truncated to its size')
+    assert.equal(syncRows(app.sqlite).length, 1)
+    // 47 with these cohorts: 27 guest statements (one per owned table plus the user rows), three
+    // cohort reads (bills, bank sync, expiry), four bill checks at three queries each, one sync at
+    // three, and one reminder at two. A guest-owned table costs a statement, so the bank cohort gave
+    // up its second slot to keep the expiry reminder at one: 20 shared / bills 12 + bank 3 + expiry 3.
     assert.ok(statements <= 50, `the run spent ${statements} queries`)
   } finally {
     globalThis.fetch = original
   }
 })
 
-test('one user’s bank sync that fails is logged, and the next user still syncs (S9)', async () => {
+test('one user’s bank sync that fails is logged, and the next user still syncs on their turn (S9)', async () => {
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const users: string[] = []
   for (const index of [0, 1]) {
@@ -324,7 +325,11 @@ test('one user’s bank sync that fails is logged, and the next user still syncs
   globalThis.fetch = (async () => transactionsPage([movementOf()])) as typeof fetch
   const log = mock.method(console, 'error', () => {})
   try {
-    await runScheduled(app.db, new Date('2026-11-29T13:17:00Z'), { bankSecret: BANK_KEY })
+    // The bank cohort holds one user per run, so the rotation is what reaches the second one: the
+    // failure costs a day, never the other user's sync.
+    const day = Date.parse('2026-11-29T13:17:00Z')
+    await runScheduled(app.db, new Date(day), { bankSecret: BANK_KEY })
+    await runScheduled(app.db, new Date(day + DAY_MS), { bankSecret: BANK_KEY })
     const events = log.mock.calls.map((call) => JSON.parse(String(call.arguments[0])) as Record<string, unknown>)
     mock.restoreAll()
 
