@@ -13,11 +13,19 @@ export type Delivery = { delivered: boolean; status: number; error?: string }
 export const billDeliveryId = (billId: string, dueOn: string) => `${billId}:${dueOn}`
 
 /**
+ * The identity of a recurring-transfer announcement. The `recurring-transfer:` prefix is what keeps a
+ * transfer and a bill carrying the same id text apart: `billDeliveryId` stays `${id}:${dueOn}` so
+ * every delivery id a receiver already saw keeps its value.
+ */
+export const recurringTransferDeliveryId = (recurringTransferId: string, dueOn: string) =>
+  `recurring-transfer:${recurringTransferId}:${dueOn}`
+
+/**
  * Calls one webhook with a signed body. A hook that fails is a failure of the call, not of the
  * app: the bill is still there and the app carries on.
  *
  * The signature covers the time and the body exactly as it is sent. `X-DQFinance-Delivery` carries the delivery
- * id from `billDeliveryId`, so a receiver can drop a repeated announcement. A redirect is a
+ * id from `billDeliveryId` or `recurringTransferDeliveryId`, so a receiver can drop a repeated announcement. A redirect is a
  * failure: the public-url guard checked this URL only, so following it would reach a host it never
  * saw.
  */
