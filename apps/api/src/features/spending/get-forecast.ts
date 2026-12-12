@@ -1,10 +1,12 @@
 import { and, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { startOfDayIn } from '../../shared/day-range.ts'
 import { addMonths, monthBounds, monthOf } from '../../shared/month-range'
 import { fromCents } from '../../shared/money'
-import { card } from '../accounts/account.schema'
+import { card, product } from '../accounts/account.schema'
+import { isSetAside } from '../accounts/is-set-aside'
 import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency'
 import {
   adjustmentsFrom,
@@ -19,12 +21,17 @@ import { listCardCycles } from '../card-statements/list-card-cycles'
 import { listExpectedIncomesCents } from '../expected-incomes/list-expected-incomes'
 import { incomeDatesIn } from '../expected-incomes/next-income-date.ts'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
 import { requireSettings } from '../settings/get-settings'
 import { transaction } from '../transactions/transaction.schema'
 import { billOccurrences } from './bill-occurrences.ts'
 import { dailyPaceCents, projectBalances, type ForecastDay } from './forecast'
 import { monthSpentCents } from './safe-to-spend'
 import { monthPeriod } from './spending-period'
+
+// The destination of a transfer and the product a destination pocket lives in: both are a product.
+const toProduct = alias(product, 'to_product')
+const parentProduct = alias(product, 'parent_product')
 
 /**
  * What the accounts held at the end of each day of the month so far, then the projected balance of
@@ -103,11 +110,33 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
         lte(recurringExpense.nextDueOn, month.end),
       ),
     )
-  const [ledger, ordinary, spread, bills, cards, incomes] = await Promise.all([
+  // The pending transfers that land in a set-aside account: they take their money out of
+  // disponible on the day they fall due, so each row brings the product it lands in and that
+  // product's parent for a pocket. A cash wallet destination has no product type, so it never does.
+  const transfersQuery = db
+    .select({
+      amountCents: recurringTransfer.amountCents,
+      nextDueOn: recurringTransfer.nextDueOn,
+      destinationType: toProduct.type,
+      parentType: parentProduct.type,
+    })
+    .from(recurringTransfer)
+    .leftJoin(toProduct, eq(toProduct.id, recurringTransfer.toProductId))
+    .leftJoin(parentProduct, eq(parentProduct.id, toProduct.parentProductId))
+    .where(
+      and(
+        eq(recurringTransfer.userId, userId),
+        eq(recurringTransfer.active, true),
+        eq(recurringTransfer.currency, currency),
+        lte(recurringTransfer.nextDueOn, month.end),
+      ),
+    )
+  const [ledger, ordinary, spread, bills, transfers, cards, incomes] = await Promise.all([
     getLedger(db, userId),
     ordinaryQuery,
     spreadQuery,
     billsQuery,
+    transfersQuery,
     listCardCycles(db, userId, today, settings.timezone),
     listExpectedIncomesCents(db, userId, today),
   ])
@@ -149,6 +178,19 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
     for (const occurrence of billOccurrences(bill, today, month.end)) {
       add(expenseByDay, occurrence.day, occurrence.amountCents)
     }
+  }
+
+  // A pending transfer into a set-aside account leaves on its due date, and an overdue one leaves
+  // today, like an overdue bill: the money stays the user's (patrimonio) but is no longer
+  // disponible. A transfer between two products the user can spend from changes neither total, so
+  // it does not move the line. A confirmed transfer needs no exclusion here: it writes a `transfer`
+  // that the balances already hold, and its path writes no expense, so the pace cannot count it twice.
+  for (const transfer of transfers) {
+    const destination = transfer.destinationType === null ? null : { type: transfer.destinationType }
+    const parent = transfer.parentType === null ? null : { type: transfer.parentType }
+    if (!isSetAside(destination, parent)) continue
+    const day = transfer.nextDueOn < today ? today : transfer.nextDueOn
+    if (day <= month.end) add(expenseByDay, day, transfer.amountCents)
   }
 
   // What a statement still asks for leaves on its payment day; an overdue one leaves today.
