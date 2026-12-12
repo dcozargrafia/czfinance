@@ -14,6 +14,7 @@ import { categoryTools } from '../categories/categories.tools'
 import { counterpartyTools } from '../counterparties/counterparties.tools'
 import { documentTools } from '../documents/documents.tools'
 import { recurringExpenseTools } from '../recurring-expenses/recurring-expenses.tools'
+import { recurringTransferTools } from '../recurring-transfers/recurring-transfers.tools'
 import { pushConfigFrom } from '../push/push-config'
 import { getWaitUntil } from '../push/send-push'
 import { expectedIncomeTools } from '../expected-incomes/expected-incomes.tools'
@@ -40,6 +41,7 @@ const mcpServer = createMCPServer({
     ...transferTools,
     ...balanceAdjustmentTools,
     ...recurringExpenseTools,
+    ...recurringTransferTools,
     ...documentTools,
     ...calendarTools,
     ...cardStatementTools,

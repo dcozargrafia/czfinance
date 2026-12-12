@@ -38,6 +38,7 @@ export const ERROR_CODES = [
   'transfer_not_from_inbox',
   'transfer_from_inbox_use_undo',
   'recurring_not_found',
+  'recurring_transfer_not_found',
   'savings_goal_not_found',
   'expected_income_not_found',
   'webhook_not_found',

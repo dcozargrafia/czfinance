@@ -37,6 +37,7 @@
   "error_transfer_conversion_card_origin": "A card charge is debt, so a transfer cannot start at a card. Pick the account the money left.",
   "error_transfer_already_received": "That transfer was already received.",
   "error_recurring_not_found": "That recurring expense doesn't exist.",
+  "error_recurring_transfer_not_found": "That recurring transfer doesn't exist.",
   "error_savings_goal_not_found": "That savings goal doesn't exist.",
   "error_expected_income_not_found": "That expected income doesn't exist.",
   "error_webhook_not_found": "That webhook doesn't exist.",

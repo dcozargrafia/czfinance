@@ -19,6 +19,7 @@ const FEATURE_ORDER = [
   'expected-incomes',
   'transactions',
   'recurring-expenses',
+  'recurring-transfers',
   'balances',
   'balance-adjustments',
   'transfers',
@@ -60,6 +61,7 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'transfers/list-transfers.ts -> bank-sync/bank-sync-row.schema',
   'transfers/delete-transfer.ts -> bank-sync/bank-sync-row.schema',
   'transactions/transaction.schema.ts -> recurring-expenses/recurring-expense.schema',
+  'transactions/transaction.schema.ts -> recurring-transfers/recurring-transfer.schema',
   'transactions/transaction.schema.ts -> transfers/transfer.schema',
 ])
 

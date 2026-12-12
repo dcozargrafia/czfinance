@@ -37,6 +37,7 @@
   "error_transfer_conversion_card_origin": "Un cargo de tarjeta es deuda, así que una transferencia no puede salir de una tarjeta. Elige la cuenta de la que salió el dinero.",
   "error_transfer_already_received": "Esa transferencia ya fue recibida.",
   "error_recurring_not_found": "Ese gasto recurrente no existe.",
+  "error_recurring_transfer_not_found": "Esa transferencia recurrente no existe.",
   "error_savings_goal_not_found": "Esa meta de ahorro no existe.",
   "error_expected_income_not_found": "Ese ingreso esperado no existe.",
   "error_webhook_not_found": "Ese webhook no existe.",
