@@ -8,6 +8,7 @@ import {
   skipRecurringTransfer,
   skipRecurringTransferInput,
 } from './confirm-recurring-transfer'
+import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense'
 import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer'
 import { deleteRecurringTransfer } from './delete-recurring-transfer'
 import { listRecurringTransfers } from './list-recurring-transfers'
@@ -50,4 +51,11 @@ export const recurringTransferTools = [
     description: 'Stop a recurring transfer. The transfers it already produced stay in the history.',
     inputSchema: z.object({ id: z.string().min(1) }),
   }).server<McpContext>((input, ctx) => deleteRecurringTransfer(ctx.context.db, ctx.context.userId, input.id)),
+
+  toolDefinition({
+    name: 'convert_recurring_expense',
+    description:
+      "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. Its past movements stay as expenses and stop being linked to it. Ask the user before converting: the recurring expense stops.",
+    inputSchema: convertRecurringExpenseInput,
+  }).server<McpContext>((input, ctx) => convertRecurringExpense(ctx.context.db, ctx.context.userId, input)),
 ] as const
