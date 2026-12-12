@@ -16,18 +16,22 @@ import { guestCutoff } from './guest-retention'
 /**
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup takes one
  * statement per owned table plus the user rows, each of the three jobs reads its cohort with one
- * query, a bill check costs three, a bank sync three (one account read that carries the credential,
- * one insert for every movement it found, one update for every window it moves), and an expiry
- * reminder three (the subscription read, the `reminded_for` write, and the delete of an endpoint
- * that answered gone). What is left is shared: the bill reminders keep two thirds, because they
- * serve every user who asked for one, and the rest goes to the daily sync and the expiry reminder,
- * which keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor
- * of zero would switch the reminder off instead of shrinking it.
+ * query, a due check costs up to four (one scan of both due tables, one hooks read, and one stamp
+ * per due table when the same user has both a bill and a recurring transfer due), a bank sync three
+ * (one account read that carries the credential, one insert for every movement it found, one update
+ * for every window it moves), and an expiry reminder three (the subscription read, the
+ * `reminded_for` write, and the delete of an endpoint that answered gone). What is left is shared:
+ * the bill reminders keep two thirds, because they serve every user who asked for one, and the rest
+ * goes to the daily sync and the expiry reminder, which keeps at least one slot: a reminder only
+ * reaches a consent inside its last week, and a floor of zero would switch the reminder off instead
+ * of shrinking it.
  */
 const QUERY_BUDGET = 50
 const GUEST_CLEANUP_QUERIES = guestOwnedTables.length + 1
 const COHORT_READ_QUERIES = 3
-const BILL_QUERIES_PER_USER = 3
+// Four, not three: a check that announces both a bill and a transfer stamps `notified_on` once per
+// table, and the budget must cover that run, not the cheaper one.
+const BILL_QUERIES_PER_USER = 4
 const BANK_QUERIES_PER_USER = 3
 const EXPIRY_QUERIES_PER_USER = 3
 const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES
