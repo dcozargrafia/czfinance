@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   'webhook_limit',
   'guest_not_allowed',
   'recurring_already_confirmed',
+  'recurring_transfer_already_confirmed',
   'balance_changed',
   'budget_not_found',
   'push_not_configured',

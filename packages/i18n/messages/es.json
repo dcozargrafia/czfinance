@@ -44,6 +44,7 @@
   "error_webhook_limit": "Llegaste al límite de webhooks.",
   "error_guest_not_allowed": "Crea una cuenta para usar esto.",
   "error_recurring_already_confirmed": "Ese gasto recurrente ya está confirmado.",
+  "error_recurring_transfer_already_confirmed": "Esa transferencia recurrente ya se confirmó.",
   "error_balance_changed": "El saldo se movió mientras escribías. Revísalo e inténtalo otra vez.",
   "error_budget_not_found": "Ese presupuesto no existe.",
   "error_push_not_configured": "Las notificaciones push no están configuradas en este servidor.",
