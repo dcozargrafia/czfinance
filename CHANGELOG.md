@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **"Available" no longer counts what is set aside** — **Daniel Cózar** (`@dcozargrafia`):
+  - The money a savings or investment product holds, and the money in a pocket under one, is no longer part of what `GET /api/spending/safe-to-spend` calls available: disponible is patrimonio minus what is set aside. Net worth, the balances of every account and the forecast keep counting them, and the endpoint's answer gains `setAsideCents` and `setAside` beside an unchanged `available`.
+  - A pending recurring transfer into a set-aside product still lowers what is available; one coming out of a set-aside product into a spendable one now adds to it when it falls due, so the whole rule holds.
+  - The safe-to-spend card shows the amount set aside under the days left ("`X` set aside" / "`X` apartado").
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
