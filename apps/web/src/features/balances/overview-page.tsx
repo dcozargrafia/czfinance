@@ -3,6 +3,8 @@ import { usePrefetchQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses'
+import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
+import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
 import { useSettings } from '#/features/settings/settings-api'
 import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
 import { ForecastChart } from '#/features/spending/forecast-chart'
@@ -10,6 +12,7 @@ import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-ap
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { useInboxCount } from '#/features/bank-sync/inbox-api'
+import { today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
@@ -65,6 +68,7 @@ export function OverviewPage() {
   const balances = useBalances()
   const settings = useSettings()
   const pending = useRecurringExpenses(true)
+  const transfers = useRecurringTransfers()
   const inbox = useInboxCount()
   const recent = useTransactions({ limit: 8 })
   usePrefetchQuery(safeToSpendQuery)
@@ -96,8 +100,10 @@ export function OverviewPage() {
   )
   const otherBalances = worth.slice(1).filter((entry) => entry.assets !== 0)
   const pendingItems = pending.data ?? []
+  // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
+  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
   // The section only shows while something is due (or still loading); `<Sections>` numbers what renders.
-  const showPending = pending.isPending || pendingItems.length > 0
+  const showPending = pending.isPending || pendingItems.length > 0 || transfers.isPending || dueTransfers.length > 0
 
   return (
     <Sections start={2}>
@@ -158,6 +164,7 @@ export function OverviewPage() {
           ) : (
             <PendingRecurringExpenses items={pendingItems} />
           )}
+          {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
       )}
 
