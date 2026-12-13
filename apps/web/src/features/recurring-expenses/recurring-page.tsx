@@ -9,6 +9,7 @@ import { RecurringTransfersList } from '#/features/recurring-transfers/recurring
 import { formatDay, today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
+import { frequencies } from '#/shared/recurring-form'
 import { sourceLabel } from '#/shared/source-label'
 import {
   AlertDialog,
@@ -27,7 +28,7 @@ import { DialogPanel } from '#/shared/ui/dialog-panel'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { frequencies, NewRecurringForm } from './new-recurring-form'
+import { NewRecurringForm } from './new-recurring-form'
 import { PendingRecurringExpenses } from './pending-recurring-expenses'
 import { useDeleteRecurring, useRecurringExpenses } from './recurring-expenses-api'
 import { firstRecurringError } from './recurring-outcome'
