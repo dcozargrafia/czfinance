@@ -20,7 +20,15 @@ export type ProviderAspsp = {
   logo?: string | null
   /** Consent length the bank allows, in seconds. */
   maximum_consent_validity?: number
+  /**
+   * The PSU headers this bank declares in `GET /aspsps` (`required_psu_headers` there): it wants all
+   * of them on every call a person is behind, and refuses one that carries none (422).
+   */
+  requiredPsuHeaders?: string[]
 }
+
+/** `GET /aspsps` as the provider sends it: `required_psu_headers` is the raw spelling of the field. */
+type RawAspsp = Omit<ProviderAspsp, 'requiredPsuHeaders'> & { required_psu_headers?: string[] | null }
 
 export type ProviderAccount = {
   uid: string
@@ -74,7 +82,15 @@ export type BankProvider = {
   /** Returns the URL the browser is sent to so the user can authorize at their bank. */
   startAuth(body: StartAuthBody): Promise<string>
   createSession(code: string): Promise<ProviderSession>
-  transactions(accountUid: string, query: TransactionsQuery): Promise<ProviderTransactionsPage>
+  /**
+   * One page of movements. `psuHeaders` is what tells the bank a person is present; the cron sends
+   * none, and a user-initiated fetch sends every header its request could build.
+   */
+  transactions(
+    accountUid: string,
+    query: TransactionsQuery,
+    psuHeaders?: Record<string, string>,
+  ): Promise<ProviderTransactionsPage>
   revokeSession(sessionId: string): Promise<void>
 }
 
@@ -119,15 +135,21 @@ export function enableBanking(
 ): BankProvider {
   /**
    * One provider call. `route` is the template a failure event names: `path` can carry the session
-   * id (on a revoke) and never reaches a log.
+   * id (on a revoke) and never reaches a log. `headers` is whatever the call adds to the token.
    */
-  async function call<T>(method: string, path: string, body?: unknown, route = path): Promise<T | undefined> {
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    route = path,
+    headers?: Record<string, string>,
+  ): Promise<T | undefined> {
     const token = await signBankJwt(credentials)
     let response: Response
     try {
       response = await fetchImpl(`${API_ORIGIN}${path}`, {
         method,
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
@@ -140,12 +162,17 @@ export function enableBanking(
     if (!response.ok) {
       // The status and the error name only: a provider body can carry account data, and the token
       // and the key never reach a log.
-      log.error('bank_sync.provider_error', {
-        status: response.status,
-        name: await providerErrorName(response),
-        method,
-        route,
-      })
+      const name = await providerErrorName(response)
+      log.error('bank_sync.provider_error', { status: response.status, name, method, route })
+      // These two are refusals the user can act on, so they keep their own code and status instead
+      // of the generic provider failure: a bank that wants PSU headers we could not build, and the
+      // unattended quota of the day being spent.
+      if (response.status === 422 && name === 'PSU_HEADER_NOT_PROVIDED') {
+        throw new AppError('bank_psu_headers_required', 422)
+      }
+      if (response.status === 429 && name === 'ASPSP_RATE_LIMIT_EXCEEDED') {
+        throw new AppError('bank_rate_limited', 429)
+      }
       throw new AppError('bank_provider_error', 502)
     }
     if (response.status === 204) return undefined
@@ -161,8 +188,13 @@ export function enableBanking(
 
   return {
     async aspsps(country) {
-      const answer = await call<{ aspsps?: ProviderAspsp[] }>('GET', `/aspsps?country=${encodeURIComponent(country)}&service=AIS`)
-      return answer?.aspsps ?? []
+      const answer = await call<{ aspsps?: RawAspsp[] }>(
+        'GET',
+        `/aspsps?country=${encodeURIComponent(country)}&service=AIS`,
+      )
+      return (answer?.aspsps ?? []).map(({ required_psu_headers: required, ...aspsp }) =>
+        required ? { ...aspsp, requiredPsuHeaders: required } : aspsp,
+      )
     },
     async startAuth(body) {
       const answer = await call<{ url?: string }>('POST', '/auth', body)
@@ -174,7 +206,7 @@ export function enableBanking(
       if (typeof answer?.session_id !== 'string') throw new AppError('bank_provider_error', 502)
       return answer
     },
-    async transactions(accountUid, { dateFrom, continuationKey }) {
+    async transactions(accountUid, { dateFrom, continuationKey }, psuHeaders) {
       const params = new URLSearchParams({ date_from: dateFrom })
       if (continuationKey) params.set('continuation_key', continuationKey)
       // The account uid is a session handle, so a failure event names the template, not the path.
@@ -183,6 +215,7 @@ export function enableBanking(
         `/accounts/${encodeURIComponent(accountUid)}/transactions?${params}`,
         undefined,
         '/accounts/:id/transactions',
+        psuHeaders,
       )
       return answer ?? {}
     },

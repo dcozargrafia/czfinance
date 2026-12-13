@@ -15,6 +15,7 @@ import * as documentsSchema from './features/documents/document.schema'
 import * as expectedIncomeSchema from './features/expected-incomes/expected-income.schema'
 import * as pushSubscriptionSchema from './features/push/push-subscription.schema'
 import * as recurringExpenseSchema from './features/recurring-expenses/recurring-expense.schema'
+import * as recurringTransferSchema from './features/recurring-transfers/recurring-transfer.schema'
 import * as savingsGoalSchema from './features/savings-goals/savings-goal.schema'
 import * as settingsSchema from './features/settings/settings.schema'
 import * as transactionSchema from './features/transactions/transaction.schema'
@@ -38,6 +39,7 @@ export const schema = {
   ...bankAccountLinkSchema,
   ...bankSyncRowSchema,
   ...recurringExpenseSchema,
+  ...recurringTransferSchema,
   ...pushSubscriptionSchema,
   ...documentsSchema,
   ...savingsGoalSchema,

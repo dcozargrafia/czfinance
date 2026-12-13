@@ -13,6 +13,7 @@ import {
 const input = (over: Partial<SafeToSpendInput> = {}): SafeToSpendInput => ({
   availableCents: 500000,
   pendingBillsCents: 120000,
+  pendingTransfersCents: 0,
   cardPaymentsCents: 0,
   setAsidesCents: 0,
   spentCents: 0,

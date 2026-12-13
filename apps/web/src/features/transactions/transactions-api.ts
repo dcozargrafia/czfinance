@@ -8,6 +8,7 @@ export type Transaction = InferResponseType<typeof api.api.transactions.$get, 20
 export type NewTransaction = InferRequestType<typeof api.api.transactions.$post>['json']
 export type TransactionFilters = InferRequestType<typeof api.api.transactions.$get>['query']
 export type TransactionPatch = InferRequestType<(typeof api.api.transactions)[':id']['$patch']>['json']
+export type ConvertToTransferInput = InferRequestType<typeof api.api.transfers.convert.$post>['json']
 
 export const transactionsQuery = (filters: TransactionFilters = { limit: 20 }) =>
   queryOptions({
@@ -57,6 +58,19 @@ export function useDeleteTransaction() {
   const invalidate = useInvalidateTransactions()
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transactions[':id'].$delete({ param: { id } })),
+    onSuccess: invalidate,
+  })
+}
+
+/**
+ * One movement plus the source on the other side, or the two movements that are each other's half.
+ * The hook lives here because the conversion is a movement's, and `transfers/` comes later in the
+ * dependency order (`features/boundaries.test.ts`), so this feature cannot import its hooks.
+ */
+export function useConvertToTransfer() {
+  const invalidate = useInvalidateTransactions()
+  return useMutation({
+    mutationFn: async (json: ConvertToTransferInput) => unwrap(api.api.transfers.convert.$post({ json })),
     onSuccess: invalidate,
   })
 }

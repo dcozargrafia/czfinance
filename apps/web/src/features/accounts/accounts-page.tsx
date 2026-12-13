@@ -118,11 +118,15 @@ export function AccountsPage() {
   const debtsByCard = new Map(balances.data?.creditCards.map((card) => [card.ref.id, card]))
   const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0
   const cardDebt = (id: string) => debtsByCard.get(id)
-  // A product some linked bank account pays into: the badge says where its movements come from.
-  const syncedProducts = new Set(
-    connections.data?.flatMap((connection) => connection.links.flatMap((link) => (link.productId ? [link.productId] : []))) ??
-      [],
-  )
+  // A product some linked bank account pays into: the badge says where its movements come from, and
+  // whether the first fetch ever landed. A mapping alone is not a sync: a first fetch that died with
+  // the request left the badge saying "Synced" over an empty inbox.
+  const linkState = new Map<string, 'synced' | 'pending'>()
+  for (const link of connections.data?.flatMap((connection) => connection.links) ?? []) {
+    if (!link.productId) continue
+    if (link.syncedThrough !== null) linkState.set(link.productId, 'synced')
+    else if (!linkState.has(link.productId)) linkState.set(link.productId, 'pending')
+  }
 
   return (
     <Sections>
@@ -207,7 +211,13 @@ export function AccountsPage() {
                               <>
                                 <TypeBadge>{typeLabel(product.type)}</TypeBadge>
                                 <TypeBadge>{product.currency}</TypeBadge>
-                                {syncedProducts.has(product.id) && <TypeBadge>{m.bank_connections_synced()}</TypeBadge>}
+                                {linkState.has(product.id) && (
+                                  <TypeBadge>
+                                    {linkState.get(product.id) === 'synced'
+                                      ? m.bank_connections_synced()
+                                      : m.bank_connections_first_sync_pending()}
+                                  </TypeBadge>
+                                )}
                                 {last4}
                               </>
                             }

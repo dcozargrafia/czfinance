@@ -1,0 +1,1 @@
+ALTER TABLE `transfer` ADD `converted_from` text;

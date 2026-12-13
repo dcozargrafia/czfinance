@@ -38,8 +38,16 @@ export const dateFrom = (syncedThrough: string | null, today: string) =>
  * Every movement one link's window returns, following the provider's `continuation_key` up to
  * `MAX_PAGES`. The cap bounds a runaway page chain (and the subrequests of one invocation); a link
  * that hits it logs the event, so a bank that suddenly returns more is visible instead of silent.
+ *
+ * `psuHeaders` goes with every page: the pages of one fetch are one consultation, but a bank that
+ * declares PSU headers wants them on each call it receives.
  */
-export async function fetchLinkMovements(api: BankProvider, link: SyncTarget, today: string): Promise<LinkFetch> {
+export async function fetchLinkMovements(
+  api: BankProvider,
+  link: SyncTarget,
+  today: string,
+  psuHeaders?: Record<string, string>,
+): Promise<LinkFetch> {
   const movements: SyncMovement[] = []
   const skipped: SkippedMovements = { notBooked: 0, withoutId: 0, otherCurrency: 0, unusable: 0 }
   let bookedThrough: string | null = null
@@ -47,7 +55,7 @@ export async function fetchLinkMovements(api: BankProvider, link: SyncTarget, to
   const from = dateFrom(link.syncedThrough, today)
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const answer = await api.transactions(link.ebAccountUid, { dateFrom: from, continuationKey })
+    const answer = await api.transactions(link.ebAccountUid, { dateFrom: from, continuationKey }, psuHeaders)
     const mapped = mapMovements(answer.transactions ?? [], link.currency)
     movements.push(...mapped.movements)
     for (const reason of Object.keys(skipped) as (keyof SkippedMovements)[]) skipped[reason] += mapped.skipped[reason]

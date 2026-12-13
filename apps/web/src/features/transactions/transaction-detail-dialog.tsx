@@ -20,6 +20,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { FieldError } from '#/shared/ui/field'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
+import { ConvertToTransferDialog } from './convert-to-transfer-dialog'
+import { convertible } from './convertible'
 import { TransactionForm } from './new-transaction-dialog'
 import { sourceLabel } from '#/shared/source-label'
 import { useDeleteTransaction, type Transaction } from './transactions-api'
@@ -116,8 +118,16 @@ function TransactionDetails({
       {transaction.transferId ? (
         <p className="text-sm text-muted-foreground">{m.transactions_from_transfer()}</p>
       ) : (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <DeleteTransactionButton transaction={transaction} onDeleted={onDeleted} />
+          {convertible(transaction) && (
+            <ConvertToTransferDialog
+              transaction={transaction}
+              // The movement is deleted by the conversion, so the sheet closes as it does after a delete.
+              onConverted={onDeleted}
+              trigger={<Button variant="outline">{m.transactions_convert()}</Button>}
+            />
+          )}
           <Button onClick={onEdit}>{m.action_edit()}</Button>
         </div>
       )}

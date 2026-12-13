@@ -197,6 +197,12 @@ export function LandingPage() {
             <a href={`${REPO}/blob/main/LICENSE`} className="label-mono link-draw text-muted-foreground hover:text-ink">
               {m.landing_footer_license()}
             </a>
+            <Link to="/privacy" className="label-mono link-draw text-muted-foreground hover:text-ink">
+              {m.landing_footer_privacy()}
+            </Link>
+            <Link to="/terms" className="label-mono link-draw text-muted-foreground hover:text-ink">
+              {m.landing_footer_terms()}
+            </Link>
           </nav>
         </div>
       </footer>

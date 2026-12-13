@@ -5,6 +5,7 @@ import type { Db } from '../../db'
 import { fromCents } from '../../shared/money'
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
 import { category } from '../categories/category.schema'
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema'
 import { transaction } from '../transactions/transaction.schema'
 import { transferType, TRANSFER_TYPES } from './transfer-type'
 import { transfer } from './transfer.schema'
@@ -98,6 +99,19 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
     )
   const fxByTransfer = new Map(fxRows.map((f) => [f.transferId, f.type === 'expense' ? f.amountCents : -f.amountCents]))
 
+  // A transfer that came from the inbox: its rows point at it (S3, S5). Read as a data reference,
+  // the way balances/get-balances.ts reads the transfer table.
+  const inboxRows = await db
+    .selectDistinct({ transferId: bankSyncRow.transferId })
+    .from(bankSyncRow)
+    .where(
+      and(
+        eq(bankSyncRow.userId, userId),
+        inArray(bankSyncRow.transferId, sql`(select value from json_each(${pageIds}))`),
+      ),
+    )
+  const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])))
+
   return rows.map(({ transfer: t, ...j }) => {
     const fx = fxByTransfer.get(t.id) ?? 0
     const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const)
@@ -131,6 +145,10 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
       fee: t.feeCents === null ? null : fromCents(t.feeCents),
       fxDifference: fx === 0 ? null : fromCents(fx),
       note: t.note,
+      // Undo is offered only for a transfer that absorbed a movement (S5).
+      converted: t.convertedFrom !== null,
+      // The other origin: a transfer the inbox booked, whose rows go back to waiting when it is undone.
+      fromInbox: fromInboxIds.has(t.id),
       sentAt: t.sentAt.toISOString(),
       receivedAt: t.receivedAt?.toISOString() ?? null,
     }

@@ -2,7 +2,11 @@ import { useLocation } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api'
 import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/income-management'
-import { formatDay } from '#/shared/dates'
+import { ConvertRecurringExpenseDialog } from '#/features/recurring-transfers/convert-recurring-expense-dialog'
+import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
+import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
+import { RecurringTransfersList } from '#/features/recurring-transfers/recurring-transfers-list'
+import { formatDay, today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
 import { sourceLabel } from '#/shared/source-label'
@@ -42,7 +46,14 @@ export function RecurringPage() {
   const all = useRecurringExpenses(false)
   const pending = useRecurringExpenses(true)
   const incomes = useExpectedIncomes()
+  const transfers = useRecurringTransfers()
   const remove = useDeleteRecurring()
+  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
+  const pendingExpenses = pending.data ?? []
+  // Nothing is due only once both lists answered and neither has anything: the transfers list has no
+  // pending filter, so its empty state is the due list itself.
+  const nothingDue =
+    !pending.isPending && !transfers.isPending && pendingExpenses.length === 0 && dueTransfers.length === 0
 
   return (
     <Sections>
@@ -56,14 +67,17 @@ export function RecurringPage() {
       />
 
       <Section label={m.recurring_pending_title()}>
-        {pending.isPending ? (
+        {pending.isPending || transfers.isPending ? (
           <ListSkeleton rows={2} />
-        ) : (pending.data ?? []).length === 0 ? (
+        ) : nothingDue ? (
           <p className="text-sm text-muted-foreground">{m.overview_pending_empty()}</p>
         ) : (
-          <PendingRecurringExpenses items={pending.data ?? []} />
+          <>
+            {pendingExpenses.length > 0 && <PendingRecurringExpenses items={pendingExpenses} />}
+            {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
+          </>
         )}
-        {confirmOrSkipError(pending.error, all.error)}
+        {confirmOrSkipError(pending.error, all.error, transfers.error)}
       </Section>
 
       <Section label={m.recurring_plan()}>
@@ -106,6 +120,8 @@ export function RecurringPage() {
                     </div>
                     <div className="ml-auto flex items-center gap-3">
                       <span className="font-medium text-ink tabular-nums">{formatMoney(item.amount, item.currency)}</span>
+                      {/* A card payment is debt the statement already books, so it cannot become a transfer. */}
+                      {item.source.type !== 'card' && <ConvertRecurringExpenseDialog item={item} />}
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button variant="ghost" size="sm" disabled={remove.isPending}>
@@ -130,6 +146,11 @@ export function RecurringPage() {
                 ))}
               </ul>
             )}
+            <RecurringTransfersList
+              items={transfers.data ?? []}
+              isPending={transfers.isPending}
+              error={transfers.error}
+            />
           </div>
 
           <div className="grid content-start min-w-0 gap-5 lg:col-span-5">

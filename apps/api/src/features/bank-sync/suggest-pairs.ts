@@ -16,20 +16,27 @@ const PAIR_MAX_DAYS = 1
 const daysApart = (day: string, other: string) => Math.abs(Date.parse(day) - Date.parse(other)) / 86_400_000
 
 /**
- * Whether an expense and an income are the two halves of one transfer between the user's own
- * accounts (S6, design D3): opposite types, the same amount in cents and the same currency, two
- * different accounts, and booked within a day of each other. A cross-currency transfer is never
- * suggested, because the app has no exchange rate to check it with.
+ * The rules a pair meets apart from how far apart the two bookings are (S6, design D3): opposite
+ * types, the same amount in cents and the same currency, two different accounts. A cross-currency
+ * transfer never qualifies, because the app has no exchange rate to check it with.
  */
-export function isSuggestedPair(expense: PairRow, income: PairRow): boolean {
+export function isPairShape(expense: PairRow, income: PairRow): boolean {
   return (
     expense.type === 'expense' &&
     income.type === 'income' &&
     expense.amountCents === income.amountCents &&
     expense.currency === income.currency &&
-    expense.linkId !== income.linkId &&
-    daysApart(expense.bookedOn, income.bookedOn) <= PAIR_MAX_DAYS
+    expense.linkId !== income.linkId
   )
+}
+
+/**
+ * Whether an expense and an income are the two halves of one transfer between the user's own
+ * accounts (S6, design D3): the pair's shape, booked within a day of each other. A pair the user
+ * makes by hand drops only that window (S1b).
+ */
+export function isSuggestedPair(expense: PairRow, income: PairRow): boolean {
+  return isPairShape(expense, income) && daysApart(expense.bookedOn, income.bookedOn) <= PAIR_MAX_DAYS
 }
 
 /**

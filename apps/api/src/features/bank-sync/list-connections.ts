@@ -10,6 +10,8 @@ export type ConnectionLink = {
   ibanLast4: string | null
   currency: string
   productId: string | null
+  /** The last booked day this account synced; null until its first fetch finishes. */
+  syncedThrough: string | null
 }
 
 export type ConnectionSummary = {
@@ -61,6 +63,7 @@ export async function listConnections(db: Db, userId: string): Promise<Connectio
       ibanLast4: bankAccountLink.ibanLast4,
       currency: bankAccountLink.currency,
       productId: bankAccountLink.productId,
+      syncedThrough: bankAccountLink.syncedThrough,
     })
     .from(bankAccountLink)
     .where(
@@ -88,6 +91,7 @@ export async function listConnections(db: Db, userId: string): Promise<Connectio
         ibanLast4: link.ibanLast4,
         currency: link.currency,
         productId: link.productId,
+        syncedThrough: link.syncedThrough,
       })),
   }))
 }

@@ -5,6 +5,7 @@ import { card, cashWallet, product } from '../accounts/account.schema'
 import { category } from '../categories/category.schema'
 import { counterparty } from '../counterparties/counterparty.schema'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
 import { transfer } from '../transfers/transfer.schema'
 import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns'
 
@@ -30,6 +31,8 @@ export const transaction = sqliteTable(
       .references(() => category.id, { onDelete: 'restrict' }),
     counterpartyId: text('counterparty_id').references(() => counterparty.id, { onDelete: 'set null' }),
     recurringExpenseId: text('recurring_expense_id').references(() => recurringExpense.id, { onDelete: 'set null' }),
+    // The recurring transfer this movement confirmed; its own row stays untouched when it goes.
+    recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
     // Fee and FX difference entries created by a transfer; deleted with it.
     transferId: text('transfer_id').references(() => transfer.id, { onDelete: 'cascade' }),
     // The short label that names the movement; the details live in `description`.

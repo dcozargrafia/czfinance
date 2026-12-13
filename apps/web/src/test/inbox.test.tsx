@@ -93,6 +93,32 @@ const PAIRED = {
   ],
 }
 
+/** The leg that arrives in a later sync: its other half is already in a transfer the user recorded (S3). */
+const LATE_LEG = {
+  pending: 1,
+  pairs: [],
+  groups: [
+    {
+      linkId: 'link-caixabank',
+      bank: 'CaixaBank',
+      displayName: null,
+      ibanLast4: '5766',
+      productId: 'product-caixabank',
+      currency: 'EUR',
+      rows: [
+        row({
+          id: 'row-late',
+          type: 'income',
+          amountCents: 20000,
+          bookedOn: '2026-11-21',
+          title: 'Transferencia recibida',
+          absorbedInto: { transferId: 'transfer-1', bank: 'Openbank' },
+        }),
+      ],
+    },
+  ],
+}
+
 function renderPage(inbox: unknown = ROWS) {
   respond('bank-sync.inbox.$get', inbox)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -258,5 +284,36 @@ describe('review inbox', () => {
 
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side.')
+  })
+
+  it('offers the leg that arrives later as the other half of the transfer already booked (S3)', async () => {
+    renderPage(LATE_LEG)
+
+    // The card names both accounts the way a suggested pair does, on the section of its own.
+    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy()
+    expect(screen.getByText(m.inbox_absorbed())).toBeTruthy()
+    expect(screen.getByText(m.inbox_absorbed_hint())).toBeTruthy()
+    // The row is not offered on its own while the card holds it.
+    expect(screen.queryByText('Transferencia recibida')).toBeNull()
+
+    respond('bank-sync.inbox.accept-into-transfer.$post', { transferId: 'transfer-1' })
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_accept() }))
+
+    await waitFor(() => expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeTruthy())
+    expect(call('bank-sync.inbox.accept-into-transfer.$post')?.args[0]).toEqual({
+      json: { rowId: 'row-late', transferId: 'transfer-1' },
+    })
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()))
+  })
+
+  it('puts the late leg back on its account when it is not that transfer (S3)', async () => {
+    renderPage(LATE_LEG)
+
+    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_split() }))
+
+    // Back among the movements of its account, where it can be booked or dismissed on its own.
+    expect(await screen.findByText('Transferencia recibida')).toBeTruthy()
+    expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeUndefined()
   })
 })

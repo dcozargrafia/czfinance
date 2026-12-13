@@ -2,6 +2,7 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { ownerId } from '../auth/owner'
 import { transaction, TRANSACTION_TYPES } from '../transactions/transaction.schema'
+import { transfer } from '../transfers/transfer.schema'
 import { bankAccountLink } from './bank-account-link.schema'
 import { cents, createdAt, id } from '../../shared/schema-columns'
 
@@ -35,6 +36,12 @@ export const bankSyncRow = sqliteTable(
     transactionId: text('transaction_id').references(() => transaction.id, { onDelete: 'set null' }),
     /** The other half of a suggested transfer between own accounts (D3). */
     pairRowId: text('pair_row_id').references((): AnySQLiteColumn => bankSyncRow.id, { onDelete: 'set null' }),
+    /**
+     * The transfer this row became, when it was converted on its own with the other side picked by
+     * hand (S1a). Deleting the transfer leaves the row accepted but unlinked; kept so a leg that
+     * arrives later can be absorbed into the transfer that already holds this one (S3).
+     */
+    transferId: text('transfer_id').references(() => transfer.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex('bank_sync_row_movement_idx').on(table.userId, table.linkId, table.externalId)],

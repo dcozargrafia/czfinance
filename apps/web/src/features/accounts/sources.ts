@@ -102,3 +102,10 @@ export const cashAndProducts = (sources: SourceOption[]) => sources.filter((s) =
 /** Products, cash wallets, and credit cards: destinations for a transfer. */
 export const transferDestinations = (sources: SourceOption[]) =>
   sources.filter((s) => s.ref.type !== 'card' || s.cardKind === 'credit')
+
+/** The picker's options without the account the money already sits on: the other side is another one. */
+export function withoutSource(options: SourceOption[], own: SourceRef | null): SourceOption[] {
+  if (!own) return options
+  const ownKey = sourceKey(own)
+  return options.filter((option) => option.key !== ownKey)
+}

@@ -172,3 +172,54 @@ test('the route deletes by id, answers 404 for a foreign one and 401 without a s
   assert.deepEqual(await own.json(), { id, deleted: true })
   assert.deepEqual(await (await app.request('/api/transfers', { headers: { 'x-test-user': USER_ID } })).json(), [])
 })
+
+/** The consent, its account, and the rows that point at a transfer: what a transfer booked from the inbox is. */
+const seedInboxRows = (sqlite: DatabaseSync, transferId: string) => {
+  sqlite.exec(`
+    INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, status, created_at)
+    VALUES ('connection-1', '${USER_ID}', 'Openbank', 'ES', 'active', 1);
+    INSERT INTO bank_account_link (id, user_id, connection_id, identification_hash, eb_account_uid, currency)
+    VALUES ('link-1', '${USER_ID}', 'connection-1', 'hash-1', 'uid-1', 'COP'),
+           ('link-2', '${USER_ID}', 'connection-1', 'hash-2', 'uid-2', 'COP');
+    INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, status, transfer_id, created_at)
+    VALUES
+      ('row-in', '${USER_ID}', 'link-2', 'ref-in', 'income', 10000, '2026-11-21', 'accepted', '${transferId}', 1),
+      ('row-out', '${USER_ID}', 'link-1', 'ref-out', 'expense', 10000, '2026-11-20', 'accepted', '${transferId}', 1);
+  `)
+}
+
+const syncRowRows = (sqlite: DatabaseSync) =>
+  (
+    sqlite.prepare('select id, status, transfer_id from bank_sync_row order by id').all() as {
+      id: string
+      status: string
+      transfer_id: string | null
+    }[]
+  ).map((row) => ({ ...row }))
+
+test('deleting a transfer the inbox booked is refused, and the transfer and its rows stay untouched', async () => {
+  const { sqlite, db } = setup()
+  const { id } = await seededTransfer(db)
+  seedInboxRows(sqlite, id)
+  const transfersBefore = await listTransfers(db, USER_ID, {})
+
+  // Undoing puts the rows back in the inbox; deleting would leave them accepted, unlinked and booked nowhere.
+  await assert.rejects(deleteTransfer(db, USER_ID, id), { code: 'transfer_from_inbox_use_undo' })
+
+  assert.deepEqual(await listTransfers(db, USER_ID, {}), transfersBefore, 'the transfer is still there')
+  assert.equal(leftoverRows(sqlite, id).length, 1, 'its fee entry stays with it too')
+  assert.deepEqual(syncRowRows(sqlite), [
+    { id: 'row-in', status: 'accepted', transfer_id: id },
+    { id: 'row-out', status: 'accepted', transfer_id: id },
+  ])
+})
+
+test('a transfer no inbox row points at deletes exactly as it did before the guard', async () => {
+  const { sqlite, db } = setup()
+  const { id } = await seededTransfer(db)
+
+  await deleteTransfer(db, USER_ID, id)
+
+  assert.equal((await listTransfers(db, USER_ID, {})).length, 0)
+  assert.deepEqual(leftoverRows(sqlite, id), [])
+})

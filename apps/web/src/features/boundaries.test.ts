@@ -18,6 +18,7 @@ const ORDER = [
   'expected-incomes',
   'transactions',
   'recurring-expenses',
+  'recurring-transfers',
   'balances',
   'balance-adjustments',
   'transfers',
@@ -30,6 +31,7 @@ const ORDER = [
   'bank-sync',
   'demo',
   'landing',
+  'legal',
   'scheduled',
 ]
 
@@ -45,9 +47,11 @@ const ALLOWED_CYCLES = [
 
 // Documented edges the order cannot express: the overview opens spending, spending never reads back.
 // The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
+// The recurring screen composes the recurring transfers (design S7); transfers never reads back.
 const ALLOWED_EDGES = [
   ['balances', 'spending'],
   ['balances', 'bank-sync'],
+  ['recurring-expenses', 'recurring-transfers'],
 ]
 
 const positions = new Map(ORDER.map((feature, index) => [feature, index]))

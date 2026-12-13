@@ -79,3 +79,31 @@ test('an empty transfer page does not query linked FX transactions', async () =>
   assert.deepEqual(await listTransfers(createDb(d1), USER_ID, { type: 'deposit' }), [])
   assert.equal(prepare.mock.callCount(), 1)
 })
+
+test('a transfer the inbox booked says so, and a converted one stays converted only (S5)', async () => {
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO transfer (id, user_id, from_product_id, to_product_id, sent_amount_cents, sent_currency,
+      received_amount_cents, received_currency, sent_at, converted_from, created_at)
+    VALUES
+      ('inbox-1', 'user-1', 'product-1', 'product-1', 100, 'COP', 100, 'COP', 1, NULL, 1),
+      ('converted-1', 'user-1', 'product-1', 'product-1', 100, 'COP', 100, 'COP', 2, '{"movements":[]}', 1);
+    INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, status, created_at)
+    VALUES ('connection-1', 'user-1', 'Openbank', 'ES', 'active', 1);
+    INSERT INTO bank_account_link (id, user_id, connection_id, identification_hash, eb_account_uid, currency)
+    VALUES ('link-1', 'user-1', 'connection-1', 'hash-1', 'uid-1', 'COP');
+    INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, status, transfer_id, created_at)
+    VALUES ('row-out', 'user-1', 'link-1', 'ref-out', 'expense', 100, '2026-11-20', 'accepted', 'inbox-1', 1);
+  `)
+
+  const rows = await listTransfers(createDb(d1), USER_ID, {})
+
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.converted, row.fromInbox]),
+    [
+      ['converted-1', true, false],
+      ['inbox-1', false, true],
+    ],
+  )
+})

@@ -14,6 +14,7 @@ export function TransactionRow({
   showDate = true,
   showSource = true,
   showCounterparty = true,
+  selection,
 }: {
   transaction: Transaction
   /** Off in a list grouped by day, where the day heads the group. */
@@ -21,10 +22,22 @@ export function TransactionRow({
   showSource?: boolean
   /** Off on a contact's own page, where the name is already the title. */
   showCounterparty?: boolean
+  /** The tick that picks the row, on the movements page where two rows can be merged into one transfer. */
+  selection?: { checked: boolean; onToggle: () => void }
 }) {
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null
+  const title = transaction.title || transaction.category.name
   return (
-    <li>
+    <li className={selection ? 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4' : undefined}>
+      {selection && (
+        <input
+          type="checkbox"
+          className="size-4 accent-signal"
+          checked={selection.checked}
+          onChange={selection.onToggle}
+          aria-label={m.transactions_merge_select({ title })}
+        />
+      )}
       <TransactionDetailDialog
         transaction={transaction}
         trigger={
@@ -34,7 +47,7 @@ export function TransactionRow({
             className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4 text-left"
           >
             <span className="truncate text-ink transition-transform duration-500 group-hover:translate-x-1">
-              {transaction.title || transaction.category.name}
+              {title}
               {showCounterparty && transaction.counterparty && (
                 <span className="ml-2 text-sm text-muted-foreground">{transaction.counterparty.name}</span>
               )}

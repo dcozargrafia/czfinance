@@ -2,9 +2,11 @@ import { Hono } from 'hono'
 import type { AppEnv } from '../../app-env'
 import { jsonBody, queryParams } from '../../shared/http'
 import { requireSession } from '../auth/require-session'
-import { httpPushEffects } from '../push/send-push'
+import { getWaitUntil, httpPushEffects } from '../push/send-push'
+import { acceptIntoTransfer, acceptIntoTransferInput } from './accept-into-transfer'
 import { acceptPair, acceptPairInput } from './accept-pair'
 import { acceptRows, acceptRowsInput } from './accept-rows'
+import { acceptTransfer, acceptTransferInput } from './accept-transfer'
 import { bankCallbackQuery, completeConnection } from './bank-callback'
 import { deleteConnection } from './delete-connection'
 import { deleteCredentials } from './delete-credentials'
@@ -14,7 +16,10 @@ import { getCredentials } from './get-credentials'
 import { aspspsQuery, listAspsps } from './list-aspsps'
 import { listConnections } from './list-connections'
 import { bankSyncSecret, saveCredentials, saveCredentialsInput } from './save-credentials'
+import { psuHeadersFromRequest } from './psu-headers'
 import { startConnection, startConnectionInput } from './start-connection'
+import { syncLinkNow } from './sync-link-now'
+import { undoInboxTransfer } from './undo-inbox-transfer'
 import { updateLink, updateLinkInput } from './update-link'
 
 // The user's own Enable Banking application: its credentials, its bank consents, and the accounts
@@ -47,7 +52,30 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   .get('/connections', async (c) => c.json(await listConnections(c.var.db, c.var.userId)))
   .patch('/links/:id', jsonBody(updateLinkInput), async (c) =>
     c.json(
-      await updateLink(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), c.env.BANK_CREDENTIALS_KEY),
+      await updateLink(
+        c.var.db,
+        c.var.userId,
+        c.req.param('id'),
+        c.req.valid('json'),
+        c.env.BANK_CREDENTIALS_KEY,
+        getWaitUntil(c),
+        // The mapping's first fetch runs with the user here, so it tells the bank who is asking.
+        psuHeadersFromRequest(c.req.raw.headers),
+      ),
+    ),
+  )
+  // The button that syncs one account now (S1). The daily sync keeps running; this complements it,
+  // and being told the user is there spends the attended quota instead.
+  .post('/links/:id/sync', async (c) =>
+    c.json(
+      await syncLinkNow(
+        c.var.db,
+        c.var.userId,
+        c.req.param('id'),
+        c.env.BANK_CREDENTIALS_KEY,
+        psuHeadersFromRequest(c.req.raw.headers),
+        getWaitUntil(c),
+      ),
     ),
   )
   .delete('/connections/:id', async (c) =>
@@ -65,5 +93,15 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   )
   // The two halves of a transfer between the user's own accounts become one transfer, never two movements.
   .post('/inbox/accept-pair', jsonBody(acceptPairInput), async (c) =>
-    c.json(await acceptPair(c.var.db, c.var.userId, c.req.valid('json'))),
+    c.json(await acceptPair(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'))),
   )
+  // One waiting row whose other leg is not in the inbox yet: the user names the other side.
+  .post('/inbox/accept-transfer', jsonBody(acceptTransferInput), async (c) =>
+    c.json(await acceptTransfer(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'))),
+  )
+  // The leg a later sync brought joins the transfer that already holds its other one, with no new booking.
+  .post('/inbox/accept-into-transfer', jsonBody(acceptIntoTransferInput), async (c) =>
+    c.json(await acceptIntoTransfer(c.var.db, c.var.userId, c.req.valid('json'))),
+  )
+  // Undo of a transfer booked from the inbox: its rows wait again instead of disappearing with it.
+  .post('/inbox/transfer/:id/undo', async (c) => c.json(await undoInboxTransfer(c.var.db, c.var.userId, c.req.param('id'))))

@@ -30,6 +30,7 @@ import {
   useBankList,
   useDeleteBankConnection,
   useStartConnection,
+  useSyncBankLink,
   useUpdateBankLink,
   type BankConnectionLink,
   type BankConnectionRow,
@@ -75,6 +76,7 @@ function ProductChoice({
 /** Maps one bank account to a product of its currency, or leaves it out of the sync. */
 function LinkRow({ link, products }: { link: BankConnectionLink; products: ReturnType<typeof listProducts> }) {
   const update = useUpdateBankLink()
+  const sync = useSyncBankLink()
   const mapped = products.find((product) => product.id === link.productId)
   const candidates = products.filter((product) => product.currency === link.currency)
   // An account whose currency has no product cannot be mapped: the reason sits on the row, not in a
@@ -91,6 +93,14 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
             : toast.success(m.bank_connections_mapped()),
       },
     )
+  // What came back is what the user wants to know: nothing new is an answer too, and a refusal (the
+  // bank's daily limit, or a PSU header it needs) arrives already translated by the API.
+  const syncNow = () =>
+    sync.mutate(link.id, {
+      onSuccess: ({ movements }) =>
+        toast.success(movements > 0 ? m.bank_connections_synced() : m.bank_connections_synced_none()),
+      onError: (error) => toast.error(error.message),
+    })
 
   return (
     // The mapping control keeps its column from sm up; on a phone it takes the next line, because
@@ -110,6 +120,13 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
           <span className="text-sm text-ink">{mapped.name}</span>
         ) : (
           <span className="label-mono text-muted-foreground">{m.bank_connections_not_synced()}</span>
+        )}
+        {/* Only a mapped account is ever fetched (productId is what puts it in the sync), so only a
+            mapped one has something to sync now. */}
+        {mapped && (
+          <Button variant="link" disabled={sync.isPending} onClick={syncNow}>
+            {m.bank_connections_sync_now()}
+          </Button>
         )}
         <DialogPanel
           trigger={
