@@ -1,0 +1,108 @@
+import { m } from '#/shared/i18n'
+import { formatDay } from '#/shared/dates'
+import { formatMoney } from '#/shared/money'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '#/shared/ui/alert-dialog'
+import { Badge } from '#/shared/ui/badge'
+import { Button } from '#/shared/ui/button'
+import { DialogPanel } from '#/shared/ui/dialog-panel'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
+import { ListSkeleton } from '#/shared/ui/list-skeleton'
+import { Eyebrow, rowsClass } from '#/shared/ui/page'
+import { NewRecurringTransferForm } from './new-recurring-transfer-form'
+import { frequencies } from './recurring-transfer-form'
+import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api'
+
+/** The schedule of the recurring transfers: what repeats, where the money goes, and when it is next due. */
+export function RecurringTransfersList({
+  items,
+  isPending,
+  error,
+}: {
+  items: RecurringTransfer[]
+  isPending: boolean
+  error: Error | null
+}) {
+  const remove = useDeleteRecurringTransfer()
+
+  return (
+    <div className="grid content-start min-w-0 gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3>
+          <Eyebrow>{m.recurring_transfers()}</Eyebrow>
+        </h3>
+        <DialogPanel
+          trigger={<Button variant="outline" size="sm">{m.recurring_transfer_new()}</Button>}
+          title={m.recurring_transfer_new()}
+        >
+          {(close) => <NewRecurringTransferForm close={close} />}
+        </DialogPanel>
+      </div>
+      {isPending ? (
+        <ListSkeleton rows={2} />
+      ) : error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error.message}
+        </p>
+      ) : items.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{m.recurring_transfer_empty()}</EmptyTitle>
+            <EmptyDescription>{m.recurring_transfer_empty_description()}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ul className={rowsClass}>
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="grid gap-1">
+                <p className="flex flex-wrap items-center gap-2 text-ink">
+                  {item.name}
+                  <Badge variant="secondary">
+                    {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ?? item.frequency}
+                  </Badge>
+                  {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
+                </p>
+                <p className="label-mono text-muted-foreground">
+                  {item.from.name} → {item.to.name}
+                  {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
+                </p>
+              </div>
+              <div className="ml-auto flex items-center gap-3">
+                <span className="font-medium text-ink tabular-nums">{formatMoney(item.amount, item.currency)}</span>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="ghost" size="sm" disabled={remove.isPending}>
+                      {m.action_delete()}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{m.recurring_transfer_delete_title()}</AlertDialogTitle>
+                      <AlertDialogDescription>{m.recurring_transfer_delete_description()}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                      <AlertDialogAction variant="destructive" onClick={() => remove.mutate(item.id)}>
+                        {m.action_delete()}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
