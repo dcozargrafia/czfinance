@@ -8,7 +8,7 @@ export const spendingTools = [
   toolDefinition({
     name: 'safe_to_spend',
     description:
-      "How much the user may spend today, in their primary currency: what the accounts and wallets hold, plus the income expected before the next payday and the months of a spread expense still to come, minus the bills and the credit card statements still due, what the yearly bills and the savings goals not yet reached should already hold, divided by the days until that payday (or the end of the month). The cap the user set for the month holds it down when it is lower.",
+      "How much the user may spend today, in their primary currency: what the spendable accounts and wallets hold, plus the income expected before the next payday and the months of a spread expense still to come, minus the bills and the credit card statements still due, what the yearly bills and the savings goals not yet reached should already hold, divided by the days until that payday (or the end of the month). The money in a savings or investment product is set aside, so it is never part of this number; setAside says how much is. The cap the user set for the month holds it down when it is lower.",
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => getSafeToSpend(ctx.context.db, ctx.context.userId)),
