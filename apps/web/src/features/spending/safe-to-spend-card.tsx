@@ -177,7 +177,7 @@ export function SafeToSpendCard() {
         </p>
         {data.setAside > 0 && (
           <p className="label-mono text-muted-foreground tabular-nums">
-            {m.spending_set_aside_total({ amount: formatMoney(data.setAside, data.currency) })}
+            {m.spending_saved_balance({ amount: formatMoney(data.setAside, data.currency) })}
           </p>
         )}
       </div>

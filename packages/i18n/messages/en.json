@@ -330,7 +330,7 @@
   "spending_bills": "Fixed bills still due",
   "spending_set_aside": "Set aside",
   "spending_set_aside_hint": "What your yearly bills and your goals should already have put aside",
-  "spending_set_aside_total": "{amount} set aside",
+  "spending_saved_balance": "Set aside in savings and investments: {amount}",
   "spending_installments": "Still to be paid in the coming months",
   "spending_card_payments": "Card payments due",
   "spending_cards": "Credit cards",
