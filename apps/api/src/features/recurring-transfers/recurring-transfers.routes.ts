@@ -21,12 +21,14 @@ export const recurringTransfersRoutes = new Hono<AppEnv>()
   )
   // The row is a recurring expense today and a recurring transfer after the write, so the route names
   // what it reads instead of pretending the id is a transfer.
-  .post('/from-expense/:id', jsonBody(convertRecurringExpenseInput.omit({ id: true })), async (c) =>
-    c.json(
-      await convertRecurringExpense(c.var.db, c.var.userId, { ...c.req.valid('json'), id: c.req.param('id') }),
-      201,
-    ),
-  )
+  .post('/from-expense/:id', jsonBody(convertRecurringExpenseInput.omit({ id: true })), async (c) => {
+    const result = await convertRecurringExpense(c.var.db, c.var.userId, {
+      ...c.req.valid('json'),
+      id: c.req.param('id'),
+    })
+    // A preview answers what the conversion would write, so it creates nothing.
+    return c.json(result, 'preview' in result ? 200 : 201)
+  })
   .post('/:id/confirm', jsonBody(confirmRecurringTransferInput.omit({ id: true })), async (c) =>
     c.json(
       await confirmRecurringTransfer(

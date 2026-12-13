@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import { AppError, found } from '../../shared/errors'
 import { fromCents } from '../../shared/money'
-import { resolveSource, sourceRef, type SourceRef } from '../accounts/source'
+import { resolveSource, sourceRef, type ResolvedSource, type SourceRef } from '../accounts/source'
 import { transaction } from '../transactions/transaction.schema'
 import { serialiseConvertedFrom } from './converted-movements'
 import { transferRows, type CreateTransferInput } from './create-transfer'
@@ -29,6 +29,9 @@ export type ConvertToTransferInput = z.infer<typeof convertToTransferInput>
 
 type Movement = typeof transaction.$inferSelect
 
+/** One statement as D1 binds it: a conversion adds several of them to the single batch that writes it. */
+export type ConversionStatement = { sql: string; params: unknown[] }
+
 /** One of the user's own movements, whatever state it is in; convertibility is a separate question. */
 async function movementOf(db: Db, userId: string, id: string): Promise<Movement> {
   const row = await db
@@ -42,12 +45,17 @@ async function movementOf(db: Db, userId: string, id: string): Promise<Movement>
 /**
  * The four movements a transfer cannot absorb (S6). Each reason gets its own code so the user is told
  * which one it is instead of a generic refusal.
+ *
+ * A movement linked to a recurring expense is blocked while that definition runs, because converting it
+ * on its own would leave the definition still counting on it (S10). Converting the whole definition
+ * passes its id as `lifted`: that is the conversion which rewrites the link, and it is the only one.
  */
-function assertConvertible(movement: Movement) {
+function assertConvertible(movement: Movement, lifted?: string) {
   // A fee or an FX difference already hangs off a transfer: it is part of that transfer, not a movement.
   if (movement.transferId) throw new AppError('transaction_from_transfer', 409)
   if (movement.installmentMonths) throw new AppError('transaction_installment_not_convertible', 409)
-  if (movement.recurringExpenseId) throw new AppError('transaction_recurring_not_convertible', 409)
+  if (movement.recurringExpenseId && movement.recurringExpenseId !== lifted)
+    throw new AppError('transaction_recurring_not_convertible', 409)
   // A card charge is debt taken on, not money leaving an account, so it has no other side to send to.
   if (movement.cardId) throw new AppError('transaction_card_charge_not_convertible', 409)
 }
@@ -105,6 +113,85 @@ function guardedTransferInsert(values: typeof transfer.$inferInsert, movementIds
 }
 
 /**
+ * The statements one conversion writes, in the order the batch needs them: the guarded transfer
+ * insert, the entries it links (a conversion has none) and the removal of the movements it absorbed.
+ *
+ * A conversion has no fee and no FX difference, so `linked` is always empty; the branch stays for
+ * `transferRows`' contract.
+ */
+function conversionStatements(
+  db: Db,
+  userId: string,
+  values: typeof transfer.$inferInsert,
+  movements: Movement[],
+  linked: (typeof transaction.$inferInsert)[],
+): ConversionStatement[] {
+  const movementIds = movements.map((movement) => movement.id)
+  const remove = db
+    .delete(transaction)
+    .where(
+      and(
+        eq(transaction.userId, userId),
+        inArray(transaction.id, movementIds),
+        // The movements go only once their transfer exists, so a refused insert removes nothing.
+        sql`exists (select 1 from transfer where id = ${values.id} and user_id = ${userId})`,
+      ),
+    )
+    .toSQL()
+  return [
+    guardedTransferInsert(values, movementIds, userId),
+    ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
+    remove,
+  ]
+}
+
+/**
+ * One movement turned into the transfer it should have been (S1c): the side the money left, the side it
+ * arrived at, the same amount on the movement's own day.
+ *
+ * Exported because converting a whole recurring expense rewrites each of its past movements in ONE batch
+ * through this same function, never through a second way of turning a movement into a transfer.
+ */
+export async function planMovementConversion(
+  db: Db,
+  userId: string,
+  movement: Movement,
+  other: ResolvedSource,
+  lifted?: string,
+): Promise<{ transferId: string; statements: ConversionStatement[] }> {
+  assertConvertible(movement, lifted)
+  let from: { type: 'product' | 'cash_wallet'; id: string }
+  let to: SourceRef
+  let outgoing: Movement | null
+  if (movement.type === 'expense') {
+    // An expense left an account, so the user's picked side is where the money arrived.
+    outgoing = movement
+    from = movementSource(movement)
+    to = other.ref
+  } else {
+    // An income arrived at one, so the picked side is where it came from; a card is never an origin.
+    if (other.ref.type === 'card') throw new AppError('transfer_conversion_card_origin', 400)
+    outgoing = null
+    from = other.ref.type === 'product' ? { type: 'product', id: other.ref.id } : { type: 'cash_wallet', id: other.ref.id }
+    to = movementSource(movement)
+  }
+  // v1 converts only a transfer where the same amount leaves and arrives (S4).
+  if (other.currency !== movement.currency) throw new AppError('transfer_conversion_currency_mismatch')
+
+  const id = crypto.randomUUID()
+  const sentAt = (outgoing ?? movement).occurredAt
+  const transferInput: CreateTransferInput = {
+    from,
+    to,
+    amount: fromCents(movement.amountCents),
+    sentAt: sentAt.toISOString(),
+    note: noteFrom(outgoing ?? movement),
+  }
+  const { values, linked } = await transferRows(db, userId, id, transferInput)
+  values.convertedFrom = JSON.stringify(serialiseConvertedFrom([movement]))
+  return { transferId: id, statements: conversionStatements(db, userId, values, [movement], linked) }
+}
+/**
  * Turns movements the user already registered into ONE transfer between their own sources (S1c, S1d):
  * either one movement plus the source on the other side, or the two movements that are each other's
  * half. The movements are deleted in the same batch, so the ledger never counts a transfer as income or
@@ -121,77 +208,35 @@ export async function convertToTransfer(
   const second = input.counterpartTransactionId ? await movementOf(db, userId, input.counterpartTransactionId) : null
   if (second) assertConvertible(second)
   assertConvertible(first)
-  const movements = second ? [first, second] : [first]
 
-  let from: { type: 'product' | 'cash_wallet'; id: string }
-  let to: SourceRef
-  let outgoing: Movement | null
+  let transferId: string
+  let statements: ConversionStatement[]
   if (second) {
     if (first.type === second.type) throw new AppError('transfer_conversion_types_mismatch')
     if (first.amountCents !== second.amountCents) throw new AppError('transfer_conversion_amount_mismatch')
     if (first.currency !== second.currency) throw new AppError('transfer_conversion_currency_mismatch')
-    outgoing = first.type === 'expense' ? first : second
+    const outgoing = first.type === 'expense' ? first : second
     const incoming = first.type === 'expense' ? second : first
-    from = movementSource(outgoing)
-    to = movementSource(incoming)
+    transferId = crypto.randomUUID()
+    const { values, linked } = await transferRows(db, userId, transferId, {
+      from: movementSource(outgoing),
+      to: movementSource(incoming),
+      amount: fromCents(first.amountCents),
+      sentAt: outgoing.occurredAt.toISOString(),
+      note: noteFrom(outgoing),
+    })
+    values.convertedFrom = JSON.stringify(serialiseConvertedFrom([first, second]))
+    statements = conversionStatements(db, userId, values, [first, second], linked)
   } else {
-    const other = input.otherSide!
-    // An expense left an account; an income arrived at one, so the user picks the side it came from.
-    outgoing = first.type === 'expense' ? first : null
-    if (outgoing) {
-      from = movementSource(first)
-      to = other
-    } else {
-      // A card charge is debt taken on, never money leaving an account, so a transfer cannot start at a card.
-      if (other.type === 'card') throw new AppError('transfer_conversion_card_origin', 400)
-      from = other.type === 'product' ? { type: 'product', id: other.id } : { type: 'cash_wallet', id: other.id }
-      to = movementSource(first)
-    }
+    const planned = await planMovementConversion(db, userId, first, await resolveSource(db, userId, input.otherSide!))
+    transferId = planned.transferId
+    statements = planned.statements
   }
 
-  if (input.otherSide) {
-    const other = await resolveSource(db, userId, input.otherSide)
-    // v1 converts only a transfer where the same amount leaves and arrives (S4).
-    if (other.currency !== first.currency) throw new AppError('transfer_conversion_currency_mismatch')
-  }
-
-  const id = crypto.randomUUID()
-  const sentAt = (outgoing ?? first).occurredAt
-  const transferInput: CreateTransferInput = {
-    from,
-    to,
-    amount: fromCents(first.amountCents),
-    sentAt: sentAt.toISOString(),
-    note: noteFrom(outgoing ?? first),
-  }
-  const { values, linked } = await transferRows(db, userId, id, transferInput)
-  values.convertedFrom = JSON.stringify(serialiseConvertedFrom(movements))
-
-  const remove = db
-    .delete(transaction)
-    .where(
-      and(
-        eq(transaction.userId, userId),
-        inArray(
-          transaction.id,
-          movements.map((movement) => movement.id),
-        ),
-        // The movements go only once their transfer exists, so a refused insert removes nothing.
-        sql`exists (select 1 from transfer where id = ${id} and user_id = ${userId})`,
-      ),
-    )
-    .toSQL()
-
-  // A conversion has no fee and no FX difference, so `linked` is empty; the branch stays for transferRows' contract.
-  const statements = [
-    guardedTransferInsert(values, movements.map((movement) => movement.id), userId),
-    ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
-    remove,
-  ]
   const [inserted] = await db.$client.batch(
     statements.map(({ sql: text, params }) => db.$client.prepare(text).bind(...params)),
   )
   // Nothing was inserted: another request converted or deleted the movement first, so none is left to convert.
   if (!inserted?.meta.changes) throw new AppError('transaction_not_found', 404)
-  return { transferId: id }
+  return { transferId }
 }

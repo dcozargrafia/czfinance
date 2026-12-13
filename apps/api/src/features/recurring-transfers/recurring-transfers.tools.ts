@@ -55,7 +55,7 @@ export const recurringTransferTools = [
   toolDefinition({
     name: 'convert_recurring_expense',
     description:
-      "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. Its past movements stay as expenses and stop being linked to it. Ask the user before converting: the recurring expense stops.",
+      "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. The recurring expense stops. `history` decides what its past movements become: 'keep' leaves them as expenses and unlinks them, 'convert' rewrites each one into the transfer it should have been, all of them or none, and every one stays undoable. Ask the user before converting; `preview: true` first answers how many movements that would rewrite and their total, writing nothing.",
     inputSchema: convertRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => convertRecurringExpense(ctx.context.db, ctx.context.userId, input)),
 ] as const
