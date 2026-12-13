@@ -102,6 +102,8 @@ test('converting a product-source expense writes the transfer, deactivates it an
   assert.equal(row.next_due_on, '2026-03-10')
   assert.equal(row.active, 1)
   assert.equal(row.converted_from_id, 'rec-1')
+  // Nothing was announced for this one yet, so the new row announces its due date for the first time.
+  assert.equal(row.notified_on, null)
 
   // The expense row is kept (history) but no longer runs.
   assert.equal(expenseRow(sqlite, 'rec-1')?.active, 0)
@@ -147,6 +149,22 @@ test('the movements it unlinked can be converted into a transfer afterwards', as
   assert.equal(transfer.to_cash_wallet_id, 'wallet-1')
   assert.equal(transfer.sent_amount_cents, 200000)
   assert.equal(sqlite.prepare('SELECT id FROM "transaction" WHERE id = \'tx-1\'').get(), undefined)
+})
+
+test('a converted expense keeps the due date the bill already announced', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seed(sqlite)
+  const db = createDb(d1)
+  // The bill reminder already announced the due date the expense is waiting on.
+  sqlite.exec(`UPDATE recurring_expense SET notified_on = '2026-03-10' WHERE id = 'rec-1'`)
+
+  await convertRecurringExpense(db, USER_ID, intoSavings('rec-1'))
+
+  const row = sqlite.prepare('SELECT next_due_on, notified_on FROM recurring_transfer').get() as Record<string, unknown>
+  // The same due date is still being waited on, so it must not be announced a second time as a transfer.
+  assert.equal(row.next_due_on, '2026-03-10')
+  assert.equal(row.notified_on, '2026-03-10')
 })
 
 test('a card-sourced expense is refused and nothing changes', async (t) => {

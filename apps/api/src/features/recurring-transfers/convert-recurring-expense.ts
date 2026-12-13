@@ -73,6 +73,9 @@ export async function convertRecurringExpense(
       frequency: item.frequency,
       startsOn: item.startsOn,
       nextDueOn: item.nextDueOn,
+      // The same due date is still being waited on: if the bill reminder already announced it, the
+      // transfer must not announce it again under its own event.
+      notifiedOn: item.notifiedOn,
       convertedFromId: item.id,
     }),
     db
