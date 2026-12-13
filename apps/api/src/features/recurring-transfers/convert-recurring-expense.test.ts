@@ -68,6 +68,15 @@ const seed = (sqlite: Sqlite) => {
 const intoSavings = (id: string, to: { type: 'product' | 'cash_wallet'; id: string } = { type: 'product', id: 'savings-1' }) =>
   ({ id, to, history: 'keep' }) as const
 
+/** A conversion that wrote, narrowed out of the preview answer. */
+const wrote = (result: Awaited<ReturnType<typeof convertRecurringExpense>>) => {
+  if ('preview' in result) assert.fail('a conversion answers with what it wrote')
+  return result
+}
+
+/** The same conversion, asking for the past movements to become transfers too (S7). */
+const convertingHistory = (id: string) => ({ ...intoSavings(id), history: 'convert' }) as const
+
 const count = (sqlite: Sqlite, table: string) =>
   (sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n
 
@@ -85,7 +94,7 @@ test('converting a product-source expense writes the transfer, deactivates it an
   seed(sqlite)
   const db = createDb(d1)
 
-  const result = await convertRecurringExpense(db, USER_ID, intoSavings('rec-1'))
+  const result = wrote(await convertRecurringExpense(db, USER_ID, intoSavings('rec-1')))
 
   const row = sqlite.prepare('SELECT * FROM recurring_transfer').get() as Record<string, unknown>
   assert.equal(row.id, result.recurringTransferId)
@@ -102,6 +111,8 @@ test('converting a product-source expense writes the transfer, deactivates it an
   assert.equal(row.next_due_on, '2026-03-10')
   assert.equal(row.active, 1)
   assert.equal(row.converted_from_id, 'rec-1')
+  // Nothing was announced for this one yet, so the new row announces its due date for the first time.
+  assert.equal(row.notified_on, null)
 
   // The expense row is kept (history) but no longer runs.
   assert.equal(expenseRow(sqlite, 'rec-1')?.active, 0)
@@ -149,6 +160,22 @@ test('the movements it unlinked can be converted into a transfer afterwards', as
   assert.equal(sqlite.prepare('SELECT id FROM "transaction" WHERE id = \'tx-1\'').get(), undefined)
 })
 
+test('a converted expense keeps the due date the bill already announced', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seed(sqlite)
+  const db = createDb(d1)
+  // The bill reminder already announced the due date the expense is waiting on.
+  sqlite.exec(`UPDATE recurring_expense SET notified_on = '2026-03-10' WHERE id = 'rec-1'`)
+
+  await convertRecurringExpense(db, USER_ID, intoSavings('rec-1'))
+
+  const row = sqlite.prepare('SELECT next_due_on, notified_on FROM recurring_transfer').get() as Record<string, unknown>
+  // The same due date is still being waited on, so it must not be announced a second time as a transfer.
+  assert.equal(row.next_due_on, '2026-03-10')
+  assert.equal(row.notified_on, '2026-03-10')
+})
+
 test('a card-sourced expense is refused and nothing changes', async (t) => {
   const { sqlite, d1 } = openTestDb()
   t.after(() => sqlite.close())
@@ -176,8 +203,14 @@ test("another user's expense is not found and nothing is written", async (t) => 
     code: 'recurring_not_found',
     status: 404,
   })
+  // Asking for the history too never reaches another user's rows either.
+  await assert.rejects(convertRecurringExpense(db, USER_ID, convertingHistory('rec-theirs')), {
+    code: 'recurring_not_found',
+    status: 404,
+  })
 
   assert.equal(count(sqlite, 'recurring_transfer'), 0)
+  assert.equal(count(sqlite, 'transfer'), 0)
   assert.equal(expenseRow(sqlite, 'rec-theirs')?.active, 1)
   assert.equal(linkOf(sqlite, 'tx-theirs'), 'rec-theirs')
 })
@@ -195,22 +228,6 @@ test('an inactive expense is refused and nothing changes', async (t) => {
 
   assert.equal(count(sqlite, 'recurring_transfer'), 0)
   assert.equal(linkOf(sqlite, 'tx-off'), 'rec-off')
-})
-
-test("converting the history is not implemented yet and is refused before writing", async (t) => {
-  const { sqlite, d1 } = openTestDb()
-  t.after(() => sqlite.close())
-  seed(sqlite)
-  const db = createDb(d1)
-
-  await assert.rejects(
-    convertRecurringExpense(db, USER_ID, { id: 'rec-1', to: { type: 'product', id: 'savings-1' }, history: 'convert' }),
-    { code: 'recurring_conversion_history_unsupported', status: 400 },
-  )
-
-  assert.equal(count(sqlite, 'recurring_transfer'), 0)
-  assert.equal(expenseRow(sqlite, 'rec-1')?.active, 1)
-  assert.equal(linkOf(sqlite, 'tx-1'), 'rec-1')
 })
 
 test('a destination the transfer cannot reach is refused', async (t) => {
