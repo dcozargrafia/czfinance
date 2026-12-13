@@ -34,7 +34,7 @@ export function useDeleteWebhook() {
   })
 }
 
-/** Announces the bills that fall due inside the lead time the user set, and says when a hook missed one. */
+/** Announces the bills and recurring transfers that fall due inside the lead time the user set, and says when a hook missed one. */
 export function useCheckDueBills() {
   return useMutation({
     mutationFn: async () => unwrap(api.api.webhooks.check.$post()),

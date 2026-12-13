@@ -3,6 +3,7 @@ import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { ownerId } from '../auth/owner'
 import { card, cashWallet, product } from '../accounts/account.schema'
 import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns'
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
 
 /** Moving the user's own money between two of their sources. Never income or expense. */
 export const transfer = sqliteTable(
@@ -32,6 +33,8 @@ export const transfer = sqliteTable(
     // aggregate that reads transactions, and D3 forbids a transfer from being either. Kept here so
     // "Undo" can put the exact rows back instead of guessing at them.
     convertedFrom: text('converted_from'),
+    // The recurring transfer whose due date this transfer settled; set by the inbox recognition (S2).
+    recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
     sentAt: timestamp('sent_at').notNull(),
     // Null while in transit.
     receivedAt: timestamp('received_at'),

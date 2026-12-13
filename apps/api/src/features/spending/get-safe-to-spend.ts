@@ -1,16 +1,19 @@
 import { and, eq, gte, isNotNull, isNull, lte, or, sum } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { startOfDayIn } from '../../shared/day-range.ts'
 import { addMonths, monthBounds, monthOf } from '../../shared/month-range'
 import { fromCents } from '../../shared/money'
-import { card } from '../accounts/account.schema'
+import { card, product } from '../accounts/account.schema'
+import { isSetAside } from '../accounts/is-set-aside'
 import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency'
 import { assetsAndLiabilities, computeBalancesAt } from '../balances/compute-balances'
 import { getLedger } from '../balances/get-balances'
 import { listCardCycles } from '../card-statements/list-card-cycles'
 import { listExpectedIncomesCents } from '../expected-incomes/list-expected-incomes'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
 import { listGoalsCents } from '../savings-goals/list-goals'
 import { savingsContribution } from '../savings-goals/savings-goal.schema'
 import { requireSettings } from '../settings/get-settings'
@@ -25,10 +28,15 @@ import {
 } from './safe-to-spend'
 import { monthPeriod } from './spending-period'
 
+// The destination of a transfer and the product a destination pocket lives in: both are a product.
+const toProduct = alias(product, 'to_product')
+const parentProduct = alias(product, 'parent_product')
+
 /**
  * What the user may spend today, in their primary currency. The money in hand is what the accounts
  * and wallets hold; a credit card's debt weighs only through the statement payments due before the
  * period ends (design D16). The bills are the recurring expenses still due before the period ends,
+ * the transfers into a set-aside account are money that stops being disponible when it falls due,
  * and the cap is the one the user set for the month.
  */
 export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
@@ -83,6 +91,25 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
         or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
       ),
     )
+  // The transfers that stop being spendable when they fall due: their destination's type decides
+  // it, so each row brings the product it lands in, and that product's parent for a pocket.
+  const transfersQuery = db
+    .select({
+      amountCents: recurringTransfer.amountCents,
+      nextDueOn: recurringTransfer.nextDueOn,
+      destinationType: toProduct.type,
+      parentType: parentProduct.type,
+    })
+    .from(recurringTransfer)
+    .leftJoin(toProduct, eq(toProduct.id, recurringTransfer.toProductId))
+    .leftJoin(parentProduct, eq(parentProduct.id, toProduct.parentProductId))
+    .where(
+      and(
+        eq(recurringTransfer.userId, userId),
+        eq(recurringTransfer.active, true),
+        eq(recurringTransfer.currency, currency),
+      ),
+    )
   // What the user already spent this month. Transfers and adjustments are not expenses (design D3).
   // The month is the calendar month, not the period: a payday in the next month does not move it.
   const ordinaryQuery = db
@@ -111,12 +138,13 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
     )
     .groupBy(savingsContribution.goalId)
 
-  const [incomes, ledger, cards, installments, bills, ordinary, savings, goals] = await Promise.all([
+  const [incomes, ledger, cards, installments, bills, transfers, ordinary, savings, goals] = await Promise.all([
     listExpectedIncomesCents(db, userId, today),
     getLedger(db, userId),
     listCardCycles(db, userId, today, settings.timezone),
     installmentsQuery,
     billsQuery,
+    transfersQuery,
     ordinaryQuery,
     savedQuery,
     listGoalsCents(db, userId, today),
@@ -167,9 +195,28 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
         0,
       )
 
+  // A transfer whose destination is set aside lowers disponible by its amount: the money stays the
+  // user's (patrimonio) but is no longer there to spend. It counts once, on a due date still ahead
+  // or already passed and waiting to be confirmed, like an overdue bill. A cash wallet has no
+  // product type, so it is never set aside and a transfer into cash never lowers the number.
+  // shortcut: a transfer *out of* a set-aside account is not added back. Disponible still counts
+  // set-aside accounts, so only a pending transfer *into* a set-aside account changes this number;
+  // splitting disponible from ahorrado (patrimonio minus apartado) is a separate task.
+  const pendingTransfersCents = transfers
+    .filter(
+      (transfer) =>
+        transfer.destinationType !== null &&
+        isSetAside(
+          { type: transfer.destinationType },
+          transfer.parentType === null ? null : { type: transfer.parentType },
+        ),
+    )
+    .reduce((total, transfer) => (transfer.nextDueOn <= period.end ? total + transfer.amountCents : total), 0)
+
   const result = safeToSpend({
     availableCents: inHandCents,
     pendingBillsCents,
+    pendingTransfersCents,
     cardPaymentsCents,
     setAsidesCents,
     spentCents,

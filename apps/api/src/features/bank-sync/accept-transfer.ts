@@ -6,6 +6,7 @@ import { AppError, found } from '../../shared/errors'
 import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
 import { resolveSource, sourceRef, type SourceRef } from '../accounts/source'
+import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer'
 import { requireSettings } from '../settings/get-settings'
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
 import { transfer } from '../transfers/transfer.schema'
@@ -144,5 +145,24 @@ export async function acceptTransfer(
   const [inserted] = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
   // Nothing was inserted: another request booked the row first, so nothing is left to accept.
   if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found')
+  /**
+   * The row may be the leg a recurring transfer was waiting for (S2). The sides are the ones this
+   * transfer was written with, and the day the bank booked it is the day the money moved.
+   */
+  const side = (ref: SourceRef) => ({
+    productId: ref.type === 'product' ? ref.id : null,
+    cashWalletId: ref.type === 'cash_wallet' ? ref.id : null,
+  })
+  const origin = side(transferInput.from)
+  const destination = side(transferInput.to)
+  await recognizeRecurringTransfer(db, userId, id, {
+    fromProductId: origin.productId,
+    fromCashWalletId: origin.cashWalletId,
+    toProductId: destination.productId,
+    toCashWalletId: destination.cashWalletId,
+    amountCents: row.amountCents,
+    currency: row.currency,
+    bookedOn: row.bookedOn,
+  })
   return { transferId: id }
 }
