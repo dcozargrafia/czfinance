@@ -1,6 +1,7 @@
 import { m } from '#/shared/i18n'
 import { formatDay } from '#/shared/dates'
 import { formatMoney } from '#/shared/money'
+import { frequencies } from '#/shared/recurring-form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +20,6 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/em
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, rowsClass } from '#/shared/ui/page'
 import { NewRecurringTransferForm } from './new-recurring-transfer-form'
-import { frequencies } from './recurring-transfer-form'
 import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api'
 
 /** The schedule of the recurring transfers: what repeats, where the money goes, and when it is next due. */

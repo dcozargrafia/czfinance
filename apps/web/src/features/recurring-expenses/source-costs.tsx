@@ -2,6 +2,7 @@ import { sourceKey, type SourceRef } from '#/features/accounts/sources'
 import { useCategories } from '#/features/categories/categories-api'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
+import { frequencies } from '#/shared/recurring-form'
 import { Badge } from '#/shared/ui/badge'
 import { Button } from '#/shared/ui/button'
 import { DialogPanel } from '#/shared/ui/dialog-panel'
@@ -9,7 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/em
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, rowsClass } from '#/shared/ui/page'
 import { useRecurringExpenses } from './recurring-expenses-api'
-import { NewRecurringForm, frequencies } from './new-recurring-form'
+import { NewRecurringForm } from './new-recurring-form'
 
 /**
  * The costs of one source, for its detail page: the recurring expenses paid with it, and the same
