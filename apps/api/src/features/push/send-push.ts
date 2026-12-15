@@ -1,5 +1,5 @@
 import { buildPushPayload, type PushMessage } from '@block65/webcrypto-web-push'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { Context } from 'hono'
 import type { AppEnv } from '../../app-env'
 import type { Db } from '../../db'
@@ -75,6 +75,9 @@ export async function deliverPush(
     data: pushCopy(kind, locale),
     options: { ttl: 60, urgency: 'normal' },
   }
+  // Collected and deleted together: the daily run budgets one delete per user, however many of
+  // that user's devices answered gone.
+  const gone: string[] = []
   const deliver = async (row: (typeof subscriptions)[number]) => {
     try {
       // Recheck stored endpoints before fetching them.
@@ -89,7 +92,7 @@ export async function deliverPush(
       )
       const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
       if (expiredPushStatus(response.status)) {
-        await db.delete(pushSubscription).where(eq(pushSubscription.id, row.id))
+        gone.push(row.id)
       } else if (!response.ok) {
         log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
       }
@@ -99,6 +102,12 @@ export async function deliverPush(
   }
   for (let i = 0; i < subscriptions.length; i += PUSH_BATCH_SIZE) {
     await Promise.all(subscriptions.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
+  }
+  if (gone.length === 0) return
+  try {
+    await db.delete(pushSubscription).where(inArray(pushSubscription.id, gone))
+  } catch (error) {
+    log.error('push.expired_delete_failed', { userId, error })
   }
 }
 
