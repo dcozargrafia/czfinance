@@ -23,12 +23,12 @@ Always use the skill ponytail
 ## Read before
 
 - Writing code, adding a feature, adding a user-facing string, editing a generated file, or a commit the size hook refused: [CODING_STANDARDS.md](./CODING_STANDARDS.md).
-- Placing a file, importing across features, deriving a balance or a source, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md).
+- Placing a file, importing across features, deriving a balance or a source, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md), and what each feature folder owns: [docs/features.md](./docs/features.md).
 - Writing an MCP tool, changing the OAuth flow, or creating the auth instance: [docs/mcp.md](./docs/mcp.md).
 - Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
 - Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens (their values are in `@cozardev/tokens`), the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [the domain design](./docs/plans/2026-10-18-finance-domain-design.md).
-- Choosing what to build next: the domain design, then the [redesign follow-ups](./docs/plans/2026-10-19-web-redesign.md#follow-ups-not-built).
+- Choosing what to build next: the domain design, then the [redesign follow-ups](./docs/plans/2026-10-19-web-redesign.md#follow-ups).
 - Changing something upstream does not have, or syncing from upstream: [docs/fork.md](./docs/fork.md), which lists every divergence and its upstream status.
 - **Keeping [docs/fork.md](./docs/fork.md) true is part of the change, not a later chore:** a pull request that adds, changes or drops something upstream does not have adds, changes or drops its row in the same pull request. `git diff upstream/develop develop` decides what is a divergence; `git log` alone does not.
 
