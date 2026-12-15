@@ -78,8 +78,8 @@ function AppLayout() {
       <div className="hidden xl:block">
         <AppSidebar admin={session.user.role === SUPER_ADMIN} inboxCount={inboxCount} />
       </div>
-      <SidebarInset id="main" className="min-h-dvh">
-        <header className="sticky top-0 z-40 border-b border-line bg-canvas">
+      <SidebarInset id="main" className="h-dvh min-h-dvh">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-canvas">
           <div className="container-page flex h-16 items-center justify-between gap-6">
             <div className="flex min-w-0 items-center gap-4">
               <SidebarTrigger label={m.nav_toggle_sidebar()} className="hidden text-muted-foreground hover:text-ink xl:inline-flex" />
@@ -105,24 +105,27 @@ function AppLayout() {
           </div>
         </header>
 
-        {isGuest && (
-          <div className="border-b border-line bg-surface">
-            <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
-              <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
-              <Link to="/sign-up" className="label-mono link-draw text-ink">
-                {m.auth_link_sign_up()}
-              </Link>
+        {/* The page scrolls above the bottom bar instead of behind it, so its "+" never covers
+            content. `relative` keeps absolutely positioned descendants clipped inside. */}
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
+          {isGuest && (
+            <div className="border-b border-line bg-surface">
+              <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+                <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
+                <Link to="/sign-up" className="label-mono link-draw text-ink">
+                  {m.auth_link_sign_up()}
+                </Link>
+              </div>
             </div>
+          )}
+          <div className="container-page pb-16 xl:pb-24">
+            <Outlet />
           </div>
-        )}
-
-        <div className="container-page pb-32 xl:pb-24">
-          <Outlet />
         </div>
 
         <nav
           aria-label={m.nav_main()}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] xl:hidden"
+          className="shrink-0 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] xl:hidden"
         >
           <ul className="grid h-16 grid-cols-5">
             {tabs.map(({ to, label, icon: Icon }) => (
