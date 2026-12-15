@@ -127,6 +127,7 @@ export function TransactionsPage() {
   const source = parseSourceParam(search.source)
   const filters: Filters = { source: source ? search.source ?? '' : '', from: search.from ?? '', to: search.to ?? '' }
   const counterpartyId = search.counterpartyId ?? ''
+  const categoryId = search.categoryId ?? ''
   const { sources } = useSources()
   const selected = sources.find((option) => option.key === filters.source)
 
@@ -162,6 +163,7 @@ export function TransactionsPage() {
     // The API's `to` is exclusive: the picked end day is included by sending the day after it.
     to: filters.to ? dayAfter(filters.to) : undefined,
     counterpartyId: counterpartyId || undefined,
+    categoryId: categoryId || undefined,
     q: q || undefined,
   })
 

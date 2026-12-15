@@ -30,6 +30,7 @@ import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppSavingsRouteImport } from './routes/_app/savings'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppSpendingRouteImport } from './routes/_app/spending'
 import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as AppTransfersRouteImport } from './routes/_app/transfers'
 import { Route as AppAccountsNewRouteImport } from './routes/_app/accounts_.new'
@@ -143,6 +144,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSpendingRoute = AppSpendingRouteImport.update({
+  id: '/spending',
+  path: '/spending',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTransactionsRoute = AppTransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/recurring': typeof AppRecurringRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
+  '/spending': typeof AppSpendingRoute
   '/transactions': typeof AppTransactionsRoute
   '/transfers': typeof AppTransfersRoute
   '/accounts/new': typeof AppAccountsNewRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/recurring': typeof AppRecurringRoute
   '/savings': typeof AppSavingsRoute
   '/settings': typeof AppSettingsRoute
+  '/spending': typeof AppSpendingRoute
   '/transactions': typeof AppTransactionsRoute
   '/transfers': typeof AppTransfersRoute
   '/accounts/new': typeof AppAccountsNewRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_app/recurring': typeof AppRecurringRoute
   '/_app/savings': typeof AppSavingsRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/spending': typeof AppSpendingRoute
   '/_app/transactions': typeof AppTransactionsRoute
   '/_app/transfers': typeof AppTransfersRoute
   '/_app/accounts_/new': typeof AppAccountsNewRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/savings'
     | '/settings'
+    | '/spending'
     | '/transactions'
     | '/transfers'
     | '/accounts/new'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/savings'
     | '/settings'
+    | '/spending'
     | '/transactions'
     | '/transfers'
     | '/accounts/new'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/_app/recurring'
     | '/_app/savings'
     | '/_app/settings'
+    | '/_app/spending'
     | '/_app/transactions'
     | '/_app/transfers'
     | '/_app/accounts_/new'
@@ -532,6 +544,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/spending': {
+      id: '/_app/spending'
+      path: '/spending'
+      fullPath: '/spending'
+      preLoaderRoute: typeof AppSpendingRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/transactions': {
       id: '/_app/transactions'
       path: '/transactions'
@@ -603,6 +622,7 @@ interface AppRouteChildren {
   AppRecurringRoute: typeof AppRecurringRoute
   AppSavingsRoute: typeof AppSavingsRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppSpendingRoute: typeof AppSpendingRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppTransfersRoute: typeof AppTransfersRoute
   AppAccountsNewRoute: typeof AppAccountsNewRoute
@@ -625,6 +645,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecurringRoute: AppRecurringRoute,
   AppSavingsRoute: AppSavingsRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppSpendingRoute: AppSpendingRoute,
   AppTransactionsRoute: AppTransactionsRoute,
   AppTransfersRoute: AppTransfersRoute,
   AppAccountsNewRoute: AppAccountsNewRoute,

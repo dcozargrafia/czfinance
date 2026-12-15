@@ -16,7 +16,7 @@ Folders whose name says what they own are not listed below.
 - `balances/`: `compute-balances.ts` (pure) is the one place for every balance, debt, cost basis, in-transit rule, and the as-of-date history. Also owns the list tools (`list_accounts`, `get_balance_history`).
 - `calendar/`: per day of the user's timezone, what moved and which recurring expenses fall due. `calendar-days.ts` (pure) does the day grouping and the projection.
 - `card-statements/`: what each credit card's statement asks for after a cut (design D16). `statement-dates.ts` (pure) holds the last cut, the payment day after it and what is left to pay; `list-card-cycles.ts` reads where each card stands, for `spending/`.
-- `spending/`: how much the user may spend today, and what the balance looks like day by day. `safe-to-spend.ts` and `spending-period.ts` (pure) hold the rule and the days left in the month; `income-period.ts` (pure) holds the payday the period ends on; `forecast.ts` (pure) holds the running balance of the projection.
+- `spending/`: how much the user may spend today, what the balance looks like day by day, and what one calendar month's expenses went to per category and currency. `safe-to-spend.ts` and `spending-period.ts` (pure) hold the rule and the days left in the month; `income-period.ts` (pure) holds the payday the period ends on; `forecast.ts` (pure) holds the running balance of the projection; `category-spending.ts` (pure) aggregates a month's expenses with the month before, served at `GET /api/spending/by-category` and as the `spending_by_category` tool.
 - `budgets/`: what each category may spend in a month, and what it already spent. `budget-progress.ts` (pure) holds what is left of a limit and how close it is.
 - `savings-goals/`: what the user is saving for and what they put into it. `goal-progress.ts` (pure) holds how much of a goal is saved and what it asks for every month.
 - `expected-incomes/`: the money the user expects, with how often it arrives. `next-income-date.ts` (pure) holds the next payday, counted from the anchor so the day of the month never drifts.
@@ -40,7 +40,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `documents/`: the file section on the source detail page, which `balances/source-page.tsx` renders. No page of its own, and it imports only the `SourceRef` type from `accounts/`.
 - `counterparties/`: the contacts list and the contact detail page (`/contacts/$id`).
 - `card-statements/`: the dialog that records a card's statement and its mutation hook; the safe-to-spend card opens it.
-- `spending/`: the card on the overview that says how much the user may spend today, and the forecast of the balance day by day.
+- `spending/`: the card on the overview that says how much the user may spend today, the forecast of the balance day by day, and the spending by category page (`/spending`) with its month query and pure change/share rules.
 - `savings-goals/`: the savings goals page (`/savings`) and its query hooks.
 - `expected-incomes/`: the expected-income form, row and query hooks used by Recurrentes (`/recurring`).
 - `budgets/`: the budgets page (`/budgets`) and its query hooks.
