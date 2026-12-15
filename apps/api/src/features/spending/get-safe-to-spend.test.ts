@@ -6,6 +6,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
+const { getBalances, toBalancesView } = await import('../balances/get-balances.ts')
 const { getSafeToSpend } = await import('./get-safe-to-spend.ts')
 
 // Mid-October in Bogota: the month and the day the spend is measured on are the ones of this instant.
@@ -105,7 +106,38 @@ const seedOtherUser = (sqlite: DatabaseSync) =>
     INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at) VALUES ('contribution-2', 'user-2', 'goal-2', 20000000, '2026-10-01', 1);
   `)
 
-test("another user's balances, bills, goals and expenses do not change the result", async () => {
+test('a set-aside product leaves disponible but stays in patrimonio, and the response says how much', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO product (id, user_id, bank_account_id, type, name, currency, parent_product_id, created_at) VALUES
+      ('savings-1', 'user-1', 'account-1', 'savings', 'Savings', 'COP', NULL, 1),
+      ('savings-pocket', 'user-1', 'account-1', 'pocket', 'Trip', 'COP', 'savings-1', 1);
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at, created_at) VALUES
+      ('income-checking', 'user-1', 'income', 1000000, 'COP', 'product-1', 'category-1', ${Date.parse('2026-10-02T12:00:00Z')}, 1),
+      ('income-savings', 'user-1', 'income', 600000, 'COP', 'savings-1', 'category-1', ${Date.parse('2026-10-02T12:00:00Z')}, 1),
+      ('income-pocket', 'user-1', 'income', 150000, 'COP', 'savings-pocket', 'category-1', ${Date.parse('2026-10-02T12:00:00Z')}, 1);
+  `)
+  const db = createDb(d1)
+
+  const result = await getSafeToSpend(db, USER_ID)
+
+  // 10,000 in checking: the 6,000 saved, and the 1,500 in its pocket, are not there to spend.
+  assert.equal(result.available, 10_000)
+  assert.equal(result.setAsideCents, 750_000)
+  assert.equal(result.setAside, 7_500)
+  assert.equal(result.free, 10_000)
+  // Patrimonio is untouched: the balances the app shows still hold every account.
+  const view = toBalancesView(await getBalances(db, USER_ID))
+  assert.deepEqual(Object.fromEntries(view.accounts.map((account) => [account.name, account.balance])), {
+    Card: 10_000,
+    Savings: 6_000,
+    Trip: 1_500,
+  })
+})
+
+test('another user\'s balances, bills, goals and expenses do not change the result', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite, 1_000_000)

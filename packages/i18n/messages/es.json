@@ -330,6 +330,7 @@
   "spending_bills": "Cuentas fijas por pagar",
   "spending_set_aside": "Reservado",
   "spending_set_aside_hint": "Lo que tus pagos anuales y tus metas ya deberían tener apartado",
+  "spending_saved_balance": "Apartado en ahorro e inversión: {amount}",
   "spending_installments": "Falta pagar en los próximos meses",
   "spending_card_payments": "Pagos de tarjeta por hacer",
   "spending_cards": "Tarjetas de crédito",
