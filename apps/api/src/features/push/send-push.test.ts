@@ -7,7 +7,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
-const { getWaitUntil, schedulePush } = await import('./send-push.ts')
+const { deliverPush, getWaitUntil, schedulePush } = await import('./send-push.ts')
 
 test('scheduled push limits concurrent sends and gives every endpoint its own timeout', { timeout: 5_000 }, async (t) => {
   const { sqlite, d1 } = openTestDb()
@@ -96,4 +96,40 @@ test('push safely falls back to an inline task when Hono has no execution contex
 
   const response = await app.request('/')
   assert.equal(response.status, 200)
+})
+
+test('every endpoint that answered gone is removed with one delete, however many there are', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seedCardUser(sqlite)
+  const clientKey = createECDH('prime256v1').generateKeys().toString('base64url')
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const { x, y, d } = privateKey.export({ format: 'jwk' })
+  assert.ok(x && y && d)
+  const publicKey = Buffer.concat([Buffer.of(4), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')])
+  const config = { subject: 'mailto:push@example.com', publicKey: publicKey.toString('base64url'), privateKey: d }
+  const insert = sqlite.prepare(
+    'INSERT INTO push_subscription (id, user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, 1)',
+  )
+  for (let i = 0; i < 3; i++) {
+    insert.run(`sub-${i}`, USER_ID, `https://push.example.com/${i}`, clientKey, Buffer.alloc(16).toString('base64url'))
+  }
+  // The daily run budgets one delete per user, so three dead devices must not cost three queries.
+  t.mock.method(globalThis, 'fetch', async (url: string) => new Response(null, { status: url.endsWith('/1') ? 201 : 410 }))
+  const db = createDb(d1)
+  const subscriptions = sqlite.prepare('SELECT * FROM push_subscription').all().map((row: any) => ({
+    id: row.id,
+    userId: row.user_id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    createdAt: new Date(row.created_at),
+  }))
+  const prepare = t.mock.method(d1, 'prepare')
+
+  await deliverPush(db, USER_ID, subscriptions, 'en', config, 'expense')
+
+  const deletes = prepare.mock.calls.filter((call) => /^delete/i.test(String(call.arguments[0])))
+  assert.equal(deletes.length, 1)
+  assert.deepEqual(sqlite.prepare('SELECT id FROM push_subscription ORDER BY id').all().map((row: any) => row.id), ['sub-1'])
 })

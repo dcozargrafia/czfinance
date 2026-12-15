@@ -190,9 +190,9 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
       queries.mock.resetCalls()
       await runScheduled(db)
       const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'))
-      // Three, not eight: bank_sync_row joined guestOwnedTables, each owned table costs a query of the
-      // cleanup, and the bank step keeps a third of what is left.
-      assert.equal(checked.length, 3)
+      // Seven: the guest cleanup is one db.batch() call, which D1 counts as one query whatever the
+      // number of tables it deletes, so the cohorts no longer shrink with guestOwnedTables.
+      assert.equal(checked.length, 7)
       assert.equal(reads.length, 1 + checked.length)
       assert.equal(new Set(checked).size, checked.length)
       for (const id of checked) seen.add(id)
@@ -283,27 +283,36 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
   }) as typeof fetch
 
   const prepare = app.d1.prepare.bind(app.d1)
+  const batch = app.d1.batch.bind(app.d1)
   let statements = 0
-  // Drizzle prepares every statement once, batched or not, so counting the prepares counts the run.
+  let batches = 0
+  let batched = 0
+  // D1 counts a db.batch() call as one query against the per-invocation limit, however many
+  // statements it carries; counting the prepares alone overcounts the guest cleanup batch.
   mock.method(app.d1, 'prepare', (sql: string) => {
     statements += 1
     return prepare(sql)
+  })
+  mock.method(app.d1, 'batch', (...args: Parameters<D1Database['batch']>) => {
+    batches += 1
+    batched += args[0].length
+    return batch(...args)
   })
   try {
     await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push: vapidConfig() })
     mock.restoreAll()
 
-    assert.equal(delivered, 3, 'the bill reminders keep the larger share of the budget')
+    assert.equal(delivered, 7, 'the bill reminders keep the larger share of the budget')
     assert.deepEqual(pushed, [pushEndpoint], 'one expiring consent is reminded once')
-    assert.equal(fetched.length, 1, 'the bank cohort is bounded, and truncated to its size')
-    assert.equal(syncRows(app.sqlite).length, 1)
-    // 44 with these cohorts, and 47 in the worst case the constants reserve: 27 guest statements
-    // (one per owned table plus the user rows), three cohort reads (bills, bank sync, expiry), three
-    // due checks at three queries each here and at four each when a user has both a bill and a
-    // recurring transfer due, one sync at three, and one reminder at two. A guest-owned table costs a
-    // statement, so the bank cohort gave up its second slot to keep the expiry reminder at one: 20
-    // shared / bills 12 + bank 3 + expiry 3.
-    assert.ok(statements <= 50, `the run spent ${statements} queries`)
+    assert.equal(fetched.length, 4, 'the bank cohort is bounded, and truncated to its size')
+    assert.equal(syncRows(app.sqlite).length, 4)
+    // 39 with these cohorts, and 50 in the worst case the constants reserve: one cleanup batch,
+    // three cohort reads (bills, bank sync, expiry), three due checks at three queries each here and
+    // at four each when a user has both a bill and a recurring transfer due, one sync at three, and
+    // one reminder at two. The cleanup batch counts as one query, so the cohorts are independent of
+    // the guest tables: 46 shared / bills 28 + expiry 6 + bank 12.
+    const queries = statements - batched + batches
+    assert.ok(queries <= 50, `the run spent ${queries} queries`)
   } finally {
     globalThis.fetch = original
   }
@@ -327,8 +336,7 @@ test('one user’s bank sync that fails is logged, and the next user still syncs
   globalThis.fetch = (async () => transactionsPage([movementOf()])) as typeof fetch
   const log = mock.method(console, 'error', () => {})
   try {
-    // The bank cohort holds one user per run, so the rotation is what reaches the second one: the
-    // failure costs a day, never the other user's sync.
+    // The failure costs a day, never the other user's sync, and the next run still reaches them.
     const day = Date.parse('2026-11-29T13:17:00Z')
     await runScheduled(app.db, new Date(day), { bankSecret: BANK_KEY })
     await runScheduled(app.db, new Date(day + DAY_MS), { bankSecret: BANK_KEY })

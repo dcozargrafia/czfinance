@@ -14,20 +14,21 @@ import { webhook } from '../webhooks/webhook.schema'
 import { guestCutoff } from './guest-retention'
 
 /**
- * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup takes one
- * statement per owned table plus the user rows, each of the three jobs reads its cohort with one
- * query, a due check costs up to four (one scan of both due tables, one hooks read, and one stamp
- * per due table when the same user has both a bill and a recurring transfer due), a bank sync three
- * (one account read that carries the credential, one insert for every movement it found, one update
- * for every window it moves), and an expiry reminder three (the subscription read, the
- * `reminded_for` write, and the delete of an endpoint that answered gone). What is left is shared:
- * the bill reminders keep two thirds, because they serve every user who asked for one, and the rest
- * goes to the daily sync and the expiry reminder, which keeps at least one slot: a reminder only
- * reaches a consent inside its last week, and a floor of zero would switch the reminder off instead
- * of shrinking it.
+ * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
+ * `db.batch()` call, which D1 counts as one query against the per-invocation limit however many
+ * statements it carries (https://developers.cloudflare.com/d1/platform/limits/#batch-limits), each
+ * of the three jobs reads its cohort with one query, a due check costs up to four (one scan of both
+ * due tables, one hooks read, and one stamp per due table when the same user has both a bill and a
+ * recurring transfer due), a bank sync three (one account read that carries the credential, one
+ * insert for every movement it found, one update for every window it moves), and an expiry reminder
+ * three (the subscription read, the `reminded_for` write, and one delete that removes every endpoint
+ * that answered gone, however many). What is left is shared: the bill reminders keep two thirds, because they serve
+ * every user who asked for one, and the rest goes to the daily sync and the expiry reminder, which
+ * keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor of
+ * zero would switch the reminder off instead of shrinking it.
  */
 const QUERY_BUDGET = 50
-const GUEST_CLEANUP_QUERIES = guestOwnedTables.length + 1
+const GUEST_CLEANUP_QUERIES = 1
 const COHORT_READ_QUERIES = 3
 // Four, not three: a check that announces both a bill and a transfer stamps `notified_on` once per
 // table, and the budget must cover that run, not the cheaper one.
@@ -36,11 +37,10 @@ const BANK_QUERIES_PER_USER = 3
 const EXPIRY_QUERIES_PER_USER = 3
 const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES
 
-// Adding a table to guestOwnedTables costs a query here, so the cohorts shrink with it.
+// The cohorts are independent of guestOwnedTables: the cleanup batch always costs one query.
 const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER)
 const REST_QUERIES = SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER
-// At least one slot: the floor used to drop the reminder to 0 when one more table joined
-// guestOwnedTables, which silently switched the consent reminder off instead of shrinking it.
+// At least one slot: a floor of zero would switch the consent reminder off instead of shrinking it.
 const EXPIRY_BATCH_SIZE = Math.max(1, Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER))
 const BANK_BATCH_SIZE = Math.floor((REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER)
 

@@ -53,10 +53,19 @@ test('the consent reminder keeps a slot under a full bill cohort, and a dead end
   }) as typeof fetch
 
   const prepare = app.d1.prepare.bind(app.d1)
+  const batch = app.d1.batch.bind(app.d1)
   let statements = 0
+  let batches = 0
+  let batched = 0
+  // D1 counts a db.batch() call as one query against the per-invocation limit.
   mock.method(app.d1, 'prepare', (sql: string) => {
     statements += 1
     return prepare(sql)
+  })
+  mock.method(app.d1, 'batch', (...args: Parameters<D1Database['batch']>) => {
+    batches += 1
+    batched += args[0].length
+    return batch(...args)
   })
   try {
     await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push: vapidConfig() })
@@ -65,7 +74,8 @@ test('the consent reminder keeps a slot under a full bill cohort, and a dead end
     // A table added to guestOwnedTables once floored this cohort to zero, which turned the reminder
     // off instead of shrinking it; it keeps at least one slot whatever the budget arithmetic does.
     assert.deepEqual(pushed, [pushEndpoint], 'the consent reminder kept its slot with the bill cohort full')
-    assert.ok(statements <= 50, `the run spent ${statements} queries`)
+    const queries = statements - batched + batches
+    assert.ok(queries <= 50, `the run spent ${queries} queries`)
   } finally {
     globalThis.fetch = original
   }
