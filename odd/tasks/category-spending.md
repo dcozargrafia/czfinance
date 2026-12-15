@@ -28,7 +28,7 @@ Branch `feat/category-spending`.
 | --- | --- | --- | --- |
 | T1 | S1, S5-S11 | inline — API use case, pure aggregation + tests, route, MCP tool, docs/mcp.md | `5383271` |
 | T2 | S2-S4, S12-S15 | worker — web page, nav, route, i18n, `/transactions` `categoryId` search, smoke test, docs/screens.md, docs/fork.md | `1a530e1` |
-| T3 | S12, S13 | inline (mock harness by a worker) — full checks, render at 390/1024/1280/1440, axe; fixes "<1 %" share | — |
+| T3 | S12, S13 | inline (mock harness by a worker) — full checks, render at 390/1024/1280/1440, axe; fixes "<1 %" share | `814e196` |
 
 ## Log
 
