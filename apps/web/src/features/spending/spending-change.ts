@@ -24,3 +24,7 @@ export function spendingShare(amount: number, total: number): number {
   if (totalCents <= 0) return 0
   return Math.round((Math.round(amount * 100) / totalCents) * 100)
 }
+
+/** A real expense whose share rounds to zero: the page says "<1 %" instead of a misleading 0 %. */
+export const belowOnePercent = (amount: number, total: number): boolean =>
+  Math.round(amount * 100) > 0 && spendingShare(amount, total) === 0

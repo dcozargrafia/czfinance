@@ -9,7 +9,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { useCategorySpending, type CategorySpending } from './spending-api'
-import { spendingChange, spendingShare, type SpendingChange } from './spending-change'
+import { belowOnePercent, spendingChange, spendingShare, type SpendingChange } from './spending-change'
 
 // Intl formatters are expensive to build and the month label renders on every navigation.
 const monthFormats = new Map<string, Intl.DateTimeFormat>()
@@ -94,7 +94,9 @@ function SpendingRow({
           <div className="h-px bg-ink" style={{ width: `${width}%` }} />
         </div>
         <p className="label-mono flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground tabular-nums">
-          <span>{m.spending_share({ percent: share })}</span>
+          <span>
+            {belowOnePercent(row.amount, total) ? m.spending_share_below_one() : m.spending_share({ percent: share })}
+          </span>
           <span>
             <span className="sr-only">{m.spending_change_label()}: </span>
             {changeText(change, shortMonthLabel(previousMonth))}

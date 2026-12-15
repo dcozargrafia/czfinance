@@ -27,11 +27,12 @@ Branch `feat/category-spending`.
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1, S5-S11 | inline — API use case, pure aggregation + tests, route, MCP tool, docs/mcp.md | `5383271` |
-| T2 | S2-S4, S12-S15 | inline — web page, nav, route, i18n, `/transactions` `categoryId` search, smoke test, docs/screens.md, docs/fork.md | — |
-| T3 | S12, S13 | inline — full checks, render at 390/1024/1280/1440, axe | — |
+| T2 | S2-S4, S12-S15 | worker — web page, nav, route, i18n, `/transactions` `categoryId` search, smoke test, docs/screens.md, docs/fork.md | `1a530e1` |
+| T3 | S12, S13 | inline (mock harness by a worker) — full checks, render at 390/1024/1280/1440, axe; fixes "<1 %" share | — |
 
 ## Log
 
 - **L1** — User's original request: «Quiero DEFINIR (no implementar todavía) una feature nueva para CZFinance: gráficas de lo gastado por categoría.» … «Qué pregunta contesta la gráfica (¿en qué se me va la plata este mes? ¿cómo evoluciona una categoría?), qué tipo de gráfica sirve para eso y en qué pantalla vive (página propia, dashboard, detalle de categoría).» «Rango de fechas, comparación con períodos anteriores, subcategorías, multimoneda, y si se excluyen las cuentas de ahorro (el split disponible/apartado del PR #38).» «Si hace falta un endpoint nuevo o alcanza con uno existente, y si conviene exponerlo como tool MCP.» «El caso móvil a 390px y la accesibilidad (cómo se lee la gráfica sin ver los colores).»
 - **L2** — Answers: «1 A», «2 sí», «3 Sí»; «4 si» … «10 sí»; «sí a todo» (Q11-Q16); «dale» (write the definition).
 - **L3** — «vale pues vamos a implementarla». Open questions answered: installments «Aceptarlo y explicarlo (recomendado)»; nav label «Gasto por categoría / Spending by category».
+- **L4** — T3 evidence: mock harness (`apps/web/mock/`, gitignored) rendered with Playwright + system Chrome at 390/1024/1280/1440, normal and empty month: horizontal overflow 0 and axe (wcag2a/2aa/21aa) 0 violations in all 8; each row's link reads as one text («Vivienda Gasto: 1.250.000 COP 44 % del total Cambio: = vs nov»). Defect found and fixed: a 12.000 of 2.858.500 COP row showed «0 % del total»; it now shows «<1 % del total». `/calendar` needed `useNavigate({ from: '/calendar' })` because `/spending`'s `month` (string) and `/calendar`'s (number) merge in TanStack Router's search schema. `docs/fork.md` hit the 20,000-byte hook limit; its procedures moved to `docs/fork-workflow.md`.

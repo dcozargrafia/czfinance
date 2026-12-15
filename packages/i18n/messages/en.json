@@ -368,6 +368,7 @@
   "spending_next_month": "Next month",
   "spending_total": "Total",
   "spending_share": "{percent} % of total",
+  "spending_share_below_one": "<1 % of total",
   "spending_change_label": "Change",
   "spending_change_up": "+{percent} % vs {period}",
   "spending_change_down": "−{percent} % vs {period}",
