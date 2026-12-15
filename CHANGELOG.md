@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Spending by category** — **Daniel Cózar** (`@dcozargrafia`):
+  - Added `/spending` ("Gasto por categoría" / "Spending by category"), with one section per currency, each category largest first with its mark, amount, share, a hairline bar and the change against the previous month as text, a row link to `/transactions` filtered by that category for the month, month navigation in the URL and the installments note under the list; backed by `GET /api/spending/by-category` and the read-only `spending_by_category` MCP tool.
+
 ### Changed
 
 - **"Available" no longer counts what is set aside** — **Daniel Cózar** (`@dcozargrafia`):

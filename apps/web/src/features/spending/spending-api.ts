@@ -32,3 +32,18 @@ export const forecastQuery = queryOptions({
 export function useForecast(options?: { enabled?: boolean }) {
   return useQuery({ ...forecastQuery, enabled: options?.enabled ?? true })
 }
+
+export type CategorySpending = InferResponseType<typeof api.api.spending['by-category']['$get'], 200>
+
+export const categorySpendingQuery = (month?: string) =>
+  queryOptions({
+    queryKey: [queryKeys.categorySpending, month ?? 'current'],
+    queryFn: async () =>
+      unwrap(api.api.spending['by-category'].$get({ query: month ? { month } : {} })),
+    staleTime: SPENDING_STALE_MS,
+  })
+
+/** What the expenses of a calendar month went to, per category and currency. */
+export function useCategorySpending(month?: string) {
+  return useQuery(categorySpendingQuery(month))
+}

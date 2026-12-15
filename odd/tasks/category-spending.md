@@ -26,7 +26,7 @@ Branch `feat/category-spending`.
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S5-S11 | inline — API use case, pure aggregation + tests, route, MCP tool, docs/mcp.md | — |
+| T1 | S1, S5-S11 | inline — API use case, pure aggregation + tests, route, MCP tool, docs/mcp.md | `5383271` |
 | T2 | S2-S4, S12-S15 | inline — web page, nav, route, i18n, `/transactions` `categoryId` search, smoke test, docs/screens.md, docs/fork.md | — |
 | T3 | S12, S13 | inline — full checks, render at 390/1024/1280/1440, axe | — |
 

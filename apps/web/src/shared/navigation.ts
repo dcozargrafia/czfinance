@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   CalendarDays,
+  ChartBarBig,
   ChartNoAxesColumn,
   FileUp,
   House,
@@ -31,6 +32,7 @@ const destinations = [
   { to: '/recurring', label: m.nav_recurring, icon: Repeat, inRail: true, inTabs: true, inMenu: true },
   { to: '/calendar', label: m.nav_calendar, icon: CalendarDays, inRail: true, inTabs: false, inMenu: true },
   { to: '/savings', label: m.nav_savings, icon: PiggyBank, inRail: true, inTabs: false, inMenu: true },
+  { to: '/spending', label: m.nav_spending, icon: ChartBarBig, inRail: true, inTabs: false, inMenu: true },
   { to: '/budgets', label: m.nav_budgets, icon: ChartNoAxesColumn, inRail: true, inTabs: false, inMenu: true },
   { to: '/contacts', label: m.nav_contacts, icon: Users, inRail: true, inTabs: false, inMenu: true },
   { to: '/admin', label: m.nav_admin, icon: ShieldCheck, inRail: true, inTabs: false, inMenu: true, adminOnly: true },
