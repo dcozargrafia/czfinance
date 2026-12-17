@@ -7,8 +7,7 @@ import { PendingRecurringTransfers } from '#/features/recurring-transfers/pendin
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
 import { useSettings } from '#/features/settings/settings-api'
 import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
-import { ForecastChart } from '#/features/spending/forecast-chart'
-import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-api'
+import { safeToSpendQuery } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { useInboxCount } from '#/features/bank-sync/inbox-api'
@@ -72,7 +71,6 @@ export function OverviewPage() {
   const inbox = useInboxCount()
   const recent = useTransactions({ limit: 8 })
   usePrefetchQuery(safeToSpendQuery)
-  usePrefetchQuery(forecastQuery)
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -169,15 +167,7 @@ export function OverviewPage() {
       )}
 
       <Section label={m.overview_month()}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <div className="min-w-0 lg:col-span-7">
-            <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
-            <ForecastChart />
-          </div>
-          <div className="min-w-0 lg:col-span-5">
-            <SafeToSpendCard />
-          </div>
-        </div>
+        <SafeToSpendCard />
       </Section>
 
       <Section label={m.overview_net_worth()}>

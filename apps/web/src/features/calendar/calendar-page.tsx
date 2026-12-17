@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ViewAll } from '#/features/balances/view-all'
 import { useSettings } from '#/features/settings/settings-api'
+import { ForecastChart } from '#/features/spending/forecast-chart'
 import { sourceLabel } from '#/shared/source-label'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
@@ -131,6 +132,11 @@ export function CalendarPage() {
             ),
           )}
         </div>
+      </Section>
+
+      <Section label={m.calendar_forecast()}>
+        <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
+        <ForecastChart />
       </Section>
 
       {selected && <DaySection day={selected} due={due.filter((item) => item.day === selected)} />}

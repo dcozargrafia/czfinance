@@ -586,6 +586,7 @@
   "calendar_next_month": "Mes siguiente",
   "calendar_due": "Por pagar",
   "calendar_day_empty": "No hay nada en este día.",
+  "calendar_forecast": "Pronóstico del mes",
   "settings_title": "Ajustes",
   "settings_preferences": "Preferencias",
   "settings_timezone_hint": "Los días (movimientos, presupuestos, calendario) se cuentan en esta zona.",

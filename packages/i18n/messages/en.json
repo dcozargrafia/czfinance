@@ -586,6 +586,7 @@
   "calendar_next_month": "Next month",
   "calendar_due": "Due",
   "calendar_day_empty": "Nothing on this day.",
+  "calendar_forecast": "Month forecast",
   "settings_title": "Settings",
   "settings_preferences": "Preferences",
   "settings_timezone_hint": "Days (movements, budgets, calendar) are counted in this zone.",
