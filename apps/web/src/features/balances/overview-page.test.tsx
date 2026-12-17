@@ -176,9 +176,50 @@ describe('overview page', () => {
     await waitFor(() => expect(screen.queryByText(m.overview_spending())).toBeNull())
     expect(headings()).toEqual([
       `01${m.overview_total_balance()}`,
-      `02${m.overview_accounts_cards()}`,
-      `03${m.overview_recent()}`,
+      `02${m.overview_accounts()}`,
+      `03${m.overview_latest()}`,
     ])
+  })
+
+  it('renders no credit-card half when the user has no credit cards (S12)', async () => {
+    answer()
+    respond('balances.$get', { ...BALANCES, creditCards: [] })
+    renderPage()
+
+    expect(await screen.findByText('Checking')).toBeTruthy()
+    expect(screen.queryByText(m.overview_cards())).toBeNull()
+  })
+
+  it('reads the sections in order with the short titles (S10, S11)', async () => {
+    answer()
+    renderPage()
+
+    expect(await screen.findByText('Food')).toBeTruthy()
+    expect(headings()).toEqual([
+      `01${m.overview_total_balance()}`,
+      `02${m.overview_spending()}`,
+      `03${m.overview_accounts()}`,
+      `04${m.overview_latest()}`,
+    ])
+
+    setLocale('es', { reload: false })
+    expect([m.overview_spending(), m.overview_accounts(), m.overview_latest()]).toEqual([
+      'Gastos',
+      'Cuentas',
+      'Últimos movimientos',
+    ])
+  })
+
+  it('asks for and shows at most five recent movements (S8)', async () => {
+    answer()
+    renderPage()
+
+    expect(await screen.findByText('Movement 1')).toBeTruthy()
+    const limit = (calls.find((call) => call.path.endsWith('transactions.$get'))?.args[0] as {
+      query?: { limit?: number }
+    })?.query?.limit
+    expect(limit).toBe(5)
+    expect(screen.getAllByText(/^Movement \d+$/)).toHaveLength(5)
   })
 
   it('offers only the month, and the chosen month drives the Gastos block (S5)', async () => {

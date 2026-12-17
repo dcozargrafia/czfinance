@@ -13,7 +13,6 @@ import { useInboxCount } from '#/features/bank-sync/inbox-api'
 import { today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Skeleton } from '#/shared/ui/skeleton'
@@ -22,6 +21,9 @@ import { OverviewPeriod } from './overview-period'
 import { OverviewSpending } from './overview-spending'
 import { netWorth } from './totals'
 import { ViewAll } from './view-all'
+
+/** Recent movements are a glance, not the list: the full history lives on `/transactions`. */
+const RECENT_LIMIT = 5
 
 /** A row that opens a source: name and context on the left, the number on the right. */
 export function SourceRow({
@@ -67,7 +69,7 @@ export function OverviewPage() {
   const pending = useRecurringExpenses(true)
   const transfers = useRecurringTransfers()
   const inbox = useInboxCount()
-  const recent = useTransactions({ limit: 8 })
+  const recent = useTransactions({ limit: RECENT_LIMIT })
   // The overview's one period is the month; the Gastos block reads the same month.
   const currentMonth = today().slice(0, 7)
   const [month, setMonth] = useState(currentMonth)
@@ -105,6 +107,12 @@ export function OverviewPage() {
   // The section only shows while something is due (or still loading); `<Sections>` numbers what renders.
   const showPending = pending.isPending || pendingItems.length > 0 || transfers.isPending || dueTransfers.length > 0
   const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0
+  const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT)
+  const showRecent = recent.isPending || recentItems.length > 0
+  const hasAccounts = accounts.length > 0
+  const hasCards = creditCards.length > 0
+  // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
+  const split = hasAccounts && hasCards
 
   return (
     <Sections start={2}>
@@ -172,81 +180,66 @@ export function OverviewPage() {
       {/* What the month is costing per category against its budget; nothing at all without spending. */}
       {showSpending && <OverviewSpending spending={spending} />}
 
-      <Section label={m.overview_accounts_cards()} action={<ViewAll to="/accounts" />}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <div className="grid content-start min-w-0 gap-5 lg:col-span-7">
-            <h3>
-              <Eyebrow>{m.overview_accounts()}</Eyebrow>
-            </h3>
-            {accounts.length === 0 ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{m.accounts_empty()}</EmptyTitle>
-                  <EmptyDescription>{m.overview_no_accounts()}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <ul className={rowsClass}>
-                {accounts.map((account) => (
-                  <SourceRow
-                    key={`${account.ref.type}:${account.ref.id}`}
-                    to={account.ref}
-                    name={account.name}
-                    meta={account.bankName ?? m.label_cash()}
-                    amount={formatMoney(account.balance, account.currency)}
-                  />
-                ))}
-              </ul>
+      {(hasAccounts || hasCards) && (
+        <Section label={m.overview_accounts()} action={<ViewAll to="/accounts" />}>
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+            {hasAccounts && (
+              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-7' : 'grid content-start min-w-0 gap-5'}>
+                <ul className={rowsClass}>
+                  {accounts.map((account) => (
+                    <SourceRow
+                      key={`${account.ref.type}:${account.ref.id}`}
+                      to={account.ref}
+                      name={account.name}
+                      meta={account.bankName ?? m.label_cash()}
+                      amount={formatMoney(account.balance, account.currency)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+            {hasCards && (
+              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'}>
+                <h3>
+                  <Eyebrow>{m.overview_cards()}</Eyebrow>
+                </h3>
+                <ul className={rowsClass}>
+                  {creditCards.map((card) => (
+                    <SourceRow
+                      key={card.ref.id}
+                      to={card.ref}
+                      name={card.name}
+                      meta={card.debts
+                        .filter((debt) => debt.currency !== card.currency)
+                        .map((debt) => formatMoney(debt.amount, debt.currency))
+                        .join(' + ')}
+                      amount={formatMoney(card.total, card.currency)}
+                      detail={
+                        card.available !== null &&
+                        m.accounts_card_available({ amount: formatMoney(card.available, card.currency) })
+                      }
+                    />
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
-          <div className="grid content-start min-w-0 gap-5 lg:col-span-5">
-            <h3>
-              <Eyebrow>{m.overview_cards()}</Eyebrow>
-            </h3>
-            {creditCards.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{m.overview_no_cards()}</p>
-            ) : (
-              <ul className={rowsClass}>
-                {creditCards.map((card) => (
-                  <SourceRow
-                    key={card.ref.id}
-                    to={card.ref}
-                    name={card.name}
-                    meta={card.debts
-                      .filter((debt) => debt.currency !== card.currency)
-                      .map((debt) => formatMoney(debt.amount, debt.currency))
-                      .join(' + ')}
-                    amount={formatMoney(card.total, card.currency)}
-                    detail={
-                      card.available !== null &&
-                      m.accounts_card_available({ amount: formatMoney(card.available, card.currency) })
-                    }
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </Section>
+        </Section>
+      )}
 
-      <Section label={m.overview_recent()} action={<ViewAll to="/transactions" />}>
-        {recent.isPending ? (
-          <ListSkeleton rows={4} />
-        ) : (recent.data ?? []).length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{m.transactions_empty()}</EmptyTitle>
-              <EmptyDescription>{m.transactions_empty_description()}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className={rowsClass}>
-            {(recent.data ?? []).map((transaction) => (
-              <TransactionRow key={transaction.id} transaction={transaction} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      {showRecent && (
+        <Section label={m.overview_latest()} action={<ViewAll to="/transactions" />}>
+          {recent.isPending ? (
+            <ListSkeleton rows={RECENT_LIMIT} />
+          ) : (
+            <ul className={rowsClass}>
+              {recentItems.map((transaction) => (
+                <TransactionRow key={transaction.id} transaction={transaction} />
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
     </Sections>
   )
 }
