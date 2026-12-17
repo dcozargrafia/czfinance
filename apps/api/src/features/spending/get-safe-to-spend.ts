@@ -59,6 +59,7 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
   const monthlyExpense = and(
     eq(transaction.userId, userId),
     eq(transaction.type, 'expense'),
+    eq(transaction.excluded, false),
     eq(movementCurrency, currency),
     lte(transaction.occurredAt, now),
   )

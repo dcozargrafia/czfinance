@@ -10,14 +10,16 @@ export type SearchRow = {
   title: string | null
   description: string | null
   occurredAt: string
+  excluded: boolean
 }
 
 // Free user text must not break the line: a newline or a `|` would forge a record for the agent.
 const flat = (text: string) => text.replace(/[\r\n|]/g, ' ')
 
 /**
- * The line an agent scans: the day, the kind, the amount, the category, the name and the id.
- * One line per movement, so twenty results cost twenty lines and not twenty objects.
+ * The line an agent scans: the day, the kind, the amount, the category, the name and the id, plus
+ * `excluded` only when the movement counts in no income or expense total, so every other line keeps
+ * the shape agents already read. One line per movement, so twenty results cost twenty lines and not twenty objects.
  * The day is the user's (`timeZone`), not UTC: a 21:00 movement in Bogotá is still that day.
  */
 export const searchLine = (row: SearchRow, timeZone: string) =>
@@ -28,4 +30,5 @@ export const searchLine = (row: SearchRow, timeZone: string) =>
     flat(row.category.name),
     flat(row.title ?? row.description ?? '-'),
     row.id,
+    ...(row.excluded ? ['excluded'] : []),
   ].join(' | ')

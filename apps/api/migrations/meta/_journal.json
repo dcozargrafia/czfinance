@@ -204,6 +204,13 @@
       "when": 1797018649973,
       "tag": "0028_mighty_nightcrawler",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797543828144,
+      "tag": "0029_blue_champions",
+      "breakpoints": true
     }
   ]
 }

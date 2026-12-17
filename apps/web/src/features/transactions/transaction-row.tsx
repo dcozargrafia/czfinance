@@ -1,6 +1,7 @@
 import { formatDate } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney, formatSignedAmount } from '#/shared/money'
+import { Badge } from '#/shared/ui/badge'
 import { TransactionDetailDialog } from './transaction-detail-dialog'
 import type { Transaction } from './transactions-api'
 
@@ -22,7 +23,7 @@ export function TransactionRow({
   showSource?: boolean
   /** Off on a contact's own page, where the name is already the title. */
   showCounterparty?: boolean
-  /** The tick that picks the row, on the movements page where two rows can be merged into one transfer. */
+  /** The tick that picks the row, on the movements page for merging or marking many at once. */
   selection?: { checked: boolean; onToggle: () => void }
 }) {
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null
@@ -57,17 +58,25 @@ export function TransactionRow({
             </span>
             <span
               className={
-                transaction.type === 'income'
-                  ? 'text-right font-medium text-income tabular-nums'
-                  : 'text-right font-medium tabular-nums'
+                transaction.excluded
+                  ? 'text-right font-medium text-muted-foreground tabular-nums'
+                  : transaction.type === 'income'
+                    ? 'text-right font-medium text-income tabular-nums'
+                    : 'text-right font-medium tabular-nums'
               }
             >
               <span className="sr-only">{transaction.type === 'income' ? m.label_income() : m.label_expense()}: </span>
               {foreign
                 ? formatSignedAmount(transaction.type, transaction.primaryAmount!, transaction.primaryCurrency!)
                 : formatSignedAmount(transaction.type, transaction.amount, transaction.currency)}
+              {transaction.excluded && <span className="sr-only"> {m.transactions_excluded_sr()}</span>}
             </span>
             <span className="label-mono truncate text-muted-foreground">
+              {transaction.excluded && (
+                <Badge variant="outline" className="mr-2">
+                  {m.transactions_excluded_badge()}
+                </Badge>
+              )}
               {showDate && (
                 <>
                   <time dateTime={transaction.occurredAt}>{formatDate(transaction.occurredAt)}</time>

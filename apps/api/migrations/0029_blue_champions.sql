@@ -1,0 +1,1 @@
+ALTER TABLE `transaction` ADD `excluded` integer DEFAULT false NOT NULL;

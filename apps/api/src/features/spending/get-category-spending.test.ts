@@ -52,6 +52,26 @@ test('the month on the user clock: its expenses, by category, with the month bef
   })
 })
 
+test('an excluded expense and an excluded spread purchase stay out of the month spending', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, card_id, category_id, installment_months, excluded, occurred_at, created_at)
+    VALUES
+      ('counted', 'user-1', 'expense', 2000, 'COP', 'card-1', 'category-1', NULL, 0, ${at('2026-11-10T12:00:00Z')}, 1),
+      ('excluded', 'user-1', 'expense', 9000, 'COP', 'card-1', 'category-1', NULL, 1, ${at('2026-11-10T12:00:00Z')}, 1),
+      ('excluded-spread', 'user-1', 'expense', 120000, 'COP', 'card-1', 'category-1', 12, 1, ${at('2026-10-10T12:00:00Z')}, 1);
+  `)
+
+  const spending = await getCategorySpending(createDb(d1), USER_ID, 'en', {})
+
+  assert.equal(spending.currencies[0]?.total, 20)
+  assert.deepEqual(spending.currencies[0]?.categories, [
+    { categoryId: 'category-1', name: 'Food', icon: null, color: null, amount: 20, previousAmount: 0 },
+  ])
+})
+
 test('an explicit month reads that month, and a spread purchase weighs its share on it', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()

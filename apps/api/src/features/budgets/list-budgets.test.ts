@@ -53,6 +53,25 @@ test('ordinary expenses use the budget category, effective currency, and local m
  * the spread expense after its own month has passed (the installment clause) and charge only that
  * month's share: dropping either one moves the number the budget reports.
  */
+test('an excluded expense and an excluded spread purchase do not spend the budget', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO budget (id, user_id, category_id, amount_cents, currency, created_at)
+    VALUES ('budget-1', 'user-1', 'category-1', 100000000, 'COP', 1);
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, card_id, category_id, installment_months, excluded, occurred_at, created_at)
+    VALUES
+      ('counted', 'user-1', 'expense', 2000, 'COP', 'card-1', 'category-1', NULL, 0, ${Date.parse('2026-10-10T12:00:00Z')}, 1),
+      ('excluded', 'user-1', 'expense', 9000, 'COP', 'card-1', 'category-1', NULL, 1, ${Date.parse('2026-10-10T12:00:00Z')}, 1),
+      ('excluded-spread', 'user-1', 'expense', 600000, 'COP', 'card-1', 'category-1', 6, 1, ${Date.parse('2026-10-10T12:00:00Z')}, 1);
+  `)
+
+  const [view] = await listBudgets(createDb(d1), USER_ID)
+
+  assert.equal(view?.spent, 20)
+})
+
 test('a spread purchase weighs its share on every month it spans', async () => {
   pinClock()
   const today = '2026-10-15'

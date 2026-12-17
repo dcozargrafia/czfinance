@@ -60,6 +60,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
       and(
         eq(transaction.userId, userId),
         eq(transaction.type, 'expense'),
+        eq(transaction.excluded, false),
         eq(movementCurrency, currency),
         isNull(transaction.recurringExpenseId),
         isNull(transaction.installmentMonths),
@@ -80,6 +81,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
       and(
         eq(transaction.userId, userId),
         eq(transaction.type, 'expense'),
+        eq(transaction.excluded, false),
         eq(movementCurrency, currency),
         isNull(transaction.recurringExpenseId),
         isNotNull(transaction.installmentMonths),

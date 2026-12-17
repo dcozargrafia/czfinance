@@ -57,6 +57,7 @@ export async function updateTransaction(db: Db, userId: string, id: string, inpu
       title: existing.title ?? undefined,
       description: existing.description ?? undefined,
       installmentMonths: existing.installmentMonths ?? undefined,
+      excluded: existing.excluded,
       occurredAt: existing.occurredAt.toISOString(),
     },
     input,

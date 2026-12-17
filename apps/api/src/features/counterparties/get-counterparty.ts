@@ -43,7 +43,11 @@ export async function getCounterparty(
   // whole history, the way the list shows them; the period only shapes the breakdown and the
   // monthly series.
   const settings = await requireSettings(db, userId)
-  const history = and(eq(transaction.userId, userId), eq(transaction.counterpartyId, contact.id))
+  const history = and(
+    eq(transaction.userId, userId),
+    eq(transaction.counterpartyId, contact.id),
+    eq(transaction.excluded, false),
+  )
   const scope = and(
     history,
     input.from ? gte(transaction.occurredAt, startOfDayIn(settings.timezone, input.from)) : undefined,

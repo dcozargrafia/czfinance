@@ -20,7 +20,7 @@ import { mergeProblem, type MergeProblem } from './convertible'
 import { NewTransactionDialog } from './new-transaction-dialog'
 import { parseSourceParam } from './source-param'
 import { TransactionRow } from './transaction-row'
-import { useTransactions, type NewTransaction, type Transaction } from './transactions-api'
+import { useSetTransactionsExcluded, useTransactions, type NewTransaction, type Transaction } from './transactions-api'
 
 type TypeFilter = NewTransaction['type'] | 'all'
 type Filters = { source: string; from: string; to: string }
@@ -175,13 +175,20 @@ export function TransactionsPage() {
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
   ].filter((chip) => !!chip)
 
-  // Two ticked rows become one transfer (S1d); the button says which rule keeps it off until then.
+  // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
   const [ticked, setTicked] = useState<string[]>([])
   const tickedIds = new Set(ticked)
   const pick = (id: string) =>
     setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
   const picked = (transactions.data ?? []).filter((transaction) => tickedIds.has(transaction.id))
   const problem = mergeProblem(picked)
+  const setExcluded = useSetTransactionsExcluded()
+  const toExclude = picked.filter((transaction) => !transaction.excluded).map((transaction) => transaction.id)
+  const toInclude = picked.filter((transaction) => transaction.excluded).map((transaction) => transaction.id)
+
+  function setSelectionExcluded(ids: string[], excluded: boolean) {
+    setExcluded.mutate({ ids, excluded }, { onSuccess: () => setTicked([]) })
+  }
 
   return (
     <>
@@ -278,9 +285,24 @@ export function TransactionsPage() {
               }
             />
           )}
+          {toExclude.length > 0 && (
+            <Button variant="outline" disabled={setExcluded.isPending} onClick={() => setSelectionExcluded(toExclude, true)}>
+              {m.transactions_excluded_action()}
+            </Button>
+          )}
+          {toInclude.length > 0 && (
+            <Button variant="outline" disabled={setExcluded.isPending} onClick={() => setSelectionExcluded(toInclude, false)}>
+              {m.transactions_included_action()}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => setTicked([])}>
             {m.action_clear()}
           </Button>
+          {setExcluded.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {setExcluded.error.message}
+            </p>
+          )}
         </div>
       )}
 

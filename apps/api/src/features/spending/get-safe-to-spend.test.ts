@@ -36,6 +36,25 @@ test('a foreign charge counts its value in the card currency', async () => {
   assert.equal(result.targetDaily, 0)
 })
 
+test('excluded expenses and installments stay out of the spend while the balance still moves', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite, 100_000)
+  sqlite.exec(`
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, installment_months, excluded, occurred_at, created_at)
+    VALUES
+      ('excluded', 'user-1', 'expense', 100000, 'COP', 'product-1', 'category-1', NULL, 1, ${Date.parse('2026-10-10T12:00:00Z')}, 1),
+      ('excluded-spread', 'user-1', 'expense', 2400000, 'COP', 'product-1', 'category-1', 24, 1, ${Date.parse('2026-10-10T12:00:00Z')}, 1);
+  `)
+
+  const result = await getSafeToSpend(createDb(d1), USER_ID)
+
+  // The cap sees no spending: 1,000 over the 17 days left, rounded down per day.
+  assert.equal(result.targetDaily, 58.82)
+  // The excluded movements still left the account: 1,000 + 24,000.
+  assert.equal(result.available, -25_000)
+})
+
 test('the monthly cap counts installment shares and ordinary expenses only through now', async () => {
   pinClock()
   const { sqlite, d1 } = openTestDb()

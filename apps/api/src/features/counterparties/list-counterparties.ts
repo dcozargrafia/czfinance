@@ -32,7 +32,14 @@ export async function listCounterparties(db: Db, userId: string, input: z.infer<
       lastMovementAt: sql<number | null>`max(${transaction.occurredAt})`,
     })
     .from(counterparty)
-    .leftJoin(transaction, and(eq(transaction.counterpartyId, counterparty.id), eq(transaction.userId, userId)))
+    .leftJoin(
+      transaction,
+      and(
+        eq(transaction.counterpartyId, counterparty.id),
+        eq(transaction.userId, userId),
+        eq(transaction.excluded, false),
+      ),
+    )
     .leftJoin(card, eq(card.id, transaction.cardId))
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     .where(

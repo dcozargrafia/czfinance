@@ -6,7 +6,7 @@ import '../../test/ts-imports.ts'
 import { assetsAndLiabilities, computeBalancesAt, computeBalanceSeries, monthEnds } from './compute-balances.ts'
 
 const { createDb } = await import('../../db.ts')
-const { getLedger } = await import('./get-balances.ts')
+const { getBalances, getLedger } = await import('./get-balances.ts')
 const { getBalanceHistory } = await import('./get-balance-history.ts')
 const { balanceTools } = await import('./balances.tools.ts')
 
@@ -55,6 +55,27 @@ test('cumulative history matches per-date replay, including in-transit order and
   } finally {
     mock.timers.reset()
   }
+})
+
+test('balances and card debt still count an excluded movement', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, excluded, occurred_at, created_at) VALUES
+      ('income', 'user-1', 'income', 100000, 'COP', 'product-1', 'category-1', 1, 1000, 1),
+      ('expense', 'user-1', 'expense', 20000, 'COP', 'product-1', 'category-1', 1, 2000, 1);
+    INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, card_id, category_id, excluded, occurred_at, created_at) VALUES
+      ('charge', 'user-1', 'expense', 30000, 'COP', 'card-1', 'category-1', 1, 3000, 1);
+  `)
+
+  const balances = await getBalances(createDb(d1), USER_ID)
+
+  assert.equal(
+    balances.accounts.find((account) => account.ref.type === 'product' && account.ref.id === 'product-1')?.balanceCents,
+    80000,
+  )
+  assert.equal(balances.creditCards[0]?.totalCents, 30000)
 })
 
 test('list_accounts keeps the account-tree debit-card order without reloading the tree', async () => {

@@ -13,11 +13,16 @@ const row = (over: Partial<SearchRow> = {}): SearchRow => ({
   title: 'Web Sunday',
   description: null,
   occurredAt: '2026-10-18T13:20:00.000Z',
+  excluded: false,
   ...over,
 })
 
 test('a line holds the day, the amount, the category, the name and the id', () => {
   assert.equal(searchLine(row(), BOGOTA), '2026-10-18 | expense | 45000.5 COP | Comida | Web Sunday | tx-1')
+})
+
+test('an excluded movement says so on its line', () => {
+  assert.match(searchLine(row({ excluded: true }), BOGOTA), /\| tx-1 \| excluded$/)
 })
 
 test('the description stands in when the movement has no title', () => {
