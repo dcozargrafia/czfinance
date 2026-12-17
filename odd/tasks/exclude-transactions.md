@@ -57,11 +57,11 @@ Definición cerrada con Dani en una entrevista `grilling` (Q1–Q10) el 2026-12-
 
 | # | Task | Specs | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | API: columna `excluded` + migración 0029; `excluded` en create/update input, vista y tools MCP; foto de `converted_from` con default `false` | S5, S8, S9, S11.1, S11.3 | inline | — |
-| T2 | API: excluir de resumen, calendario, presupuestos, gasto por categoría, disponible (gasto), pronóstico (gasto) y contactos; saldos y ciclos de tarjeta intactos | S3, S4, S11.2 | inline | — |
-| T3 | API: endpoint en bloque | S6 | inline | — |
-| T4 | Web: interruptor en el formulario, fila y ficha atenuadas con «No cuenta», acciones en bloque; ambos catálogos i18n | S5, S6, S7, S9, S10 | inline | — |
-| T5 | Docs: `GLOSSARY.md`, D3 y modelo de datos en la domain design, `docs/features.md`/`docs/mcp.md` si aplica, fila D15 en `docs/fork.md` | S10 | inline | — |
+| T1 | API: columna `excluded` + migración 0029; `excluded` en create/update input, vista y tools MCP; foto de `converted_from` con default `false` | S5, S8, S9, S11.1, S11.3 | inline | `2fd825d` |
+| T2 | API: excluir de resumen, calendario, presupuestos, gasto por categoría, disponible (gasto), pronóstico (gasto) y contactos; saldos y ciclos de tarjeta intactos | S3, S4, S11.2 | inline | `2fd825d` |
+| T3 | API: endpoint en bloque | S6 | inline | `79f4e20` (native review approved, lineage review-6797587669c664cc) |
+| T4 | Web: interruptor en el formulario, fila y ficha atenuadas con «No cuenta», acciones en bloque; ambos catálogos i18n | S5, S6, S7, S9, S10 | inline | `906eba2` |
+| T5 | Docs: `GLOSSARY.md`, D3 y modelo de datos en la domain design, `docs/features.md`/`docs/mcp.md` si aplica, fila D15 en `docs/fork.md` | S10 | inline | `8464b05` |
 
 Checks antes de cerrar: `pnpm check-types && NODE_OPTIONS=--no-warnings pnpm test && pnpm build`; ningún archivo staged > 20.000 bytes; render de la lista con agent-browser.
 
@@ -70,3 +70,4 @@ Checks antes de cerrar: `pnpm check-types && NODE_OPTIONS=--no-warnings pnpm tes
 - **L1** (Dani, 2026-12-17, literal): «que pueda marcar movimientos para que no cuenten en los ingresos o gastos». Paso 1 definición sin rama ni código; paso 2 en worktree `.worktrees/<feature>` desde `develop`; push, PR y merge los decide Dani; avisar a la sesión coordinadora al cerrar la definición y al tener la rama lista.
 - **L2** Entrevista Q1–Q10 cerrada; respuestas literales citadas en S2–S11. Dani aprobó la definición: «dale».
 - **L3** Revisión de la sesión coordinadora: trocear el endpoint en bloque por el tope de 100 parámetros de D1 (test con >100 ids); un test por agregado de S4 más uno de que saldos, deuda, patrimonio y ciclos de tarjeta no cambian; revisar los parciales "vs mes anterior" del overview; commit del endpoint en bloque aparte con Risk item 2; el doc vive solo en el worktree.
+- **L4** Cerrado. Gate: `pnpm check-types` 0, `NODE_OPTIONS=--no-warnings pnpm test` 786 api + 136 web node + 82 web vitest + 8 scripts, 0 fallos, `pnpm build` 0. Verificación independiente: S3–S11 cumplidas, render de `/transactions` con el arnés mock (etiqueta «No cuenta», barra en bloque). Revisión nativa del endpoint en bloque aprobada, con una sugerencia: limitar el largo de cada id. `search_transactions` agrega `| excluded` solo a los movimientos marcados, para no cambiar las demás líneas.
