@@ -3,11 +3,15 @@ import { ChevronDown } from 'lucide-react'
 import type * as React from 'react'
 import { m } from '#/shared/i18n'
 import { formatMoney, formatNumber } from '#/shared/money'
+import { BalanceChart } from '#/features/balances/balance-chart'
+import { netWorth } from '#/features/balances/totals'
+import { useSettings } from '#/features/settings/settings-api'
 import { Button } from '#/shared/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/shared/ui/dropdown-menu'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
+import { Separator } from '#/shared/ui/separator'
 import { useBalances } from '../balances/balances-api'
 import { AddCashWalletDialog, TypeBadge } from './add-dialogs'
 import { useBankConnections } from './bank-connections-api'
@@ -102,9 +106,10 @@ export function AccountsPage() {
   const accounts = useAccounts()
   const balances = useBalances()
   const connections = useBankConnections()
+  const settings = useSettings()
   const { bankSync } = useSearch({ from: '/_app/accounts' })
 
-  if (accounts.isPending || balances.isPending) return <ListSkeleton rows={5} />
+  if (accounts.isPending || balances.isPending || settings.isPending) return <ListSkeleton rows={5} />
   if (accounts.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
@@ -114,8 +119,17 @@ export function AccountsPage() {
   }
 
   const tree = accounts.data
-  const balancesBySource = new Map(balances.data?.accounts.map((account) => [sourceKey(account.ref), account.balance]))
-  const debtsByCard = new Map(balances.data?.creditCards.map((card) => [card.ref.id, card]))
+  const balanceRows = balances.data?.accounts ?? []
+  const debtRows = balances.data?.creditCards ?? []
+  const primary = settings.data?.primaryCurrency ?? balanceRows[0]?.currency ?? 'USD'
+  // A card's debt counts in the card's currency, like its statement (foreign charges at cost).
+  const worth = netWorth(
+    balanceRows,
+    debtRows.map((card) => ({ currency: card.currency, amount: card.total })),
+    primary,
+  )
+  const balancesBySource = new Map(balanceRows.map((account) => [sourceKey(account.ref), account.balance]))
+  const debtsByCard = new Map(debtRows.map((card) => [card.ref.id, card]))
   const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0
   const cardDebt = (id: string) => debtsByCard.get(id)
   // A product some linked bank account pays into: the badge says where its movements come from, and
@@ -141,6 +155,32 @@ export function AccountsPage() {
           </>
         }
       />
+
+      <Section label={m.overview_net_worth()}>
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+          <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
+            {worth.map((entry) => (
+              <li key={entry.currency} className="grid gap-4">
+                <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
+                <div className="grid gap-4">
+                  <Separator />
+                  <dl className="grid grid-cols-2 gap-y-4">
+                    <div>
+                      <dt className="label-mono text-muted-foreground">{m.overview_assets()}</dt>
+                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.assets, entry.currency)}</dd>
+                    </div>
+                    <div>
+                      <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
+                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <BalanceChart className="lg:col-span-7" currency={primary} />
+        </div>
+      </Section>
 
       {tree.banks.length === 0 && tree.cashWallets.length === 0 && (
         <Empty>

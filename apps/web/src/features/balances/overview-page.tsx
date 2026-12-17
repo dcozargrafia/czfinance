@@ -14,9 +14,7 @@ import { formatMoney } from '#/shared/money'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Separator } from '#/shared/ui/separator'
 import { Skeleton } from '#/shared/ui/skeleton'
-import { BalanceChart } from './balance-chart'
 import { useBalances } from './balances-api'
 import { CalendarPeriod } from './period-totals'
 import { netWorth } from './totals'
@@ -161,32 +159,6 @@ export function OverviewPage() {
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
       )}
-
-      <Section label={m.overview_net_worth()}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
-            {worth.map((entry) => (
-              <li key={entry.currency} className="grid gap-4">
-                <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
-                <div className="grid gap-4">
-                  <Separator />
-                  <dl className="grid grid-cols-2 gap-y-4">
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_assets()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.assets, entry.currency)}</dd>
-                    </div>
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <BalanceChart className="lg:col-span-7" currency={primary} />
-        </div>
-      </Section>
 
       <Section label={m.overview_accounts_cards()} action={<ViewAll to="/accounts" />}>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
