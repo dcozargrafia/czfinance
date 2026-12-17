@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '#/shared/ui/alert-dialog'
+import { Badge } from '#/shared/ui/badge'
 import { Button } from '#/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#/shared/ui/dialog'
 import { FieldError } from '#/shared/ui/field'
@@ -90,16 +91,20 @@ function TransactionDetails({
       <p className="grid gap-1">
         <span
           className={
-            transaction.type === 'income'
-              ? 'type-title font-medium text-income tabular-nums'
-              : 'type-title font-medium text-ink tabular-nums'
+            transaction.excluded
+              ? 'type-title font-medium text-muted-foreground tabular-nums'
+              : transaction.type === 'income'
+                ? 'type-title font-medium text-income tabular-nums'
+                : 'type-title font-medium text-ink tabular-nums'
           }
         >
           <span className="sr-only">{transaction.type === 'income' ? m.label_income() : m.label_expense()}: </span>
           {foreign
             ? formatSignedAmount(transaction.type, transaction.primaryAmount!, transaction.primaryCurrency!)
             : formatSignedAmount(transaction.type, transaction.amount, transaction.currency)}
+          {transaction.excluded && <span className="sr-only"> {m.transactions_excluded_sr()}</span>}
         </span>
+        {transaction.excluded && <Badge variant="outline">{m.transactions_excluded_badge()}</Badge>}
         {foreign && (
           <span className="label-mono text-muted-foreground tabular-nums">
             {formatMoney(transaction.amount, transaction.currency)}

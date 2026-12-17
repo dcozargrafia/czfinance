@@ -44,6 +44,7 @@ export default function TransactionForm({
   const [installments, setInstallments] = useState(
     transaction?.installmentMonths ? String(transaction.installmentMonths) : 'none',
   )
+  const [excluded, setExcluded] = useState(transaction?.excluded ?? false)
   // The months to offer: the usual ones, plus the ones this movement already has.
   const installmentOptions = [
     ...new Set([3, 6, 12, transaction?.installmentMonths ?? 0].filter((months) => months > 0)),
@@ -76,6 +77,7 @@ export default function TransactionForm({
       source: source.ref,
       primaryAmount: isForeign ? Number(form.get('primaryAmount')) : undefined,
       categoryId: String(form.get('categoryId')),
+      excluded,
     }
     const counterpartyId = String(form.get('counterpartyId'))
     const title = String(form.get('title'))
@@ -252,6 +254,17 @@ export default function TransactionForm({
             </SelectContent>
           </Select>
         </Field>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="excluded"
+            className="size-4 accent-signal"
+            checked={excluded}
+            onChange={(event) => setExcluded(event.target.checked)}
+          />
+          <span>{m.transactions_excluded_toggle()}</span>
+        </label>
 
         <TransactionDetails compact={compactDetails}>
           {type === 'expense' && (
