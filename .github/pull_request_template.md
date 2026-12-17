@@ -18,5 +18,5 @@ Keep it honest: name what was not verified instead of leaving it out.
 
 <!-- This fork tracks diegoquinfa/dqfinance. Run `git diff --stat upstream/develop develop`: anything that differs is a divergence. -->
 
-- [ ] Anything this pull request adds or changes that upstream does not have has its row in [docs/fork.md](../docs/fork.md)
+- [ ] Anything this pull request adds or changes that upstream does not have has its row in [docs/fork.md](../docs/fork.md) and its entry under `docs/divergences/`
 - [ ] Nothing here: the diff against `upstream/develop` is unchanged by this pull request
