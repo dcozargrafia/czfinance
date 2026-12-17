@@ -227,3 +227,24 @@ test('a whole inbox can be accepted at once with a category per row, past D1’s
   assert.deepEqual(booked[0], ['ref-000', 'eating-out'])
   assert.deepEqual(booked[119], ['ref-119', 'groceries'])
 })
+
+test('more distinct categories than one statement checks are all found, and each row booked in its own (S1)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  const rowIds = Array.from({ length: 105 }, (_, index) => {
+    seedCategory(sqlite, userId, `category-${String(index).padStart(3, '0')}`)
+    return seedSyncRow(sqlite, userId, {
+      linkId: 'link-main',
+      externalId: `ref-${String(index).padStart(3, '0')}`,
+      amountCents: 1000 + index,
+      title: `Movimiento ${index}`,
+    })
+  })
+  const categoryIds = Object.fromEntries(rowIds.map((id, index) => [id, `category-${String(index).padStart(3, '0')}`]))
+
+  const res = await accept(request, cookie, { rowIds, categoryIds })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { accepted: 105, skipped: [] })
+  const booked = bookedCategories(sqlite)
+  assert.equal(booked.length, 105)
+  assert.deepEqual(booked[104], ['ref-104', 'category-104'], 'a category past the first statement')
+})
