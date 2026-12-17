@@ -1,10 +1,12 @@
 import type * as React from 'react'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses'
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
 import { useSettings } from '#/features/settings/settings-api'
+import { useCategorySpending } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { useInboxCount } from '#/features/bank-sync/inbox-api'
@@ -16,7 +18,8 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { Skeleton } from '#/shared/ui/skeleton'
 import { useBalances } from './balances-api'
-import { CalendarPeriod } from './period-totals'
+import { OverviewPeriod } from './overview-period'
+import { OverviewSpending } from './overview-spending'
 import { netWorth } from './totals'
 import { ViewAll } from './view-all'
 
@@ -65,6 +68,11 @@ export function OverviewPage() {
   const transfers = useRecurringTransfers()
   const inbox = useInboxCount()
   const recent = useTransactions({ limit: 8 })
+  // The overview's one period is the month; the Gastos block reads the same month.
+  const currentMonth = today().slice(0, 7)
+  const [month, setMonth] = useState(currentMonth)
+  // The block's query lives here so the page re-renders, and the sections renumber, when it settles.
+  const spending = useCategorySpending(month === currentMonth ? undefined : month)
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -96,12 +104,13 @@ export function OverviewPage() {
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
   // The section only shows while something is due (or still loading); `<Sections>` numbers what renders.
   const showPending = pending.isPending || pendingItems.length > 0 || transfers.isPending || dueTransfers.length > 0
+  const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0
 
   return (
     <Sections start={2}>
       <h1 className="sr-only">{m.overview_title()}</h1>
 
-      {/* Summary band: the total and the period controls, with anything still in transit under the total.
+      {/* Summary band: the total and the month control, with anything still in transit under the total.
           A container query, not a viewport one: the desktop rail narrows the content without moving `lg`. */}
       <div className="@container">
         <section className="grid gap-10 pt-10 pb-8 md:pt-16 @[64rem]:grid-cols-12 @[64rem]:items-start @[64rem]:gap-x-12 lg:pb-12">
@@ -144,7 +153,7 @@ export function OverviewPage() {
             )}
           </div>
           <div className="min-w-0 @[64rem]:col-span-6">
-            <CalendarPeriod currency={primary} showNet />
+            <OverviewPeriod month={month} currentMonth={currentMonth} onChange={setMonth} currency={primary} showNet />
           </div>
         </section>
       </div>
@@ -159,6 +168,9 @@ export function OverviewPage() {
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
       )}
+
+      {/* What the month is costing per category against its budget; nothing at all without spending. */}
+      {showSpending && <OverviewSpending spending={spending} />}
 
       <Section label={m.overview_accounts_cards()} action={<ViewAll to="/accounts" />}>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">

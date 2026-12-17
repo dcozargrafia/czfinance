@@ -45,11 +45,15 @@ const ALLOWED_CYCLES = [
   ['counterparties', 'transactions'],
 ]
 
-// Documented edges the order cannot express: the overview also names how many bank movements wait
-// for review (S12); bank-sync never reads it.
+// Documented edges the order cannot express: the overview's Gastos block reads the month's
+// spending and its share text; spending never reads back. It takes each category's limit from
+// budgets; budgets never reads the overview.
+// The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
 // The calendar screen presents the month forecast; spending never reads back.
 const ALLOWED_EDGES = [
+  ['balances', 'budgets'],
+  ['balances', 'spending'],
   ['balances', 'bank-sync'],
   ['recurring-expenses', 'recurring-transfers'],
   ['calendar', 'spending'],
