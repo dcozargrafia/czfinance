@@ -5,18 +5,24 @@ import { billOccurrences } from './bill-occurrences.ts'
 /**
  * How much the user may spend today.
  *
- * today = (money in hand − fixed bills still due − pending transfers into set-aside money − card
- *         payments due − savings and set-asides) / days left
+ * today = (money in hand − fixed bills still due − pending transfers in or out of set-aside money −
+ *         card payments due − savings and set-asides) / days left
+ *
+ * "Money in hand" is the spendable accounts only: what a savings or investment product holds stays
+ * in patrimonio and never in this number.
  *
  * "Days left" runs to the end of the month, or to the next expected income, so the number corrects
  * itself: overspend one day and tomorrow's figure drops; underspend and it rises.
  */
 export type SafeToSpendInput = {
-  /** Money in hand, in the primary currency. */
+  /** Money in hand, in the primary currency: the spendable accounts, never what is set aside. */
   availableCents: number
   /** The fixed bills still due before the period ends. */
   pendingBillsCents: number
-  /** The transfers still due before the period ends whose destination sets money aside (S5). */
+  /**
+   * What the transfers still due before the period ends move out of disponible, less what they
+   * bring back into it: money into a set-aside product adds, money out of one subtracts (S5).
+   */
   pendingTransfersCents: number
   /** What the credit card statements still ask for before the period ends (design D16). */
   cardPaymentsCents: number

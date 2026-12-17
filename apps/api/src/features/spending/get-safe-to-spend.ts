@@ -31,12 +31,20 @@ import { monthPeriod } from './spending-period'
 // The destination of a transfer and the product a destination pocket lives in: both are a product.
 const toProduct = alias(product, 'to_product')
 const parentProduct = alias(product, 'parent_product')
+// The same pair for the origin of a transfer: money coming back out of a set-aside product.
+const fromProduct = alias(product, 'from_product')
+const fromParentProduct = alias(product, 'from_parent_product')
+
+/** The set-aside rule over a row's product type and the type of the product a pocket lives in. */
+const setAsideOf = (type: string | null, parentType: string | null) =>
+  isSetAside(type === null ? null : { type }, parentType === null ? null : { type: parentType })
 
 /**
- * What the user may spend today, in their primary currency. The money in hand is what the accounts
- * and wallets hold; a credit card's debt weighs only through the statement payments due before the
+ * What the user may spend today, in their primary currency. The money in hand is what the spendable
+ * accounts and wallets hold, never what is set aside in a savings or investment product, which stays
+ * in patrimonio; a credit card's debt weighs only through the statement payments due before the
  * period ends (design D16). The bills are the recurring expenses still due before the period ends,
- * the transfers into a set-aside account are money that stops being disponible when it falls due,
+ * a pending transfer in or out of a set-aside product moves what is available when it falls due,
  * and the cap is the one the user set for the month.
  */
 export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
@@ -91,18 +99,23 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
         or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
       ),
     )
-  // The transfers that stop being spendable when they fall due: their destination's type decides
-  // it, so each row brings the product it lands in, and that product's parent for a pocket.
+  // The transfers that move money between the spendable pool and what is set aside: their ends'
+  // types decide the direction, so each row brings the product it lands in and its parent for a
+  // pocket, and the product it leaves and that one's parent.
   const transfersQuery = db
     .select({
       amountCents: recurringTransfer.amountCents,
       nextDueOn: recurringTransfer.nextDueOn,
       destinationType: toProduct.type,
-      parentType: parentProduct.type,
+      destinationParentType: parentProduct.type,
+      originType: fromProduct.type,
+      originParentType: fromParentProduct.type,
     })
     .from(recurringTransfer)
     .leftJoin(toProduct, eq(toProduct.id, recurringTransfer.toProductId))
     .leftJoin(parentProduct, eq(parentProduct.id, toProduct.parentProductId))
+    .leftJoin(fromProduct, eq(fromProduct.id, recurringTransfer.fromProductId))
+    .leftJoin(fromParentProduct, eq(fromParentProduct.id, fromProduct.parentProductId))
     .where(
       and(
         eq(recurringTransfer.userId, userId),
@@ -110,6 +123,13 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
         eq(recurringTransfer.currency, currency),
       ),
     )
+  // The type of every product, with the type of the product a pocket lives in: the set-aside rule
+  // reads both, and the balances hold only the product id.
+  const productsQuery = db
+    .select({ id: product.id, type: product.type, parentType: parentProduct.type })
+    .from(product)
+    .leftJoin(parentProduct, eq(parentProduct.id, product.parentProductId))
+    .where(eq(product.userId, userId))
   // What the user already spent this month. Transfers and adjustments are not expenses (design D3).
   // The month is the calendar month, not the period: a payday in the next month does not move it.
   const ordinaryQuery = db
@@ -138,17 +158,19 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
     )
     .groupBy(savingsContribution.goalId)
 
-  const [incomes, ledger, cards, installments, bills, transfers, ordinary, savings, goals] = await Promise.all([
-    listExpectedIncomesCents(db, userId, today),
-    getLedger(db, userId),
-    listCardCycles(db, userId, today, settings.timezone),
-    installmentsQuery,
-    billsQuery,
-    transfersQuery,
-    ordinaryQuery,
-    savedQuery,
-    listGoalsCents(db, userId, today),
-  ])
+  const [incomes, ledger, cards, installments, bills, transfers, products, ordinary, savings, goals] =
+    await Promise.all([
+      listExpectedIncomesCents(db, userId, today),
+      getLedger(db, userId),
+      listCardCycles(db, userId, today, settings.timezone),
+      installmentsQuery,
+      billsQuery,
+      transfersQuery,
+      productsQuery,
+      ordinaryQuery,
+      savedQuery,
+      listGoalsCents(db, userId, today),
+    ])
 
   // The period ends at the next payday when there is one before the end of the month.
   const period = incomePeriod(
@@ -158,10 +180,23 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
       .filter((income) => income.currency === currency)
       .map((income) => ({ amountCents: income.amountCents, nextOn: income.nextOn })),
   )
-  const totals = assetsAndLiabilities(computeBalancesAt({ ...ledger, at: now })).find(
-    (total) => total.currency === currency,
+  const balances = computeBalancesAt({ ...ledger, at: now })
+  const totals = assetsAndLiabilities(balances).find((total) => total.currency === currency)
+  // Disponible is patrimonio minus what is set aside: the money in a savings or investment product
+  // (or a pocket under one) stays the user's, but it is not there to spend. A cash wallet has no
+  // type, so it is never set aside. Nothing else about the balances changes: the net worth the app
+  // shows elsewhere still counts every account.
+  const setAsideIds = new Set(
+    products.filter((owned) => setAsideOf(owned.type, owned.parentType)).map((owned) => owned.id),
   )
-  const inHandCents = totals?.assetsCents ?? 0
+  const setAsideCents = balances.accounts.reduce(
+    (total, account) =>
+      account.currency === currency && account.ref.type === 'product' && setAsideIds.has(account.ref.id)
+        ? total + account.balanceCents
+        : total,
+    0,
+  )
+  const spendableCents = (totals?.assetsCents ?? 0) - setAsideCents
   // An overdue statement still waits to be paid, like an overdue bill.
   const cardPaymentsCents = cards
     .filter((owned) => owned.currency === currency && owned.statement && owned.statement.dueOn <= period.end)
@@ -195,26 +230,22 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
         0,
       )
 
-  // A transfer whose destination is set aside lowers disponible by its amount: the money stays the
-  // user's (patrimonio) but is no longer there to spend. It counts once, on a due date still ahead
-  // or already passed and waiting to be confirmed, like an overdue bill. A cash wallet has no
-  // product type, so it is never set aside and a transfer into cash never lowers the number.
-  // shortcut: a transfer *out of* a set-aside account is not added back. Disponible still counts
-  // set-aside accounts, so only a pending transfer *into* a set-aside account changes this number;
-  // splitting disponible from ahorrado (patrimonio minus apartado) is a separate task.
+  // A transfer moves money between the spendable pool and what is set aside: it lowers disponible
+  // when it lands on a set-aside product and raises it when it comes out of one into a spendable
+  // product. It counts once, on a due date still ahead or already passed and waiting to be
+  // confirmed, like an overdue bill. A cash wallet has no product type, so it is never set aside,
+  // and a transfer between two products of the same side changes nothing.
   const pendingTransfersCents = transfers
-    .filter(
-      (transfer) =>
-        transfer.destinationType !== null &&
-        isSetAside(
-          { type: transfer.destinationType },
-          transfer.parentType === null ? null : { type: transfer.parentType },
-        ),
-    )
-    .reduce((total, transfer) => (transfer.nextDueOn <= period.end ? total + transfer.amountCents : total), 0)
+    .filter((transfer) => transfer.nextDueOn <= period.end)
+    .reduce((total, transfer) => {
+      const originSetAside = setAsideOf(transfer.originType, transfer.originParentType)
+      const destinationSetAside = setAsideOf(transfer.destinationType, transfer.destinationParentType)
+      if (originSetAside === destinationSetAside) return total
+      return total + (destinationSetAside ? transfer.amountCents : -transfer.amountCents)
+    }, 0)
 
   const result = safeToSpend({
-    availableCents: inHandCents,
+    availableCents: spendableCents,
     pendingBillsCents,
     pendingTransfersCents,
     cardPaymentsCents,
@@ -229,7 +260,10 @@ export async function getSafeToSpend(db: Db, userId: string, now = new Date()) {
     day: today,
     periodEnd: period.end,
     daysLeft: result.daysLeft,
-    available: fromCents(inHandCents),
+    available: fromCents(spendableCents),
+    // What the user keeps aside: in patrimonio, never in disponible.
+    setAside: fromCents(setAsideCents),
+    setAsideCents,
     expectedIncome: fromCents(period.expectedCents),
     // Keep the response field for existing clients, but installments no longer adjust cash.
     futureInstallments: 0,

@@ -9,6 +9,7 @@ export const queryKeys = {
   bankSync: 'bank-sync',
   budgets: 'budgets',
   categories: 'categories',
+  categorySpending: 'category-spending',
   counterparties: 'counterparties',
   documents: 'documents',
   expectedIncomes: 'expected-incomes',

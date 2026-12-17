@@ -1,7 +1,7 @@
 import { m } from '#/shared/i18n'
 import { formatDay } from '#/shared/dates'
 import { formatMoney } from '#/shared/money'
-import { amountInput } from './recurring-transfer-form'
+import { amountInput } from '#/shared/recurring-form'
 import { Button } from '#/shared/ui/button'
 import { Field, FieldError, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'

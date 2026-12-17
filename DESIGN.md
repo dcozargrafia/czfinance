@@ -104,7 +104,7 @@ The numbers are the package's `--type-*` tokens and live in its `DESIGN.md`, nev
 - Sections are separated by space (`py-8 md:py-12`), never by lines or alternating backgrounds.
 - Lists are hairline rows (`rowsClass`: a line above every row and one closing the list). Never one box per item.
 - Corners are square everywhere (every `--radius-*` reads the package's `--radius`, which is 0). `rounded-full` remains only for dots. The one exception is the cut: every button but `link` (navigation) has its bottom-right corner cut at 45° (`btn-cut`: `corner-shape: bevel`, sized by the package's `--cut-sm`, `--cut-md` and `--cut-lg` for small, default and large buttons, including the bottom bar's "+"); where the browser has no `corner-shape` the button stays square. Never `clip-path`, which would clip the border and the focus outline.
-- Mobile first: the main content leaves room for the bottom bar (`pb-32`), and dialogs become bottom sheets.
+- Mobile first: the signed-in shell is a full-height column (top bar, scrolling content area, and the bottom bar in its own row below it), so the bottom bar and its `+` never cover content; the content area keeps `pb-16` (`xl:pb-24`), and dialogs become bottom sheets.
 
 ## Shell
 

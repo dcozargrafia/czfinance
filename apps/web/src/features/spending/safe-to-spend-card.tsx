@@ -145,9 +145,10 @@ function CardCycleRow({ card }: { card: SafeToSpend['cards'][number] }) {
 }
 
 /**
- * The number the user checks most: how much may I spend today. What the accounts hold, the bills
- * and card payments still due, the days left in the month, and the cap the user set. Below it, each
- * credit card with what its statement asks for.
+ * The number the user checks most: how much may I spend today. What the spendable accounts hold,
+ * the bills and card payments still due, the days left in the month, and the cap the user set. What
+ * is set aside in savings is shown beside it, never inside it. Below it, each credit card with what
+ * its statement asks for.
  */
 export function SafeToSpendCard() {
   const safe = useSafeToSpend()
@@ -174,6 +175,11 @@ export function SafeToSpendCard() {
             ? m.spending_days_until_income({ days: data.daysLeft })
             : m.spending_days_left({ days: data.daysLeft })}
         </p>
+        {data.setAside > 0 && (
+          <p className="label-mono text-muted-foreground tabular-nums">
+            {m.spending_saved_balance({ amount: formatMoney(data.setAside, data.currency) })}
+          </p>
+        )}
       </div>
 
       <dl className="grid gap-y-3">

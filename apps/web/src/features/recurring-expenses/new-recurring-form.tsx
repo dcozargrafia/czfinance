@@ -6,6 +6,7 @@ import { ContactField, useContactId } from '#/features/counterparties/contact-fi
 import { useSettings } from '#/features/settings/settings-api'
 import { today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
+import { amountInput, frequencies } from '#/shared/recurring-form'
 import { Button } from '#/shared/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
@@ -13,21 +14,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
 import { useCreateRecurringExpense, type NewRecurringExpense } from './recurring-expenses-api'
-
-export const frequencies = [
-  { value: 'weekly', label: m.frequency_weekly },
-  { value: 'monthly', label: m.frequency_monthly },
-  { value: 'yearly', label: m.frequency_yearly },
-] as const satisfies readonly { value: NewRecurringExpense['frequency']; label: () => string }[]
-
-export const amountInput = {
-  type: 'number',
-  step: '0.01',
-  min: '0.01',
-  inputMode: 'decimal',
-  required: true,
-  className: 'tabular-nums',
-} as const
 
 export function NewRecurringForm({
   close,

@@ -39,7 +39,7 @@ const monthLabel = (from: string) => formatter({ month: 'long', year: 'numeric' 
 /** A month as a grid: what was spent and received each day, and the recurring expenses due. */
 export function CalendarPage() {
   const search = useSearch({ from: '/_app/calendar' })
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/calendar' })
   const offset = search.month ?? 0
   const grid = monthGrid(offset, todayDate())
   const calendar = useCalendar({ from: grid.from, to: grid.to })

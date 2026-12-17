@@ -54,7 +54,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
   datetime, an amount is positive and the type carries the sign, which id comes from which list
   tool, a dry run before an import, and a confirmation before a delete.
 - The `tools/list` payload is **a fixed cost that grows with every tool** (it was 22,647 chars at
-  36 tools; the server now publishes **55**). Measure it by bundling a script that
+  36 tools; the server now publishes **56**). Measure it by bundling a script that
   builds `createMCPServer` with the real tool arrays (the esbuild next to wrangler, with
   `NODE_PATH=apps/api/node_modules`), then asking the server for `tools/list`: the sources use
   extensionless imports, so plain Node cannot load them.
@@ -92,7 +92,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
 | `list_expected_incomes`, `create_expected_income`, `delete_expected_income` | The money the user expects, the day each one next arrives and, when known, the contact who pays it; safe to spend counts on them |
 | `list_savings_goals`, `create_savings_goal`, `add_savings_contribution`, `delete_savings_goal` | What the user is saving for, what was put in, and what each goal asks every month |
-| `safe_to_spend`, `forecast` | How much may be spent today, with each credit card's cycle and statement; and the projected balance of each day until the month ends, with its lowest point |
+| `safe_to_spend`, `forecast`, `spending_by_category` | How much may be spent today, with each credit card's cycle and statement; the projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
 | `record_card_statement` | What a credit card's statement asks the user to pay after a cut (D16) |
 | `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill falls due, and the secret its signature uses |
 | `list_budgets`, `set_budget`, `delete_budget` | A monthly limit per category, with what it spent and what is left |

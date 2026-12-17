@@ -2,6 +2,7 @@ import { findSource, sourceKey, useSources, type SourceOption } from '#/features
 import { m } from '#/shared/i18n'
 import { formatDay } from '#/shared/dates'
 import { formatMoney } from '#/shared/money'
+import { amountInput } from '#/shared/recurring-form'
 import { Button } from '#/shared/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
@@ -9,7 +10,6 @@ import { rowsClass } from '#/shared/ui/page'
 import { Spinner } from '#/shared/ui/spinner'
 import { toast } from 'sonner'
 import { useConfirmRecurring, useSkipRecurring, type RecurringExpense } from './recurring-expenses-api'
-import { amountInput } from './new-recurring-form'
 
 export function PendingRecurringExpenses({ items }: { items: RecurringExpense[] }) {
   const { sources, error } = useSources()

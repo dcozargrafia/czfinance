@@ -1,6 +1,6 @@
 # Follow-ups orchestration: handoff
 
-Goal (user, 2026-10-19): implement every item in [the redesign follow-ups](./2026-10-19-web-redesign.md#follow-ups-not-built) automatically, using shadcn/ui components, orchestrating subagents (`gentle-ai-worker` writes, the orchestrator verifies and commits). Merge to `main` and push at the end (the user approved pushing `main` before).
+Goal (user, 2026-10-19): implement every item in [the redesign follow-ups](./2026-10-19-web-redesign.md#follow-ups) automatically, using shadcn/ui components, orchestrating subagents (`gentle-ai-worker` writes, the orchestrator verifies and commits). Merge to `main` and push at the end (the user approved pushing `main` before).
 
 ## Rules for the orchestrator
 

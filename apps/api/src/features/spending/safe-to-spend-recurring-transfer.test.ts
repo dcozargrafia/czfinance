@@ -35,23 +35,34 @@ type TransferSeed = {
   id: string
   cents: number
   nextDueOn: string
+  /** The origin product; the checking product when the seed names none. */
+  fromProductId?: string
   toProductId?: string | null
   toCashWalletId?: string | null
   active?: number
   currency?: string
 }
 
-/** A monthly pending transfer from the checking product to the destination the seed names. */
+/** A monthly pending transfer from the origin the seed names to its destination. */
 const seedTransfer = (
   sqlite: DatabaseSync,
-  { id, cents, nextDueOn, toProductId = null, toCashWalletId = null, active = 1, currency = 'COP' }: TransferSeed,
+  {
+    id,
+    cents,
+    nextDueOn,
+    fromProductId = 'product-1',
+    toProductId = null,
+    toCashWalletId = null,
+    active = 1,
+    currency = 'COP',
+  }: TransferSeed,
 ) =>
   sqlite
     .prepare(
       `INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id, to_cash_wallet_id, frequency, starts_on, next_due_on, active, created_at)
-       VALUES (?, ?, ?, ?, ?, 'product-1', ?, ?, 'monthly', '2026-09-20', ?, ?, 1)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'monthly', '2026-09-20', ?, ?, 1)`,
     )
-    .run(id, USER_ID, id, cents, currency, toProductId, toCashWalletId, nextDueOn, active)
+    .run(id, USER_ID, id, cents, currency, fromProductId, toProductId, toCashWalletId, nextDueOn, active)
 
 test('a pending transfer into a set-aside product lowers what is available to spend', async () => {
   pinClock()
@@ -113,6 +124,60 @@ test('a pocket is set aside only when the product it lives in is', async () => {
 
   assert.equal(underSavings.free, before.free - 2_000)
   assert.deepEqual(withBothPockets, underSavings)
+})
+
+test('a pending transfer out of a set-aside product adds to what is available', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  seedMoney(sqlite)
+  seedDestinations(sqlite)
+  // 5,000 COP held in savings since the 2nd: set aside, so never part of what is available.
+  sqlite.exec(`
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at, created_at)
+    VALUES ('income-savings', 'user-1', 'income', 500000, 'COP', 'savings-1', 'category-1', ${Date.parse('2026-10-02T12:00:00Z')}, 1);
+  `)
+  const db = createDb(d1)
+  const before = await getSafeToSpend(db, USER_ID)
+
+  // 2,000 COP come back to checking on the 20th: disponible grows by that much when they arrive.
+  seedTransfer(sqlite, {
+    id: 'from-savings',
+    cents: 200_000,
+    nextDueOn: '2026-10-20',
+    fromProductId: 'savings-1',
+    toProductId: 'product-1',
+  })
+  const arrived = await getSafeToSpend(db, USER_ID)
+
+  // One between two set-aside products leaves disponible as it is.
+  seedTransfer(sqlite, {
+    id: 'savings-to-fund',
+    cents: 300_000,
+    nextDueOn: '2026-10-20',
+    fromProductId: 'savings-1',
+    toProductId: 'investment-1',
+  })
+  const bothSetAside = await getSafeToSpend(db, USER_ID)
+
+  // One that arrives after the period ends waits for its own period.
+  seedTransfer(sqlite, {
+    id: 'next-period-out',
+    cents: 400_000,
+    nextDueOn: '2026-11-05',
+    fromProductId: 'savings-1',
+    toProductId: 'product-1',
+  })
+  const later = await getSafeToSpend(db, USER_ID)
+
+  assert.equal(before.available, 10_000)
+  assert.equal(before.setAside, 5_000)
+  assert.deepEqual(
+    { free: arrived.free, daily: arrived.daily, allowed: arrived.allowed },
+    { free: 12_000, daily: 705.88, allowed: 705.88 },
+  )
+  assert.deepEqual(bothSetAside, arrived)
+  assert.deepEqual(later, arrived)
 })
 
 test('a cash-wallet destination is never set aside', async () => {
