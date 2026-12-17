@@ -21,6 +21,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Cut** (Corte) | The day a credit card's statement closes: what was charged until then goes on that statement. |
 | **Statement** (Extracto) | What a credit card asks the user to pay after a cut, by its payment day. The user records it (the minimum, or more); the app never derives it from the debt. |
 | **Transaction** (Movimiento) | An income or an expense on one source. Changes the user's net worth. |
+| **Excluded transaction** (No cuenta) | A transaction the user marked so no income or expense figure counts it: a refund, an expense paid for someone else, or money between the user's own accounts that could not become a transfer. It still moves its source's balance or debt, and still shows in every list and search. |
 | **Title** (Título) | The short label that names a transaction in every list, at most 120 characters. Empty falls back to the category name. |
 | **Description** (Descripción) | The long free text of a transaction, with the details its title has no room for. Shown only in the transaction's detail sheet. |
 | **Transfer** (Transferencia) | Moving the user's own money between two of their sources. Not income or expense. |

@@ -56,6 +56,7 @@ export async function getCategorySpending(
       and(
         eq(transaction.userId, userId),
         eq(transaction.type, 'expense'),
+        eq(transaction.excluded, false),
         lt(transaction.occurredAt, firstDay(monthNumber)),
         or(
           gte(transaction.occurredAt, firstDay(monthNumber - 2)),

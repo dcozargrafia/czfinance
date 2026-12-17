@@ -67,6 +67,16 @@ test('accepting rows books each one on the link’s product with its bank id, an
       ['ref-spent', 'expense', 4550, 'EUR', 'product-eur'],
     ],
   )
+  const flags = sqlite
+    .prepare('select external_id, excluded from "transaction" order by external_id')
+    .all() as { external_id: string; excluded: number }[]
+  assert.deepEqual(
+    flags.map((row) => [row.external_id, row.excluded]),
+    [
+      ['ref-paid', 0],
+      ['ref-spent', 0],
+    ],
+  )
   const keys = sqlite
     .prepare(
       `select t.external_id, c.system_key from "transaction" t join category c on c.id = t.category_id order by t.external_id`,

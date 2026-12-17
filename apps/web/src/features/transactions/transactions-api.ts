@@ -9,6 +9,7 @@ export type NewTransaction = InferRequestType<typeof api.api.transactions.$post>
 export type TransactionFilters = InferRequestType<typeof api.api.transactions.$get>['query']
 export type TransactionPatch = InferRequestType<(typeof api.api.transactions)[':id']['$patch']>['json']
 export type ConvertToTransferInput = InferRequestType<typeof api.api.transfers.convert.$post>['json']
+export type SetTransactionsExcludedInput = InferRequestType<typeof api.api.transactions.exclusion.$post>['json']
 
 export const transactionsQuery = (filters: TransactionFilters = { limit: 20 }) =>
   queryOptions({
@@ -58,6 +59,16 @@ export function useDeleteTransaction() {
   const invalidate = useInvalidateTransactions()
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transactions[':id'].$delete({ param: { id } })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Marks or unmarks many movements in one write; refreshes every report like any other write. */
+export function useSetTransactionsExcluded() {
+  const invalidate = useInvalidateTransactions()
+  return useMutation({
+    mutationFn: async (json: SetTransactionsExcludedInput) =>
+      unwrap(api.api.transactions.exclusion.$post({ json })),
     onSuccess: invalidate,
   })
 }

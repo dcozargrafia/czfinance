@@ -41,6 +41,8 @@ export const transaction = sqliteTable(
     // When the user spreads the expense over several months for budgeting; null when it is paid
     // in one go.
     installmentMonths: integer('installment_months'),
+    // Kept out of income and expense reports; the balance or debt still moves (design D3).
+    excluded: integer('excluded', { mode: 'boolean' }).notNull().default(false),
     occurredAt: timestamp('occurred_at').notNull(),
     // The bank's own movement id, for the movements that came from a sync; null for the rest.
     externalId: text('external_id'),

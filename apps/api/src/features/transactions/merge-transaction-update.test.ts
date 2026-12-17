@@ -14,6 +14,7 @@ const current: CreateTransactionInput = {
   title: 'Lunch',
   description: 'Lunch with the team',
   installmentMonths: undefined,
+  excluded: false,
   occurredAt: '2026-10-18T17:00:00.000Z',
 }
 
@@ -59,4 +60,10 @@ test('the months of a spread expense can be set and taken away', () => {
   assert.equal(mergeTransactionUpdate(current, { installmentMonths: 6 }).installmentMonths, 6)
   assert.equal(mergeTransactionUpdate(current, { installmentMonths: 6, amount: 25 }).installmentMonths, 6)
   assert.equal(mergeTransactionUpdate(current, { installmentMonths: null }).installmentMonths, undefined)
+})
+
+test('the exclusion mark can be toggled and an edit that omits it keeps it', () => {
+  assert.equal(mergeTransactionUpdate(current, { excluded: true }).excluded, true)
+  assert.equal(mergeTransactionUpdate({ ...current, excluded: true }, {}).excluded, true)
+  assert.equal(mergeTransactionUpdate({ ...current, excluded: true }, { excluded: false }).excluded, false)
 })

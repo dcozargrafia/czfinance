@@ -268,6 +268,39 @@ test('undoing a conversion brings the movement back exactly and removes the tran
   assert.equal(await balanceOf(db, { type: 'product', id: 'product-2' }), 0)
 })
 
+test('undoing restores the exclusion mark of the movement', async () => {
+  const { db, spend } = setup()
+  const movement = await spend(100, { excluded: true })
+  const { transferId } = await convertToTransfer(db, USER_ID, {
+    transactionId: movement.id,
+    otherSide: { type: 'product', id: 'product-2' },
+  })
+
+  await undoTransferConversion(db, USER_ID, transferId)
+
+  const restored = first(await listTransactions(db, USER_ID, 'en', {}))
+  assert.equal(restored.excluded, true)
+})
+
+test('an old snapshot without the exclusion field restores the movement as counted', async () => {
+  const { db, spend, sqlite } = setup()
+  const movement = await spend(100, { excluded: true })
+  const { transferId } = await convertToTransfer(db, USER_ID, {
+    transactionId: movement.id,
+    otherSide: { type: 'product', id: 'product-2' },
+  })
+  const stored = sqlite.prepare('SELECT converted_from FROM transfer WHERE id = ?').get(transferId) as {
+    converted_from: string
+  }
+  const snapshot = JSON.parse(stored.converted_from) as { movements: Array<Record<string, unknown>> }
+  delete snapshot.movements[0]!.excluded
+  sqlite.prepare('UPDATE transfer SET converted_from = ? WHERE id = ?').run(JSON.stringify(snapshot), transferId)
+
+  await undoTransferConversion(db, USER_ID, transferId)
+
+  assert.equal(first(await listTransactions(db, USER_ID, 'en', {})).excluded, false)
+})
+
 test('undoing is refused for a transfer that did not come from a movement', async () => {
   const { db } = setup()
   const recorded = await createTransfer(db, USER_ID, {

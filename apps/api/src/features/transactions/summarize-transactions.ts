@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { fromCents } from '../../shared/money'
 import type { Locale } from '../../shared/locale'
@@ -34,7 +34,7 @@ export async function summarizeTransactions(
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     // The search matches the category name, so the summary needs it too.
     .leftJoin(category, eq(category.id, transaction.categoryId))
-    .where(transactionFilters(userId, input, timezone, locale))
+    .where(and(transactionFilters(userId, input, timezone, locale), eq(transaction.excluded, false)))
     .groupBy(transaction.type, currency)
 
   return rows.map((row) => ({ type: row.type, currency: row.currency, amount: fromCents(Number(row.cents)) }))

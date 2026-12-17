@@ -42,6 +42,10 @@ export const createTransactionInput = z.object({
     .max(24)
     .optional()
     .describe('Spread the expense over this many months for the budget; the movement keeps its date and amount'),
+  excluded: z
+    .boolean()
+    .optional()
+    .describe("Leave it out of income and expense reports; the balance or debt still moves"),
   occurredAt: isoDateTime.optional().describe('ISO 8601 datetime; defaults to now'),
 })
 
@@ -104,6 +108,7 @@ export async function transactionValues(db: Db, userId: string, input: CreateTra
     title: input.title || null,
     description: input.description || null,
     installmentMonths: input.installmentMonths ?? null,
+    excluded: input.excluded ?? false,
     occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
   }
 }
@@ -127,5 +132,6 @@ export const toTransactionView = (row: typeof transaction.$inferSelect) => ({
   title: row.title,
   description: row.description,
   installmentMonths: row.installmentMonths,
+  excluded: row.excluded,
   occurredAt: row.occurredAt.toISOString(),
 })
