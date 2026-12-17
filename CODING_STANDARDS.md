@@ -62,7 +62,7 @@ This fork tracks `diegoquinfa/dqfinance` as `upstream`. A change upstream does n
 
 ## Pre-commit: file size
 
-`.githooks/pre-commit` refuses a commit when a staged file exceeds **5,000 tokens** (1 token = 4 bytes, so 20,000 bytes).
+`.githooks/pre-commit` refuses a commit when a staged file exceeds its tier's limit (1 token = 4 bytes): **5,000 tokens** (20,000 bytes) for code, and **12,000 tokens** (48,000 bytes) for prose and reference: any `*.md` file not already ignored, and anything under the repository-root `design/` folder. Ignored paths keep priority over both tiers, and a failure report names the limit each file broke.
 
 - It measures the **staged blob**, so a partially staged file is judged on what will be committed.
 - It skips what no agent authors: lockfiles, codegen, installed skills under `.agents/skills/`, build output, binaries, and media. The list is `IGNORED` in `scripts/check-file-size.mjs`; add a pattern there when a new generator appears.
