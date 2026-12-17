@@ -157,6 +157,7 @@ export async function listTransactions(db: Db, userId: string, locale: Locale, i
     title: t.title,
     description: t.description,
     installmentMonths: t.installmentMonths,
+    excluded: t.excluded,
     transferId: t.transferId,
     recurringExpenseId: t.recurringExpenseId,
     occurredAt: t.occurredAt.toISOString(),

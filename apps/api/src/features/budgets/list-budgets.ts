@@ -53,6 +53,7 @@ export async function listBudgets(db: Db, userId: string): Promise<BudgetView[]>
   const expenseBeforeMonthEnd = and(
     eq(transaction.userId, userId),
     eq(transaction.type, 'expense'),
+    eq(transaction.excluded, false),
     lt(transaction.occurredAt, startOfDayIn(settings.timezone, nextMonthStart)),
   )
   const [ordinary, installments] = await Promise.all([

@@ -69,6 +69,21 @@ test('card cycles group charges and payments at each card’s own local cutoffs'
   assert.equal(prepare.mock.callCount(), 3)
 })
 
+test('card cycles still count an excluded charge as debt', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seedCardUser(sqlite)
+  sqlite.exec(`
+    UPDATE card SET statement_day = 30, due_day = 20 WHERE id = 'card-1';
+    INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, card_id, category_id, excluded, occurred_at, created_at)
+    VALUES ('charge', 'user-1', 'expense', 500, 'COP', 'card-1', 'category-1', 1, ${Date.parse('2026-10-10T12:00:00Z')}, 1);
+  `)
+
+  const [cycle] = await listCardCycles(createDb(d1), USER_ID, '2026-10-15', TIMEZONE, new Date('2026-10-15T13:00:00Z'))
+
+  assert.equal(cycle?.cycleChargesCents, 500)
+})
+
 test('card cycles exclude later receipts and statements that have not closed', async () => {
   const { sqlite, d1 } = openTestDb()
   seedCardUser(sqlite)

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { isoDate, todayIn } from '../../shared/dates'
@@ -40,7 +40,12 @@ export async function getCalendar(db: Db, userId: string, locale: Locale, input:
       .from(transaction)
       .leftJoin(card, eq(card.id, transaction.cardId))
       .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
-      .where(transactionFilters(userId, { from: shiftDay(input.from, -1), to: shiftDay(input.to, 1) })),
+      .where(
+        and(
+          transactionFilters(userId, { from: shiftDay(input.from, -1), to: shiftDay(input.to, 1) }),
+          eq(transaction.excluded, false),
+        ),
+      ),
     listRecurringExpenses(db, userId, locale),
   ])
 

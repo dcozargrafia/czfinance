@@ -199,6 +199,23 @@ test('another user\'s external id is not mine: the row is imported', async (t) =
   assert.deepEqual(storedExternalIds(sqlite, USER_B), ['ref-1'])
 })
 
+test('an import creates uncounted movements and duplicate detection ignores the mark', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seedCardUser(sqlite)
+  const db = createDb(d1)
+
+  await importTransactions(db, USER_ID, 'en', command([statementRow()], false))
+  const first = sqlite.prepare('SELECT excluded FROM "transaction" WHERE title = ?').get('Exito') as { excluded: number }
+  assert.equal(first.excluded, 0)
+
+  sqlite.prepare('UPDATE "transaction" SET excluded = 1 WHERE title = ?').run('Exito')
+  const second = await importTransactions(db, USER_ID, 'en', command([statementRow()], false))
+
+  assert.deepEqual({ created: second.created, skipped: second.skipped }, { created: 0, skipped: 1 })
+  assert.equal(second.rows[0]?.duplicate, true)
+})
+
 test('the CSV route imports rows without an external id exactly as before', async (t) => {
   const { sqlite, request, signUp } = createTestApp()
   t.after(() => sqlite.close())

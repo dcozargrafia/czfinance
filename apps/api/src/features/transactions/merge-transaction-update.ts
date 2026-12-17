@@ -30,6 +30,7 @@ export function mergeTransactionUpdate(current: CreateTransactionInput, patch: T
     description: patch.description === null ? undefined : (patch.description ?? current.description),
     installmentMonths:
       patch.installmentMonths === null ? undefined : (patch.installmentMonths ?? current.installmentMonths),
+    excluded: patch.excluded ?? current.excluded,
     occurredAt: patch.occurredAt ?? current.occurredAt,
   }
 }
