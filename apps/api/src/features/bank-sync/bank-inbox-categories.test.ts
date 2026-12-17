@@ -248,3 +248,31 @@ test('more distinct categories than one statement checks are all found, and each
   assert.equal(booked.length, 105)
   assert.deepEqual(booked[104], ['ref-104', 'category-104'], 'a category past the first statement')
 })
+
+test('a category given for a row outside the request, not pending, or another user’s causes no side effect (ownership)', async () => {
+  const { request, cookie, sqlite, userId, signUp } = await user()
+  const bea = await signUp('bea@example.com', 'password123', 'Bea')
+  seedProduct(sqlite, bea.userId, 'product-bea', 'EUR')
+  seedConsent(sqlite, bea.userId, { id: 'connection-bea', aspspName: 'Openbank' }, [
+    { hash: 'hash-bea', uid: 'link-bea', productId: 'product-bea' },
+  ])
+  seedCategory(sqlite, bea.userId, 'bea-groceries')
+  const booked = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-a' })
+  const leftOut = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-b' })
+  const dismissed = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-c', status: 'dismissed' })
+  const beaRow = seedSyncRow(sqlite, bea.userId, { linkId: 'link-bea', externalId: 'ref-bea' })
+
+  const res = await accept(request, cookie, {
+    rowIds: [booked],
+    categoryIds: { [booked]: 'groceries', [leftOut]: 'groceries', [dismissed]: 'groceries', [beaRow]: 'bea-groceries' },
+  })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { accepted: 1, skipped: [] })
+  assert.deepEqual(bookedCategories(sqlite), [['ref-a', 'groceries']])
+  const statuses = new Map(
+    (sqlite.prepare(`select id, status from bank_sync_row`).all() as { id: string; status: string }[]).map((row) => [row.id, row.status]),
+  )
+  assert.equal(statuses.get(leftOut), 'pending')
+  assert.equal(statuses.get(dismissed), 'dismissed')
+  assert.equal(statuses.get(beaRow), 'pending')
+})
