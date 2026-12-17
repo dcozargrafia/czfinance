@@ -78,6 +78,8 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
   const accountChoice = choice && choice.bank === matchedBank?.id ? choice.value : preselectedAccount
   const creatingAccount = accountChoice === NEW
   const typeLabel = productTypes.find((item) => item.value === type)?.label() ?? type
+  // EUR is the default for a new account when the user has it enabled; otherwise the primary currency.
+  const defaultCurrency = settings.data.currencies.includes('EUR') ? 'EUR' : settings.data.primaryCurrency
 
   const country = settings.data.country
   const suggestions = [
@@ -194,7 +196,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
                 placeholder="0"
                 className="type-title w-full min-w-0 [appearance:textfield] bg-transparent font-medium text-ink tabular-nums placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
-              <Select name="currency" defaultValue={settings.data.primaryCurrency}>
+              <Select name="currency" defaultValue={defaultCurrency}>
                 <SelectTrigger
                   aria-label={m.label_currency()}
                   className="label-mono h-9 w-24 border border-line-strong bg-transparent"
