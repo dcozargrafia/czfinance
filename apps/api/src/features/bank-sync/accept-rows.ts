@@ -1,9 +1,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
+import { AppError } from '../../shared/errors'
 import type { Locale } from '../../shared/locale'
 import { fromCents } from '../../shared/money'
 import { product } from '../accounts/account.schema'
+import { category } from '../categories/category.schema'
 import type { PushEffects } from '../push/send-push'
 import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions'
 import { transaction } from '../transactions/transaction.schema'
@@ -15,6 +17,10 @@ export const MAX_INBOX_ROWS = 500
 
 export const acceptRowsInput = z.object({
   rowIds: z.array(z.string().min(1)).min(1).max(MAX_INBOX_ROWS).describe('The inbox rows to book'),
+  categoryIds: z
+    .record(z.string().min(1), z.string().min(1))
+    .optional()
+    .describe('The category to book a row in, by row id; a row without one goes to "Other"'),
 })
 
 export type AcceptRowsInput = z.infer<typeof acceptRowsInput>
@@ -39,6 +45,35 @@ type AcceptedCandidate = {
 
 /** D1 takes 100 bound parameters per statement: the owner, the status and the product's owner leave 90 ids. */
 const ROWS_PER_STATEMENT = 90
+/** The owner takes one of D1's 100 binds. */
+const CATEGORIES_PER_STATEMENT = 99
+
+/**
+ * The category chosen for each candidate row, checked before anything is booked: every one must be
+ * the user's and of the row's kind. Another user's category gets the same answer as a missing one,
+ * so the response never tells that it exists. Checked here rather than left to the import, which
+ * runs per account and would have booked the first accounts before refusing a later one.
+ */
+async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[], chosen: Record<string, string>) {
+  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])))
+  const ids = [...new Set(byRow.values())]
+  const found = new Map<string, 'income' | 'expense'>()
+  for (let index = 0; index < ids.length; index += CATEGORIES_PER_STATEMENT) {
+    const page = await db
+      .select({ id: category.id, kind: category.kind })
+      .from(category)
+      .where(and(eq(category.userId, userId), inArray(category.id, ids.slice(index, index + CATEGORIES_PER_STATEMENT))))
+    for (const row of page) found.set(row.id, row.kind)
+  }
+  for (const row of rows) {
+    const categoryId = byRow.get(row.id)
+    if (!categoryId) continue
+    const kind = found.get(categoryId)
+    if (!kind) throw new AppError('category_not_found', 404)
+    if (kind !== row.type) throw new AppError('category_kind_mismatch')
+  }
+  return byRow
+}
 
 /**
  * The user's pending rows among those asked for, with the product and currency a booking needs.
@@ -128,6 +163,7 @@ export async function acceptRows(
   const byId = new Map(candidates.map((row) => [row.id, row]))
   // The request's rows that are not the user's pending rows: another user's, or already dealt with.
   for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending')
+  const categoryOf = await chosenCategories(db, userId, candidates, input.categoryIds ?? {})
 
   const byProduct = new Map<string, AcceptedCandidate[]>()
   for (const row of candidates) {
@@ -148,6 +184,7 @@ export async function acceptRows(
         title: row.title ?? undefined,
         description: row.description ?? undefined,
         externalId: row.externalId,
+        categoryId: categoryOf.get(row.id),
       })),
     }
     const preview = await importTransactions(db, userId, locale, command, effects)

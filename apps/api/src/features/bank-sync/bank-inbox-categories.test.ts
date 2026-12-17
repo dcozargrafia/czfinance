@@ -117,3 +117,113 @@ test('a row the inbox pairs into a transfer gets no category (S7)', async () => 
   assert.equal(rows.get(leaving), null)
   assert.equal(rows.get(arriving), null)
 })
+
+async function accept(
+  request: ReturnType<typeof createTestApp>['request'],
+  cookie: string,
+  body: { rowIds: string[]; categoryIds?: Record<string, string> },
+) {
+  return request('/api/bank-sync/inbox/accept', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify(body),
+  })
+}
+
+/** Each booked movement's bank id and category, in bank id order. */
+const bookedCategories = (sqlite: DatabaseSync) =>
+  (
+    sqlite
+      .prepare(
+        `select t.external_id, coalesce(c.system_key, c.id) as category from "transaction" t join category c on c.id = t.category_id where t.external_id is not null order by t.external_id`,
+      )
+      .all() as { external_id: string; category: string }[]
+  ).map((row) => [row.external_id, row.category])
+
+test('accepting books each row in the category chosen for it, and the rest in "Other" (S1, S9)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  seedCategory(sqlite, userId, 'salary', 'income')
+  const groceries = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-a' })
+  const salary = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-b', type: 'income', amountCents: 9000 })
+  const unchosen = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-c', amountCents: 300 })
+
+  const res = await accept(request, cookie, {
+    rowIds: [groceries, salary, unchosen],
+    categoryIds: { [groceries]: 'groceries', [salary]: 'salary' },
+  })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { accepted: 3, skipped: [] })
+  assert.deepEqual(bookedCategories(sqlite), [
+    ['ref-a', 'groceries'],
+    ['ref-b', 'salary'],
+    ['ref-c', 'other_expense'],
+  ])
+})
+
+test('another user’s category is refused exactly like one that does not exist, and books nothing (ownership)', async () => {
+  const { request, cookie, sqlite, userId, signUp } = await user()
+  const bea = await signUp('bea@example.com', 'password123', 'Bea')
+  seedCategory(sqlite, bea.userId, 'bea-groceries')
+  const row = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-a' })
+
+  const foreign = await accept(request, cookie, { rowIds: [row], categoryIds: { [row]: 'bea-groceries' } })
+  const missing = await accept(request, cookie, { rowIds: [row], categoryIds: { [row]: 'no-such-category' } })
+  assert.equal(foreign.status, 404)
+  assert.equal(missing.status, 404)
+  assert.deepEqual(await foreign.json(), await missing.json())
+  assert.equal(bookedCategories(sqlite).length, 0)
+  assert.equal(
+    (sqlite.prepare(`select status from bank_sync_row where id = ?`).get(row) as { status: string }).status,
+    'pending',
+  )
+})
+
+test('a category of the other kind is refused before anything is booked (S5)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  seedProduct(sqlite, userId, 'product-second', 'EUR')
+  seedConsent(sqlite, userId, { id: 'connection-2', aspspName: 'CaixaBank' }, [
+    { hash: 'hash-second', uid: 'link-second', productId: 'product-second' },
+  ])
+  const fine = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-a' })
+  // On another account, so the first account's import would already have run if the check came late.
+  const income = seedSyncRow(sqlite, userId, { linkId: 'link-second', externalId: 'ref-b', type: 'income' })
+
+  const res = await accept(request, cookie, { rowIds: [fine, income], categoryIds: { [fine]: 'groceries', [income]: 'groceries' } })
+  assert.equal(res.status, 400)
+  assert.equal(((await res.json()) as { code: string }).code, 'category_kind_mismatch')
+  assert.equal(bookedCategories(sqlite).length, 0)
+})
+
+test('a row already recorded stays a duplicate whatever category it was given (S6)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  sqlite
+    .prepare(
+      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at) VALUES ('mine', ?, 'expense', 4550, 'EUR', 'product-eur', 'groceries', 'Compra', ?)`,
+    )
+    .run(userId, Date.parse('2026-11-20T12:00:00Z'))
+  const row = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-same', title: 'Compra' })
+
+  const res = await accept(request, cookie, { rowIds: [row], categoryIds: { [row]: 'eating-out' } })
+  assert.deepEqual(await res.json(), { accepted: 0, skipped: [{ id: row, reason: 'duplicate' }] })
+})
+
+test('a whole inbox can be accepted at once with a category per row, past D1’s 100 bound parameters (S1)', async () => {
+  const { request, cookie, sqlite, userId } = await user()
+  const rowIds = Array.from({ length: 120 }, (_, index) =>
+    seedSyncRow(sqlite, userId, {
+      linkId: 'link-main',
+      externalId: `ref-${String(index).padStart(3, '0')}`,
+      amountCents: 1000 + index,
+      title: `Movimiento ${index}`,
+    }),
+  )
+  const categoryIds = Object.fromEntries(rowIds.map((id, index) => [id, index % 2 ? 'groceries' : 'eating-out']))
+
+  const res = await accept(request, cookie, { rowIds, categoryIds })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { accepted: 120, skipped: [] })
+  const booked = bookedCategories(sqlite)
+  assert.equal(booked.length, 120)
+  assert.deepEqual(booked[0], ['ref-000', 'eating-out'])
+  assert.deepEqual(booked[119], ['ref-119', 'groceries'])
+})
