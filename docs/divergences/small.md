@@ -1,4 +1,4 @@
-# Divergences — Small local choices (D1–D5)
+# Divergences — Small local choices (D1–D5, D16)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -51,3 +51,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | `1f11c14` |
 | Why | Without the bit, `git` never runs the hook and the 5,000-token size check silently does nothing |
 | Upstream | **Candidate.** Checked on 2026-12-10: upstream still carries `100644` on that same blob, so every contributor there is skipping the hook. The fix is one `chmod +x` |
+
+## D16
+
+| How | Detail |
+| --- | --- |
+| What | The pre-commit size check is two-tiered: 5,000 tokens (20,000 bytes) for code, 12,000 tokens (48,000 bytes) for `*.md` files and the repository-root `design/` folder. The tier is chosen by path, and the root `design/` folder is the only `design` that moves up: a nested one such as `apps/web/src/design/` stays in the code tier. An earlier version of this change matched `/design/` anywhere in the path, which let a 21,000-byte `.ts` under a nested `design/` folder pass with exit 0 while the same file at the root was refused; a test now pins the corrected behaviour |
+| Files | `scripts/check-file-size.mjs`, `scripts/check-file-size.test.mjs`, `CODING_STANDARDS.md` |
+| Our commits | This branch (`chore/file-size-two-tier`) |
+| Why | The single 5,000-token limit refused prose and reference files that an agent reads in sections, while five authored code files already sit between 18,051 and 19,916 bytes, so loosening the code tier was not an option |
+| Upstream | **Candidate.** Checked on 2026-12-17: `upstream/develop` has the script but carries a single 5,000-token tier (`TOKEN_LIMIT`, no doc tier, no `limitFor`), so the split is ours alone. The `*.md` half could travel; the root `design/` half depends on this fork's design-canvas convention, which upstream does not have |
