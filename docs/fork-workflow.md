@@ -1,6 +1,6 @@
 # Working with upstream
 
-The procedures behind [fork.md](./fork.md), which lists the divergences themselves.
+The procedures behind [fork.md](./fork.md), whose index lists the divergences and links each one to its entry under [divergences/](./divergences/).
 
 ## How to refresh fork.md
 
@@ -13,7 +13,7 @@ git range-diff upstream/develop~5..upstream/develop develop~5..develop
 
 `git log upstream/develop..develop` alone is **not** the answer, and fork.md's first version got it wrong: a change can land upstream through a cherry-pick, a squash or a merge from `main`, so our commit stays unreachable by hash while its content is already there. `git diff` decides; `git log` only explains.
 
-If a row's paths stop showing in the diff, upstream took it (or we dropped it): delete the row. If a new path appears, add the row before opening the pull request that introduces it.
+If a row's paths stop showing in the diff, upstream took it (or we dropped it): delete the row from the index and its `## D<number>` section from the area file under `docs/divergences/`. If a new path appears, add the index row and its entry in the area file that fits (a new area file if none does) before opening the pull request that introduces it.
 
 Who keeps this true: whoever opens the pull request. `AGENTS.md` and `CODING_STANDARDS.md` make it part of the change, and `.github/pull_request_template.md` asks for it on every pull request, so neither an agent nor a person has to remember fork.md exists.
 
