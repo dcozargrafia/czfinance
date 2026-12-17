@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Categories in the bank inbox** — **Daniel Cózar** (`@dcozargrafia`):
+  - The inbox suggests a category per pending bank movement from accepted movements of the same counterparty (normalized name or digitless concept; most used, most recent on a tie; same kind; never a system category), with no suggestion on transfer legs.
+  - Rows that can take a category have a picker of their kind showing the suggestion marked "Suggested", and ticking rows offers a bulk picker per kind; choices live on screen only, so a reload restores suggestions.
+  - `POST /api/bank-sync/inbox/accept` accepts optional `categoryIds` and checks ownership and kind before booking anything, refusing the request with `404 category_not_found` or `400 category_kind_mismatch`.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

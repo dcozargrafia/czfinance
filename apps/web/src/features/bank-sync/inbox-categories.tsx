@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { useCategories, type Category } from '#/features/categories/categories-api'
+import { CategorySelect } from '#/features/categories/category-select'
+import { formatDay } from '#/shared/dates'
+import { m } from '#/shared/i18n'
+import { formatSignedAmount } from '#/shared/money'
+import { Badge } from '#/shared/ui/badge'
+import type { InboxRow } from './inbox-api'
+
+/** The visible name of a staged movement: its text, else the kind in the reader's language. */
+export const titleOf = (row: InboxRow) =>
+  row.title || row.description || (row.type === 'income' ? m.label_income() : m.label_expense())
+
+/** Transfers carry no category (D3), and a row already recorded has no selector to book with. */
+const categorizable = (row: InboxRow) =>
+  !row.duplicate && row.pairRowId === null && row.absorbedInto === null
+
+/** The ticked rows that can take a category, read from the inbox's own row map. */
+export function categorizableRows(picked: { id: string }[], rows: Map<string, InboxRow>): InboxRow[] {
+  return picked.flatMap((pickedRow) => {
+    const row = rows.get(pickedRow.id)
+    return row && categorizable(row) ? [row] : []
+  })
+}
+
+/**
+ * Category choices for the inbox: the user's categories by kind, the screen-only override per row
+ * (S8), the per-row and bulk writes, and the accept payload they feed (S1, S6, S9).
+ */
+export function useInboxCategories() {
+  const query = useCategories()
+  // Category choices live only on screen (S8): absent means the row still shows its suggestion.
+  const [overrides, setOverrides] = useState<Record<string, string>>({})
+  const allCategories = Array.isArray(query.data) ? query.data : []
+  const categoriesOf = (kind: InboxRow['type']): Category[] => allCategories.filter((category) => category.kind === kind)
+  const categoryOf = (row: InboxRow) =>
+    Object.hasOwn(overrides, row.id) ? overrides[row.id]! : (row.suggestedCategoryId ?? '')
+  const isSuggested = (row: InboxRow) => row.suggestedCategoryId !== null && !Object.hasOwn(overrides, row.id)
+  const setCategory = (rowId: string, categoryId: string) =>
+    setOverrides((current) => ({ ...current, [rowId]: categoryId }))
+  const assignBulk = (kind: InboxRow['type'], categoryId: string, rows: InboxRow[]) => {
+    if (!categoryId) return
+    setOverrides((current) => {
+      const next = { ...current }
+      for (const row of rows) if (row.type === kind) next[row.id] = categoryId
+      return next
+    })
+  }
+  /** What accept sends for these rows: only the rows with a chosen or suggested category. */
+  const categoryIdsFor = (rows: InboxRow[]) => {
+    const categoryIds: Record<string, string> = {}
+    for (const row of rows) {
+      const categoryId = categoryOf(row)
+      if (categoryId) categoryIds[row.id] = categoryId
+    }
+    return Object.keys(categoryIds).length > 0 ? categoryIds : undefined
+  }
+  return { categoriesOf, categoryOf, isSuggested, setCategory, assignBulk, categoryIdsFor }
+}
+
+export type InboxCategories = ReturnType<typeof useInboxCategories>
+
+/** One staged movement: a tick, what the bank said, the category picker, and the amount. */
+export function InboxMovement({
+  row,
+  checked,
+  onToggle,
+  categories,
+}: {
+  row: InboxRow
+  checked: boolean
+  onToggle: () => void
+  categories: InboxCategories
+}) {
+  const title = titleOf(row)
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
+      <input
+        type="checkbox"
+        className="size-4 accent-signal"
+        checked={checked}
+        onChange={onToggle}
+        aria-label={m.inbox_select_row({ title })}
+      />
+      <div className="grid min-w-0 gap-1">
+        <p className="text-ink">{title}</p>
+        <p className="label-mono flex flex-wrap items-center gap-2 text-muted-foreground">
+          <time dateTime={row.bookedOn}>{formatDay(row.bookedOn)}</time>
+          {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
+          {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
+        </p>
+        {categorizable(row) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <CategorySelect
+              id={`inbox-category-${row.id}`}
+              label={m.inbox_category_row({ title })}
+              categories={categories.categoriesOf(row.type)}
+              value={categories.categoryOf(row)}
+              onChange={(categoryId) => categories.setCategory(row.id, categoryId)}
+              emptyLabel={row.type === 'income' ? m.category_other_income() : m.category_other_expense()}
+              className="max-w-72"
+            />
+            {categories.isSuggested(row) && <Badge variant="outline">{m.inbox_suggested()}</Badge>}
+          </div>
+        )}
+      </div>
+      <p className={row.type === 'income' ? 'text-right font-medium text-income tabular-nums' : 'text-right font-medium tabular-nums'}>
+        <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
+        {formatSignedAmount(row.type, row.amountCents / 100, row.currency)}
+      </p>
+    </li>
+  )
+}
+
+/** One bulk picker per kind among the ticked rows, so an expense category never lands on income. */
+export function InboxBulkCategories({ rows, categories }: { rows: InboxRow[]; categories: InboxCategories }) {
+  if (rows.length === 0) return null
+  return (
+    <div className="flex basis-full flex-wrap items-end gap-3">
+      {(['expense', 'income'] as const).map((kind) =>
+        rows.some((row) => row.type === kind) ? (
+          <div key={kind} className="grid gap-1">
+            <label htmlFor={`inbox-bulk-${kind}`} className="label-mono text-muted-foreground">
+              {kind === 'expense' ? m.label_expense() : m.label_income()}
+            </label>
+            <CategorySelect
+              id={`inbox-bulk-${kind}`}
+              label={kind === 'expense' ? m.inbox_bulk_expense() : m.inbox_bulk_income()}
+              categories={categories.categoriesOf(kind)}
+              value=""
+              onChange={(categoryId) => categories.assignBulk(kind, categoryId, rows)}
+              emptyLabel={m.inbox_bulk_pick()}
+              className="max-w-72"
+            />
+          </div>
+        ) : null,
+      )}
+    </div>
+  )
+}

@@ -41,11 +41,11 @@ interview (grilling, two rounds) on 2026-12-17; every recommendation was accepte
 
 | ID | Specs | Route | Work | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S3, S4, S5, S9 | inline | Pure `bank-sync/suggest-category.ts` (normalize key, most used, tie → most recent, kind match, system excluded) with tests, same shape as `suggest-pairs.ts`. | — |
-| T2 | S3, S6, S7 | inline | `get-inbox.ts` returns `suggestedCategoryId` per pending row from one history query (accepted rows ⋈ transaction ⋈ category, user-scoped); none on pair/absorbed rows. Tests. | — |
-| T3 | S1, S6, S9 | inline | `POST /inbox/accept` takes optional per-row `categoryId` and forwards it to `importTransactions`; the category must be the user's and match the kind; the duplicate dry run is unchanged. Tests, including a foreign or wrong-kind category leaving rows pending. | — |
-| T4 | S1, S6, S7, S8, S9 | inline | Inbox UI: per-row selector, bulk assign on ticked rows, "suggested" mark, en+es strings; render and screenshot. | — |
-| T5 | all | inline | Docs: `docs/features.md`, `docs/screens.md`, `docs/fork.md` row, CHANGELOG. | — |
+| T1 | S3, S4, S5, S9 | inline | Pure `bank-sync/suggest-category.ts` (normalize key, most used, tie → most recent, kind match, system excluded) with tests, same shape as `suggest-pairs.ts`. | 6322ebf |
+| T2 | S3, S6, S7 | inline | `get-inbox.ts` returns `suggestedCategoryId` per pending row from one history query (accepted rows ⋈ transaction ⋈ category, user-scoped); none on pair/absorbed rows. Tests. | 6322ebf |
+| T3 | S1, S6, S9 | inline | `POST /inbox/accept` takes optional per-row `categoryId` and forwards it to `importTransactions`; the category must be the user's and match the kind; the duplicate dry run is unchanged. Tests, including a foreign or wrong-kind category leaving rows pending. | 5c3f5fa, 1edc2f8, e0efdb2 |
+| T4 | S1, S6, S7, S8, S9 | worker | Inbox UI: per-row selector, bulk assign on ticked rows, "suggested" mark, en+es strings; render and screenshot. | see T5 commit |
+| T5 | all | worker | Docs: `docs/features.md`, `docs/screens.md`, `docs/fork.md` row, CHANGELOG. | T4+T5 commit |
 
 Commits: T1+T2, T3, T4+T5. Checks before closing: `pnpm check-types && NODE_OPTIONS=--no-warnings pnpm test
 && pnpm build`; no staged file over 20,000 bytes. Push, PR and merge are Dani's decisions.
@@ -66,3 +66,5 @@ query cron budget; `getInbox` already runs one dry run per account, so T2 adds o
 - **L3** Round 1 (Q1–Q5): Dani «las 5 respuestas SÍ».
 - **L4** Round 2 (Q6–Q10): Dani «6 a / 7 sí / 8. Sí / 9 a / 10 sí».
 - **L5** Shared understanding confirmed: Dani «sí».
+- **L6** T3 native review (RDD, lineage review-2d0996975aeaebb5): approved; advisory R1 (a stale category refuses the whole accept, kept on purpose: no account books while another is refused) and R3-001 (second lookup page untested, fixed in 1edc2f8). Independent verify (Risk: item 2): PASS for S1, S6, S9 and ownership; its stray-category probe pinned in e0efdb2.
+- **L7** T4 bulk decision: one bulk picker per kind among the ticked rows; each applies only to ticked rows of its kind. Rendered with the mock harness and read the screenshot.
