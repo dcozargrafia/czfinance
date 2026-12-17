@@ -19,6 +19,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - The forecast, which draws what every account and wallet holds, no longer subtracts a pending transfer toward a savings or investment product: a transfer between the user's own accounts never bends its line now.
   - The safe-to-spend card names the amount set aside under the days left, beside the available one ("Set aside in savings and investments: `X`" / "Apartado en ahorro e inversión: `X`").
 
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- **Public privacy and terms pages** (PR #31, PR #32) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added `/privacy` and `/terms`, public and readable signed out, mirrored in English and Spanish and linked from the landing footer next to Repository and License: what the instance stores, what it sends to whom under PSD2, where it runs, and how data is deleted.
+  - Filled the operator details the pages needed to be truthful: the contact email and the jurisdiction (Spain, `España`).
+- **Sync one account on demand** (PR #29) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added a per-account "Sync now" button and `POST /api/bank-sync/links/:id/sync`, which syncs one mapped account and answers whether it brought movements to the inbox or nothing new.
+  - Both fetches a person starts, mapping an account and the button, now send the PSU headers the bank declares in `GET /aspsps`, so they do not spend the daily background allowance; the cron sends none.
+  - Translated the bank's `422 PSU_HEADER_NOT_PROVIDED` and `429 ASPSP_RATE_LIMIT_EXCEEDED` into messages that say what to do, logging only the status and the error name.
+- **A movement becomes a transfer** (PR #30) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added converting one movement, or merging an expense with its income, into a transfer between the reader's own accounts, from the movements table, the movement detail sheet and the bank-sync inbox, with Undo; migration 0026 keeps the original rows in `converted_from` so Undo can restore them.
+  - Refused with one error code each for a card charge, an installment purchase, a recurring-linked movement and a commission or FX line that already hangs off a transfer.
+  - Added booking an inbox row as a transfer when the other side never syncs, pairing two inbox rows by hand, and absorbing a leg that arrives later into the transfer already written (migration 0027).
+  - Added `convert_to_transfer` and `undo_transfer_conversion` to the MCP tools.
+- **Recurring transfers between own accounts** (PR #33, PR #34, PR #35) — **Daniel Cózar** (`@dcozargrafia`):
+  - Added the recurring transfer model and migration 0028, with create, list, confirm, skip and delete; a confirm or skip advances the due date behind a guarded update, so a second confirm answers `409 recurring_transfer_already_confirmed` rather than writing a second transfer, and the amount stays editable for that one occurrence.
+  - Added inbox recognition of a due recurring transfer: a match advances it and stamps `transfer.recurring_transfer_id`, but nothing is booked on its own, and an ambiguous match moves nothing.
+  - Added the `recurring_transfer.due` webhook in the same pass as bills, with a stable delivery id.
+  - Added converting a recurring expense into a recurring transfer and answering what its past movements become: keep them as expenses, or convert them too, at most 18 and all-or-nothing, previewed first with their count and total. The expense is deactivated and its movements unlinked, which lifts the `transaction_recurring_not_convertible` refusal for them, and a date already announced as a bill is not announced again.
+  - Added the MCP tools `list/create/confirm/skip/delete_recurring_transfer` and `convert_recurring_expense`.
+  - Added the web screens on `/recurring`: create and delete, confirm or skip a due transfer, and convert a recurring expense behind a live preview of the movements that would be rewritten.
+
+### Changed
+
+- **Safe to spend subtracts a pending recurring transfer toward a set-aside account** (PR #33) — **Daniel Cózar** (`@dcozargrafia`):
+  - The available amount now subtracts any pending recurring transfer toward a set-aside account, meaning a savings or investment product or a pocket under one. A transfer between two spendable accounts, or to cash, changes nothing, and set-aside balances still count as available.
+- **The scheduled jobs fit their budget** (PR #33) — **Daniel Cózar** (`@dcozargrafia`):
+  - The bank-consent reminder works again: its budget derived to 0 on `develop`, so it was silently off, and it now always keeps one slot.
+  - Bank sync drops from 2 to 1 account per run, and due-date reminders from 4 to 3 users per run, because a user can now owe a bill and a transfer announcement in the same run; a run never exceeds 50 subrequests.
+- **Converting a movement deletes it and writes a transfer** (PR #30) — **Daniel Cózar** (`@dcozargrafia`):
+  - The movement is deleted and the transfer written, the only way a converted movement stops counting as income or expense without touching balances, spending, budgets, the dashboard or the calendar (design D3); Undo restores the movement.
+  - The dialog states what a conversion loses, its category and its counterparty, and the destination picker never offers the movement's own account.
+
+### Fixed
+
+- **The first bank fetch survives a reload** (PR #28) — **Daniel Cózar** (`@dcozargrafia`):
+  - The first 90-day fetch is also handed to the Worker's `waitUntil`, so an invocation the browser cancelled during a 15–19 s fetch no longer loses everything; `bank_sync.first_fetch_started` and `first_fetch_finished` make a runtime cut visible, and the paths that used to end silently now end with `outcome: failed`.
+  - "Synced" now only appears when a fetch actually landed: the connections endpoint exposes `syncedThrough`, and a mapped account without one reads "First sync pending".
+- **An inbox-born transfer is undone, never deleted** (PR #30) — **Daniel Cózar** (`@dcozargrafia`):
+  - Deleting one directly is refused with `transfer_from_inbox_use_undo`: its `transfer_id` is `ON DELETE SET NULL`, so a plain delete would silently drop the money from the ledger. Undo is the way.
+- **Recurring transfers keep their dates straight** (PR #34) — **Daniel Cózar** (`@dcozargrafia`):
+  - Undoing an inbox transfer that recognized a recurring transfer puts `next_due_on` back to the date it paid, guarded on the value read and only while that date is still inside the recognition window, so a later confirm or skip is never rewound.
+  - Converting an income with another user's card now answers `404 source_not_found` instead of `400 transfer_conversion_card_origin`, which reveals less.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
