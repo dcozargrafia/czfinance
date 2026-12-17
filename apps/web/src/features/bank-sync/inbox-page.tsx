@@ -2,10 +2,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { SourceSelect } from '#/features/accounts/source-select'
 import { cashAndProducts, findSource, transferDestinations, useSources, withoutSource, type SourceRef } from '#/features/accounts/sources'
-import { formatDay } from '#/shared/dates'
 import { m } from '#/shared/i18n'
-import { formatMoney, formatSignedAmount } from '#/shared/money'
-import { Badge } from '#/shared/ui/badge'
+import { formatMoney } from '#/shared/money'
 import { Button } from '#/shared/ui/button'
 import { DialogPanel } from '#/shared/ui/dialog-panel'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
@@ -33,6 +31,7 @@ import {
   type InboxRow,
   type SkipReason,
 } from './inbox-api'
+import { categorizableRows, InboxBulkCategories, InboxMovement, titleOf, useInboxCategories } from './inbox-categories'
 
 /** The reason a row the user sent was left alone, in the reader's language. */
 const reasonLabel: Record<SkipReason, () => string> = {
@@ -42,38 +41,9 @@ const reasonLabel: Record<SkipReason, () => string> = {
   duplicate: m.inbox_skip_duplicate,
 }
 
-const titleOf = (row: InboxRow) =>
-  row.title || row.description || (row.type === 'income' ? m.label_income() : m.label_expense())
-
 /** "Openbank •••• 1332": the account a group belongs to, the way every account is named. */
 const accountOf = (group: InboxGroup) => (group.ibanLast4 ? `${group.bank} •••• ${group.ibanLast4}` : group.bank)
 
-/** One staged movement: a tick, what the bank said, and the amount. */
-function Movement({ row, checked, onToggle }: { row: InboxRow; checked: boolean; onToggle: () => void }) {
-  return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
-      <input
-        type="checkbox"
-        className="size-4 accent-signal"
-        checked={checked}
-        onChange={onToggle}
-        aria-label={m.inbox_select_row({ title: titleOf(row) })}
-      />
-      <div className="grid min-w-0 gap-1">
-        <p className="text-ink">{titleOf(row)}</p>
-        <p className="label-mono flex flex-wrap items-center gap-2 text-muted-foreground">
-          <time dateTime={row.bookedOn}>{formatDay(row.bookedOn)}</time>
-          {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
-          {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
-        </p>
-      </div>
-      <p className={row.type === 'income' ? 'text-right font-medium text-income tabular-nums' : 'text-right font-medium tabular-nums'}>
-        <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
-        {formatSignedAmount(row.type, row.amountCents / 100, row.currency)}
-      </p>
-    </li>
-  )
-}
 
 /** The suggestion: one transfer, one card, and the way to refuse it. */
 function TransferCard({
@@ -223,6 +193,7 @@ function ConvertRowForm({
 /** #S12: what the banks sent, per account, waiting for the user to accept, dismiss or pair it. */
 export function InboxPage() {
   const inbox = useInbox()
+  const categories = useInboxCategories()
   const accept = useAcceptRows()
   const dismiss = useDismissRows()
   const acceptPair = useAcceptPair()
@@ -291,6 +262,7 @@ export function InboxPage() {
   )
   const convertIssue = convertProblem(picked)
   const pairIssue = pairProblem(picked)
+  const categoryPicked = categorizableRows(picked, rows)
 
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
@@ -303,8 +275,9 @@ export function InboxPage() {
 
   function onAccept() {
     setSkipped([])
+    const categoryIds = categories.categoryIdsFor(categoryPicked)
     accept.mutate(
-      { rowIds: selected },
+      categoryIds ? { rowIds: selected, categoryIds } : { rowIds: selected },
       {
         onSuccess: (result) => {
           setSkipped(result.skipped)
@@ -431,6 +404,11 @@ export function InboxPage() {
               }
             >
               <div className="grid gap-8">
+                {accept.error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {accept.error.message}
+                  </p>
+                )}
                 {picked.length > 0 && (
                   <div className="flex flex-wrap items-center gap-3">
                     {convertIssue === null ? (
@@ -460,6 +438,7 @@ export function InboxPage() {
                     <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
                       {m.action_clear()}
                     </Button>
+                    <InboxBulkCategories rows={categoryPicked} categories={categories} />
                   </div>
                 )}
                 {groups.map((group) => {
@@ -479,11 +458,12 @@ export function InboxPage() {
                       </div>
                       <ul className={rowsClass}>
                         {group.rows.map((row) => (
-                          <Movement
+                          <InboxMovement
                             key={row.id}
                             row={row}
                             checked={selected.includes(row.id)}
                             onToggle={() => toggle(row.id)}
+                            categories={categories}
                           />
                         ))}
                       </ul>
