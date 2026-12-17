@@ -34,6 +34,7 @@ type Inbox = {
       possibleDuplicate: boolean
       pairRowId: string | null
       absorbedInto: { transferId: string; bank: string } | null
+      suggestedCategoryId: string | null
     }[]
   }[]
   pairs: Pair[]
@@ -107,6 +108,7 @@ test('the inbox lists the pending movements of each account with the day, the am
     possibleDuplicate: false,
     pairRowId: null,
     absorbedInto: null,
+    suggestedCategoryId: null,
   })
   assert.equal(view.groups[1]!.rows[1]!.type, 'income')
   assert.equal(view.groups[0]!.rows[0]!.description, 'Calle 5')
