@@ -424,6 +424,7 @@
   "budgets_created": "Limit saved.",
   "budgets_deleted": "Limit removed.",
   "budgets_delete_hint": "The limit is removed. The movements stay.",
+  "budgets_today": "Today",
   "nav_spending": "Spending by category",
   "nav_budgets": "Budgets",
   "webhooks_title": "Webhooks",

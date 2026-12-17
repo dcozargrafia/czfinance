@@ -424,6 +424,7 @@
   "budgets_created": "Tope guardado.",
   "budgets_deleted": "Tope quitado.",
   "budgets_delete_hint": "Se quita el tope. Los movimientos se quedan.",
+  "budgets_today": "Hoy",
   "nav_spending": "Gasto por categoría",
   "nav_budgets": "Presupuestos",
   "webhooks_title": "Webhooks",

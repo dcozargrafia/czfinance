@@ -1,13 +1,10 @@
 import type * as React from 'react'
-import { usePrefetchQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses'
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
 import { useSettings } from '#/features/settings/settings-api'
-import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
-import { safeToSpendQuery } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { useInboxCount } from '#/features/bank-sync/inbox-api'
@@ -70,7 +67,6 @@ export function OverviewPage() {
   const transfers = useRecurringTransfers()
   const inbox = useInboxCount()
   const recent = useTransactions({ limit: 8 })
-  usePrefetchQuery(safeToSpendQuery)
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -165,10 +161,6 @@ export function OverviewPage() {
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
       )}
-
-      <Section label={m.overview_month()}>
-        <SafeToSpendCard />
-      </Section>
 
       <Section label={m.overview_net_worth()}>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
