@@ -36,6 +36,7 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D18 | The design canvas: `design/system.md` and `design/system.html` tracked, the `design/*/` artboard folders ignored | `a6b8670` (this branch) | Web UI and screens | [D18](./divergences/ui.md#d18) |
 | D19 | A Web App Manifest makes the web app installable (#52) | this branch (`feat/52-web-app-manifest`) | Small local choices | [D19](./divergences/small.md#d19) |
 | D20 | One TypeScript version across the monorepo: `apps/web` pinned on `7.0.2` like the root and `apps/api` (#53) | this branch (`chore/53-one-typescript-version`) | Small local choices | [D20](./divergences/small.md#d20) |
+| D21 | Due recurring expenses and transfers are announced by web push too, once per due date per channel (#55) | this branch (`feat/55-due-bill-push`) | Small local choices | [D21](./divergences/small.md#d21) |
 
 ## Already settled
 
