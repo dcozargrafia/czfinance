@@ -1,30 +1,29 @@
 import type * as React from 'react'
-import { usePrefetchQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses'
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
 import { useSettings } from '#/features/settings/settings-api'
-import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
-import { ForecastChart } from '#/features/spending/forecast-chart'
-import { forecastQuery, safeToSpendQuery } from '#/features/spending/spending-api'
+import { useCategorySpending } from '#/features/spending/spending-api'
 import { TransactionRow } from '#/features/transactions/transaction-row'
 import { useTransactions } from '#/features/transactions/transactions-api'
 import { useInboxCount } from '#/features/bank-sync/inbox-api'
 import { today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Separator } from '#/shared/ui/separator'
 import { Skeleton } from '#/shared/ui/skeleton'
-import { BalanceChart } from './balance-chart'
 import { useBalances } from './balances-api'
-import { CalendarPeriod } from './period-totals'
+import { OverviewPeriod } from './overview-period'
+import { OverviewSpending } from './overview-spending'
 import { netWorth } from './totals'
 import { ViewAll } from './view-all'
+
+/** Recent movements are a glance, not the list: the full history lives on `/transactions`. */
+const RECENT_LIMIT = 5
 
 /** A row that opens a source: name and context on the left, the number on the right. */
 export function SourceRow({
@@ -70,9 +69,12 @@ export function OverviewPage() {
   const pending = useRecurringExpenses(true)
   const transfers = useRecurringTransfers()
   const inbox = useInboxCount()
-  const recent = useTransactions({ limit: 8 })
-  usePrefetchQuery(safeToSpendQuery)
-  usePrefetchQuery(forecastQuery)
+  const recent = useTransactions({ limit: RECENT_LIMIT })
+  // The overview's one period is the month; the Gastos block reads the same month.
+  const currentMonth = today().slice(0, 7)
+  const [month, setMonth] = useState(currentMonth)
+  // The block's query lives here so the page re-renders, and the sections renumber, when it settles.
+  const spending = useCategorySpending(month === currentMonth ? undefined : month)
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -102,14 +104,28 @@ export function OverviewPage() {
   const pendingItems = pending.data ?? []
   // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
-  // The section only shows while something is due (or still loading); `<Sections>` numbers what renders.
-  const showPending = pending.isPending || pendingItems.length > 0 || transfers.isPending || dueTransfers.length > 0
+  // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
+  // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
+  const showPending =
+    pending.isPending ||
+    pending.error !== null ||
+    pendingItems.length > 0 ||
+    transfers.isPending ||
+    transfers.error !== null ||
+    dueTransfers.length > 0
+  const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0
+  const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT)
+  const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0
+  const hasAccounts = accounts.length > 0
+  const hasCards = creditCards.length > 0
+  // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
+  const split = hasAccounts && hasCards
 
   return (
     <Sections start={2}>
       <h1 className="sr-only">{m.overview_title()}</h1>
 
-      {/* Summary band: the total and the period controls, with anything still in transit under the total.
+      {/* Summary band: the total and the month control, with anything still in transit under the total.
           A container query, not a viewport one: the desktop rail narrows the content without moving `lg`. */}
       <div className="@container">
         <section className="grid gap-10 pt-10 pb-8 md:pt-16 @[64rem]:grid-cols-12 @[64rem]:items-start @[64rem]:gap-x-12 lg:pb-12">
@@ -129,12 +145,19 @@ export function OverviewPage() {
                 ))}
               </ul>
             )}
-            {inbox.data && inbox.data.pending > 0 && (
-              <p>
-                <Link to="/inbox" className="label-mono link-draw text-ink">
-                  {m.inbox_count({ count: inbox.data.pending })}
-                </Link>
+            {inbox.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {inbox.error.message}
               </p>
+            ) : (
+              inbox.data &&
+              inbox.data.pending > 0 && (
+                <p>
+                  <Link to="/inbox" className="label-mono link-draw text-ink">
+                    {m.inbox_count({ count: inbox.data.pending })}
+                  </Link>
+                </p>
+              )
             )}
             {inTransit.length > 0 && (
               <div className="grid gap-3">
@@ -152,7 +175,7 @@ export function OverviewPage() {
             )}
           </div>
           <div className="min-w-0 @[64rem]:col-span-6">
-            <CalendarPeriod currency={primary} showNet />
+            <OverviewPeriod month={month} currentMonth={currentMonth} onChange={setMonth} currency={primary} showNet />
           </div>
         </section>
       </div>
@@ -162,125 +185,92 @@ export function OverviewPage() {
           {pending.isPending ? (
             <ListSkeleton rows={2} />
           ) : (
-            <PendingRecurringExpenses items={pendingItems} />
+            <>
+              {pending.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {pending.error.message}
+                </p>
+              )}
+              {pendingItems.length > 0 && <PendingRecurringExpenses items={pendingItems} />}
+            </>
+          )}
+          {transfers.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {transfers.error.message}
+            </p>
           )}
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
       )}
 
-      <Section label={m.overview_month()}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <div className="min-w-0 lg:col-span-7">
-            <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
-            <ForecastChart />
-          </div>
-          <div className="min-w-0 lg:col-span-5">
-            <SafeToSpendCard />
-          </div>
-        </div>
-      </Section>
+      {/* What the month is costing per category against its budget; nothing at all without spending. */}
+      {showSpending && <OverviewSpending spending={spending} />}
 
-      <Section label={m.overview_net_worth()}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
-            {worth.map((entry) => (
-              <li key={entry.currency} className="grid gap-4">
-                <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
-                <div className="grid gap-4">
-                  <Separator />
-                  <dl className="grid grid-cols-2 gap-y-4">
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_assets()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.assets, entry.currency)}</dd>
-                    </div>
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <BalanceChart className="lg:col-span-7" currency={primary} />
-        </div>
-      </Section>
-
-      <Section label={m.overview_accounts_cards()} action={<ViewAll to="/accounts" />}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <div className="grid content-start min-w-0 gap-5 lg:col-span-7">
-            <h3>
-              <Eyebrow>{m.overview_accounts()}</Eyebrow>
-            </h3>
-            {accounts.length === 0 ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{m.accounts_empty()}</EmptyTitle>
-                  <EmptyDescription>{m.overview_no_accounts()}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <ul className={rowsClass}>
-                {accounts.map((account) => (
-                  <SourceRow
-                    key={`${account.ref.type}:${account.ref.id}`}
-                    to={account.ref}
-                    name={account.name}
-                    meta={account.bankName ?? m.label_cash()}
-                    amount={formatMoney(account.balance, account.currency)}
-                  />
-                ))}
-              </ul>
+      {(hasAccounts || hasCards) && (
+        <Section label={m.overview_accounts()} action={<ViewAll to="/accounts" />}>
+          {/* The 12-column split only exists for two halves: a lone half with no span would take one column. */}
+          <div className={split ? 'grid gap-10 lg:grid-cols-12 lg:gap-x-12' : 'grid gap-10'}>
+            {hasAccounts && (
+              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-7' : 'grid content-start min-w-0 gap-5'}>
+                <ul className={rowsClass}>
+                  {accounts.map((account) => (
+                    <SourceRow
+                      key={`${account.ref.type}:${account.ref.id}`}
+                      to={account.ref}
+                      name={account.name}
+                      meta={account.bankName ?? m.label_cash()}
+                      amount={formatMoney(account.balance, account.currency)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+            {hasCards && (
+              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'}>
+                <h3>
+                  <Eyebrow>{m.overview_cards()}</Eyebrow>
+                </h3>
+                <ul className={rowsClass}>
+                  {creditCards.map((card) => (
+                    <SourceRow
+                      key={card.ref.id}
+                      to={card.ref}
+                      name={card.name}
+                      meta={card.debts
+                        .filter((debt) => debt.currency !== card.currency)
+                        .map((debt) => formatMoney(debt.amount, debt.currency))
+                        .join(' + ')}
+                      amount={formatMoney(card.total, card.currency)}
+                      detail={
+                        card.available !== null &&
+                        m.accounts_card_available({ amount: formatMoney(card.available, card.currency) })
+                      }
+                    />
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
-          <div className="grid content-start min-w-0 gap-5 lg:col-span-5">
-            <h3>
-              <Eyebrow>{m.overview_cards()}</Eyebrow>
-            </h3>
-            {creditCards.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{m.overview_no_cards()}</p>
-            ) : (
-              <ul className={rowsClass}>
-                {creditCards.map((card) => (
-                  <SourceRow
-                    key={card.ref.id}
-                    to={card.ref}
-                    name={card.name}
-                    meta={card.debts
-                      .filter((debt) => debt.currency !== card.currency)
-                      .map((debt) => formatMoney(debt.amount, debt.currency))
-                      .join(' + ')}
-                    amount={formatMoney(card.total, card.currency)}
-                    detail={
-                      card.available !== null &&
-                      m.accounts_card_available({ amount: formatMoney(card.available, card.currency) })
-                    }
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </Section>
+        </Section>
+      )}
 
-      <Section label={m.overview_recent()} action={<ViewAll to="/transactions" />}>
-        {recent.isPending ? (
-          <ListSkeleton rows={4} />
-        ) : (recent.data ?? []).length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{m.transactions_empty()}</EmptyTitle>
-              <EmptyDescription>{m.transactions_empty_description()}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className={rowsClass}>
-            {(recent.data ?? []).map((transaction) => (
-              <TransactionRow key={transaction.id} transaction={transaction} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      {showRecent && (
+        <Section label={m.overview_latest()} action={<ViewAll to="/transactions" />}>
+          {recent.isPending ? (
+            <ListSkeleton rows={RECENT_LIMIT} />
+          ) : recent.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {recent.error.message}
+            </p>
+          ) : (
+            <ul className={rowsClass}>
+              {recentItems.map((transaction) => (
+                <TransactionRow key={transaction.id} transaction={transaction} />
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
     </Sections>
   )
 }
