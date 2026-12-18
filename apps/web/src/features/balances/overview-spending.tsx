@@ -15,7 +15,8 @@ type CurrencyBlock = CategorySpending['currencies'][number]
 type CategoryRow = CurrencyBlock['categories'][number]
 
 /** Rounded to one decimal, so the rendered geometry stays clean without losing the comparison. */
-const pct = (value: number) => `${Math.round(value * 10) / 10}%`
+const rounded = (value: number) => Math.round(value * 10) / 10
+const pct = (value: number) => `${rounded(value)}%`
 
 /**
  * One category: its amount, its bar, and the limit as a mark on the same bar. Every bar shares the
@@ -38,6 +39,7 @@ function SpendingRow({
   const width = largest > 0 ? (row.amount / largest) * 100 : 0
   // A limit past the largest spend sits at the end of the track instead of overflowing it.
   const mark = limit === undefined || largest <= 0 ? undefined : Math.min(100, (limit / largest) * 100)
+  const markRounded = mark === undefined ? undefined : rounded(mark)
   const share = spendingShare(row.amount, total)
   const difference = limit === undefined ? 0 : limit - row.amount
   const over = limit !== undefined && difference < 0
@@ -57,12 +59,12 @@ function SpendingRow({
       {/* The bar and its mark are decoration: the row's text already carries every figure. */}
       <div aria-hidden className="relative h-[3px] w-full bg-surface">
         <span className="absolute inset-y-0 left-0 block bg-ink" style={{ width: pct(width) }} />
-        {mark !== undefined && (
+        {markRounded !== undefined && (
           // At the end of the scale the 1px mark anchors to the right edge so it stays inside the
           // track instead of jutting past it; every other mark keeps its exact scale position.
           <span
             className="absolute -top-[3px] -bottom-[3px] w-px bg-signal"
-            style={mark >= 100 ? { right: 0 } : { left: pct(mark) }}
+            style={markRounded === 100 ? { right: 0 } : { left: pct(markRounded) }}
           />
         )}
       </div>

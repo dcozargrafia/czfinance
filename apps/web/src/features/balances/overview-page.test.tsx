@@ -6,7 +6,7 @@ import { setLocale } from '@dqfinance/i18n/runtime'
 import { today } from '#/shared/dates'
 import { m } from '#/shared/i18n'
 import { formatMoney, formatSignedAmount } from '#/shared/money'
-import { calls, resetApi, respond } from '#/test/fake-api'
+import { calls, fail, resetApi, respond } from '#/test/fake-api'
 import { OverviewPage } from './overview-page'
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'))
@@ -45,7 +45,7 @@ const BALANCES = {
   inTransit: [],
 }
 
-/** Five categories: three with a budget and two without, on one 500 EUR month. */
+/** Three categories: two with a budget (Food and Transport) and one without (Home), on one 500 EUR month. */
 const SPENDING = {
   month: '2026-12',
   previousMonth: '2026-11',
@@ -246,6 +246,117 @@ describe('overview page', () => {
     })?.query?.limit
     expect(limit).toBe(5)
     expect(screen.getAllByText(/^Movement \d+$/)).toHaveLength(5)
+  })
+
+  it('keeps the latest movements section with an inline alert when its query fails (R3-001)', async () => {
+    answer()
+    fail('transactions.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(m.error_load())
+    expect(headings()).toEqual([
+      `01${m.overview_total_balance()}`,
+      `02${m.overview_spending()}`,
+      `03${m.overview_accounts()}`,
+      `04${m.overview_latest()}`,
+    ])
+    expect(screen.queryByText(/^Movement \d+$/)).toBeNull()
+  })
+
+  it('keeps To confirm with an inline alert when due recurring expenses fail (R3-001)', async () => {
+    answer()
+    fail('recurring-expenses.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(m.error_load())
+    expect(headings()).toContain(`02${m.overview_pending()}`)
+  })
+
+  it('keeps To confirm with an inline alert when recurring transfers fail (R3-001)', async () => {
+    answer()
+    fail('recurring-transfers.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(m.error_load())
+    expect(headings()).toContain(`02${m.overview_pending()}`)
+  })
+
+  it('shows an inline alert instead of hiding the inbox link when its count fails (R3-001)', async () => {
+    answer()
+    fail('bank-sync.inbox.count.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(m.error_load())
+    expect(screen.getByText(m.overview_total_balance())).toBeTruthy()
+  })
+
+  it('anchors a budget mark that rounds to the end of the scale to the right edge (R2-002)', async () => {
+    answer()
+    respond('spending.by-category.$get', {
+      month: '2026-12',
+      previousMonth: '2026-11',
+      currencies: [
+        {
+          currency: 'EUR',
+          total: 100,
+          previousTotal: 0,
+          categories: [
+            { categoryId: 'cat-food', name: 'Food', icon: null, color: 'moss', amount: 100, previousAmount: 0 },
+          ],
+        },
+      ],
+    })
+    respond('budgets.$get', [
+      { id: 'b-1', categoryId: 'cat-food', currency: 'EUR', limit: 99.96, spent: 100, left: -0.04, ratio: 1, close: false },
+    ])
+    renderPage()
+
+    const food = (await screen.findByText('Food')).closest('li')!
+    // 99.96 / 100 renders as 100%: the 1px mark must anchor to the right edge rather than overhang it.
+    expect(barOf(food).mark?.style.right).toBe('0px')
+    expect(barOf(food).mark?.style.left).toBe('')
+  })
+
+  it('lists only the five largest categories and scales their bars against the largest of those five (S3, R2-003)', async () => {
+    answer()
+    respond('spending.by-category.$get', {
+      month: '2026-12',
+      previousMonth: '2026-11',
+      currencies: [
+        {
+          currency: 'EUR',
+          total: 2100,
+          previousTotal: 0,
+          categories: [
+            { categoryId: 'cat-1', name: 'Cat 1', icon: null, color: 'moss', amount: 600, previousAmount: 0 },
+            { categoryId: 'cat-2', name: 'Cat 2', icon: null, color: 'ocean', amount: 500, previousAmount: 0 },
+            { categoryId: 'cat-3', name: 'Cat 3', icon: null, color: 'clay', amount: 400, previousAmount: 0 },
+            { categoryId: 'cat-4', name: 'Cat 4', icon: null, color: 'sand', amount: 300, previousAmount: 0 },
+            { categoryId: 'cat-5', name: 'Cat 5', icon: null, color: 'signal', amount: 200, previousAmount: 0 },
+            { categoryId: 'cat-6', name: 'Cat 6', icon: null, color: 'ink', amount: 100, previousAmount: 0 },
+          ],
+        },
+      ],
+    })
+    respond('budgets.$get', [])
+    renderPage()
+
+    expect(await screen.findByText('Cat 1')).toBeTruthy()
+    expect(screen.getAllByText(/^Cat \d$/).map((node) => node.textContent)).toEqual([
+      'Cat 1',
+      'Cat 2',
+      'Cat 3',
+      'Cat 4',
+      'Cat 5',
+    ])
+    expect(screen.queryByText('Cat 6')).toBeNull()
+    expect(barOf(screen.getByText('Cat 1').closest('li')!).fill?.style.width).toBe('100%')
+    // 500 / 600, not 500 / the month's 2100 total: the denominator is the largest of the five shown.
+    expect(barOf(screen.getByText('Cat 2').closest('li')!).fill?.style.width).toBe('83.3%')
   })
 
   it('offers only the month, and the chosen month drives the Gastos block (S5)', async () => {

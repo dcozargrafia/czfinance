@@ -104,11 +104,18 @@ export function OverviewPage() {
   const pendingItems = pending.data ?? []
   // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
-  // The section only shows while something is due (or still loading); `<Sections>` numbers what renders.
-  const showPending = pending.isPending || pendingItems.length > 0 || transfers.isPending || dueTransfers.length > 0
+  // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
+  // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
+  const showPending =
+    pending.isPending ||
+    pending.error !== null ||
+    pendingItems.length > 0 ||
+    transfers.isPending ||
+    transfers.error !== null ||
+    dueTransfers.length > 0
   const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT)
-  const showRecent = recent.isPending || recentItems.length > 0
+  const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0
   const hasAccounts = accounts.length > 0
   const hasCards = creditCards.length > 0
   // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
@@ -138,12 +145,19 @@ export function OverviewPage() {
                 ))}
               </ul>
             )}
-            {inbox.data && inbox.data.pending > 0 && (
-              <p>
-                <Link to="/inbox" className="label-mono link-draw text-ink">
-                  {m.inbox_count({ count: inbox.data.pending })}
-                </Link>
+            {inbox.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {inbox.error.message}
               </p>
+            ) : (
+              inbox.data &&
+              inbox.data.pending > 0 && (
+                <p>
+                  <Link to="/inbox" className="label-mono link-draw text-ink">
+                    {m.inbox_count({ count: inbox.data.pending })}
+                  </Link>
+                </p>
+              )
             )}
             {inTransit.length > 0 && (
               <div className="grid gap-3">
@@ -171,7 +185,19 @@ export function OverviewPage() {
           {pending.isPending ? (
             <ListSkeleton rows={2} />
           ) : (
-            <PendingRecurringExpenses items={pendingItems} />
+            <>
+              {pending.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {pending.error.message}
+                </p>
+              )}
+              {pendingItems.length > 0 && <PendingRecurringExpenses items={pendingItems} />}
+            </>
+          )}
+          {transfers.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {transfers.error.message}
+            </p>
           )}
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
         </Section>
@@ -232,6 +258,10 @@ export function OverviewPage() {
         <Section label={m.overview_latest()} action={<ViewAll to="/transactions" />}>
           {recent.isPending ? (
             <ListSkeleton rows={RECENT_LIMIT} />
+          ) : recent.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {recent.error.message}
+            </p>
           ) : (
             <ul className={rowsClass}>
               {recentItems.map((transaction) => (
