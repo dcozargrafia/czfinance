@@ -94,6 +94,12 @@ async function seedUserEverywhere(app: App, userId: string, tag: string) {
     `SECRET-WEBHOOK-${tag}`,
   )
   run(
+    `INSERT INTO subscription_dismissal (id, user_id, key, created_at)
+     VALUES (?, ?, 'subscription-key-${tag}', 1000)`,
+    `dismissal-${tag}`,
+    userId,
+  )
+  run(
     `INSERT INTO budget (id, user_id, category_id, amount_cents, currency, created_at)
      VALUES (?, ?, ?, 200000, 'COP', 1000)`,
     `budget-${tag}`,

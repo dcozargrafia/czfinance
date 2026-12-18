@@ -18,6 +18,7 @@ import { document } from '../documents/document.schema.ts'
 import { expectedIncome } from '../expected-incomes/expected-income.schema.ts'
 import { pushSubscription } from '../push/push-subscription.schema.ts'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts'
+import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts'
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts'
 import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts'
 import { userCurrency, userSettings } from '../settings/settings.schema.ts'
@@ -350,6 +351,16 @@ const projections: Record<string, Projection> = {
       })
       .from(expectedIncome)
       .where(eq(expectedIncome.userId, userId)),
+  subscription_dismissal: (db, userId) =>
+    db
+      .select({
+        id: subscriptionDismissal.id,
+        userId: subscriptionDismissal.userId,
+        suggestionKey: subscriptionDismissal.suggestionKey,
+        createdAt: subscriptionDismissal.createdAt,
+      })
+      .from(subscriptionDismissal)
+      .where(eq(subscriptionDismissal.userId, userId)),
   webhook: (db, userId) =>
     db
       .select({
@@ -369,6 +380,8 @@ const projections: Record<string, Projection> = {
         categoryId: budget.categoryId,
         amountCents: budget.amountCents,
         currency: budget.currency,
+        notified80For: budget.notified80For,
+        notified100For: budget.notified100For,
         createdAt: budget.createdAt,
       })
       .from(budget)

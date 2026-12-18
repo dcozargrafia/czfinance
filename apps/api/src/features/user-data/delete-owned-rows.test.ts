@@ -41,6 +41,7 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
   run(`INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on) VALUES (?, ?, ?, 100, '2026-01-01')`, id('contribution'), owner, id('goal'))
   run(`INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, counterparty_id) VALUES (?, ?, 'Salary', 100, 'COP', 'monthly', '2026-01-01', ?)`, id('income'), owner, id('contact'))
   run(`INSERT INTO webhook (id, user_id, url, secret, created_at) VALUES (?, ?, ?, 'secret', 1)`, id('hook'), owner, `https://hook.example/${owner}`)
+  run(`INSERT INTO subscription_dismissal (id, user_id, key, created_at) VALUES (?, ?, 'sub', 1)`, id('dismissal'), owner)
   run(`INSERT INTO budget (id, user_id, category_id, amount_cents, currency) VALUES (?, ?, ?, 100, 'COP')`, id('budget'), owner, id('category'))
   run(`INSERT INTO bank_connection (id, user_id, aspsp_name, aspsp_country, status, created_at) VALUES (?, ?, 'Bank', 'CO', 'active', 1)`, id('connection'), owner)
   run(`INSERT INTO bank_account_link (id, user_id, connection_id, identification_hash, eb_account_uid, currency, product_id) VALUES (?, ?, ?, 'hash', 'uid', 'COP', ?)`, id('link'), owner, id('connection'), id('product'))
