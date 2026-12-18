@@ -86,6 +86,10 @@ export const ERROR_CODES = [
   'bank_sync_row_duplicate',
   'bank_pair_not_suggested',
   'bank_sync_row_transfer_mismatch',
+  'last_super_admin',
+  'wrong_password',
+  'email_confirmation_mismatch',
+  'rate_limited',
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
