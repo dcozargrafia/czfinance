@@ -180,6 +180,22 @@ describe('contacts in the review inbox', () => {
     })
   })
 
+  it('lets an explicit "No contact" win over the suggestion, unmarked and left out of accept', async () => {
+    respond('bank-sync.inbox.accept.$post', { accepted: 1, skipped: [] })
+    renderPage()
+
+    const mercadona = (await screen.findByLabelText(m.contact_row({ title: 'Mercadona' }))) as HTMLSelectElement
+    await waitFor(() => expect(mercadona.options.length).toBeGreaterThan(1))
+    fireEvent.change(mercadona, { target: { value: '' } })
+    expect(mercadona.value).toBe('')
+    expect(within(mercadona.closest('li')!).queryByText(m.contact_suggested())).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: m.inbox_select_row({ title: 'Mercadona' }) }))
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }))
+    await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy())
+    expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({ json: { rowIds: ['row-exp'] } })
+  })
+
   it('shows the API message when a chosen contact is refused', async () => {
     fail('bank-sync.inbox.accept.$post', 404, 'counterparty_not_found', m.error_counterparty_not_found())
     renderPage()

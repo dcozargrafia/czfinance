@@ -29,37 +29,51 @@ export type ContactCandidate = { key: string; suggestedId: string | null; name: 
 /**
  * Contact choices for a list of rows: the screen-only choice per row, the learned suggestion, a
  * contact that already goes by the row's name, and creating the missing one as a business.
+ *
+ * `scope` is what the picks belong to: a new scope drops them, so keys that only mean a position
+ * (the import preview's rows) can never carry a pick over to another statement.
  */
-export function useContactPick(candidates: ContactCandidate[]) {
+export function useContactPick(candidates: ContactCandidate[], scope?: unknown) {
   const query = useCounterparties({})
   const create = useCreateCounterparty()
-  // Contact choices live only on screen: the movement is booked with them and nothing is stored before.
-  const [overrides, setOverrides] = useState<Record<string, string>>({})
+  // Choices live only on screen: the movement is booked with them and nothing is stored before.
+  const [state, setState] = useState<{ scope: unknown; overrides: Record<string, string> }>({
+    scope,
+    overrides: {},
+  })
+  // A pick is the key being present: an explicit "" is the user choosing no contact.
+  const overrides = state.scope === scope ? state.overrides : {}
+  const write = (update: (current: Record<string, string>) => Record<string, string>) =>
+    setState((current) => ({
+      scope,
+      overrides: update(current.scope === scope ? current.overrides : {}),
+    }))
   const contacts = Array.isArray(query.data) ? query.data : []
   const byKey = new Map(candidates.map((candidate) => [candidate.key, candidate]))
   const matching = (name: string | undefined) =>
     name ? contacts.find((contact) => normalizeContactName(contact.name) === normalizeContactName(name)) : undefined
+  const pickedOf = (key: string) => (Object.hasOwn(overrides, key) ? overrides[key]! : undefined)
 
   /** The contact the row books with: the chosen one, else the suggestion, else one already named alike. */
   const contactOf = (key: string) => {
     const candidate = byKey.get(key)
-    return overrides[key] ?? candidate?.suggestedId ?? matching(candidate?.name)?.id ?? ''
+    return pickedOf(key) ?? candidate?.suggestedId ?? matching(candidate?.name)?.id ?? ''
   }
   const isSuggested = (key: string) => {
     const candidate = byKey.get(key)
-    return Boolean(candidate?.suggestedId) && !overrides[key]
+    return Boolean(candidate?.suggestedId) && pickedOf(key) === undefined
   }
   /** The name to create for a row nothing matches yet; undefined when there is nothing to create. */
   const creatable = (key: string) => {
     const candidate = byKey.get(key)
-    if (!candidate?.name || overrides[key] || candidate.suggestedId || matching(candidate.name)) return undefined
-    return candidate.name
+    if (!candidate?.name || pickedOf(key) !== undefined || candidate.suggestedId) return undefined
+    return matching(candidate.name) ? undefined : candidate.name
   }
   const setContact = (key: string, counterpartyId: string) =>
-    setOverrides((current) => ({ ...current, [key]: counterpartyId }))
+    write((current) => ({ ...current, [key]: counterpartyId }))
   const assignBulk = (counterpartyId: string, keys: string[]) => {
     if (!counterpartyId) return
-    setOverrides((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, counterpartyId])) }))
+    write((current) => ({ ...current, ...Object.fromEntries(keys.map((key) => [key, counterpartyId])) }))
   }
   /** Creates the contact a row proposes, as a business, and picks it for that row. */
   const createFor = async (key: string) => {

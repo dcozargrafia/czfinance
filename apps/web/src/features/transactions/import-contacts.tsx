@@ -13,14 +13,18 @@ export type ImportContactRow = {
 
 const keyOf = (index: number) => String(index)
 
-/** Contact choices for the CSV preview: one candidate per row, keyed by its position. */
-export function useImportContacts(rows: ImportContactRow[]) {
+/**
+ * Contact choices for the CSV preview: one candidate per row, keyed by its position. The scope is the
+ * preview the rows came from, so editing the statement drops the picks of the one before.
+ */
+export function useImportContacts(rows: ImportContactRow[], scope: unknown) {
   return useContactPick(
     rows.map((row, index) => ({
       key: keyOf(index),
       suggestedId: row.suggestedCounterpartyId ?? null,
       name: contactNameOf(row),
     })),
+    scope,
   )
 }
 

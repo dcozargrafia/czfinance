@@ -3,6 +3,9 @@ import { m } from '#/shared/i18n'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
 import type { Counterparty } from './counterparties-api'
 
+/** Stands in for "no contact": the Select keeps every item's value non-empty. */
+const NONE = 'none'
+
 /** A contact picker; the empty choice leaves the movement with no contact. */
 export function CounterpartySelect({
   id,
@@ -24,12 +27,12 @@ export function CounterpartySelect({
 }) {
   const none = emptyLabel ?? m.contact_pick_none()
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value === '' ? NONE : value} onValueChange={(next) => onChange(next === NONE ? '' : next)}>
       <SelectTrigger id={id} aria-label={label} className={cn('w-full', className)}>
         <SelectValue placeholder={none} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="">{none}</SelectItem>
+        <SelectItem value={NONE}>{none}</SelectItem>
         {contacts.map((contact) => (
           <SelectItem key={contact.id} value={contact.id}>
             {contact.name}

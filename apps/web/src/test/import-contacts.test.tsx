@@ -200,6 +200,21 @@ describe('contacts in the import preview', () => {
     expect(submittedRows()?.map((row) => row.counterpartyId)).toEqual(['mercadona', 'new-farmacia'])
   })
 
+  it('drops the picks of a statement once another one is pasted', async () => {
+    renderPage()
+    await loadStatement()
+
+    fireEvent.change(screen.getByLabelText(m.contact_bulk()), { target: { value: 'bar-pepe' } })
+    expect(contactSelect('Mercadona').value).toBe('bar-pepe')
+
+    // A new statement is a new preview: the pick of the old rows never lands on a row that took their place.
+    fireEvent.change(screen.getByLabelText(m.import_paste()), {
+      target: { value: 'fecha,concepto,importe\n2026-11-22,Otra Tienda,-3.00\n2026-11-23,Ultima,-4.00' },
+    })
+    await waitFor(() => expect(contactSelect('Mercadona').value).toBe('mercadona'))
+    expect(contactSelect('Farmacia').value).toBe('')
+  })
+
   it('assigns one contact to every imported row in bulk', async () => {
     renderPage()
     await loadStatement()

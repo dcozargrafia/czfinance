@@ -83,7 +83,9 @@ export function ImportPage() {
   const importRows = useImportTransactions()
 
   const previewRows = preview.data?.rows ?? []
-  const contacts = useImportContacts(previewRows)
+  // Another statement, source or column map is another preview: the picks of the old one do not follow it.
+  const statementKey = `${sourceKey}|${columns.date}|${columns.title}|${columns.amount}|${columns.type ?? ''}|${text}`
+  const contacts = useImportContacts(previewRows, statementKey)
   const duplicates = previewRows.filter((row) => row.duplicate).length
   const possible = previewRows.filter((row) => row.possibleDuplicate).length
   // Duplicates stay visible but out of the import.
