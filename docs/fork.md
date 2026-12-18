@@ -42,7 +42,6 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D24 | A faster new-movement form: preselects the last source used on the device and that source's most-used category, and folds the optional fields under "More details" (#56) | this branch (`feat/56-quick-movement-form`) | Web UI and screens | [D24](./divergences/ui.md#d24) |
 | D25 | A push announces a budget once when an expense makes its category cross 80% or 100% of the month (#57) | this branch (`feat/57-budget-alerts`) | Reports, categories and excluded movements | [D25](./divergences/reports.md#d25) |
 | D26 | Export all my data and delete my account (#58) | `c0388d3` (export), `d2ba67c` (shared owned-rows delete), `1740401` (delete account), plus this branch's web, catalog and docs commit | Small local choices | [D26](./divergences/small.md#d26) |
->>>>>>> fe14bfc (feat(web): export data and delete the account from Settings)
 | D27 | Detected subscriptions: repeated unlinked charges are listed on /recurring as "Is this a subscription?", can be dismissed for good, and converted into a recurring expense that links the past movements (#59) | this branch (`feat/59-detect-subscriptions`) | Web UI and screens | [D27](./divergences/ui.md#d27) |
 
 ## Already settled
