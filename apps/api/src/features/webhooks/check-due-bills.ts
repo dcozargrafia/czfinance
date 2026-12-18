@@ -1,8 +1,12 @@
-import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, getTableName, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { Db } from '../../db'
 import { todayIn } from '../../shared/dates'
 import { fromCents } from '../../shared/money'
 import { shiftDay } from '../calendar/calendar-days'
+import type { PushConfig } from '../push/push-config'
+import type { PushKind } from '../push/push-copy'
+import { pushSubscription } from '../push/push-subscription.schema'
+import { deliverPush } from '../push/send-push'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
 import { requireSettings, type Settings } from '../settings/get-settings'
@@ -22,6 +26,12 @@ export type DueCheck = {
   failures: string[]
 }
 
+/** The settings the cron already read, plus the push config when notifications are on. */
+export type CronDueSettings = Pick<Settings, 'timezone' | 'reminderLeadDays' | 'locale'> & {
+  /** Present only on the cron path; `POST /api/webhooks/check` stays webhook-only. */
+  push?: PushConfig | null
+}
+
 /** One due row of either table, as the single scan returns it. */
 type DueRow = {
   kind: 'bill' | 'transfer'
@@ -30,11 +40,19 @@ type DueRow = {
   amountCents: number
   currency: string
   dueOn: string
+  /** 1 while `notified_on` is null or earlier than the due date. */
+  webhookOpen: number
+  /** 1 while `push_notified_on` is null or earlier than the due date. */
+  pushOpen: number
 }
+
+/** One row's pending stamps for the batch that writes them. */
+type Stamp = { id: string; dueOn: string; webhook: boolean; push: boolean }
 
 /**
  * The due rows of both tables in one statement: a second select would spend the check's last query
- * on a user with nothing due, and the cron plans every statement it allows itself.
+ * on a user with nothing due, and the cron plans every statement it allows itself. A row enters
+ * when either channel still owes the due date, and carries which stamp is open.
  */
 const dueRows = (db: Db, userId: string, until: string) => {
   const billScan = db
@@ -45,6 +63,14 @@ const dueRows = (db: Db, userId: string, until: string) => {
       amountCents: recurringExpense.amountCents,
       currency: recurringExpense.currency,
       dueOn: recurringExpense.nextDueOn,
+      webhookOpen:
+        sql<number>`case when ${recurringExpense.notifiedOn} is null or ${recurringExpense.notifiedOn} < ${recurringExpense.nextDueOn} then 1 else 0 end`.as(
+          'webhookOpen',
+        ),
+      pushOpen:
+        sql<number>`case when ${recurringExpense.pushNotifiedOn} is null or ${recurringExpense.pushNotifiedOn} < ${recurringExpense.nextDueOn} then 1 else 0 end`.as(
+          'pushOpen',
+        ),
     })
     .from(recurringExpense)
     .where(
@@ -55,6 +81,8 @@ const dueRows = (db: Db, userId: string, until: string) => {
         or(
           isNull(recurringExpense.notifiedOn),
           lt(recurringExpense.notifiedOn, recurringExpense.nextDueOn),
+          isNull(recurringExpense.pushNotifiedOn),
+          lt(recurringExpense.pushNotifiedOn, recurringExpense.nextDueOn),
         ),
       ),
     )
@@ -66,6 +94,14 @@ const dueRows = (db: Db, userId: string, until: string) => {
       amountCents: recurringTransfer.amountCents,
       currency: recurringTransfer.currency,
       dueOn: recurringTransfer.nextDueOn,
+      webhookOpen:
+        sql<number>`case when ${recurringTransfer.notifiedOn} is null or ${recurringTransfer.notifiedOn} < ${recurringTransfer.nextDueOn} then 1 else 0 end`.as(
+          'webhookOpen',
+        ),
+      pushOpen:
+        sql<number>`case when ${recurringTransfer.pushNotifiedOn} is null or ${recurringTransfer.pushNotifiedOn} < ${recurringTransfer.nextDueOn} then 1 else 0 end`.as(
+          'pushOpen',
+        ),
     })
     .from(recurringTransfer)
     .where(
@@ -76,6 +112,8 @@ const dueRows = (db: Db, userId: string, until: string) => {
         or(
           isNull(recurringTransfer.notifiedOn),
           lt(recurringTransfer.notifiedOn, recurringTransfer.nextDueOn),
+          isNull(recurringTransfer.pushNotifiedOn),
+          lt(recurringTransfer.pushNotifiedOn, recurringTransfer.nextDueOn),
         ),
       ),
     )
@@ -83,15 +121,18 @@ const dueRows = (db: Db, userId: string, until: string) => {
 }
 
 /**
- * Single orchestration boundary for the due webhook announcements, called from cron
- * (`runScheduled`), `POST /api/webhooks/check`, and the web shell on load. It announces bills and
- * recurring transfers in one pass so a user reads one run, not two.
+ * Single orchestration boundary for the due announcements, called from cron (`runScheduled`) and
+ * `POST /api/webhooks/check`. It announces bills and recurring transfers in one pass so a user reads
+ * one run, not two.
  *
- * Idempotency contract ("announce once per due date"):
- * - Announces rows due inside the user's lead time (and overdue ones) whose `notifiedOn` is still
- *   null or earlier than `nextDueOn`.
- * - Marks `notifiedOn = nextDueOn` only after every active hook received the delivery, so repeated
- *   calls from any entry point are safe no-ops for already-announced due dates.
+ * Idempotency contract ("announce once per due date per channel"):
+ * - Webhooks: announces rows due inside the user's lead time (and overdue ones) whose `notifiedOn` is
+ *   null or earlier than `nextDueOn`, and marks `notifiedOn = nextDueOn` only after every active
+ *   hook received the delivery.
+ * - Push (cron with a VAPID config only): sends at most one notification per kind (`bill_due`,
+ *   `recurring_transfer_due`) per run, and marks `push_notifiedOn = nextDueOn` when the user had at
+ *   least one subscription, whatever the send outcome. With no device nothing is stamped, so the
+ *   push is still owed. The HTTP check never reads subscriptions or writes the push stamp.
  * - With no active hooks, or if any hook fails, `notifiedOn` is left unchanged so the next call
  *   retries; `billDeliveryId(bill.id, bill.nextDueOn)` and
  *   `recurringTransferDeliveryId(transfer.id, transfer.nextDueOn)` stay stable for receiver-side
@@ -100,7 +141,7 @@ const dueRows = (db: Db, userId: string, until: string) => {
 export async function checkDueBills(
   db: Db,
   userId: string,
-  cronSettings?: Pick<Settings, 'timezone' | 'reminderLeadDays'>,
+  cronSettings?: CronDueSettings,
 ): Promise<DueCheck> {
   // Cron already joined the user and loaded settings; HTTP callers still check both here.
   if (!cronSettings) await refuseGuest(db, userId)
@@ -108,16 +149,50 @@ export async function checkDueBills(
   const leadDays = settings.reminderLeadDays
   if (leadDays === null || leadDays <= 0) return { bills: 0, transfers: 0, delivered: 0, failures: [] }
 
+  const pushConfig = cronSettings?.push ?? null
   const today = todayIn(settings.timezone)
   const until = shiftDay(today, leadDays)
-  const due = await dueRows(db, userId, until)
+  // The scan finds a row when either channel is open; this invocation only handles the channels it
+  // has: webhooks always, and push only on the cron path with a VAPID config.
+  const due = (await dueRows(db, userId, until)).filter(
+    (row) => row.webhookOpen === 1 || (pushConfig !== null && row.pushOpen === 1),
+  )
   if (due.length === 0) return { bills: 0, transfers: 0, delivered: 0, failures: [] }
 
-  const hooks = await db.select().from(webhook).where(and(eq(webhook.userId, userId), eq(webhook.active, true)))
+  const hooksQuery = db
+    .select()
+    .from(webhook)
+    .where(and(eq(webhook.userId, userId), eq(webhook.active, true)))
+  let hooks: (typeof webhook.$inferSelect)[]
+  let subscriptions: (typeof pushSubscription.$inferSelect)[] = []
+  if (pushConfig) {
+    // A db.batch() is one D1 query whatever statements it carries: the cron reads the hooks and the
+    // push devices together, while the HTTP path reads only the hooks.
+    const [hookRows, subscriptionRows] = await db.batch([
+      hooksQuery,
+      db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId)),
+    ])
+    hooks = hookRows
+    subscriptions = subscriptionRows
+  } else {
+    const [hookRows] = await db.batch([hooksQuery])
+    hooks = hookRows
+  }
+
   let delivered = 0
   const failures: string[] = []
-  const announced: Record<DueRow['kind'], [id: string, dueOn: string][]> = { bill: [], transfer: [] }
+  const stamps: Record<DueRow['kind'], Map<string, Stamp>> = { bill: new Map(), transfer: new Map() }
+  const stampOf = (row: DueRow) => {
+    const table = stamps[row.kind]
+    const existing = table.get(row.id)
+    if (existing) return existing
+    const created: Stamp = { id: row.id, dueOn: row.dueOn, webhook: false, push: false }
+    table.set(row.id, created)
+    return created
+  }
+
   for (const row of due) {
+    if (!row.webhookOpen) continue
     const isBill = row.kind === 'bill'
     const payload = {
       event: isBill ? 'bill.due' : 'recurring_transfer.due',
@@ -141,29 +216,67 @@ export async function checkDueBills(
     }
     // Only a row every active hook received is announced: with no hook, or with any call failed,
     // the due date stays open and the next check calls every hook again.
-    if (isAnnounced(received, hooks.length)) announced[row.kind].push([row.id, row.dueOn])
+    if (isAnnounced(received, hooks.length)) stampOf(row).webhook = true
   }
-  await markNotified(db, recurringExpense, userId, announced.bill)
-  await markNotified(db, recurringTransfer, userId, announced.transfer)
+
+  const pushKinds: PushKind[] = []
+  if (pushConfig && cronSettings && subscriptions.length > 0) {
+    const anyPushOpen = (kind: DueRow['kind']) => due.some((row) => row.kind === kind && row.pushOpen === 1)
+    if (anyPushOpen('bill')) pushKinds.push('bill_due')
+    if (anyPushOpen('transfer')) pushKinds.push('recurring_transfer_due')
+    if (pushKinds.length > 0) {
+      // One push per kind covers every due row of that kind; deliverPush removes every gone device
+      // in one statement. The stamp is written whatever the send outcome, once a device existed.
+      await deliverPush(db, userId, subscriptions, cronSettings.locale, pushConfig, pushKinds)
+      for (const row of due) {
+        if (row.pushOpen !== 1) continue
+        if (pushKinds.includes(row.kind === 'bill' ? 'bill_due' : 'recurring_transfer_due')) stampOf(row).push = true
+      }
+    }
+  }
+
+  await writeStamps(db, userId, stamps)
+
   const bills = due.filter((row) => row.kind === 'bill').length
   return { bills, transfers: due.length - bills, delivered, failures }
 }
 
 /**
- * Stamps `notified_on` on the rows the delivery loop announced: one statement and one JSON bind per
- * table, whatever the number of due rows, and nothing at all when none was announced.
+ * Writes both channels' stamps for both tables in one db.batch() (one D1 query): one update per
+ * table with a JSON flag per row for the two columns, and nothing at all when there is nothing to
+ * stamp.
  */
-async function markNotified(
+async function writeStamps(
   db: Db,
-  table: typeof recurringExpense | typeof recurringTransfer,
   userId: string,
-  announced: [id: string, dueOn: string][],
+  stamps: Record<DueRow['kind'], Map<string, Stamp>>,
 ) {
-  if (announced.length === 0) return
-  await db.run(sql`
-    update ${table}
-    set ${sql.identifier(table.notifiedOn.name)} = delivered.value ->> 1
-    from json_each(${JSON.stringify(announced)}) as delivered
-    where ${table.id} = (delivered.value ->> 0) and ${table.userId} = ${userId}
-  `)
+  const statements: ReturnType<D1Database['prepare']>[] = []
+  for (const kind of ['bill', 'transfer'] as const) {
+    const rows = [...stamps[kind].values()].filter((stamp) => stamp.webhook || stamp.push)
+    if (rows.length === 0) continue
+    const table = kind === 'bill' ? recurringExpense : recurringTransfer
+    const tableName = getTableName(table)
+    const values = rows.map(({ id, dueOn, webhook, push }) => [id, dueOn, webhook ? 1 : 0, push ? 1 : 0])
+    statements.push(
+      db.$client
+        .prepare(
+          `update "${tableName}"
+           set "${table.notifiedOn.name}" = case
+                 when cast(delivered.value ->> 2 as integer) = 1 then delivered.value ->> 1
+                 else "${tableName}"."${table.notifiedOn.name}"
+               end,
+               "${table.pushNotifiedOn.name}" = case
+                 when cast(delivered.value ->> 3 as integer) = 1 then delivered.value ->> 1
+                 else "${tableName}"."${table.pushNotifiedOn.name}"
+               end
+           from json_each(?) as delivered
+           where "${tableName}"."${table.id.name}" = (delivered.value ->> 0)
+             and "${tableName}"."${table.userId.name}" = ?`,
+        )
+        .bind(JSON.stringify(values), userId),
+    )
+  }
+  if (statements.length === 0) return
+  await db.$client.batch(statements)
 }

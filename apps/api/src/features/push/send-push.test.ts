@@ -98,6 +98,49 @@ test('push safely falls back to an inline task when Hono has no execution contex
   assert.equal(response.status, 200)
 })
 
+test('two kinds reach every live device and every dead endpoint is removed with one delete', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seedCardUser(sqlite)
+  const clientKey = createECDH('prime256v1').generateKeys().toString('base64url')
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const { x, y, d } = privateKey.export({ format: 'jwk' })
+  assert.ok(x && y && d)
+  const publicKey = Buffer.concat([Buffer.of(4), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')])
+  const config = { subject: 'mailto:push@example.com', publicKey: publicKey.toString('base64url'), privateKey: d }
+  const insert = sqlite.prepare(
+    'INSERT INTO push_subscription (id, user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, 1)',
+  )
+  insert.run('sub-live', USER_ID, 'https://push.example.com/live', clientKey, Buffer.alloc(16).toString('base64url'))
+  insert.run('sub-dead', USER_ID, 'https://push.example.com/dead', clientKey, Buffer.alloc(16).toString('base64url'))
+  const calls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    calls.push(url)
+    return new Response(null, { status: url.endsWith('/dead') ? 410 : 201 })
+  })
+  const db = createDb(d1)
+  const subscriptions = sqlite.prepare('SELECT * FROM push_subscription').all().map((row: any) => ({
+    id: row.id,
+    userId: row.user_id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    createdAt: new Date(row.created_at),
+  }))
+  const prepare = t.mock.method(d1, 'prepare')
+
+  await deliverPush(db, USER_ID, subscriptions, 'en', config, ['bill_due', 'recurring_transfer_due'])
+
+  const deletes = prepare.mock.calls.filter((call) => /^delete/i.test(String(call.arguments[0])))
+  assert.equal(deletes.length, 1)
+  assert.equal(calls.filter((url) => url.endsWith('/live')).length, 2, 'the live device gets one push per kind')
+  assert.equal(calls.filter((url) => url.endsWith('/dead')).length, 1, 'a gone device is not retried for the next kind')
+  assert.deepEqual(
+    sqlite.prepare('SELECT id FROM push_subscription ORDER BY id').all().map((row: any) => row.id),
+    ['sub-live'],
+  )
+})
+
 test('every endpoint that answered gone is removed with one delete, however many there are', async (t) => {
   const { sqlite, d1 } = openTestDb()
   t.after(() => sqlite.close())
