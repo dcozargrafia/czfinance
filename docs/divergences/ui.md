@@ -1,4 +1,4 @@
-# Divergences — Web UI and screens (D17–D18)
+# Divergences — Web UI and screens (D17–D18, D23)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -21,3 +21,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | `a6b8670` (this branch, with D16's root `design/` docs tier in `b655fb9`) |
 | Why | Dani, verbatim: «los designs no los queremos conservar una vez estén hechos, pero el system sí». `design/*/` ignores the slug folders without touching the two tracked files at the root of `design/`, which the docs tier that D16 added is what lets be committed at their size |
 | Upstream | **Never as-is.** Checked against `upstream/develop` at `b342114`: upstream has no `design/` folder. The rule exists for this fork's own design canvas and its root `design/` docs tier |
+
+## D23
+
+| How | Detail |
+| --- | --- |
+| What | The Notifications section explains what to do when push is unavailable: on iPhone/iPad (iOS 16.4+) in a Safari tab it gives the Add to Home Screen steps instead of "this browser cannot"; `denied` comes first; a Worker without VAPID keys (`503 push_not_configured`) is named as a server configuration problem with the three VAPID variable names; Brave gets the Google-services hint |
+| Files | `apps/web/src/features/settings/push-state.ts`, `push-section.tsx`, `push-api.ts`, both i18n catalogs, `docs/screens.md` |
+| Our commits | this branch (`feat/81-push-messages`) |
+| Why | First real runs on an iPhone in Safari showed «Este navegador no puede mostrar notificaciones», when the answer was "install it from the Share menu"; and a missing VAPID key showed an unexplained server error |
+| Upstream | **Candidate.** Checked on 2026-12-18: upstream has the push section but not these states; iOS install instructions and the Brave hint are general, the VAPID hint names this fork's Worker variables |
