@@ -38,6 +38,7 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D20 | One TypeScript version across the monorepo: `apps/web` pinned on `7.0.2` like the root and `apps/api` (#53) | this branch (`chore/53-one-typescript-version`) | Small local choices | [D20](./divergences/small.md#d20) |
 | D21 | Due recurring expenses and transfers are announced by web push too, once per due date per channel (#55) | this branch (`feat/55-due-bill-push`) | Small local choices | [D21](./divergences/small.md#d21) |
 | D22 | Contacts learned for the bank inbox and the CSV import preview, with a one-click create from the counterparty name (#79) | this branch (`feat/79-inbox-contacts`) | Reports, categories and excluded movements | [D22](./divergences/reports.md#d22) |
+| D23 | Push unavailable: iOS shows the Add to Home Screen steps, a Worker without VAPID keys is named as a server problem, Brave gets its hint (#81) | this branch (`feat/81-push-messages`) | Web UI and screens | [D23](./divergences/ui.md#d23) |
 
 ## Already settled
 

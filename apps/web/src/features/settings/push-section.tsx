@@ -4,21 +4,42 @@ import { Button } from '#/shared/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field'
 import { Input } from '#/shared/ui/input'
 import { Section } from '#/shared/ui/page'
-import { disablePush, enablePush, hasPushSubscription, pushSupported } from './push-api'
+import { ApiError } from '#/shared/api'
+import { disablePush, enablePush, hasPushSubscription, pushServerConfigured, pushSupported } from './push-api'
+import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiState } from './push-state'
 import { useSettings, useUpdateSettings } from './settings-api'
-
-type PushState = 'checking' | 'unsupported' | 'denied' | 'off' | 'on'
 
 /** The one place the app asks for notification permission, and only when the user clicks. */
 export function PushSection() {
-  const [state, setState] = useState<PushState>('checking')
+  const [state, setState] = useState<PushUiState>('checking')
+  const [brave, setBrave] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
-    if (!pushSupported()) return setState('unsupported')
-    if (Notification.permission === 'denied') return setState('denied')
-    void hasPushSubscription().then((active) => setState(active ? 'on' : 'off'))
+    let active = true
+    setBrave(isBrave(navigator as unknown as { brave?: unknown }))
+    const standalone = isStandalone(
+      navigator as Navigator & { standalone?: boolean },
+      window.matchMedia('(display-mode: standalone)').matches,
+    )
+    const base = { userAgent: navigator.userAgent, standalone, permission: 'default' as NotificationPermission, subscribed: false, serverConfigured: true }
+    if (!pushSupported()) {
+      setState(pushUiState({ ...base, supported: false }))
+      return
+    }
+    const permission = Notification.permission
+    if (permission === 'denied') {
+      setState(pushUiState({ ...base, permission, supported: true }))
+      return
+    }
+    void Promise.all([pushServerConfigured(), hasPushSubscription()]).then(([serverConfigured, subscribed]) => {
+      if (!active) return
+      setState(pushUiState({ ...base, permission, supported: true, subscribed, serverConfigured }))
+    })
+    return () => {
+      active = false
+    }
   }, [])
 
   async function toggle() {
@@ -38,7 +59,9 @@ export function PushSection() {
         }
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : m.error_generic())
+      // The server may have lost its VAPID keys since the section loaded: say who fixes it.
+      if (caught instanceof ApiError && isServerNotConfigured(caught.code)) setState('server')
+      else setError(caught instanceof Error ? caught.message : m.error_generic())
     }
     setPending(false)
   }
@@ -48,11 +71,24 @@ export function PushSection() {
       <div className="grid justify-items-start gap-3">
         {state === 'denied' && <p className="text-sm text-muted-foreground">{m.push_denied()}</p>}
         {state === 'unsupported' && <p className="text-sm text-muted-foreground">{m.push_unsupported()}</p>}
+        {state === 'install' && (
+          <div className="grid gap-1">
+            <p className="text-sm text-foreground">{m.push_install_title()}</p>
+            <p className="text-sm text-muted-foreground">{m.push_install_body()}</p>
+          </div>
+        )}
+        {state === 'server' && (
+          <div className="grid gap-1">
+            <p className="text-sm text-foreground">{m.error_push_not_configured()}</p>
+            <p className="text-sm text-muted-foreground">{m.push_server_hint()}</p>
+          </div>
+        )}
         {(state === 'on' || state === 'off') && (
           <Button variant="outline" disabled={pending} onClick={() => void toggle()}>
             {state === 'on' ? m.push_disable() : m.push_enable()}
           </Button>
         )}
+        {brave && <p className="text-sm text-muted-foreground">{m.push_brave_hint()}</p>}
         <FieldError>{error}</FieldError>
         <LeadDaysField />
       </div>
