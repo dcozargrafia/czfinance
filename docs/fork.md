@@ -33,6 +33,7 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D15 | A movement marked "No cuenta" keeps its balance; no report counts it | this branch | Reports, categories and excluded movements | [D15](./divergences/reports.md#d15) |
 | D16 | The pre-commit size check is two-tiered: code keeps 5,000 tokens, `*.md` and the root `design/` get 12,000 | this branch | Small local choices | [D16](./divergences/small.md#d16) |
 | D19 | A Web App Manifest makes the web app installable (#52) | this branch (`feat/52-web-app-manifest`) | Small local choices | [D19](./divergences/small.md#d19) |
+| D20 | One TypeScript version across the monorepo: `apps/web` pinned on `7.0.2` like the root and `apps/api` (#53) | this branch (`chore/53-one-typescript-version`) | Small local choices | [D20](./divergences/small.md#d20) |
 
 ## Already settled
 

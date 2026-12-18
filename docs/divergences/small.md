@@ -1,4 +1,4 @@
-# Divergences — Small local choices (D1–D5, D16, D19)
+# Divergences — Small local choices (D1–D5, D16, D19, D20)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -71,3 +71,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | This branch (`feat/52-web-app-manifest`) |
 | Why | Without a manifest, iOS 16.4–17 delivers web push only to a home-screen app whose manifest declares `standalone`, so push was likely not reaching iPhones; on newer iOS it still supplies the name, icon and start URL |
 | Upstream | **Candidate in shape, not in content.** Checked on 2026-12-18: `upstream/develop` has no manifest. The file and the `<link>` could travel, but with upstream's own name, colors and icons, since ours are this fork's brand (D8) |
+
+## D20
+
+| How | Detail |
+| --- | --- |
+| What | `apps/web` pins `typescript` on exactly `7.0.2`, the version the root and `apps/api` already pin, instead of `^6.0.2`; the lockfile drops `typescript@6.0.3`. The web compiled on 7 with no source change |
+| Files | `apps/web/package.json`, `pnpm-lock.yaml` |
+| Our commits | This branch (`chore/53-one-typescript-version`) |
+| Why | The web consumes the API's types through the Hono RPC client (`AppType`), so two compilers were checking the same types with different engines for no gain |
+| Upstream | **Candidate.** Checked on 2026-12-18 against `upstream/develop` at `b342114`: the root and `apps/api` pin `7.0.2` there too, and `apps/web` still has `^6.0.2`. The change is the one specifier plus the lockfile |
