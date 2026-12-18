@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9f52642c-3c69-4185-aec0-5597aa388a01",
+  "id": "6bcde3cd-d8d5-45b9-9eaf-cb7d1c8ae4d4",
   "prevId": "3af9da80-3a9b-41de-aad8-912765780fe9",
   "tables": {
     "bank": {
@@ -2934,6 +2934,20 @@
           "notNull": true,
           "autoincrement": false
         },
+        "notified_80_for": {
+          "name": "notified_80_for",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notified_100_for": {
+          "name": "notified_100_for",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -3840,75 +3854,6 @@
           "value": "((\"recurring_expense\".\"product_id\" is not null) + (\"recurring_expense\".\"cash_wallet_id\" is not null) + (\"recurring_expense\".\"card_id\" is not null)) = 1"
         }
       }
-    },
-    "subscription_dismissal": {
-      "name": "subscription_dismissal",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast(unixepoch('subsecond') * 1000 as integer))"
-        }
-      },
-      "indexes": {
-        "subscription_dismissal_user_key_idx": {
-          "name": "subscription_dismissal_user_key_idx",
-          "columns": [
-            "user_id",
-            "key"
-          ],
-          "isUnique": true
-        },
-        "subscription_dismissal_user_idx": {
-          "name": "subscription_dismissal_user_idx",
-          "columns": [
-            "user_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "subscription_dismissal_user_id_user_id_fk": {
-          "name": "subscription_dismissal_user_id_user_id_fk",
-          "tableFrom": "subscription_dismissal",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "recurring_transfer": {
       "name": "recurring_transfer",

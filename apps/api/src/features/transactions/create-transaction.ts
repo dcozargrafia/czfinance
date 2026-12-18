@@ -64,6 +64,7 @@ export async function createTransaction(
     .returning()
   const created = toTransactionView(row!)
   await effects?.notify(created.type)
+  if (created.type === 'expense' && !created.excluded) await effects?.checkBudgets([created.categoryId])
   return created
 }
 

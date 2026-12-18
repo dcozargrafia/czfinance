@@ -56,3 +56,19 @@ test('the due bill and recurring transfer notifications each say what is due and
     body: 'Open the app to confirm the amount.',
   })
 })
+
+test('budget alerts name the budget and its category, and tell 80% from over', () => {
+  assert.deepEqual(pushCopy({ budget: 'close', category: 'Comida' }, 'es'), {
+    title: 'Presupuesto de Comida al 80 %',
+    body: 'Ya usaste el 80 % de lo previsto este mes.',
+  })
+  assert.deepEqual(pushCopy({ budget: 'over', category: 'Comida' }, 'es'), {
+    title: 'Presupuesto de Comida superado',
+    body: 'Ya gastaste todo lo previsto este mes.',
+  })
+  assert.deepEqual(pushCopy({ budget: 'close', category: 'Food' }, 'en'), {
+    title: 'Food budget at 80%',
+    body: "You have used 80% of this month's budget.",
+  })
+  assert.equal(pushCopy({ budget: 'over', category: 'Food' }, 'en').title, 'Food budget used up')
+})

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import { AppError, found } from '../../shared/errors'
 import { fromCents } from '../../shared/money'
+import type { PushEffects } from '../push/send-push'
 import { sourceRefOf } from '../accounts/source'
 import { createTransactionInput, DESCRIPTION_MAX, TITLE_MAX, toTransactionView, transactionValues } from './create-transaction'
 import { mergeTransactionUpdate } from './merge-transaction-update'
@@ -43,7 +44,13 @@ export async function editableTransaction(db: Db, userId: string, id: string) {
 }
 
 /** Changes a movement. Balances are computed (design D1), so they follow on the next read. */
-export async function updateTransaction(db: Db, userId: string, id: string, input: z.infer<typeof updateTransactionInput>) {
+export async function updateTransaction(
+  db: Db,
+  userId: string,
+  id: string,
+  input: z.infer<typeof updateTransactionInput>,
+  effects?: PushEffects,
+) {
   const existing = await editableTransaction(db, userId, id)
   const merged = mergeTransactionUpdate(
     {
@@ -67,5 +74,8 @@ export async function updateTransaction(db: Db, userId: string, id: string, inpu
     .set(await transactionValues(db, userId, merged))
     .where(and(eq(transaction.id, id), eq(transaction.userId, userId)))
     .returning()
-  return toTransactionView(row!)
+  const updated = toTransactionView(row!)
+  // Only the category it ends in can have crossed a threshold: the one it left spent less.
+  if (updated.type === 'expense' && !updated.excluded) await effects?.checkBudgets([updated.categoryId])
+  return updated
 }
