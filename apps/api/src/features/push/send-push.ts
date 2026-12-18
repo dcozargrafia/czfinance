@@ -59,9 +59,9 @@ export function schedulePush(waitUntil: WaitUntil | undefined, ...args: Paramete
 const PUSH_BATCH_SIZE = 5
 
 /**
- * Delivers one notification to the subscriptions a caller already read, five at a time. It never
- * throws: the write already landed, so a failed push is logged and the remaining subscriptions are
- * still tried.
+ * Delivers one notification, or one notification per kind, to the subscriptions a caller already
+ * read, five at a time. It never throws: the write already landed, so a failed push is logged and
+ * the remaining subscriptions are still tried.
  */
 export async function deliverPush(
   db: Db,
@@ -69,43 +69,47 @@ export async function deliverPush(
   subscriptions: (typeof pushSubscription.$inferSelect)[],
   locale: Locale,
   config: PushConfig,
-  kind: PushKind,
+  kind: PushKind | PushKind[],
 ) {
-  const message: PushMessage = {
-    data: pushCopy(kind, locale),
-    options: { ttl: 60, urgency: 'normal' },
-  }
-  // Collected and deleted together: the daily run budgets one delete per user, however many of
-  // that user's devices answered gone.
-  const gone: string[] = []
-  const deliver = async (row: (typeof subscriptions)[number]) => {
-    try {
-      // Recheck stored endpoints before fetching them.
-      if (!publicUrl(row.endpoint)) {
-        log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
-        return
+  const kinds = Array.isArray(kind) ? kind : [kind]
+  // Collected across every kind and deleted together: the daily run budgets one delete per user,
+  // however many kinds it sends and however many devices answered gone.
+  const gone = new Set<string>()
+  for (const current of kinds) {
+    const message: PushMessage = {
+      data: pushCopy(current, locale),
+      options: { ttl: 60, urgency: 'normal' },
+    }
+    const live = subscriptions.filter((row) => !gone.has(row.id))
+    const deliver = async (row: (typeof subscriptions)[number]) => {
+      try {
+        // Recheck stored endpoints before fetching them.
+        if (!publicUrl(row.endpoint)) {
+          log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
+          return
+        }
+        const payload = await buildPushPayload(
+          message,
+          { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
+          config,
+        )
+        const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
+        if (expiredPushStatus(response.status)) {
+          gone.add(row.id)
+        } else if (!response.ok) {
+          log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
+        }
+      } catch (error) {
+        log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
       }
-      const payload = await buildPushPayload(
-        message,
-        { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
-        config,
-      )
-      const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
-      if (expiredPushStatus(response.status)) {
-        gone.push(row.id)
-      } else if (!response.ok) {
-        log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
-      }
-    } catch (error) {
-      log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
+    }
+    for (let i = 0; i < live.length; i += PUSH_BATCH_SIZE) {
+      await Promise.all(live.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
     }
   }
-  for (let i = 0; i < subscriptions.length; i += PUSH_BATCH_SIZE) {
-    await Promise.all(subscriptions.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
-  }
-  if (gone.length === 0) return
+  if (gone.size === 0) return
   try {
-    await db.delete(pushSubscription).where(inArray(pushSubscription.id, gone))
+    await db.delete(pushSubscription).where(inArray(pushSubscription.id, [...gone]))
   } catch (error) {
     log.error('push.expired_delete_failed', { userId, error })
   }

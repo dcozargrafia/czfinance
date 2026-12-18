@@ -37,3 +37,22 @@ test('the bank consent reminder says the consent is about to expire and what to 
   // It announces no movement, so it does not reuse the body that says balances changed.
   assert.notEqual(en.body, pushCopy('expense', 'en').body)
 })
+
+test('the due bill and recurring transfer notifications each say what is due and what to do (S8)', () => {
+  assert.deepEqual(pushCopy('bill_due', 'es'), {
+    title: 'Un gasto recurrente vence pronto',
+    body: 'Abre la app para confirmarlo antes de que venza.',
+  })
+  assert.deepEqual(pushCopy('bill_due', 'en'), {
+    title: 'A recurring expense is due soon',
+    body: "Open the app to confirm it before it's due.",
+  })
+  assert.deepEqual(pushCopy('recurring_transfer_due', 'es'), {
+    title: 'Una transferencia recurrente vence pronto',
+    body: 'Abre la app para confirmar el monto.',
+  })
+  assert.deepEqual(pushCopy('recurring_transfer_due', 'en'), {
+    title: 'A recurring transfer is due soon',
+    body: 'Open the app to confirm the amount.',
+  })
+})

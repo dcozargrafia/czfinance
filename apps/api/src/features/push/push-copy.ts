@@ -10,6 +10,8 @@ export type PushKind =
   | 'balance_adjustment'
   | 'import'
   | 'bank_consent_expiring'
+  | 'bill_due'
+  | 'recurring_transfer_due'
 
 export function pushCopy(kind: PushKind, locale: Locale) {
   const title = {
@@ -20,9 +22,17 @@ export function pushCopy(kind: PushKind, locale: Locale) {
     balance_adjustment: m.push_balance_adjustment_title,
     import: m.push_import_title,
     bank_consent_expiring: m.push_bank_consent_expiring_title,
+    bill_due: m.push_bill_due_title,
+    recurring_transfer_due: m.push_recurring_transfer_due_title,
   }[kind]({}, { locale })
-  // A consent reminder is the only kind that announces no movement: it says what to do about it.
+  // Some kinds announce no movement: they say what to do instead of reusing the balances-changed body.
   const body =
-    kind === 'bank_consent_expiring' ? m.push_bank_consent_expiring_body({}, { locale }) : m.push_body({}, { locale })
+    kind === 'bank_consent_expiring'
+      ? m.push_bank_consent_expiring_body({}, { locale })
+      : kind === 'bill_due'
+        ? m.push_bill_due_body({}, { locale })
+        : kind === 'recurring_transfer_due'
+          ? m.push_recurring_transfer_due_body({}, { locale })
+          : m.push_body({}, { locale })
   return { title, body }
 }

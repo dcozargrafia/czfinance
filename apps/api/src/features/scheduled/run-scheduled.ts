@@ -8,6 +8,7 @@ import { bankSyncSecret } from '../bank-sync/save-credentials'
 import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts'
 import { guestOwnedTables } from '../demo/move-guest-data'
 import type { PushConfig } from '../push/push-config'
+import { pushSubscription } from '../push/push-subscription.schema'
 import { userSettings } from '../settings/settings.schema'
 import { checkDueBills } from '../webhooks/check-due-bills'
 import { webhook } from '../webhooks/webhook.schema'
@@ -17,12 +18,14 @@ import { guestCutoff } from './guest-retention'
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
  * `db.batch()` call, which D1 counts as one query against the per-invocation limit however many
  * statements it carries (https://developers.cloudflare.com/d1/platform/limits/#batch-limits), each
- * of the three jobs reads its cohort with one query, a due check costs up to four (one scan of both
- * due tables, one hooks read, and one stamp per due table when the same user has both a bill and a
- * recurring transfer due), a bank sync three (one account read that carries the credential, one
- * insert for every movement it found, one update for every window it moves), and an expiry reminder
- * three (the subscription read, the `reminded_for` write, and one delete that removes every endpoint
- * that answered gone, however many). What is left is shared: the bill reminders keep two thirds, because they serve
+ * of the three jobs reads its cohort with one query, a due check costs up to four: the scan of both
+ * due tables, one `db.batch()` that reads the hooks and the push subscriptions, the dead-device
+ * delete inside `deliverPush` (one statement however many endpoints answered gone), and one
+ * `db.batch()` that writes both tables' `notified_on` and `push_notified_on` stamps. A bank sync
+ * costs three (one account read that carries the credential, one insert for every movement it
+ * found, one update for every window it moves), and an expiry reminder three (the subscription
+ * read, the `reminded_for` write, and one delete that removes every endpoint that answered gone,
+ * however many). What is left is shared: the bill reminders keep two thirds, because they serve
  * every user who asked for one, and the rest goes to the daily sync and the expiry reminder, which
  * keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor of
  * zero would switch the reminder off instead of shrinking it.
@@ -30,8 +33,8 @@ import { guestCutoff } from './guest-retention'
 const QUERY_BUDGET = 50
 const GUEST_CLEANUP_QUERIES = 1
 const COHORT_READ_QUERIES = 3
-// Four, not three: a check that announces both a bill and a transfer stamps `notified_on` once per
-// table, and the budget must cover that run, not the cheaper one.
+// Four in the worst case: the due scan, one batch reading hooks and push subscriptions, the
+// dead-device delete in deliverPush, and one batch stamping both tables' two columns.
 const BILL_QUERIES_PER_USER = 4
 const BANK_QUERIES_PER_USER = 3
 const EXPIRY_QUERIES_PER_USER = 3
@@ -46,12 +49,13 @@ const BANK_BATCH_SIZE = Math.floor((REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QU
 
 /**
  * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
- * bills of each user who asked for a reminder and has an active hook, so a reminder does not wait for the
- * user to open the app. It then reminds the users whose bank consent ends inside its last week, and syncs
- * the bank accounts of the users whose turn it is, so new movements reach the review inbox without the
- * user doing anything. A guest, a bill check, a reminder or a bank account that fails is logged, and the
- * rest still run. Without the instance secret bank sync is off (S2), and without the push keys no reminder
- * leaves the Worker; so a user who never configured a bank sees no behavior change (S1).
+ * bills of each user who asked for a reminder and has an active hook or, when push is configured, a push
+ * device, so a reminder does not wait for the user to open the app. It then reminds the users whose bank
+ * consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
+ * movements reach the review inbox without the user doing anything. A guest, a bill check, a reminder or
+ * a bank account that fails is logged, and the rest still run. Without the instance secret bank sync is
+ * off (S2), and without the push keys no reminder leaves the Worker; so a user who never configured a
+ * bank sees no behavior change (S1).
  */
 export async function runScheduled(
   db: Db,
@@ -67,15 +71,30 @@ export async function runScheduled(
   const day = Math.floor(now.getTime() / 86_400_000)
   const count = sql`count(*) over ()`
   const position = sql`row_number() over (order by ${userSettings.userId}) - 1`
+  const webhookCohort = inArray(
+    userSettings.userId,
+    db.select({ userId: webhook.userId }).from(webhook).where(eq(webhook.active, true)),
+  )
+  const reachable = options.push
+    ? or(
+        webhookCohort,
+        inArray(userSettings.userId, db.select({ userId: pushSubscription.userId }).from(pushSubscription)),
+      )
+    : webhookCohort
   const candidates = await db
-    .select({ userId: userSettings.userId, timezone: userSettings.timezone, reminderLeadDays: userSettings.reminderLeadDays })
+    .select({
+      userId: userSettings.userId,
+      timezone: userSettings.timezone,
+      reminderLeadDays: userSettings.reminderLeadDays,
+      locale: userSettings.locale,
+    })
     .from(userSettings)
     .innerJoin(user, eq(user.id, userSettings.userId))
     .where(
       and(
         gt(userSettings.reminderLeadDays, 0),
         or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
-        inArray(userSettings.userId, db.select({ userId: webhook.userId }).from(webhook).where(eq(webhook.active, true))),
+        reachable,
       ),
     )
     // Advance the window daily rather than permanently skipping users beyond the first batch.
@@ -83,7 +102,7 @@ export async function runScheduled(
     .limit(REMINDER_BATCH_SIZE)
   for (const { userId, ...settings } of candidates) {
     try {
-      await checkDueBills(db, userId, settings)
+      await checkDueBills(db, userId, { ...settings, push: options.push })
     } catch (error) {
       log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error })
     }
