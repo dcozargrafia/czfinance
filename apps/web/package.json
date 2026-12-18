@@ -1,6 +1,6 @@
 {
   "name": "@dqfinance/web",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -61,7 +61,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "happy-dom": "^21.0.4",
-    "typescript": "^6.0.2",
+    "typescript": "7.0.2",
     "vite": "^8.0.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.70.0"

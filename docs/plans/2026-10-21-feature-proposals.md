@@ -1,5 +1,7 @@
 # Feature proposals
 
+> **Superseded on 2026-12-18 by the [GitHub issues](https://github.com/dcozargrafia/czfinance/issues)** (see `AGENTS.md`, How work flows). Kept for history: do not pick work from here.
+
 Ideas to evaluate, not committed work. Related user feedback is in
 [2026-10-20-user-feedback.md](2026-10-20-user-feedback.md); the current domain is described in
 [2026-10-18-finance-domain-design.md](2026-10-18-finance-domain-design.md).

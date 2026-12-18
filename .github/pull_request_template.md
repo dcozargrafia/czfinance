@@ -7,6 +7,8 @@ Keep it honest: name what was not verified instead of leaving it out.
 
 <!-- One or two paragraphs. Link the design or task document if there is one. -->
 
+Closes #
+
 ## Verified
 
 <!-- Commands that ran and their result, and what you checked by hand. -->

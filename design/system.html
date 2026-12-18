@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CZFinance — Design system</title>
+<style>
+/* ---- Tokens, copied verbatim from @cozardev/tokens/tokens.css ---- */
+:root{
+  color-scheme:light;
+  --canvas:#faf9f6;--raised:#ffffff;--surface:#f0efea;--ink:#1b1b16;--soft:#3f3f38;
+  --muted-ink:#66665e;--faint:#a5a49c;--line:#e5e3dc;--line-strong:#cdcac1;
+  --line-control:#8f8b80;--destructive:#c0392f;--signal:#3f5170;
+  --background:var(--canvas);--foreground:var(--ink);--card:var(--raised);--card-foreground:var(--ink);
+  --primary:var(--ink);--primary-foreground:var(--canvas);--secondary:var(--surface);
+  --secondary-foreground:var(--ink);--muted:var(--surface);--muted-foreground:var(--muted-ink);
+  --accent:var(--surface);--accent-foreground:var(--ink);--border:var(--line);
+  --input:var(--line-control);--ring:var(--signal);
+  --font-sans:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  --type-display-size:clamp(2.5rem,1.6rem + 3.6vw,4.75rem);--type-display-leading:0.98;--type-display-tracking:-0.038em;
+  --type-title-size:clamp(2rem,1.4rem + 2.6vw,3.5rem);--type-title-leading:1;--type-title-tracking:-0.032em;
+  --type-heading-size:clamp(1.5rem,1.2rem + 1.2vw,2.25rem);--type-heading-leading:1.1;--type-heading-tracking:-0.025em;
+  --type-heading-sm-size:1.25rem;--type-heading-sm-leading:1.3;--type-heading-sm-tracking:-0.01em;
+  --type-body-lg-size:1rem;--type-body-lg-leading:1.5rem;
+  --type-body-size:0.875rem;--type-body-leading:1.25rem;
+  --type-label-size:11px;--type-label-leading:1.4;--type-label-tracking:0.16em;
+  --weight-body:400;--weight-strong:500;
+  --space-unit:0.25rem;--space-page:20px;--space-page-md:48px;--space-page-lg:80px;--container-page:1360px;
+  --radius:0;--radius-xs:var(--radius);--radius-sm:var(--radius);--radius-md:var(--radius);
+  --radius-lg:var(--radius);--radius-xl:var(--radius);--radius-2xl:var(--radius);
+  --radius-3xl:var(--radius);--radius-4xl:var(--radius);
+  --cut-sm:4px;--cut-md:6px;--cut-lg:8px;
+  --ease-out-expo:cubic-bezier(0.16,1,0.3,1);
+  --duration-quick:300ms;--duration-link:600ms;--duration-reveal:1000ms;
+  /* The app's own money colors (apps/web/src/styles.css:12-16) */
+  --income:light-dark(#1c7f52,#6fd09c);
+  --expense:var(--ink);
+}
+html[data-theme='dark']{
+  color-scheme:dark;
+  --canvas:#0a0a0a;--raised:#111111;--surface:#181818;--ink:#f0f0ec;--soft:#c6c6c0;
+  --muted-ink:#9d9d98;--faint:#5c5c58;--line:#272727;--line-strong:#3a3a3a;
+  --line-control:#616160;--destructive:#f2726b;--signal:#a3b3d1;
+}
+html[data-theme-switching] *,html[data-theme-switching] *::before,html[data-theme-switching] *::after{transition:none!important}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ---- Board chrome ---- */
+*{box-sizing:border-box;margin:0}
+body{
+  background:var(--background);color:var(--foreground);font-family:var(--font-sans);
+  font-size:var(--type-body-size);line-height:var(--type-body-leading);
+  -webkit-font-smoothing:antialiased;width:1440px;padding:var(--space-page-md);
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/filter%3E%3C/svg%3E");
+}
+h1{font-size:var(--type-title-size);line-height:var(--type-title-leading);letter-spacing:var(--type-title-tracking);font-weight:var(--weight-strong)}
+h2{font-size:var(--type-heading-sm-size);line-height:var(--type-heading-sm-leading);letter-spacing:var(--type-heading-sm-tracking);font-weight:var(--weight-strong);margin:0 0 16px}
+.lede{color:var(--muted-foreground);max-width:74ch;margin-top:12px}
+.board>section{padding:48px 0;border-top:1px solid var(--border)}
+.board>section:first-of-type{border-top:0}
+.label-mono{font-family:var(--font-mono);font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);text-transform:uppercase;font-weight:var(--weight-body)}
+.eyebrow{color:var(--muted-foreground);margin-bottom:8px}
+.note{color:var(--muted-foreground);font-size:var(--type-body-size);margin-top:12px;max-width:80ch}
+code{font-family:var(--font-mono);font-size:12px;color:var(--soft)}
+.grid{display:grid;gap:1px;background:var(--border);border:1px solid var(--border)}
+.cell{background:var(--canvas);padding:16px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:24px}
+button{font:inherit;cursor:pointer}
+.theme-toggle{
+  background:transparent;color:var(--foreground);border:1px solid var(--line-strong);
+  padding:8px 14px;border-radius:var(--radius);font-family:var(--font-mono);
+  font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);text-transform:uppercase;
+  transition:color var(--duration-quick) var(--ease-out-expo),border-color var(--duration-quick) var(--ease-out-expo);
+}
+.theme-toggle:hover{color:var(--signal);border-color:var(--signal)}
+.theme-toggle:focus-visible{outline:1px solid var(--signal);outline-offset:4px}
+
+/* ---- Swatches ---- */
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);border:1px solid var(--border)}
+.sw{background:var(--canvas);padding:12px}
+.chip{height:64px;border:1px solid var(--line);margin-bottom:10px}
+.sw .label-mono{color:var(--muted-foreground);display:block}
+.sw .hex{font-family:var(--font-mono);font-size:11px;color:var(--soft);margin-top:4px}
+
+/* ---- Type scale ---- */
+.type-row{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:baseline;padding:20px 0;border-top:1px solid var(--border)}
+.type-row:first-child{border-top:0}
+.t-display{font-size:var(--type-display-size);line-height:var(--type-display-leading);letter-spacing:var(--type-display-tracking);font-variant-numeric:tabular-nums}
+.t-title{font-size:var(--type-title-size);line-height:var(--type-title-leading);letter-spacing:var(--type-title-tracking)}
+.t-heading{font-size:var(--type-heading-size);line-height:var(--type-heading-leading);letter-spacing:var(--type-heading-tracking)}
+.t-heading-sm{font-size:var(--type-heading-sm-size);line-height:var(--type-heading-sm-leading);letter-spacing:var(--type-heading-sm-tracking)}
+.t-body-lg{font-size:var(--type-body-lg-size);line-height:var(--type-body-lg-leading)}
+.t-body{font-size:var(--type-body-size);line-height:var(--type-body-leading)}
+
+/* ---- Spacing ---- */
+.space-row{display:flex;align-items:center;gap:16px;padding:8px 0}
+.space-bar{background:var(--signal);height:16px}
+
+/* ---- Radius / cut ---- */
+.shape-row{display:flex;gap:32px;align-items:flex-end}
+.shape{text-align:center}
+.shape .box{width:96px;height:64px;border:1px solid var(--line-strong);background:var(--surface);margin-bottom:8px}
+.cut-demo{border:1px solid var(--line-strong);background:var(--ink);color:var(--primary-foreground);padding:14px 22px;display:inline-block}
+@supports (corner-shape:bevel){
+  .cut-sm{corner-shape:bevel;border-bottom-right-radius:var(--cut-sm)}
+  .cut-md{corner-shape:bevel;border-bottom-right-radius:var(--cut-md)}
+  .cut-lg{corner-shape:bevel;border-bottom-right-radius:var(--cut-lg)}
+}
+
+/* ---- Components ---- */
+.btn{
+  border-radius:var(--radius);border:1px solid transparent;padding:12px 20px;
+  font-family:var(--font-sans);font-size:var(--type-body-size);font-weight:var(--weight-strong);
+  transition:color var(--duration-quick) var(--ease-out-expo),background-color var(--duration-quick) var(--ease-out-expo),border-color var(--duration-quick) var(--ease-out-expo);
+}
+@supports (corner-shape:bevel){.btn{corner-shape:bevel;border-bottom-right-radius:var(--cut-md)}}
+.btn:focus-visible{outline:1px solid var(--signal);outline-offset:4px}
+.btn-primary{background:var(--primary);color:var(--primary-foreground)}
+.btn-primary:hover{background:var(--signal);color:var(--canvas)}
+.btn-outline{background:transparent;color:var(--foreground);border-color:var(--line-strong)}
+.btn-outline:hover{border-color:var(--signal);color:var(--signal)}
+.btn-ghost{background:transparent;color:var(--muted-foreground)}
+.btn-ghost:hover{background:var(--surface);color:var(--foreground)}
+.link-draw{
+  background:transparent;border:0;padding:0;color:var(--foreground);text-decoration:none;
+  background-image:linear-gradient(currentColor,currentColor);background-repeat:no-repeat;
+  background-position:0 100%;background-size:0% 1px;
+  transition:background-size var(--duration-link) var(--ease-out-expo),color var(--duration-quick);
+}
+.link-draw:hover,.link-draw[aria-current='page']{background-size:100% 1px}
+
+/* Section heading: LED square + 0X in signal, label in type-heading ink */
+.sec-head{display:flex;flex-direction:column;gap:6px}
+.sec-idx{display:flex;align-items:center;gap:8px;color:var(--signal)}
+.led{width:7px;height:7px;background:var(--signal);display:inline-block;flex:none}
+.sec-label{font-size:var(--type-heading-size);line-height:var(--type-heading-leading);letter-spacing:var(--type-heading-tracking);color:var(--ink);font-weight:var(--weight-body)}
+
+/* Hairline rows: a line above every row and one closing the list. Never one box per item. */
+.rows{border-top:1px solid var(--line)}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.row .name{font-size:var(--type-heading-sm-size);line-height:var(--type-heading-sm-leading);letter-spacing:var(--type-heading-sm-tracking);font-weight:var(--weight-body)}
+.row .meta{color:var(--muted-foreground)}
+.amount{font-variant-numeric:tabular-nums;color:var(--expense)}
+.amount-income{color:var(--income)}
+.partial{color:var(--muted-foreground);margin-top:4px}
+.card-demo{background:var(--card);border:1px solid var(--border);padding:24px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field input{
+  background:var(--surface);border:1px solid var(--input);color:var(--foreground);
+  padding:12px;border-radius:var(--radius);font:inherit;font-variant-numeric:tabular-nums;
+}
+.field input:focus-visible{outline:1px solid var(--signal);outline-offset:4px}
+.skeleton{background:var(--surface);height:16px;animation:pulse 1.6s var(--ease-out-expo) infinite alternate}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
+.dot{width:8px;height:8px;border-radius:9999px;display:inline-block}
+.empty{border:1px dashed var(--line-strong);padding:32px;text-align:center;color:var(--muted-foreground)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <p class="label-mono eyebrow">Design system · synced from source</p>
+      <h1>CZFinance tokens</h1>
+    </div>
+    <button class="theme-toggle" type="button" id="theme" aria-pressed="true">Theme: dark</button>
+  </div>
+  <p class="lede">Every value on this board was read from <code>@cozardev/tokens@0.1.1/tokens.css</code>,
+  <code>apps/web/src/styles.css</code> and the repository's <code>DESIGN.md</code>. Nothing is invented.
+  The two font families are named by the package and installed by the app through <code>@fontsource</code>;
+  this board cannot load them, so it falls back to the system stack, which is an artboard constraint and
+  not the project token.</p>
+</header>
+
+<div class="board">
+
+<section aria-labelledby="c">
+  <p class="label-mono eyebrow">01</p>
+  <h2 id="c">Colors — base layer</h2>
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background:var(--canvas)"></div><span class="label-mono">canvas</span><span class="hex">#faf9f6 / #0a0a0a</span></div>
+    <div class="sw"><div class="chip" style="background:var(--raised)"></div><span class="label-mono">raised</span><span class="hex">#ffffff / #111111</span></div>
+    <div class="sw"><div class="chip" style="background:var(--surface)"></div><span class="label-mono">surface</span><span class="hex">#f0efea / #181818</span></div>
+    <div class="sw"><div class="chip" style="background:var(--ink)"></div><span class="label-mono">ink</span><span class="hex">#1b1b16 / #f0f0ec</span></div>
+    <div class="sw"><div class="chip" style="background:var(--soft)"></div><span class="label-mono">soft</span><span class="hex">#3f3f38 / #c6c6c0</span></div>
+    <div class="sw"><div class="chip" style="background:var(--muted-ink)"></div><span class="label-mono">muted-ink</span><span class="hex">#66665e / #9d9d98</span></div>
+    <div class="sw"><div class="chip" style="background:var(--faint)"></div><span class="label-mono">faint</span><span class="hex">#a5a49c / #5c5c58</span></div>
+    <div class="sw"><div class="chip" style="background:var(--line)"></div><span class="label-mono">line</span><span class="hex">#e5e3dc / #272727</span></div>
+    <div class="sw"><div class="chip" style="background:var(--line-strong)"></div><span class="label-mono">line-strong</span><span class="hex">#cdcac1 / #3a3a3a</span></div>
+    <div class="sw"><div class="chip" style="background:var(--line-control)"></div><span class="label-mono">line-control</span><span class="hex">#8f8b80 / #616160</span></div>
+    <div class="sw"><div class="chip" style="background:var(--destructive)"></div><span class="label-mono">destructive</span><span class="hex">#c0392f / #f2726b</span></div>
+    <div class="sw"><div class="chip" style="background:var(--signal)"></div><span class="label-mono">signal</span><span class="hex">#3f5170 / #a3b3d1</span></div>
+    <div class="sw"><div class="chip" style="background:var(--income)"></div><span class="label-mono">income</span><span class="hex">light-dark(#1c7f52, #6fd09c)</span></div>
+    <div class="sw"><div class="chip" style="background:var(--expense)"></div><span class="label-mono">expense</span><span class="hex">var(--ink)</span></div>
+  </div>
+  <p class="note">An expense is <code>ink</code> with a <code>−</code> and never red: red is reserved for errors.
+  <code>faint</code> is decorative and never carries text a person must read.</p>
+</section>
+
+<section aria-labelledby="t">
+  <p class="label-mono eyebrow">02</p>
+  <h2 id="t">Typography</h2>
+  <div class="type-row"><div><p class="label-mono">type-display</p><p class="note">clamp(2.5rem, 1.6rem + 3.6vw, 4.75rem) · 0.98 · -0.038em</p></div><div class="t-display">12.480,35 €</div></div>
+  <div class="type-row"><div><p class="label-mono">type-title</p><p class="note">clamp(2rem, 1.4rem + 2.6vw, 3.5rem) · 1 · -0.032em</p></div><div class="t-title">Cuenta corriente</div></div>
+  <div class="type-row"><div><p class="label-mono">type-heading</p><p class="note">clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem) · 1.1 · -0.025em</p></div><div class="t-heading">Este mes</div></div>
+  <div class="type-row"><div><p class="label-mono">type-heading-sm</p><p class="note">1.25rem · 1.3 · -0.01em</p></div><div class="t-heading-sm">Openbank •••• 1332</div></div>
+  <div class="type-row"><div><p class="label-mono">text-base</p><p class="note">1rem / 1.5rem — rows and prose</p></div><div class="t-body-lg">El importe es el elemento más grande y de mayor contraste de su bloque.</div></div>
+  <div class="type-row"><div><p class="label-mono">text-sm</p><p class="note">0.875rem / 1.25rem — hints and errors</p></div><div class="t-body">No se pudo guardar el movimiento. Revisá la conexión e intentá de nuevo.</div></div>
+  <div class="type-row"><div><p class="label-mono">label-mono</p><p class="note">11px · 1.4 · 0.16em · uppercase · mono</p></div><div class="label-mono">Actualizado hace 4 min · 12 nov 2026</div></div>
+  <p class="note">Two weights only, 400 and 500. Never bold: emphasis is a rise in tone,
+  <code>muted-foreground</code> → <code>ink</code>. Digits that stack use <code>tabular-nums</code>.</p>
+</section>
+
+<section aria-labelledby="s">
+  <p class="label-mono eyebrow">03</p>
+  <h2 id="s">Spacing</h2>
+  <div class="space-row"><span class="label-mono" style="width:170px">--space-unit · 4px</span><div class="space-bar" style="width:4px"></div></div>
+  <div class="space-row"><span class="label-mono" style="width:170px">--space-page · 20px</span><div class="space-bar" style="width:20px"></div></div>
+  <div class="space-row"><span class="label-mono" style="width:170px">--space-page-md · 48px</span><div class="space-bar" style="width:48px"></div></div>
+  <div class="space-row"><span class="label-mono" style="width:170px">--space-page-lg · 80px</span><div class="space-bar" style="width:80px"></div></div>
+  <div class="space-row"><span class="label-mono" style="width:170px">--container-page</span><span class="note" style="margin:0">1360px max width, gutters 20 / 48 / 80 at 48rem and 80rem</span></div>
+  <p class="note">Sections are separated by space (<code>py-8 md:py-12</code>), never by lines or alternating backgrounds.</p>
+</section>
+
+<section aria-labelledby="r">
+  <p class="label-mono eyebrow">04</p>
+  <h2 id="r">Radius and the cut</h2>
+  <div class="shape-row">
+    <div class="shape"><div class="box" style="border-radius:var(--radius)"></div><span class="label-mono">--radius · 0</span></div>
+    <div class="shape"><div class="box" style="border-radius:9999px;width:64px;height:64px"></div><span class="label-mono">dot only</span></div>
+    <div class="shape"><span class="cut-demo cut-sm">cut-sm</span><div style="height:8px"></div><span class="label-mono">4px</span></div>
+    <div class="shape"><span class="cut-demo cut-md">cut-md</span><div style="height:8px"></div><span class="label-mono">6px</span></div>
+    <div class="shape"><span class="cut-demo cut-lg">cut-lg</span><div style="height:8px"></div><span class="label-mono">8px</span></div>
+  </div>
+  <p class="note">Square everywhere. The only shaped corner is the cut: the bottom-right corner of every button
+  but <code>link</code>, at 45°, drawn with <code>corner-shape: bevel</code> so the border and the focus outline
+  follow it. Never <code>clip-path</code>. Where the browser lacks <code>corner-shape</code> the button stays square,
+  which is what happens on this board in most engines.</p>
+</section>
+
+<section aria-labelledby="sh">
+  <p class="label-mono eyebrow">05</p>
+  <h2 id="sh">Shadows</h2>
+  <p class="note">None. There is no shadow token. Elevation is the surface step
+  <code>canvas</code> → <code>raised</code> → <code>surface</code> and hairlines. No glass, no glow,
+  no gradient text, no decorative shadow. The only fixed overlay is the 3.5% film grain on
+  <code>body::after</code>, inert and pointer-transparent.</p>
+</section>
+
+<section aria-labelledby="m">
+  <p class="label-mono eyebrow">06</p>
+  <h2 id="m">Motion</h2>
+  <div class="two">
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground)">Curve and durations</p>
+      <div class="rows" style="margin-top:12px">
+        <div class="row"><span class="name" style="font-size:var(--type-body-lg-size)">--ease-out-expo</span><code>cubic-bezier(0.16, 1, 0.3, 1)</code></div>
+        <div class="row"><span class="name" style="font-size:var(--type-body-lg-size)">--duration-quick</span><code>300ms</code></div>
+        <div class="row"><span class="name" style="font-size:var(--type-body-lg-size)">--duration-link</span><code>600ms</code></div>
+        <div class="row"><span class="name" style="font-size:var(--type-body-lg-size)">--duration-reveal</span><code>1000ms</code></div>
+      </div>
+      <p class="note">Only <code>transform</code>, <code>opacity</code> and color animate. The landing is the one
+      page allowed to perform; the app stays quiet.</p>
+    </div>
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground)">link-draw — hover or focus these</p>
+      <div style="display:flex;gap:24px;margin-top:12px;flex-wrap:wrap">
+        <a class="link-draw" href="#m">Movimientos</a>
+        <a class="link-draw" href="#m" aria-current="page">Resumen (actual)</a>
+        <a class="link-draw" href="#m">Presupuestos</a>
+      </div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-top:32px">Skeleton pulse</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+        <div class="skeleton" style="width:40%"></div>
+        <div class="skeleton" style="width:75%"></div>
+        <div class="skeleton" style="width:60%"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><code>prefers-reduced-motion: reduce</code> sets every animation to 0.01ms and one iteration,
+  so each loop must end on its complete state. <code>html[data-theme-switching]</code> kills transitions for one
+  frame so a palette flip never leaves text on the old colors.</p>
+</section>
+
+<section aria-labelledby="co">
+  <p class="label-mono eyebrow">07</p>
+  <h2 id="co">Components</h2>
+  <div class="three">
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-bottom:12px">Buttons and links</p>
+      <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+        <button class="btn btn-primary" type="button">Nuevo movimiento</button>
+        <button class="btn btn-outline" type="button">Ver todos →</button>
+        <button class="btn btn-ghost" type="button">Omitir</button>
+        <a class="link-draw" href="#co">Ir a presupuestos</a>
+      </div>
+      <p class="note">Navigation links never take the cut. Focus is a 1px <code>signal</code> outline at 4px offset.</p>
+    </div>
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-bottom:12px">Section heading</p>
+      <div class="sec-head">
+        <span class="sec-idx"><span class="led" aria-hidden="true"></span><span class="label-mono">03</span></span>
+        <span class="sec-label">Este mes</span>
+        <a class="link-draw label-mono" href="#co" style="color:var(--muted-foreground);margin-top:8px">Ver todos →</a>
+      </div>
+      <p class="note">The LED is a square <code>signal</code> mark, about 7×7, never round. The index is
+      sequential per page from 01, assigned in render order, and skips nothing. The label is
+      <code>type-heading</code> in <code>ink</code>; the action sits under it in the rail.</p>
+    </div>
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-bottom:12px">Amounts and the partial</p>
+      <div>
+        <div class="t-heading amount">−1.284,50 €<span class="sr-only"></span></div>
+        <div class="label-mono partial">▲ +124,30 € vs nov</div>
+      </div>
+      <div style="margin-top:20px">
+        <div class="t-heading amount-income">+2.310,00 €</div>
+        <div class="label-mono partial">Nómina · Openbank •••• 1332</div>
+      </div>
+      <p class="note">Cents are shown when they exist and dropped when the amount is whole. The partial is
+      <code>label-mono</code> in <code>muted-foreground</code>: never green, never red.</p>
+    </div>
+  </div>
+
+  <div class="two" style="margin-top:40px">
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-bottom:12px">Hairline rows — never one box per item</p>
+      <div class="rows">
+        <div class="row"><span><span class="name">Openbank</span> <span class="label-mono meta">•••• 1332</span></span><span class="amount">4.210,08 €</span></div>
+        <div class="row"><span><span class="name">CaixaBank</span> <span class="label-mono meta">•••• 7781</span></span><span class="amount">1.980,00 €</span></div>
+        <div class="row"><span><span class="name">Efectivo</span></span><span class="amount">145,20 €</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="label-mono" style="color:var(--muted-foreground);margin-bottom:12px">Raised surface, form control, empty state</p>
+      <div class="card-demo">
+        <div class="field">
+          <label class="label-mono" for="amt" style="color:var(--muted-foreground)">Importe</label>
+          <input id="amt" type="text" inputmode="decimal" value="45.000,50">
+        </div>
+      </div>
+      <div class="empty" style="margin-top:24px">
+        <p>Sin movimientos por revisar</p>
+        <p class="note" style="margin:8px auto 0">Sincronizá tu banco o pedíselo a tu asistente de IA.</p>
+      </div>
+      <p class="note">A control's border is <code>--line-control</code>, the only line held to 3:1.
+      <code>--line</code> and <code>--line-strong</code> are separators and carry no control.</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="b">
+  <p class="label-mono eyebrow">08</p>
+  <h2 id="b">Banned on this system</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="cell">Glass, glow, gradient text, decorative shadows</div>
+    <div class="cell">Bold type — only 400 and 500 exist</div>
+    <div class="cell"><code>dark:</code> variants or <code>prefers-color-scheme</code> inside a component</div>
+    <div class="cell">Rounded corners anywhere but a dot or the button cut</div>
+    <div class="cell">One box per list item</div>
+    <div class="cell">Lines or alternating backgrounds between sections</div>
+    <div class="cell">Red for an expense</div>
+    <div class="cell">Green or red on a period partial</div>
+    <div class="cell">Mono sizes other than <code>label-mono</code></div>
+    <div class="cell">Mixing or converting currencies in a total</div>
+    <div class="cell">Round section markers</div>
+    <div class="cell">Landing-style performance motion inside the app</div>
+    <div class="cell">Em or en dashes in visible text</div>
+    <div class="cell">A section with no number, or a page writing its own index</div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement,btn=document.getElementById('theme');
+  btn.addEventListener('click',function(){
+    root.setAttribute('data-theme-switching','');
+    var next=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);
+    btn.textContent='Theme: '+next;
+    btn.setAttribute('aria-pressed',String(next==='dark'));
+    requestAnimationFrame(function(){root.removeAttribute('data-theme-switching')});
+  });
+})();
+</script>
+</body>
+</html>

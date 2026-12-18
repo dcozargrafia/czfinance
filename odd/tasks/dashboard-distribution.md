@@ -1,5 +1,7 @@
 # Overview dashboard — content distribution
 
+> **Superseded:** the overview distribution specified here (S1–S6, the eight movements and the old band) was superseded by [overview-redesign.md](./overview-redesign.md). This file stays as the historical record of a shipped feature; everything below it is unchanged.
+
 Objective: reorganize the `/overview` content so the page reads like a dashboard (summary band, then alerts, then the month, then wealth, then inventories, then activity), borrowing only the *arrangement* of migarra.app's demo. Visual language stays dqfinance's: rail sections, hairline rows, mono labels, tokens only. Branch `new-distribution`; delivery is the working tree plus a verified build, no push or PR. Runner: pnpm from the repo root.
 
 ## Specs

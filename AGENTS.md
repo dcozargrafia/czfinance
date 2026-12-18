@@ -28,9 +28,16 @@ Always use the skill ponytail
 - Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
 - Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens (their values are in `@cozardev/tokens`), the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [the domain design](./docs/plans/2026-10-18-finance-domain-design.md).
-- Choosing what to build next: the domain design, then the [redesign follow-ups](./docs/plans/2026-10-19-web-redesign.md#follow-ups).
+- Choosing what to build next: the GitHub issues, as [How work flows](#how-work-flows) says.
 - Changing something upstream does not have, or syncing from upstream: [docs/fork.md](./docs/fork.md), which lists every divergence and its upstream status.
 - **Keeping [docs/fork.md](./docs/fork.md) true is part of the change, not a later chore:** a pull request that adds, changes or drops something upstream does not have adds, changes or drops its row in the index and its entry under `docs/divergences/` in the same pull request. `git diff upstream/develop develop` decides what is a divergence; `git log` alone does not.
+
+## How work flows
+
+- **The backlog is the [GitHub issues](https://github.com/dcozargrafia/czfinance/issues).** The priority label sets the order: `P0 now`, then `P1 next`, then `P3 opportunistic` when touching that area; `P2 after redesign` waits for the overview redesign. Inside a label, the lowest number first. The type label says what it is: `enhancement`, `bug`, `documentation`, `chore`.
+- **Closed `wontfix` issues are decisions against.** Read them before proposing something (`gh issue list --state closed --label wontfix`); reopen one only with a new reason.
+- **No issue, no work.** A new idea or bug becomes an issue first, from the template (What, Why, Notes, Done when), with one priority and one type label. A feature big enough for a spec still gets `odd/tasks/<feature>.md`, linked from its issue.
+- **One issue, one branch, one pull request.** Branch from `develop` as `<type>/<number>-<slug>` (`feat/55-due-bill-push`, `fix/…`, `docs/…`, `chore/…`), and put `Closes #<number>` in the pull request. `main` is the default branch, so merging into `develop` does not close the issue by itself: whoever merges closes it with a comment naming the pull request. A release pull request lists the issues it ships.
 
 ## Parallel work
 

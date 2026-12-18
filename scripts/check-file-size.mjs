@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /**
- * Pre-commit check: no authored file may exceed TOKEN_LIMIT tokens (1 token = 4 bytes).
+ * Pre-commit check: authored code must fit TOKEN_LIMIT tokens, prose and reference
+ * (*.md and the repository-root design/ folder) get the higher doc tier (1 token = 4 bytes).
  *
  * - Only staged files are checked, and the *staged blob* is measured, not the working tree,
  *   so a partially staged file is judged on what will actually be committed.
+ * - The path picks the tier: IGNORED wins over both, *.md and the repository-root design/
+ *   folder use DOC_TOKEN_LIMIT, everything else uses TOKEN_LIMIT. A nested design folder
+ *   such as apps/web/src/design/ stays on the code tier.
  * - Lockfiles, codegen output, the i18n catalogs, build output and binaries are ignored: no agent authors them.
  *
  * Wired up by .githooks/pre-commit (see scripts/install-hooks.mjs).
@@ -14,6 +18,11 @@ import { pathToFileURL } from 'node:url'
 export const TOKEN_LIMIT = 5_000
 export const BYTES_PER_TOKEN = 4
 export const BYTE_LIMIT = TOKEN_LIMIT * BYTES_PER_TOKEN
+
+// Prose and reference are read, not maintained as code: they get room to explain
+// without a split that hurts the document.
+export const DOC_TOKEN_LIMIT = 12_000
+export const DOC_BYTE_LIMIT = DOC_TOKEN_LIMIT * BYTES_PER_TOKEN
 
 export const tokens = (bytes) => bytes / BYTES_PER_TOKEN
 
@@ -90,18 +99,42 @@ export function isIgnored(file) {
   })
 }
 
+const CODE_TIER = { name: 'code', tokenLimit: TOKEN_LIMIT, byteLimit: BYTE_LIMIT }
+const DOC_TIER = { name: 'docs', tokenLimit: DOC_TOKEN_LIMIT, byteLimit: DOC_BYTE_LIMIT }
+
+/** The tier descriptor a file belongs to, chosen once by path: docs (*.md, root design/) or code. */
+export function tierFor(file) {
+  const path = file.replaceAll('\\', '/').toLowerCase()
+  // Only the repository-root design/ folder gets the doc tier: a nested src/design/ holds code.
+  const isDoc = path.endsWith('.md') || path.startsWith('design/')
+  return isDoc ? DOC_TIER : CODE_TIER
+}
+
+/** The byte limit of the tier a file belongs to, read from its descriptor. */
+export function limitFor(file) {
+  return tierFor(file).byteLimit
+}
+
+/** Whether a file of this size breaks the limit of the tier its path belongs to. */
+export function overLimit(file, bytes) {
+  return bytes > limitFor(file)
+}
+
 const group = (value) => new Intl.NumberFormat('en-US').format(value)
 
 /** The failure message, including how to split a file in this repository. */
 export function buildReport(over) {
   const many = over.length > 1
   return [
-    `ERROR: ${over.length} staged file${many ? 's' : ''} exceed${many ? '' : 's'} ${group(TOKEN_LIMIT)} tokens (${group(BYTE_LIMIT)} bytes, 1 token = ${BYTES_PER_TOKEN} bytes):`,
+    `ERROR: ${over.length} staged file${many ? 's' : ''} exceed${many ? '' : 's'} ${many ? 'their' : 'its'} size limit (${CODE_TIER.name}: ${group(CODE_TIER.tokenLimit)} tokens = ${group(CODE_TIER.byteLimit)} bytes, ${DOC_TIER.name}: ${group(DOC_TIER.tokenLimit)} tokens = ${group(DOC_TIER.byteLimit)} bytes, 1 token = ${BYTES_PER_TOKEN} bytes):`,
     '',
-    ...over.flatMap(({ file, bytes }) => [
-      `  ${file}`,
-      `    ${group(Math.round(tokens(bytes)))} tokens, ${group(bytes)} bytes, ${group(bytes - BYTE_LIMIT)} over the limit`,
-    ]),
+    ...over.flatMap(({ file, bytes }) => {
+      const { name, byteLimit } = tierFor(file)
+      return [
+        `  ${file}`,
+        `    ${group(Math.round(tokens(bytes)))} tokens, ${group(bytes)} bytes, ${group(bytes - byteLimit)} over the ${name} limit (${group(byteLimit)} bytes)`,
+      ]
+    }),
     '',
     'Split before committing. Split at a concept seam, never mid-function and never by line count:',
     '',
@@ -138,7 +171,7 @@ export function checkStagedFiles(root) {
   return stagedFiles(root)
     .filter((file) => !isIgnored(file))
     .map((file) => ({ file, bytes: stagedSize(root, file) }))
-    .filter(({ bytes }) => bytes > BYTE_LIMIT)
+    .filter(({ file, bytes }) => overLimit(file, bytes))
 }
 
 function main() {

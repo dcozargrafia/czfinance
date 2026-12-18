@@ -36,11 +36,11 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `onboarding/`: the first-run wizard.
 - `settings/`: also manages categories; `categories/` holds the query hooks and the category mark (`category-mark.tsx`) that settings, budgets and the movement dialog render. Also the webhooks block: the hooks the app calls when a bill falls due, and the days before it the app warns; `use-due-bill-announcement.ts` is the shell hook that fires the check once per open. The bank sync section uploads the user's own Enable Banking application key.
 - `accounts/`: also the adjust-balance dialog and the source picker other forms reuse.
-- `balances/`: the overview and the source detail page (`/accounts/$type/$id`).
+- `balances/`: the overview, the source detail page (`/accounts/$type/$id`), and the balance history chart that `/accounts` renders in its net worth section.
 - `documents/`: the file section on the source detail page, which `balances/source-page.tsx` renders. No page of its own, and it imports only the `SourceRef` type from `accounts/`.
 - `counterparties/`: the contacts list and the contact detail page (`/contacts/$id`).
 - `card-statements/`: the dialog that records a card's statement and its mutation hook; the safe-to-spend card opens it.
-- `spending/`: the card on the overview that says how much the user may spend today, the forecast of the balance day by day, and the spending by category page (`/spending`) with its month query and pure change/share rules.
+- `spending/`: the safe-to-spend card that `/budgets` shows as its 01 and says how much the user may spend today, the forecast of the balance day by day that `/calendar` shows as its 02, and the spending by category page (`/spending`) with its month query and pure change/share rules; the overview's spending block reads the same by-category query.
 - `savings-goals/`: the savings goals page (`/savings`) and its query hooks.
 - `expected-incomes/`: the expected-income form, row and query hooks used by Recurrentes (`/recurring`).
 - `budgets/`: the budgets page (`/budgets`) and its query hooks.
