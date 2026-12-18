@@ -30,7 +30,8 @@ import { ListSkeleton } from '#/shared/ui/list-skeleton'
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
 import { NewRecurringForm } from './new-recurring-form'
 import { PendingRecurringExpenses } from './pending-recurring-expenses'
-import { useDeleteRecurring, useRecurringExpenses } from './recurring-expenses-api'
+import { useDeleteRecurring, useRecurringExpenses, useSubscriptionSuggestions } from './recurring-expenses-api'
+import { SubscriptionSuggestions } from './subscription-suggestions'
 import { firstRecurringError } from './recurring-outcome'
 import { monthlyTotal } from './monthly-total'
 import { MonthlyTotalLabel } from './monthly-total-label'
@@ -46,6 +47,8 @@ export function RecurringPage() {
 
   const all = useRecurringExpenses(false)
   const pending = useRecurringExpenses(true)
+  const suggestions = useSubscriptionSuggestions()
+  const suggestionItems = suggestions.data?.length ? suggestions.data : []
   const incomes = useExpectedIncomes()
   const transfers = useRecurringTransfers()
   const remove = useDeleteRecurring()
@@ -80,6 +83,18 @@ export function RecurringPage() {
         )}
         {confirmOrSkipError(pending.error, all.error, transfers.error)}
       </Section>
+
+      {(suggestions.isError || suggestionItems.length > 0) && (
+        <Section label={m.recurring_suggestions_title()}>
+          {suggestions.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {suggestions.error.message}
+            </p>
+          ) : (
+            <SubscriptionSuggestions items={suggestionItems} />
+          )}
+        </Section>
+      )}
 
       <Section label={m.recurring_plan()}>
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">

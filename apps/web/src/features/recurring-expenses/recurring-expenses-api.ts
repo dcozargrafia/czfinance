@@ -6,6 +6,10 @@ import { queryKeys } from '#/shared/query-keys'
 
 export type RecurringExpense = InferResponseType<typeof api.api['recurring-expenses']['$get'], 200>[number]
 export type NewRecurringExpense = InferRequestType<typeof api.api['recurring-expenses']['$post']>['json']
+export type SubscriptionSuggestion = InferResponseType<
+  typeof api.api['recurring-expenses']['suggestions']['$get'],
+  200
+>[number]
 
 export const recurringExpensesQuery = (pending = false) =>
   queryOptions({
@@ -15,6 +19,19 @@ export const recurringExpensesQuery = (pending = false) =>
 
 export function useRecurringExpenses(pending = false) {
   return useQuery(recurringExpensesQuery(pending))
+}
+
+// Its own second segment under the recurring root, so a write that refreshes recurring reads refreshes it too.
+const suggestionsKey = [queryKeys.recurringExpenses, 'suggestions'] as const
+
+/** Repeated unlinked charges the API proposes as subscriptions, newest first. */
+export const subscriptionSuggestionsQuery = queryOptions({
+  queryKey: suggestionsKey,
+  queryFn: async () => unwrap(api.api['recurring-expenses'].suggestions.$get()),
+})
+
+export function useSubscriptionSuggestions() {
+  return useQuery(subscriptionSuggestionsQuery)
 }
 
 function useInvalidateRecurring() {
@@ -46,6 +63,16 @@ export function useSkipRecurring() {
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api['recurring-expenses'][':id'].skip.$post({ param: { id } })),
     onSuccess: invalidate,
+  })
+}
+
+/** Remembers a dismissal for good: only the suggestions list changes, nothing in the ledger. */
+export function useDismissSubscriptionSuggestion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (json: { key: string }) =>
+      unwrap(api.api['recurring-expenses'].suggestions.dismiss.$post({ json })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: suggestionsKey }),
   })
 }
 
