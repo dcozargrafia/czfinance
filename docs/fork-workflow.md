@@ -31,4 +31,4 @@ Upstream's conventions win inside that pull request: their language, their commi
 - Prefer additive changes over edits to shared files. A new module merges cleanly; a rewritten helper conflicts every time.
 - Keep generated migrations in their own commits: a conflict in a snapshot file hides the real one.
 - Never edit a file upstream changes often (`AGENTS.md`, `wrangler.jsonc`, the i18n catalogs) without a row here.
-- Merge `upstream/develop` into `develop` at least once a month. The longer the gap, the worse the merge, and this list is only as good as the merge is recent.
+- No sync runs on a schedule (the Standing in [fork.md](./fork.md)): take from upstream only a defect or security fix that matters here, and walk the table in that change.
