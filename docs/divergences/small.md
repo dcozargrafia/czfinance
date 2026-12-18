@@ -1,4 +1,4 @@
-# Divergences — Small local choices (D1–D5, D16)
+# Divergences — Small local choices (D1–D5, D16, D19, D20)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -61,3 +61,23 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | This branch (`chore/file-size-two-tier`) |
 | Why | The single 5,000-token limit refused prose and reference files that an agent reads in sections, while five authored code files already sit between 18,051 and 19,916 bytes, so loosening the code tier was not an option |
 | Upstream | **Candidate.** Checked on 2026-12-17: `upstream/develop` has the script but carries a single 5,000-token tier (`TOKEN_LIMIT`, no doc tier, no `limitFor`), so the split is ours alone. The `*.md` half could travel; the root `design/` half depends on this fork's design-canvas convention, which upstream does not have |
+
+## D19
+
+| How | Detail |
+| --- | --- |
+| What | A Web App Manifest: `name` and `short_name` CZFinance, `start_url` `/overview`, `display` `standalone`, `theme_color` and `background_color` the light `canvas` token (`#faf9f6`), and the kit's 192 px, 512 px and maskable 512 px icons, linked from the root `<head>` |
+| Files | `apps/web/public/manifest.webmanifest`, `apps/web/public/icon-192.png` and `icon-maskable-512.png` (copied unchanged from the cozar kit, `cz/brand/out/png`), `apps/web/src/routes/__root.tsx`, the brand table of `DESIGN.md` |
+| Our commits | This branch (`feat/52-web-app-manifest`) |
+| Why | Without a manifest, iOS 16.4–17 delivers web push only to a home-screen app whose manifest declares `standalone`, so push was likely not reaching iPhones; on newer iOS it still supplies the name, icon and start URL |
+| Upstream | **Candidate in shape, not in content.** Checked on 2026-12-18: `upstream/develop` has no manifest. The file and the `<link>` could travel, but with upstream's own name, colors and icons, since ours are this fork's brand (D8) |
+
+## D20
+
+| How | Detail |
+| --- | --- |
+| What | `apps/web` pins `typescript` on exactly `7.0.2`, the version the root and `apps/api` already pin, instead of `^6.0.2`; the lockfile drops `typescript@6.0.3`. The web compiled on 7 with no source change |
+| Files | `apps/web/package.json`, `pnpm-lock.yaml` |
+| Our commits | This branch (`chore/53-one-typescript-version`) |
+| Why | The web consumes the API's types through the Hono RPC client (`AppType`), so two compilers were checking the same types with different engines for no gain |
+| Upstream | **Candidate.** Checked on 2026-12-18 against `upstream/develop` at `b342114`: the root and `apps/api` pin `7.0.2` there too, and `apps/web` still has `^6.0.2`. The change is the one specifier plus the lockfile |

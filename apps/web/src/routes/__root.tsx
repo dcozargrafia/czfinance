@@ -46,6 +46,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         { rel: 'stylesheet', href: appCss },
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        // iOS 16.4–17 delivers web push only to a home-screen app whose manifest says standalone.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
     }
   },

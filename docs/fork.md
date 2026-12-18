@@ -34,6 +34,8 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D16 | The pre-commit size check is two-tiered: code keeps 5,000 tokens, `*.md` and the root `design/` get 12,000 | this branch | Small local choices | [D16](./divergences/small.md#d16) |
 | D17 | The overview redesign: the forecast to `/calendar`, safe-to-spend to `/budgets`, net worth to `/accounts`, the period reduced to the month and the new Gastos block | `feat/overview-redesign` (`556f241`, `3edb196`, `cb59ed7`, `92b71fb`, `cabfd11`, with `docs/screens.md` and `docs/features.md`) | Web UI and screens | [D17](./divergences/ui.md#d17) |
 | D18 | The design canvas: `design/system.md` and `design/system.html` tracked, the `design/*/` artboard folders ignored | `a6b8670` (this branch) | Web UI and screens | [D18](./divergences/ui.md#d18) |
+| D19 | A Web App Manifest makes the web app installable (#52) | this branch (`feat/52-web-app-manifest`) | Small local choices | [D19](./divergences/small.md#d19) |
+| D20 | One TypeScript version across the monorepo: `apps/web` pinned on `7.0.2` like the root and `apps/api` (#53) | this branch (`chore/53-one-typescript-version`) | Small local choices | [D20](./divergences/small.md#d20) |
 
 ## Already settled
 
