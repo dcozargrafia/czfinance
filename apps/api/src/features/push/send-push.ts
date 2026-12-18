@@ -10,13 +10,16 @@ import { publicUrl } from '../../shared/public-url'
 import { expiredPushStatus } from './expired-push-status'
 import { pushConfigFrom, type PushConfig } from './push-config'
 import { pushSubscription } from './push-subscription.schema'
-import { pushCopy, type PushKind } from './push-copy'
+import { claimBudgetAlerts } from '../budgets/budget-alerts'
+import { pushCopy, type BudgetAlert, type PushKind } from './push-copy'
 
 export type WaitUntil = (task: Promise<void>) => void
 
 /** Side-effect capability injected by adapters so use cases own notification decisions. */
 export type PushEffects = {
   notify: (kind: PushKind) => Promise<void> | void
+  /** After expenses in these categories were written: alerts the budgets they pushed past 80% or 100%. */
+  checkBudgets: (categoryIds: string[]) => Promise<void> | void
 }
 
 export function pushEffects(
@@ -28,6 +31,11 @@ export function pushEffects(
 ): PushEffects {
   return {
     notify: (kind) => schedulePush(waitUntil, db, userId, locale, config, kind),
+    checkBudgets: (categoryIds) => {
+      const task = alertBudgets(db, userId, locale, config, categoryIds)
+      if (!waitUntil) return task
+      waitUntil(task)
+    },
   }
 }
 
@@ -69,7 +77,7 @@ export async function deliverPush(
   subscriptions: (typeof pushSubscription.$inferSelect)[],
   locale: Locale,
   config: PushConfig,
-  kind: PushKind | PushKind[],
+  kind: PushKind | BudgetAlert | (PushKind | BudgetAlert)[],
 ) {
   const kinds = Array.isArray(kind) ? kind : [kind]
   // Collected across every kind and deleted together: the daily run budgets one delete per user,
@@ -131,5 +139,29 @@ export async function sendPush(
     await deliverPush(db, userId, subscriptions, locale, config, kind)
   } catch (error) {
     log.error('push.notification_failed', { userId, error })
+  }
+}
+
+/**
+ * Pushes the budget thresholds these categories just crossed (#57). The devices are read before
+ * anything is claimed, so a user without one keeps the month open. Like `sendPush`, it never throws.
+ */
+export async function alertBudgets(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  config: PushConfig | null,
+  categoryIds: string[],
+) {
+  if (!config || categoryIds.length === 0) return
+  try {
+    let subscriptions: (typeof pushSubscription.$inferSelect)[] = []
+    const alerts = await claimBudgetAlerts(db, userId, locale, categoryIds, async () => {
+      subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId))
+      return subscriptions.length > 0
+    })
+    if (alerts.length) await deliverPush(db, userId, subscriptions, locale, config, alerts)
+  } catch (error) {
+    log.error('push.budget_alert_failed', { userId, error })
   }
 }

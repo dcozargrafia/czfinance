@@ -64,7 +64,9 @@ export const transactionTools = [
     description:
       'Change an income or expense: send only the fields to change; null clears the contact, the title or the description. Transfer movements cannot be changed.',
     inputSchema: updateTransactionToolInput,
-  }).server<McpContext>(async ({ id, ...input }, ctx) => updateTransaction(ctx.context.db, ctx.context.userId, id, input)),
+  }).server<McpContext>(async ({ id, ...input }, ctx) =>
+    updateTransaction(ctx.context.db, ctx.context.userId, id, input, mcpPushEffects(ctx.context)),
+  ),
 
   toolDefinition({
     name: 'delete_transaction',

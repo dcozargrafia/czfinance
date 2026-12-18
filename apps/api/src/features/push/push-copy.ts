@@ -13,7 +13,16 @@ export type PushKind =
   | 'bill_due'
   | 'recurring_transfer_due'
 
-export function pushCopy(kind: PushKind, locale: Locale) {
+/** A budget whose category crossed 80% (close) or 100% (over) of its monthly limit; `category` is its display name. */
+export type BudgetAlert = { budget: 'close' | 'over'; category: string }
+
+export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
+  if (typeof kind === 'object') {
+    const params = { category: kind.category }
+    return kind.budget === 'close'
+      ? { title: m.push_budget_close_title(params, { locale }), body: m.push_budget_close_body({}, { locale }) }
+      : { title: m.push_budget_over_title(params, { locale }), body: m.push_budget_over_body({}, { locale }) }
+  }
   const title = {
     income: m.push_income_title,
     expense: m.push_expense_title,

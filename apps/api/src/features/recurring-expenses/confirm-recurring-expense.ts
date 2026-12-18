@@ -79,6 +79,7 @@ export async function confirmRecurringExpense(
       .returning()
     const result = { transaction: toTransactionView(row!), nextDueOn: next }
     await effects?.notify('expense')
+    await effects?.checkBudgets([result.transaction.categoryId])
     return result
   } catch (error) {
     await db
