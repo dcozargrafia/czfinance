@@ -16,6 +16,7 @@ import { document } from '../documents/document.schema.ts'
 import { expectedIncome } from '../expected-incomes/expected-income.schema.ts'
 import { pushSubscription } from '../push/push-subscription.schema.ts'
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts'
+import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts'
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts'
 import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts'
 import { userCurrency, userSettings } from '../settings/settings.schema.ts'
@@ -40,6 +41,7 @@ export const guestOwnedTables = [
   counterparty,
   transaction,
   recurringExpense,
+  subscriptionDismissal,
   recurringTransfer,
   balanceAdjustment,
   transfer,

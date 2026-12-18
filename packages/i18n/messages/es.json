@@ -98,6 +98,7 @@
   "action_close": "Cerrar",
   "action_confirm": "Confirmar",
   "action_skip": "Omitir",
+  "action_dismiss": "Descartar",
   "action_delete": "Eliminar",
   "action_back": "Atrás",
   "action_next": "Siguiente",
@@ -588,6 +589,19 @@
   "recurring_convert_preview": "Reescribe {count} movimientos, {total} en total.",
   "recurring_convert_unavailable": "Convertirlos todavía no está disponible. Por ahora déjalos como gastos.",
   "recurring_convert_preview_loading": "Contando los movimientos ya registrados…",
+  "recurring_suggestions_title": "¿Es esto una suscripción?",
+  "recurring_suggestions_note": "Sugerido a partir de tus cargos recientes; nada se crea hasta que tú lo confirmas.",
+  "recurring_suggestions_convert": "Convertir en gasto recurrente",
+  "recurring_suggestions_charges": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} cargo · último el {date}",
+        "countPlural=other": "{count} cargos · último el {date}"
+      }
+    }
+  ],
   "calendar_title": "Calendario",
   "calendar_previous_month": "Mes anterior",
   "calendar_next_month": "Mes siguiente",

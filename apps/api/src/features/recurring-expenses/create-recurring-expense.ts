@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { isoDate, todayIn } from '../../shared/dates'
@@ -9,6 +9,7 @@ import { category } from '../categories/category.schema'
 import { counterparty } from '../counterparties/counterparty.schema'
 import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings'
 import { chargeCurrency } from '../transactions/create-transaction'
+import { transaction } from '../transactions/transaction.schema'
 import { FREQUENCIES, recurringExpense } from './recurring-expense.schema'
 
 export const createRecurringExpenseInput = z.object({
@@ -20,6 +21,11 @@ export const createRecurringExpenseInput = z.object({
   counterpartyId: z.string().min(1).optional(),
   frequency: z.enum(FREQUENCIES),
   startsOn: isoDate.optional().describe("First due date, YYYY-MM-DD; defaults to today (user timezone)"),
+  linkMovements: z
+    .array(z.string().min(1).max(100))
+    .max(200)
+    .optional()
+    .describe('Past movements to link to the new expense, as when turning a detected subscription into one'),
 })
 
 export async function createRecurringExpense(db: Db, userId: string, input: z.infer<typeof createRecurringExpenseInput>) {
@@ -48,20 +54,39 @@ export async function createRecurringExpense(db: Db, userId: string, input: z.in
   }
 
   const startsOn = input.startsOn ?? todayIn(settings.timezone)
-  const [row] = await db
-    .insert(recurringExpense)
-    .values({
-      userId,
-      name: input.name,
-      amountCents: toCents(input.amount),
-      currency,
-      ...sourceColumns(source.ref),
-      categoryId: input.categoryId,
-      counterpartyId: input.counterpartyId,
-      frequency: input.frequency,
-      startsOn,
-      nextDueOn: startsOn,
-    })
-    .returning()
-  return { id: row!.id, nextDueOn: row!.nextDueOn }
+  const insertedId = crypto.randomUUID()
+  const values = {
+    id: insertedId,
+    userId,
+    name: input.name,
+    amountCents: toCents(input.amount),
+    currency,
+    ...sourceColumns(source.ref),
+    categoryId: input.categoryId,
+    counterpartyId: input.counterpartyId,
+    frequency: input.frequency,
+    startsOn,
+    nextDueOn: startsOn,
+  }
+  // Linking only ever touches the caller's own unlinked expenses; any other id is ignored silently.
+  const movementIds = [...new Set(input.linkMovements ?? [])]
+  const link = db
+    .update(transaction)
+    .set({ recurringExpenseId: insertedId })
+    .where(
+      and(
+        eq(transaction.userId, userId),
+        eq(transaction.type, 'expense'),
+        inArray(transaction.id, movementIds),
+        isNull(transaction.recurringExpenseId),
+      ),
+    )
+  if (movementIds.length === 0) await db.insert(recurringExpense).values(values)
+  else await db.batch([db.insert(recurringExpense).values(values), link])
+
+  const linked = await db
+    .select({ id: transaction.id })
+    .from(transaction)
+    .where(and(eq(transaction.userId, userId), eq(transaction.recurringExpenseId, insertedId)))
+  return { id: insertedId, nextDueOn: startsOn, linkedMovements: linked.length }
 }
