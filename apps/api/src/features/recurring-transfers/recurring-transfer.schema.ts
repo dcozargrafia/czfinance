@@ -31,6 +31,9 @@ export const recurringTransfer = sqliteTable(
     nextDueOn: text('next_due_on').notNull(),
     // The due date that was already announced to the user's webhooks; null when it was not.
     notifiedOn: text('notified_on'),
+    // The due date already pushed to the user's devices; null when it was not. Apart from the
+    // webhook stamp, so opening the app (which checks webhooks) never silences the cron's push.
+    pushNotifiedOn: text('push_notified_on'),
     active: integer('active', { mode: 'boolean' }).notNull().default(true),
     // The recurring expense this row was converted from, kept so its past movements keep their history.
     convertedFromId: text('converted_from_id').references(() => recurringExpense.id, { onDelete: 'set null' }),
