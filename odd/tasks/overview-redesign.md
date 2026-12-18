@@ -4,6 +4,8 @@ The summary page `/overview` ("Resumen") rebuilt around the three questions Dani
 app for: what the month is costing him per category against its budget, what his balances are right
 now, and whether anything is waiting for review.
 
+Issue: [#72](https://github.com/dcozargrafia/czfinance/issues/72). It blocks #61 and #62.
+
 Chosen direction: `design/overview-redesign/01-un-vistazo.html`. The other two artboards are
 alternatives, not chosen. Design system: `design/system.md` and `design/system.html`.
 
@@ -114,7 +116,7 @@ alternatives, not chosen. Design system: `design/system.md` and `design/system.h
 | T3 | S6, S7 | The month forecast lands on `/calendar` | `556f241` |
 | T4 | S6 | Safe-to-spend lands on `/budgets` | `3edb196` |
 | T5 | S6, S7 | Net worth with its per-currency breakdown and the 3M / 12M history chart lands on `/accounts` | `cb59ed7` |
-| T6 | S17, S19, S20, S21, S22 | Docs: `docs/screens.md` rows for `/overview`, `/calendar`, `/budgets` and `/accounts`; the new `docs/divergences/ui.md` area file with D17 and D18 and their lines in the `docs/fork.md` index; the `DESIGN.md` "Layout" exception sentence that S22 reverses; the rendered capture at 390px and on desktop; and the full check run | `ec1337f`, `a6b8670`, `84f757e` and the commit that carries this table |
+| T6 | S17, S19, S20, S21, S22 | Docs: `docs/screens.md` rows for `/overview`, `/calendar`, `/budgets` and `/accounts`; the new `docs/divergences/ui.md` area file with D17 and D18 and their lines in the `docs/fork.md` index; the `DESIGN.md` "Layout" exception sentence that S22 reverses; the rendered capture at 390px and on desktop; and the full check run | `ec1337f`, `a6b8670`, `84f757e`, `65c48ef`, `c0cf410` |
 
 Risk, per task:
 
@@ -276,3 +278,18 @@ Risk, per task:
   in 21 files, 20 scripts tests; 1,038 passing, 0 failing); `pnpm build` exit 0.
   `apps/web/src/routeTree.gen.ts` is re-dirtied by `tsr generate` during `check-types` and was
   restored from `HEAD` before every `git add`, confirmed with `git status --porcelain`.
+- **L25** — L23 resolved by the parent in `c0cf410`, at the cause rather than with the one-class patch
+  L23 proposed: the 12-column grid now exists only when both halves render. The mirror case, only
+  credit cards and no accounts, had the same defect and L23 missed it. RED: the two lone-half tests
+  failed with `expected 'grid gap-10 lg:grid-cols-12 …' not to contain 'lg:grid-cols-12'`; GREEN
+  9/9. happy-dom computes no layout, so the tests pin the cause, and the pixels were measured by an
+  independent verifier: no cards gives the accounts list 684 px at 1024 and 888 px at 1440, full
+  width with names intact, and both halves still split 7 / 5. The no-accounts state stays
+  **unverified rendered** because the mock harness has no flag for it; it rests on its unit test and
+  on both halves sharing the same `split` conditional. Final checks: `pnpm check-types && pnpm test
+  && pnpm build` exit 0, 1,040 passing and 0 failing; axe 0 violations and overflow 0 px, reproduced
+  by the verifier on `/overview` and `/accounts` at 390. Issue #72 was opened for this feature under
+  the repository's new rule that every piece of work comes from an issue; the pull request carries
+  `Closes #72`. Checked against the closed `wontfix` issues, which that rule makes decisions
+  against: only #68, converting currencies into one net worth, touches this screen, and the redesign
+  respects it by never converting.
