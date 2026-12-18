@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+### Added
+
+- **The overview, redesigned** (PR #77, #72) — **Daniel Cózar** (`@dcozargrafia`):
+  - `/overview` keeps the balance band, «Por confirmar» when it has items, the new **Gastos** block (the top 5 spending categories against their budget, on one shared scale) and the last five movements; the period control is reduced to the month, titles are short, and a block with no data renders nothing.
+  - Nothing is lost: the month forecast moved to `/calendar`, safe-to-spend to `/budgets`, and net worth with its per-currency breakdown and the 3M/12M chart to `/accounts`. The precedent «Budgets never appear on the overview» is revoked; `/budgets` keeps its full detail.
+  - The design canvas is part of the repo: `design/system.md` and `design/system.html` are tracked, artboard folders are ignored.
+- **The web app is installable** (PR #73, #52) — **Daniel Cózar** (`@dcozargrafia`):
+  - A Web App Manifest (`display: standalone`, `start_url: /overview`, CZFinance name and kit icons) makes it installable from Safari. On iOS 16.4–17 this is also what lets web push reach the installed app.
+
+### Changed
+
+- **Work flows through GitHub issues** (PR #71) — **Daniel Cózar** (`@dcozargrafia`): the backlog lives in the repository's issues with priority labels; `AGENTS.md` documents the flow (one issue, one branch, one pull request), and closed `wontfix` issues record the decisions against.
+- **One TypeScript version** (PR #75, #53) — **Daniel Cózar** (`@dcozargrafia`): `apps/web` pins `typescript@7.0.2` like the root and `apps/api`; the web type-checks on 7 with no code changes.
+- **A new account opens in EUR** (PR #51) — **Daniel Cózar** (`@dcozargrafia`): the currency of the new-account form defaults to EUR when the user has it enabled, otherwise the primary currency.
+- **A two-tier pre-commit size check** (PR #50) — **Daniel Cózar** (`@dcozargrafia`): code keeps 5,000 tokens; `*.md` and the root `design/` folder get 12,000.
+- **The docs no longer ask for a monthly upstream merge** (PR #74, #54) — **Daniel Cózar** (`@dcozargrafia`): the Standing in `docs/fork.md` (no scheduled sync, parity is not a goal) is now the only rule.
+- **`docs/fork.md` is an index** (PR #47) — **Daniel Cózar** (`@dcozargrafia`): each divergence row links to its full entry under `docs/divergences/`, one file per area.
+
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
