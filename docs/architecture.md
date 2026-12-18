@@ -25,12 +25,12 @@ A feature imports only from features earlier in this order:
 ```
 admin → categories → settings → accounts → onboarding → documents → counterparties → expected-incomes
            → transactions → recurring-expenses → recurring-transfers → balances → balance-adjustments → transfers → calendar
-           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → landing → legal → scheduled → mcp
+           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → user-data → landing → legal → scheduled → mcp
 ```
 
 `auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.
 
-The API's `demo/` writes the rows of every feature's tables, so it sits near the end; the composition root (`index.ts`) wires its guest handoff, which keeps `auth/` from importing a feature.
+The API's `demo/` writes the rows of every feature's tables, so it sits near the end; the composition root (`index.ts`) wires its guest handoff, which keeps `auth/` from importing a feature. The API's `user-data/` (export and account deletion) reads and deletes the rows of every feature's tables too, so it follows `demo/`, and the cron's guest cleanup shares its `deleteOwnedRows`.
 
 The API's dependency order and explicit cross-order exceptions are enforced in CI by `apps/api/src/test/feature-boundaries.test.ts`:
 
