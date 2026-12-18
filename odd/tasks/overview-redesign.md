@@ -293,3 +293,40 @@ Risk, per task:
   `Closes #72`. Checked against the closed `wontfix` issues, which that rule makes decisions
   against: only #68, converting currencies into one net worth, touches this screen, and the redesign
   respects it by never converting.
+- **L26** — Native-review adjudication: all six findings fixed, plus one follow-up the captures exposed.
+  **R3-001 (WARNING):** a block now hides only when its query succeeded with nothing. On `/overview`
+  the audit found and fixed three failures besides Latest movements: "To confirm" (both recurring
+  expenses and recurring transfers kept the section with inline alerts), the inbox line, and Latest
+  movements itself; Gastos already handled its queries (`spending.error` kept the block and
+  `budgets.error` was already rendered inside the block), while the accounts half, cards half and
+  in-transit line come from `balances`, whose failure already replaces the page with its alert.
+  **R3-002 (WARNING):** `/accounts` now replaces the Net worth figures and chart with an inline
+  `role="alert"` when `balances.error` is set; the old overview returned the full-page alert
+  (`git show develop:apps/web/src/features/balances/overview-page.tsx`), so the block no longer reads
+  as zero wealth. The capture then showed the account rows still printing `0 €` on that failure; they
+  now omit their amounts instead (`e2a0358`). **R2-002:** the budget marker anchors to the right edge
+  on the same rounded percentage it renders (`99.96%` rounds to `100%`), pinned at that boundary.
+  **R2-003:** the fixture comment now says three categories (two budgeted, one without); a six-category
+  test proves only the five largest render and the shared scale divides by the largest of those five.
+  It passed on the first run because the implementation was already right, so no RED existed for it.
+  **R2-004:** the `'USD'` last-resort currency is byte-for-byte the old overview's expression (only
+  `accounts[0]` became `balanceRows[0]`); kept and now commented. **R2-001:** the stale "bare mono
+  eyebrow" sentence in `design/system.md` is rewritten to match `DESIGN.md` ("carries the section LED
+  and its `01` like every section heading, but is still not a `Section` and keeps no rail and no
+  action"); `design/system.html` has no copy of that claim (grep confirmed). TDD: RED was six failing
+  focused Vitest cases (four overview error states, the R2-002 mark, the accounts balances error) and
+  the follow-up zero-amount test failed with `€0`; GREEN after the fixes, 19 focused tests in the two
+  files, and the whole suite passed. Commits: `da99e5a` (overview errors, mark, cap and fixture),
+  `7208827` (accounts net worth alert and USD comment), `7198ca9` (design-system and screens docs),
+  `e2a0358` (omit account amounts on balances failure), `a044e52` (screens note), then the Log commit
+  carrying this entry. Final checks from the worktree root:
+  `pnpm check-types && NODE_OPTIONS=--no-warnings pnpm test && pnpm build` exit 0; API node:test 786,
+  API Vitest 136, web Vitest 106 in 21 files, scripts 20: 1,048 passing, 0 failing; 0 staged
+  `routeTree.gen.ts` occurrences. Error-state captures at 390px via the gitignored mock harness
+  (`?fail=transactions` and `?fail=balances`; flag added only to `apps/web/mock/fixtures.ts` and the
+  mock `unwrap` reading the body message): real system Chrome with CDP
+  `Emulation.setDeviceMetricsOverride`, `innerWidth` read back as 390, overflow 0 px on both, and
+  axe-core 4.10.2 (`wcag2a`, `wcag21aa`) 0 violations / 0 incomplete (21 passes overview, 19 accounts).
+  The captures were read: the overview keeps `04 Últimos movimientos` with the red alert under its
+  heading; `/accounts` shows the alert under `01 Patrimonio neto` and the account rows without zero
+  amounts.
