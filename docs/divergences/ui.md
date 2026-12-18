@@ -1,4 +1,4 @@
-# Divergences — Web UI and screens (D17–D18, D23–D24)
+# Divergences — Web UI and screens (D17–D18, D23–D24, D27)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -41,3 +41,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | this branch (`feat/56-quick-movement-form`) |
 | Why | Issue #56: «Make recording a movement faster: Preselect the last source used, and the most-used category for that source. Show only amount, category and source up front; date, contact, installments, title and description go under "More details". Editing an existing movement keeps all fields visible.» Done when: «A new expense needs amount + one tap on a phone at 390 px» |
 | Upstream | **Candidate.** Checked against `upstream/develop` at `b342114`: its `new-transaction-form.tsx` starts with an empty source, has no category suggestion and folds the optional fields only under the `compactDetails` prop the mobile bottom bar passed, and no `quick-defaults.ts` exists there. General quick-entry ergonomics, nothing specific to this fork |
+
+## D27
+
+| How | Detail |
+| --- | --- |
+| What | `/recurring` lists detected subscriptions under "Is this a subscription?" whenever there is at least one. A subscription is a group of unlinked expenses (not "No cuenta") with the same normalized counterparty (the `suggest-key.ts` key) and currency, amounts within 15% of the median (floor 50 cents), and a regular streak of at least three charges still active: monthly when each gap is 24–36 days and the last charge is within 45 days, yearly when each gap is 330–400 days and the last charge is within 410 days. A suggestion is suppressed when an active recurring expense already carries that name, and stays dismissed once the user dismisses it (table `subscription_dismissal`, per user and suggestion key). The detection is read per request over the last 36 months (`GET /api/recurring-expenses/suggestions`), never by the cron, and nothing is created until the user confirms: "Turn into a recurring expense" opens the new-expense form prefilled (name, median amount, currency, last source, most used category, shared contact, cadence, next due date after the last charge) and, with `linkMovements`, links the past charges in the same batch as the insert, only the caller's own unlinked expenses |
+| Files | `apps/api/src/features/recurring-expenses/detect-subscriptions.ts`, `detect-subscriptions.test.ts`, `list-subscription-suggestions.ts`, `dismiss-subscription-suggestion.ts`, `subscription-dismissal.schema.ts`, `create-recurring-expense.ts`, `recurring-expenses.routes.ts`, `subscription-suggestions.test.ts`, `apps/api/migrations/0031_square_sunspot.sql`, `apps/api/src/features/demo/move-guest-data.ts`, `apps/web/src/features/recurring-expenses/recurring-page.tsx`, `recurring-expenses-api.ts`, `new-recurring-form.tsx`, `apps/web/src/test/subscription-suggestions.test.tsx`, `docs/screens.md` |
+| Our commits | this branch (`feat/59-detect-subscriptions`) |
+| Why | Issue #59: «Detect repeated charges that are not linked to any recurring row (same normalized counterparty, similar amount, regular interval of about a month or a year) and list them on `/recurring` as "Is this a subscription?", with an action to turn one into a recurring expense.» Forgotten subscriptions are money nobody planned for |
+| Upstream | **Candidate.** Checked against `upstream/develop` at `b342114`: it has no subscription detection, no `subscription_dismissal` table and no `linkMovements` on recurring expense creation; general quick-entry convenience, nothing specific to this fork |
