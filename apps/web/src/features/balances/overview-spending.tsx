@@ -58,7 +58,12 @@ function SpendingRow({
       <div aria-hidden className="relative h-[3px] w-full bg-surface">
         <span className="absolute inset-y-0 left-0 block bg-ink" style={{ width: pct(width) }} />
         {mark !== undefined && (
-          <span className="absolute -top-[3px] -bottom-[3px] w-px bg-signal" style={{ left: pct(mark) }} />
+          // At the end of the scale the 1px mark anchors to the right edge so it stays inside the
+          // track instead of jutting past it; every other mark keeps its exact scale position.
+          <span
+            className="absolute -top-[3px] -bottom-[3px] w-px bg-signal"
+            style={mark >= 100 ? { right: 0 } : { left: pct(mark) }}
+          />
         )}
       </div>
       <div className="label-mono flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-muted-foreground tabular-nums">

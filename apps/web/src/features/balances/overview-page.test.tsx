@@ -103,7 +103,7 @@ function barOf(row: HTMLElement) {
   const styled = [...row.querySelectorAll<HTMLElement>('[style]')]
   return {
     fill: styled.find((node) => node.style.width !== ''),
-    mark: styled.find((node) => node.style.left !== ''),
+    mark: styled.find((node) => node.style.left !== '' || node.style.right !== ''),
   }
 }
 
@@ -150,8 +150,10 @@ describe('overview page', () => {
 
     const transport = screen.getByText('Transport').closest('li')!
     expect(barOf(transport).fill?.style.width).toBe('25%')
-    // A limit as large as the biggest spend marks the end of the shared scale.
-    expect(barOf(transport).mark?.style.left).toBe('100%')
+    // A limit as large as the biggest spend marks the end of the shared scale, anchored to its
+    // right edge so the 1px mark stays inside the track instead of jutting past it.
+    expect(barOf(transport).mark?.style.right).toBe('0px')
+    expect(barOf(transport).mark?.style.left).toBe('')
     expect(transport.textContent).toContain(m.budgets_left())
     expect(transport.textContent).toContain(formatMoney(150, 'EUR'))
   })
