@@ -1,0 +1,35 @@
+name: Improvement
+description: A feature, a UI change, a chore or a docs fix to put on the backlog.
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One improvement per issue. Check the closed `wontfix` issues first: they are decisions against.
+        After creating it, add one priority label (`P0 now`, `P1 next`, `P2 after redesign`, `P3 opportunistic`) and one type (`enhancement`, `documentation`, `chore`).
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: What changes, from the user's side or in the code. Name the screens, routes or files you already know.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem it solves, and for whom. Link the feedback or the code that shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Constraints and traps (D1–D16 design decisions, the cron's 50-query budget, D1's 100 parameters per statement, migrations), what to reuse, and what blocks it.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we will know it works. Observable and checkable.
+    validations:
+      required: true
