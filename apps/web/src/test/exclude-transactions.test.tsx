@@ -14,6 +14,7 @@ import { calls, resetApi, respond } from '#/test/fake-api'
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('#/features/auth/auth-client', () => ({ authClient: { useSession: () => ({ data: null }) } }))
 
 // Radix dialogs need a browser; the flow is what the row, the detail and the list carry.
 vi.mock('#/shared/ui/dialog', async () => {
@@ -191,6 +192,8 @@ function respondForForm() {
   respond('categories.$get', CATEGORIES)
   respond('settings.$get', { settings: { currencies: ['EUR', 'COP'] } })
   respond('counterparties.$get', [])
+  // The source's history, which proposes the category of a new movement.
+  respond('transactions.$get', [])
 }
 
 describe('marking a movement as not counting', () => {
@@ -211,6 +214,8 @@ describe('marking a movement as not counting', () => {
     const sourceSelect = await screen.findByLabelText(m.label_source())
     await waitFor(() => expect(within(sourceSelect).getByRole('option', { name: /Origen/ })).toBeTruthy())
     fireEvent.change(sourceSelect, { target: { value: 'product:p1' } })
+    // A new movement folds the mark under "More details".
+    fireEvent.click(screen.getByText(m.transactions_more_details()))
     const toggle = screen.getByRole('checkbox', { name: m.transactions_excluded_toggle() }) as HTMLInputElement
     expect(toggle.checked).toBe(false)
     fireEvent.click(toggle)

@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources'
+import { authClient } from '#/features/auth/auth-client'
 import { SourceSelect } from '#/features/accounts/source-select'
 import { useCategories } from '#/features/categories/categories-api'
 import { CategoryMark } from '#/features/categories/category-mark'
@@ -16,10 +18,22 @@ import { Spinner } from '#/shared/ui/spinner'
 import { Textarea } from '#/shared/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { toast } from 'sonner'
-import { useCreateTransaction, useUpdateTransaction, type NewTransaction, type Transaction } from './transactions-api'
+import { initialSourceKey, mostUsedCategoryId, readLastSource, rememberLastSource } from './quick-defaults'
+import {
+  transactionsQuery,
+  useCreateTransaction,
+  useUpdateTransaction,
+  type NewTransaction,
+  type Transaction,
+} from './transactions-api'
+
+/** How many recent movements of a source decide the category it proposes. */
+const CATEGORY_HISTORY = 50
 
 /**
  * Records a movement, or edits one when `transaction` is given (its values prefill the fields).
+ * A new movement proposes its source and category and folds the optional fields, so an expense
+ * takes an amount and one tap; an edit shows every field.
  * Content is unmounted when the dialog closes, so this state resets on every open.
  */
 export default function TransactionForm({
@@ -27,18 +41,19 @@ export default function TransactionForm({
   defaultCounterpartyId,
   transaction,
   fixedType,
-  compactDetails = false,
 }: {
   close: () => void
   defaultCounterpartyId?: string
   transaction?: Transaction
   /** The quick entry dialog provides its own operation selector. */
   fixedType?: NewTransaction['type']
-  compactDetails?: boolean
 }) {
   const [selectedType, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense')
   const type = fixedType ?? selectedType
-  const [sourceKey, setSourceKey] = useState(transaction ? keyOf(transaction.source) : '')
+  const userId = authClient.useSession().data?.user.id
+  // null until the user picks one: until then the source is the proposed one.
+  const [pickedSourceKey, setSourceKey] = useState<string | null>(transaction ? keyOf(transaction.source) : null)
+  const [pickedCategoryId, setCategoryId] = useState<string | null>(transaction ? transaction.category.id : null)
   const [currency, setCurrency] = useState(transaction?.currency ?? '')
   // The months the expense is spread over; "none" means it is paid in one go.
   const [installments, setInstallments] = useState(
@@ -57,13 +72,36 @@ export default function TransactionForm({
   const update = useUpdateTransaction()
   const save = transaction ? update : create
 
+  const sourceKey =
+    pickedSourceKey ??
+    initialSourceKey(
+      sources.map((option) => option.key),
+      userId ? readLastSource(userId, type) : null,
+    )
   const source = findSource(sources, sourceKey)
   const isCreditCard = source?.cardKind === 'credit'
   const chargeCurrency = currency || source?.currency || ''
   const isForeign = Boolean(isCreditCard && source && chargeCurrency !== source.currency)
-  // An edit keeps its category while the type stays; otherwise the first one is chosen.
-  const defaultCategoryId =
-    transaction && transaction.type === type ? transaction.category.id : categories.data?.[0]?.id
+  // Only a new movement asks for the source's history: an edit keeps the category it has.
+  const history = useQuery({
+    ...transactionsQuery({
+      type,
+      sourceType: source?.ref.type,
+      sourceId: source?.ref.id,
+      limit: CATEGORY_HISTORY,
+    }),
+    enabled: !transaction && Boolean(source),
+  })
+  const offeredIds = (categories.data ?? []).map((category) => category.id)
+  // A category the user picked stays, even when the history answers later; one the list no longer
+  // offers (an edit that changed type) gives way to the proposal, or to the first category.
+  const categoryId =
+    (pickedCategoryId && offeredIds.includes(pickedCategoryId) ? pickedCategoryId : undefined) ??
+    mostUsedCategoryId(history.data ?? [], offeredIds) ??
+    offeredIds[0] ??
+    ''
+  // A tap on Save before the history answers would record the fallback instead of the proposal.
+  const awaitingProposal = !pickedCategoryId && history.isLoading
   const originalDay = transaction && isoToDay(transaction.occurredAt)
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -123,6 +161,7 @@ export default function TransactionForm({
       },
       {
         onSuccess: () => {
+          if (userId) rememberLastSource(userId, type, source.key)
           close()
           toast.success(m.toast_transaction_created())
         },
@@ -193,27 +232,24 @@ export default function TransactionForm({
         />
 
         <Field>
-          <FieldLabel htmlFor="transaction-date">{m.label_date()}</FieldLabel>
-          <Input id="transaction-date" name="date" type="date" defaultValue={originalDay ?? today()} max={today()} required />
+          <FieldLabel htmlFor="transaction-category">{m.label_category()}</FieldLabel>
+          {/* Like the native select it replaces, a category is always chosen. */}
+          <Select name="categoryId" value={categoryId} onValueChange={setCategoryId} required>
+            <SelectTrigger id="transaction-category">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(categories.data ?? []).map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  <span className="flex items-center gap-2">
+                    <CategoryMark icon={category.icon} color={category.color} />
+                    {category.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
-
-        {isCreditCard && (
-          <Field>
-            <FieldLabel htmlFor="transaction-currency">{m.label_currency()}</FieldLabel>
-            <Select value={chargeCurrency} onValueChange={setCurrency}>
-              <SelectTrigger id="transaction-currency">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(settings.data?.currencies ?? [source!.currency]).map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {code}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
 
         {isForeign && (
           <Field>
@@ -235,38 +271,41 @@ export default function TransactionForm({
           </Field>
         )}
 
-        <Field>
-          <FieldLabel htmlFor="transaction-category">{m.label_category()}</FieldLabel>
-          {/* Like the native select it replaces, a category is always chosen; the key re-picks it when the list loads or the type changes. */}
-          <Select key={defaultCategoryId} name="categoryId" defaultValue={defaultCategoryId} required>
-            <SelectTrigger id="transaction-category">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(categories.data ?? []).map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  <span className="flex items-center gap-2">
-                    <CategoryMark icon={category.icon} color={category.color} />
-                    {category.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <TransactionDetails compact={!transaction} open={Boolean(defaultCounterpartyId)}>
+          <Field>
+            <FieldLabel htmlFor="transaction-date">{m.label_date()}</FieldLabel>
+            <Input id="transaction-date" name="date" type="date" defaultValue={originalDay ?? today()} max={today()} required />
+          </Field>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="excluded"
-            className="size-4 accent-signal"
-            checked={excluded}
-            onChange={(event) => setExcluded(event.target.checked)}
-          />
-          <span>{m.transactions_excluded_toggle()}</span>
-        </label>
+          {isCreditCard && (
+            <Field>
+              <FieldLabel htmlFor="transaction-currency">{m.label_currency()}</FieldLabel>
+              <Select value={chargeCurrency} onValueChange={setCurrency}>
+                <SelectTrigger id="transaction-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(settings.data?.currencies ?? [source!.currency]).map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
 
-        <TransactionDetails compact={compactDetails}>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="excluded"
+              className="size-4 accent-signal"
+              checked={excluded}
+              onChange={(event) => setExcluded(event.target.checked)}
+            />
+            <span>{m.transactions_excluded_toggle()}</span>
+          </label>
+
           {type === 'expense' && (
             <Field>
               <FieldLabel htmlFor="transaction-installments">{m.transaction_installments()}</FieldLabel>
@@ -331,7 +370,7 @@ export default function TransactionForm({
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}
           </Button>
-          <Button type="submit" disabled={save.isPending || !sourceKey}>
+          <Button type="submit" disabled={save.isPending || !sourceKey || awaitingProposal}>
             {save.isPending && <Spinner data-icon="inline-start" />}
             {transaction ? m.action_save() : m.transactions_submit()}
           </Button>
@@ -341,11 +380,12 @@ export default function TransactionForm({
   )
 }
 
-function TransactionDetails({ compact, children }: { compact: boolean; children: ReactNode }) {
+/** Folds the optional fields of a new movement; `open` starts them unfolded when one is prefilled. */
+function TransactionDetails({ compact, open, children }: { compact: boolean; open: boolean; children: ReactNode }) {
   if (!compact) return children
 
   return (
-    <details>
+    <details open={open}>
       <summary className="label-mono cursor-pointer text-muted-foreground">{m.transactions_more_details()}</summary>
       <FieldGroup className="mt-4 gap-5">{children}</FieldGroup>
     </details>
