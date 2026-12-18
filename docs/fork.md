@@ -32,6 +32,7 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D14 | Bank inbox categories suggested from accepted history | `feat/bank-inbox-categories` (`6322ebf`, `5c3f5fa`, `1edc2f8` and this branch's web and docs commits) | Reports, categories and excluded movements | [D14](./divergences/reports.md#d14) |
 | D15 | A movement marked "No cuenta" keeps its balance; no report counts it | this branch | Reports, categories and excluded movements | [D15](./divergences/reports.md#d15) |
 | D16 | The pre-commit size check is two-tiered: code keeps 5,000 tokens, `*.md` and the root `design/` get 12,000 | this branch | Small local choices | [D16](./divergences/small.md#d16) |
+| D18 | The design canvas: `design/system.md` and `design/system.html` tracked, the `design/*/` artboard folders ignored | `feat/overview-redesign` | Web UI and screens | [D18](./divergences/ui.md#d18) |
 
 ## Already settled
 
