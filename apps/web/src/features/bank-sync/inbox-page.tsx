@@ -32,6 +32,7 @@ import {
   type SkipReason,
 } from './inbox-api'
 import { categorizableRows, InboxBulkCategories, InboxMovement, titleOf, useInboxCategories } from './inbox-categories'
+import { InboxBulkContacts, useInboxContacts } from './inbox-contacts'
 
 /** The reason a row the user sent was left alone, in the reader's language. */
 const reasonLabel: Record<SkipReason, () => string> = {
@@ -194,6 +195,7 @@ function ConvertRowForm({
 export function InboxPage() {
   const inbox = useInbox()
   const categories = useInboxCategories()
+  const contacts = useInboxContacts(inbox.data?.groups.flatMap((group) => group.rows) ?? [])
   const accept = useAcceptRows()
   const dismiss = useDismissRows()
   const acceptPair = useAcceptPair()
@@ -276,8 +278,13 @@ export function InboxPage() {
   function onAccept() {
     setSkipped([])
     const categoryIds = categories.categoryIdsFor(categoryPicked)
+    const counterpartyIds = contacts.contactIdsFor(categoryPicked.map((row) => row.id))
     accept.mutate(
-      categoryIds ? { rowIds: selected, categoryIds } : { rowIds: selected },
+      {
+        rowIds: selected,
+        ...(categoryIds ? { categoryIds } : {}),
+        ...(counterpartyIds ? { counterpartyIds } : {}),
+      },
       {
         onSuccess: (result) => {
           setSkipped(result.skipped)
@@ -439,6 +446,7 @@ export function InboxPage() {
                       {m.action_clear()}
                     </Button>
                     <InboxBulkCategories rows={categoryPicked} categories={categories} />
+                    <InboxBulkContacts rows={categoryPicked} contacts={contacts} />
                   </div>
                 )}
                 {groups.map((group) => {
@@ -464,6 +472,7 @@ export function InboxPage() {
                             checked={selected.includes(row.id)}
                             onToggle={() => toggle(row.id)}
                             categories={categories}
+                            contacts={contacts}
                           />
                         ))}
                       </ul>

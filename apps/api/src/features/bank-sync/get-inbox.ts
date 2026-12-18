@@ -37,6 +37,12 @@ export type InboxRowView = {
    * Null when there is none, or when the row is a transfer leg, which carries no category (D3).
    */
   suggestedCategoryId: string | null
+  /**
+   * The contact the user gave earlier movements of the same counterparty, to preselect. Null when
+   * there is none, when the row is a transfer leg, or when its account is not mapped so it books
+   * nowhere.
+   */
+  suggestedCounterpartyId: string | null
 }
 
 export type InboxGroupView = {
@@ -143,6 +149,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       pairRowId: null,
       absorbedInto: null,
       suggestedCategoryId: null,
+      suggestedCounterpartyId: null,
     })
   }
   return [...groups.values()]
@@ -240,11 +247,17 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
           categoryId: systemCategories.get(row.type),
         })),
       })
-      view.rows = preview.rows.map((row, index) => ({
-        ...view.rows[index]!,
-        duplicate: row.duplicate,
-        possibleDuplicate: row.possibleDuplicate,
-      }))
+      view.rows = preview.rows.map((row, index) => {
+        const current = view.rows[index]!
+        // A transfer leg carries no contact of its own.
+        const transferLeg = current.pairRowId !== null || current.absorbedInto !== null
+        return {
+          ...current,
+          duplicate: row.duplicate,
+          possibleDuplicate: row.possibleDuplicate,
+          suggestedCounterpartyId: transferLeg ? null : row.suggestedCounterpartyId,
+        }
+      })
     }),
   )
 

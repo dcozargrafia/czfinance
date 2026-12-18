@@ -31,3 +31,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | this branch |
 | Why | Refunds and money paid for others inflated reports; D10 cannot convert them |
 | Upstream | **Candidate, later.** Unchecked |
+
+## D22
+
+| How | Detail |
+| --- | --- |
+| What | Contacts learned like categories: `keyOf`, `normalize` and the tally move to `transactions/suggest-key.ts` and `suggest-contact.ts` proposes a contact per pending row from the recorded movements that carry one (`suggestedCounterpartyId` in `GET /inbox`, none for transfer legs or unmapped accounts); `POST /inbox/accept` takes optional `counterpartyIds` and the import rows an optional `counterpartyId`, each refused as `counterparty_not_found` unless it is the session user's; the import dry run returns the learned `suggestedCounterpartyId` per row, so the CSV preview preselects it. Both screens pick a contact per row and in bulk, and a row nothing matches offers to create the contact it names as a business (reusing a contact with the same normalized name); the server never creates a contact on its own |
+| Files | `apps/api/src/features/transactions/suggest-key.ts`, `suggest-contact.ts`, `import-transactions.ts`, `apps/api/src/features/bank-sync/suggest-category.ts`, `get-inbox.ts`, `accept-rows.ts`, their tests; `apps/web/src/features/counterparties/contact-pick.ts`, `counterparty-select.tsx`, `apps/web/src/features/bank-sync/inbox-contacts.tsx`, `inbox-categories.tsx`, `inbox-page.tsx`, `apps/web/src/features/transactions/import-contacts.tsx`, `import-page.tsx`, their tests; both i18n catalogs, `docs/features.md`, `docs/screens.md` |
+| Our commits | `feat/79-inbox-contacts` (`509f01a`, `f085e16`, `19c0295` and the docs commit) |
+| Why | The contact of a bank movement had to be created and chosen by hand on every row; the inbox and the import preview now guess it from the user's own history with no AI, and creating a missing one is a click instead of leaving the screen |
+| Upstream | **Candidate.** Not checked against `upstream/develop` yet |
