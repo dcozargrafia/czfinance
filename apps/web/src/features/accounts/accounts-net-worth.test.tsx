@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '@dqfinance/i18n/runtime'
 import { m } from '#/shared/i18n'
 import { formatMoney } from '#/shared/money'
-import { resetApi, respond } from '#/test/fake-api'
+import { fail, resetApi, respond } from '#/test/fake-api'
 import { AccountsPage } from './accounts-page'
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'))
@@ -124,6 +124,20 @@ describe('accounts page net worth', () => {
     expect(screen.getAllByText(m.overview_liabilities())).toHaveLength(2)
     // The chart belongs to net worth and takes the primary currency.
     expect(await screen.findByText(`${m.history_title()} EUR`)).toBeTruthy()
+  })
+
+  it('shows an inline alert instead of zero figures when balances fail (R3-002)', async () => {
+    answer(TREE)
+    fail('balances.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(m.error_load())
+    const section = screen.getByText(m.overview_net_worth()).closest('section')!
+    expect(section.contains(screen.getByRole('alert'))).toBe(true)
+    expect(screen.queryByText(m.overview_assets())).toBeNull()
+    expect(screen.queryByText(m.overview_liabilities())).toBeNull()
+    expect(screen.queryByText(`${m.history_title()} EUR`)).toBeNull()
   })
 
   it('keeps the empty state when there is nothing to list (preserve)', async () => {

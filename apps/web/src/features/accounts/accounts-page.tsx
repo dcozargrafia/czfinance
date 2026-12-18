@@ -121,6 +121,8 @@ export function AccountsPage() {
   const tree = accounts.data
   const balanceRows = balances.data?.accounts ?? []
   const debtRows = balances.data?.creditCards ?? []
+  // The primary currency leads; a balance row's currency is next, and USD is the last resort from
+  // the old overview when settings and balances are both empty, so the chart still has a currency.
   const primary = settings.data?.primaryCurrency ?? balanceRows[0]?.currency ?? 'USD'
   // A card's debt counts in the card's currency, like its statement (foreign charges at cost).
   const worth = netWorth(
@@ -157,29 +159,35 @@ export function AccountsPage() {
       />
 
       <Section label={m.overview_net_worth()}>
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
-          <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
-            {worth.map((entry) => (
-              <li key={entry.currency} className="grid gap-4">
-                <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
-                <div className="grid gap-4">
-                  <Separator />
-                  <dl className="grid grid-cols-2 gap-y-4">
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_assets()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.assets, entry.currency)}</dd>
-                    </div>
-                    <div>
-                      <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
-                      <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <BalanceChart className="lg:col-span-7" currency={primary} />
-        </div>
+        {balances.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {balances.error.message}
+          </p>
+        ) : (
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+            <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
+              {worth.map((entry) => (
+                <li key={entry.currency} className="grid gap-4">
+                  <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
+                  <div className="grid gap-4">
+                    <Separator />
+                    <dl className="grid grid-cols-2 gap-y-4">
+                      <div>
+                        <dt className="label-mono text-muted-foreground">{m.overview_assets()}</dt>
+                        <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.assets, entry.currency)}</dd>
+                      </div>
+                      <div>
+                        <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
+                        <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <BalanceChart className="lg:col-span-7" currency={primary} />
+          </div>
+        )}
       </Section>
 
       {tree.banks.length === 0 && tree.cashWallets.length === 0 && (
