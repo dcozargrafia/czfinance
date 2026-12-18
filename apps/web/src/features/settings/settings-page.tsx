@@ -5,6 +5,7 @@ import { PageHeader, Section, Sections } from '#/shared/ui/page'
 import { BankSyncSection } from './bank-sync-section'
 import { PasswordSection } from './password-section'
 import { PushSection } from './push-section'
+import { AccountDataSection } from './sections/account-data-section'
 import { CategoriesSection } from './sections/categories-section'
 import { CurrenciesSection } from './sections/currencies-section'
 import { PreferencesSection } from './sections/preferences-section'
@@ -49,6 +50,7 @@ export function SettingsPage() {
       <BankSyncSection />
 
       <SessionSection />
+      <AccountDataSection />
     </Sections>
   )
 }

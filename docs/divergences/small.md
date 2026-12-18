@@ -1,4 +1,4 @@
-# Divergences — Small local choices (D1–D5, D16, D19–D21)
+# Divergences — Small local choices (D1–D5, D16, D19–D21, D26)
 
 Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and keep merges cheap: [fork-workflow.md](../fork-workflow.md).
 
@@ -91,3 +91,13 @@ Index and rules: [fork.md](../fork.md). How to refresh, send back upstream and k
 | Our commits | `905813b` (migration), `648edd4` (cron and push), `8649ff6` (settings and copy) and the commit carrying this row |
 | Why | Issue #55: without it a user with notifications on and no webhook never hears that a charge is due. Recurring transfers are this fork's (D11), and upstream announces neither by push |
 | Upstream | **Candidate.** Checked on 2026-12-18 against `upstream/develop` at `b342114`: its `check-due-bills.ts` only calls webhooks and its `push-copy.ts` has no `bill_due` or `recurring_transfer_due`, and it has no recurring transfers (D11). The push for due bills could travel on its own; the transfer half depends on D11 |
+
+## D26
+
+| How | Detail |
+| --- | --- |
+| What | Export all my data and delete my account (#58). `GET /api/user-data/export` answers a JSON attachment with every owned table, `GET /api/user-data/export/movements.csv` a UTF-8 BOM CSV of the movements with formula-injection defence, and `POST /api/user-data/delete` an atomic batch delete of every owned row, the auth rows and the user row, revoking bank consents and deleting R2 documents best effort and expiring the session cookies. Settings gains a Data and account section that downloads the JSON and CSV and deletes the account after the password and a typed email confirmation (matching the account email case-insensitively, trimmed), then clears the react-query cache and lands on `/sign-in?deleted=1`, which shows a notice; a guest sees only the export |
+| Files | `apps/api/src/features/user-data/*` (routes, export, CSV, `deleteOwnedRows`, account delete and their tests), `apps/api/src/features/scheduled/run-scheduled.ts`, `apps/api/src/features/documents/document-bucket.ts`, `apps/api/src/index.ts`, `apps/api/src/shared/errors.ts`, `apps/web/src/features/settings/account-data-api.ts`, `apps/web/src/features/settings/sections/account-data-section.tsx`, `apps/web/src/features/settings/settings-page.tsx`, `apps/web/src/routes/sign-in.tsx`, `apps/web/src/test/fake-api.ts` and the new component tests, both i18n catalogs, `docs/architecture.md`, `docs/screens.md` |
+| Our commits | `c0388d3` (export), `d2ba67c` (shared owned-rows delete), `1740401` (delete account), plus this branch's web, catalog and docs commit |
+| Why | Issue #58: the app had no way to take a copy of the data or delete the account from the app, and the privacy page told the user to contact the operator. Portability and erasure belong to the person the data is about, and the delete must leave zero rows in every owned table without touching other users |
+| Upstream | **Candidate.** Checked on 2026-12-18 against `upstream/develop` at `b342114`: upstream has no `features/user-data` folder, no `/api/user-data` route and no export or account deletion in Settings or on its privacy page. Nothing here depends on this fork besides the shared owned-rows list, which upstream does not have either |

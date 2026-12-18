@@ -57,10 +57,10 @@ an independent verifier and native review. Plan approved by the coordinator sess
 
 | ID | Specs | Route | Risk | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1–S3 | worker | item 2 | |
-| T2 | S4 | worker | items 1, 3 | |
-| T3 | S5–S7 | worker + gentle-ai-verify + native review | items 1, 2 | |
-| T4 | S8–S9 | worker | none expected | |
+| T1 | S1–S3 | worker | item 2 | `c0388d3` |
+| T2 | S4 | worker | items 1, 3 | `d2ba67c` |
+| T3 | S5–S7 | worker + gentle-ai-verify + native review | items 1, 2 | `1740401` |
+| T4 | S8–S9 | worker | none expected | this commit |
 
 ## Log
 
