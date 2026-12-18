@@ -140,6 +140,16 @@ describe('accounts page net worth', () => {
     expect(screen.queryByText(`${m.history_title()} EUR`)).toBeNull()
   })
 
+  it('omits account figures instead of showing zero when balances fail (R3-002)', async () => {
+    answer(TREE)
+    fail('balances.$get', 500, 'internal', m.error_load())
+    renderPage()
+
+    expect(await screen.findByText('Ahorro')).toBeTruthy()
+    expect(screen.queryByText(formatMoney(0, 'EUR'))).toBeNull()
+    expect(screen.queryByText(m.accounts_card_total({ amount: formatMoney(0, 'EUR') }))).toBeNull()
+  })
+
   it('keeps the empty state when there is nothing to list (preserve)', async () => {
     answer(EMPTY_TREE)
     renderPage()

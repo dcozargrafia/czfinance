@@ -269,11 +269,13 @@ export function AccountsPage() {
                                 {last4}
                               </>
                             }
-                            amount={formatMoney(balanceOf(ref), product.currency)}
+                            amount={
+                              balances.error ? undefined : formatMoney(balanceOf(ref), product.currency)
+                            }
                             sub={
-                              pockets.length
-                                ? `${m.accounts_total_with_pockets()} ${formatMoney(total, product.currency)}`
-                                : undefined
+                              balances.error || !pockets.length
+                                ? undefined
+                                : `${m.accounts_total_with_pockets()} ${formatMoney(total, product.currency)}`
                             }
                             actions={
                               <DropdownMenu>
@@ -324,7 +326,9 @@ export function AccountsPage() {
                                     )}
                                   </>
                                 }
-                                amount={formatMoney(balanceOf(pocketRef), pocket.currency)}
+                                amount={
+                                  balances.error ? undefined : formatMoney(balanceOf(pocketRef), pocket.currency)
+                                }
                               />
                             )
                           }),
@@ -359,9 +363,9 @@ export function AccountsPage() {
                                   </>
                                 }
                                 amount={
-                                  credit
-                                    ? m.accounts_card_total({ amount: formatMoney(debt?.total ?? 0, product.currency) })
-                                    : undefined
+                                  balances.error || !credit
+                                    ? undefined
+                                    : m.accounts_card_total({ amount: formatMoney(debt?.total ?? 0, product.currency) })
                                 }
                               />
                             )
@@ -388,7 +392,7 @@ export function AccountsPage() {
                   to={ref}
                   name={wallet.name}
                   badges={<TypeBadge>{wallet.currency}</TypeBadge>}
-                  amount={formatMoney(balanceOf(ref), wallet.currency)}
+                  amount={balances.error ? undefined : formatMoney(balanceOf(ref), wallet.currency)}
                 />
               )
             })}
