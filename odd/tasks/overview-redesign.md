@@ -330,3 +330,18 @@ Risk, per task:
   The captures were read: the overview keeps `04 Últimos movimientos` with the red alert under its
   heading; `/accounts` shows the alert under `01 Patrimonio neto` and the account rows without zero
   amounts.
+- **L27** — Review coverage of the whole branch, recorded because the branch cannot be reviewed as
+  one candidate. `assess` on `589d87e..87f4811` returns high risk and `reviewDue` true, but START
+  fails in preflight with `lens_context_budget_exceeded` (2,936 changed lines, 44 paths): no
+  authority is created and no reviewer runs. The provider's instruction is to split into a chained
+  sequence of smaller candidates. That chain exists and was verified contiguous with
+  `git merge-base --is-ancestor`, each link an ancestor of the next and HEAD being the last:
+  `589d87e..92eee04` is develop's own v0.6.0 merge-back and holds no work of this feature;
+  `92eee04..d328763` is the two-tier size hook, approved with zero findings
+  (`review-f9867bcbdefdf526`, shipped as PR #50); `d328763..1ae963e` approved
+  (`review-edd80ae42ba49828`) with six advisories, all fixed; `1ae963e..e63053e` approved with zero
+  findings (`review-02acdbe6b4152eb6`); `e63053e..87f4811` assessed medium with no review due.
+  A request-context file counts against the same budget: passing this document to START failed that
+  way before the candidate itself grew too large. `develop` was integrated by merge (`7f4e23a`),
+  not rebase, so those receipts still name the commits they reviewed; its only conflict was the
+  position of D19 and D20 in `docs/fork.md`, resolved without editing any row.
