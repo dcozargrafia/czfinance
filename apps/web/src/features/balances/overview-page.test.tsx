@@ -183,13 +183,37 @@ describe('overview page', () => {
     ])
   })
 
-  it('renders no credit-card half when the user has no credit cards (S12)', async () => {
+  // happy-dom computes no layout, so these pin the cause: the 12-column grid exists only while both
+  // halves render. A lone half inside it, with no column span, would take one column of twelve.
+  const accountsGrid = (half: HTMLElement) => half.closest<HTMLElement>('.gap-10')!
+
+  it('splits the accounts section into a 12-column grid only when both halves render', async () => {
+    answer()
+    renderPage()
+
+    const checking = await screen.findByText('Checking')
+    expect(screen.getByText(m.overview_cards())).toBeTruthy()
+    expect(accountsGrid(checking).className).toContain('lg:grid-cols-12')
+  })
+
+  it('renders no credit-card half when the user has no credit cards, and the accounts take the full width (S12)', async () => {
     answer()
     respond('balances.$get', { ...BALANCES, creditCards: [] })
     renderPage()
 
-    expect(await screen.findByText('Checking')).toBeTruthy()
+    const checking = await screen.findByText('Checking')
     expect(screen.queryByText(m.overview_cards())).toBeNull()
+    expect(accountsGrid(checking).className).not.toContain('lg:grid-cols-12')
+  })
+
+  it('renders no accounts half when the user has only credit cards, and the cards take the full width (S12)', async () => {
+    answer()
+    respond('balances.$get', { ...BALANCES, accounts: [] })
+    renderPage()
+
+    const cards = await screen.findByText(m.overview_cards())
+    expect(screen.queryByText('Checking')).toBeNull()
+    expect(accountsGrid(cards).className).not.toContain('lg:grid-cols-12')
   })
 
   it('reads the sections in order with the short titles (S10, S11)', async () => {

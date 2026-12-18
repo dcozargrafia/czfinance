@@ -182,7 +182,8 @@ export function OverviewPage() {
 
       {(hasAccounts || hasCards) && (
         <Section label={m.overview_accounts()} action={<ViewAll to="/accounts" />}>
-          <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
+          {/* The 12-column split only exists for two halves: a lone half with no span would take one column. */}
+          <div className={split ? 'grid gap-10 lg:grid-cols-12 lg:gap-x-12' : 'grid gap-10'}>
             {hasAccounts && (
               <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-7' : 'grid content-start min-w-0 gap-5'}>
                 <ul className={rowsClass}>
