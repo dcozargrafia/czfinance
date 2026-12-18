@@ -40,6 +40,7 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D22 | Contacts learned for the bank inbox and the CSV import preview, with a one-click create from the counterparty name (#79) | this branch (`feat/79-inbox-contacts`) | Reports, categories and excluded movements | [D22](./divergences/reports.md#d22) |
 | D23 | Push unavailable: iOS shows the Add to Home Screen steps, a Worker without VAPID keys is named as a server problem, Brave gets its hint (#81) | this branch (`feat/81-push-messages`) | Web UI and screens | [D23](./divergences/ui.md#d23) |
 | D24 | A faster new-movement form: preselects the last source used on the device and that source's most-used category, and folds the optional fields under "More details" (#56) | this branch (`feat/56-quick-movement-form`) | Web UI and screens | [D24](./divergences/ui.md#d24) |
+| D25 | A push announces a budget once when an expense makes its category cross 80% or 100% of the month (#57) | this branch (`feat/57-budget-alerts`) | Reports, categories and excluded movements | [D25](./divergences/reports.md#d25) |
 
 ## Already settled
 

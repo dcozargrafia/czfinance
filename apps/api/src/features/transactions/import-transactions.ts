@@ -187,6 +187,9 @@ export async function importTransactions(
     await db.batch([statements[0]!, ...statements.slice(1)])
     // A preview or all-duplicate import changes nothing, so only a real import is announced.
     await effects?.notify('import')
+    // One check for the whole import, so a bulk import alerts once per budget and threshold.
+    const spent = new Set(fresh.flatMap(({ row, categoryId }) => (row.type === 'expense' ? [categoryId] : [])))
+    if (spent.size) await effects?.checkBudgets([...spent])
   }
   return { created: fresh.length, skipped: rows.length - fresh.length, rows: preview }
 }

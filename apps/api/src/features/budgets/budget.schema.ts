@@ -14,6 +14,9 @@ export const budget = sqliteTable(
       .references(() => category.id, { onDelete: 'cascade' }),
     amountCents: cents('amount_cents').notNull(),
     currency: text('currency').notNull(),
+    // The month (YYYY-MM, on the user's clock) each threshold was announced, so it pushes once a month.
+    notified80For: text('notified_80_for'),
+    notified100For: text('notified_100_for'),
     createdAt: createdAt(),
   },
   (table) => [
