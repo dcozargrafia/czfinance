@@ -130,7 +130,7 @@ const dueRows = (db: Db, userId: string, until: string) => {
  *   null or earlier than `nextDueOn`, and marks `notifiedOn = nextDueOn` only after every active
  *   hook received the delivery.
  * - Push (cron with a VAPID config only): sends at most one notification per kind (`bill_due`,
- *   `recurring_transfer_due`) per run, and marks `push_notifiedOn = nextDueOn` when the user had at
+ *   `recurring_transfer_due`) per run, and marks `pushNotifiedOn = nextDueOn` when the user had at
  *   least one subscription, whatever the send outcome. With no device nothing is stamped, so the
  *   push is still owed. The HTTP check never reads subscriptions or writes the push stamp.
  * - With no active hooks, or if any hook fails, `notifiedOn` is left unchanged so the next call
