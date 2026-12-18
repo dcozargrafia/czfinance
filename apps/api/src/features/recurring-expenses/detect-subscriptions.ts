@@ -54,6 +54,7 @@ const BANDS = {
 const TOLERANCE_RATE = 0.15
 const TOLERANCE_FLOOR_CENTS = 50
 const NAME_MAX = 80
+const KEY_TEXT_MAX = 200
 
 type Group = { key: string; currency: string; charges: SubscriptionCharge[] }
 
@@ -71,7 +72,8 @@ const text = (charge: SubscriptionCharge) => charge.description?.trim() || charg
 
 /** Normalized counterparty key of a bank text, matching how suggest-key.ts keys movements. */
 function chargeKey(charge: SubscriptionCharge): string | undefined {
-  const name = charge.description ? normalize(charge.description) : ''
+  // Capped so a suggestion key always fits the dismiss endpoint's 300-character limit.
+  const name = charge.description ? normalize(charge.description).slice(0, KEY_TEXT_MAX) : ''
   if (name) return `expense|name|${name}`
   const concept = charge.title ? normalize(charge.title.replace(/\d/g, ' ')) : ''
   if (/\p{L}/u.test(concept)) return `expense|concept|${concept}`

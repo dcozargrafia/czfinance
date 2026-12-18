@@ -212,3 +212,13 @@ test('a movement with no usable text is never grouped', () => {
   )
   assert.deepEqual(detect(charges), [])
 })
+
+test('the suggestion key stays within what the dismiss endpoint accepts', () => {
+  const long = 'SUSCRIPCION ' + 'X'.repeat(400)
+  const result = detect([
+    charge('a', '2026-09-03', { description: long }),
+    charge('b', '2026-10-03', { description: long }),
+    charge('c', '2026-11-03', { description: long }),
+  ])
+  assert.ok((result[0]?.key.length ?? 0) <= 300)
+})

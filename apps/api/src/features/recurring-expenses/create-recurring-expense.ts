@@ -22,7 +22,7 @@ export const createRecurringExpenseInput = z.object({
   frequency: z.enum(FREQUENCIES),
   startsOn: isoDate.optional().describe("First due date, YYYY-MM-DD; defaults to today (user timezone)"),
   linkMovements: z
-    .array(z.string().min(1))
+    .array(z.string().min(1).max(100))
     .max(200)
     .optional()
     .describe('Past movements to link to the new expense, as when turning a detected subscription into one'),

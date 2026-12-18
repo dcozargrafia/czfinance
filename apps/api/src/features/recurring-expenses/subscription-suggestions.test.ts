@@ -5,7 +5,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts'
 import '../../test/ts-imports.ts'
 
 const { createDb } = await import('../../db.ts')
-const { createRecurringExpense } = await import('./create-recurring-expense.ts')
+const { createRecurringExpense, createRecurringExpenseInput } = await import('./create-recurring-expense.ts')
 const { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } = await import(
   './dismiss-subscription-suggestion.ts'
 )
@@ -150,19 +150,19 @@ test('an id already linked to another recurring expense is left alone', async ()
 test('dismissing a suggestion keeps it away, only for the user who dismissed it', async () => {
   const { sqlite, d1 } = openTestDb()
   seedMonthly(sqlite)
+  sqlite.exec(`
+    INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
+    VALUES ('user-2', 'Beto', 'beto@example.com', 1, 1, 1);
+  `)
   const db = createDb(d1)
+
+  // Another user dismissing the same key does not hide user-1's suggestion.
+  await dismissSubscriptionSuggestion(db, 'user-2', { key: SUGGESTION_KEY })
+  assert.equal((await listSubscriptionSuggestions(db, USER_ID, NOW)).length, 1)
 
   await dismissSubscriptionSuggestion(db, USER_ID, { key: SUGGESTION_KEY })
   // Dismissing twice is harmless (on conflict do nothing).
   await dismissSubscriptionSuggestion(db, USER_ID, { key: SUGGESTION_KEY })
-  assert.deepEqual(await listSubscriptionSuggestions(db, USER_ID, NOW), [])
-
-  // Another user's dismissal does not hide user-1's suggestion.
-  sqlite.exec(`
-    INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
-    VALUES ('user-3', 'Caro', 'caro@example.com', 1, 1, 1);
-  `)
-  await dismissSubscriptionSuggestion(db, 'user-3', { key: 'expense|name|other|COP|monthly' })
   assert.deepEqual(await listSubscriptionSuggestions(db, USER_ID, NOW), [])
 })
 
@@ -201,4 +201,31 @@ test('excluded movements and ones already linked do not form a suggestion', asyn
   const db = createDb(d1)
 
   assert.deepEqual(await listSubscriptionSuggestions(db, USER_ID, NOW), [])
+})
+
+test('duplicate ids in linkMovements count once and an income movement is never linked', async () => {
+  const { sqlite, d1 } = openTestDb()
+  seedMonthly(sqlite)
+  addCharge(sqlite, 'income-1', '2026-11-03T15:00:00.000Z')
+  sqlite.prepare("UPDATE \"transaction\" SET type = 'income' WHERE id = 'income-1'").run()
+  const db = createDb(d1)
+
+  const created = await createRecurringExpense(db, USER_ID, {
+    ...newRecurring,
+    linkMovements: ['tx-1', 'tx-1', 'tx-2', 'income-1'],
+  })
+
+  assert.equal(created.linkedMovements, 2)
+  const income = sqlite.prepare("SELECT recurring_expense_id FROM \"transaction\" WHERE id = 'income-1'").get() as {
+    recurring_expense_id: string | null
+  }
+  assert.equal(income.recurring_expense_id, null)
+})
+
+test('linkMovements takes at most 200 ids of bounded length', () => {
+  const ok = { ...newRecurring, linkMovements: Array.from({ length: 200 }, (_, i) => `id-${i}`) }
+  assert.equal(createRecurringExpenseInput.safeParse(ok).success, true)
+  assert.equal(createRecurringExpenseInput.safeParse({ ...ok, linkMovements: [...ok.linkMovements, 'x'] }).success, false)
+  assert.equal(createRecurringExpenseInput.safeParse({ ...newRecurring, linkMovements: [''] }).success, false)
+  assert.equal(createRecurringExpenseInput.safeParse({ ...newRecurring, linkMovements: ['x'.repeat(101)] }).success, false)
 })
