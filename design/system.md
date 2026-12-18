@@ -273,9 +273,9 @@ Source: `DESIGN.md`, "Layout" and "Shell".
   is sequential per page from 01 and skips nothing; `<Sections>` assigns it in render order, so a
   conditional section takes the next free number. A section without a number is a defect. The page h1
   is `type-title` and is never numbered.
-- Documented exception: the overview's `01` total balance is the page's lede — a bare mono eyebrow
-  above the display amount, not a `Section`, and the only number on that page that is not a section
-  heading.
+- Documented exception: the overview's `01` total balance is the page's lede, a mono eyebrow above
+  the display amount that carries the section LED and its `01` like every section heading, but it is
+  still not a `Section` and keeps no rail and no action.
 - On the overview, sections pair their content in two columns from `lg` (a chart beside its figures,
   a list beside a list) instead of stacking full width.
 - The summary band's two columns are a **container query at 64rem**, not a viewport breakpoint, so it
