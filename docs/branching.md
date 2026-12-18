@@ -64,9 +64,10 @@ Create these repository secrets in **Settings → Secrets and variables → Acti
 | `CLOUDFLARE_API_TOKEN` | API token with **Workers Scripts: Edit** and **D1: Edit** for the account. |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID from the Cloudflare dashboard. |
 
-The Worker secrets (`BETTER_AUTH_SECRET`, the email provider variables) are
-**not** part of the workflow: they live in the Worker and `wrangler deploy`
-leaves existing secrets untouched.
+The Worker secrets (`BETTER_AUTH_SECRET`, the email provider variables, the
+`VAPID_*` push keys and `BANK_CREDENTIALS_KEY`) are **not** part of the workflow:
+they live in the Worker and `wrangler deploy` leaves existing secrets untouched.
+How to generate and what happens without them: [README](../README.md#deploying-this-instance).
 
 ## Rolling back
 
