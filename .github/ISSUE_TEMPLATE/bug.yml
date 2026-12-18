@@ -1,0 +1,27 @@
+name: Bug
+description: Something in the app does the wrong thing.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw. Include the screen or route, the device (phone at 390 px or desktop) and the date.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest path to see it again. Never paste account numbers, tokens or private keys.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: The check that proves it is fixed (ideally a test that fails today).
