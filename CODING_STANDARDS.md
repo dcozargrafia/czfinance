@@ -8,9 +8,13 @@
 - Database: singular `snake_case` tables (`transaction`), `snake_case` columns, `camelCase` Drizzle fields.
 - MCP tools are `snake_case` verbs (`create_transaction`).
 
+## Code style
+
+Single quotes, no semicolons, two-space indent, lines up to about 120 columns: match the code around you. There is no formatter configuration yet, so do not run `pnpm format`: Prettier's defaults would rewrite hundreds of files.
+
 ## Types and input validation
 
-- `any` lives only in the shim `apps/web/src/shared/api-globals.d.ts`.
+- Outside tests, `any` lives only in the shim `apps/web/src/shared/api-globals.d.ts`.
 - Parse every external input with zod at the boundary: HTTP bodies and query strings, MCP tool arguments, and env-dependent config.
 
 ## Tests
@@ -21,7 +25,7 @@ UI flows that write through the API (a multi-mutation form, a preview then commi
 
 ## Errors
 
-Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` in the same file.
+Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` (`shared/errors.ts`).
 
 ## Internationalization
 
@@ -51,7 +55,9 @@ Change a generated file by rerunning its generator: `features/auth/auth.schema.t
 2. Add a route file under `src/routes/_app/` that only composes the feature page component.
 3. Take primitives from `#/shared/ui`; add new ones with `pnpm dlx shadcn@latest add <name>`, run from `apps/web`.
 
-## Pre-commit: file size
+## Pre-commit
+
+The hook runs React Doctor on the staged files first; it prints what it finds but never blocks the commit. Then it checks file size.
 
 `.githooks/pre-commit` refuses a commit when a staged file exceeds its tier's limit (1 token = 4 bytes): **5,000 tokens** (20,000 bytes) for code, and **12,000 tokens** (48,000 bytes) for prose and reference: any `*.md` file not already ignored, and anything under the repository-root `design/` folder. Ignored paths keep priority over both tiers, and a failure report names the limit each file broke.
 

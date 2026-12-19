@@ -34,6 +34,6 @@ else
   printf '%s\n' "React Doctor found staged regressions." "Run react-doctor --staged --blocking warning to inspect." "Want them fixed? Ask your agent to run that command and resolve the findings." >&2
 fi
 # react-doctor hook end
-# Pre-commit check: no staged file over 5,000 tokens (1 token = 4 bytes).
-# Only staged files that an agent authors are checked. Logic and exemptions: scripts/check-file-size.mjs
+# Pre-commit check: no staged file over its tier's size limit (code or docs).
+# Only staged files that an agent authors are checked. Limits and exemptions: scripts/check-file-size.mjs
 exec node "$(dirname "$0")/../scripts/check-file-size.mjs"
