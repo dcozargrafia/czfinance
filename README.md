@@ -28,23 +28,9 @@ Without an account you can try the app: the landing page's **Try the demo** sign
 
 ## Connect an agent
 
-Point any MCP client that supports remote servers with OAuth at `http://localhost:3000/mcp` (or `<your origin>/mcp` once deployed). The client registers itself, sends you to sign in and approve access, and then gets these tools:
+Point any MCP client that supports remote servers with OAuth at `http://localhost:3000/mcp` (or `<your origin>/mcp` once deployed). The client registers itself, sends you to sign in and approve access, and then gets the app's tools.
 
-| Tool | What it does |
-| --- | --- |
-| `get_settings` | Country, language, timezone and enabled currencies (read-only) |
-| `list_accounts`, `get_balance_history` | Every source with its id, balance or card debt; month-end assets and debt |
-| `create_bank`, `create_bank_account`, `create_cash_wallet` | Banks, their accounts, and cash wallets, so an agent can set up a source end to end |
-| `create_product`, `update_product`, `create_card`, `update_card` | Bank products and cards, including annual rate, brand and color |
-| `list_categories`, `create_category` | Categories, including the system ones on request |
-| `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact` | People and businesses, and where the money with one went |
-| `create_transaction`, `list_transactions`, `summarize_transactions`, `update_transaction`, `delete_transaction` | Income and expenses, and totals for a period |
-| `import_transactions` | A whole statement at once, with a dry-run preview and duplicate detection |
-| `create_transfer`, `list_transfers`, `mark_transfer_received` | Moving your own money; card payments and in-transit transfers |
-| `adjust_balance`, `list_balance_adjustments` | Set the real balance of a source, and the corrections made so far |
-| `list_recurring`, `create_recurring`, `delete_recurring`, `confirm_recurring`, `skip_recurring` | Subscriptions and bills, and the "to confirm" inbox |
-| `get_calendar` | Day by day: what moved and what falls due |
-| `list_documents`, `delete_document` | The files attached to a source |
+It can read and write almost everything the web app does: sources and balances, movements and statement imports, transfers, recurring bills and transfers, budgets, savings goals, contacts and forecasts. The full list is in [docs/mcp.md](./docs/mcp.md#tools).
 
 Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading files, onboarding, and changing settings stay in the web app.
 
