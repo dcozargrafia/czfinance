@@ -27,7 +27,7 @@ The SVG classes read `--cozar-ink`, `--cozar-accent` and `--cozar-muted`. Inline
 
 Rules (from the kit): no photographic, gradient or textured backgrounds; never recolor the mark, add shadow, outline or rotation, or separate the `c` from the `z`; keep half the monogram's height clear on every side. The lockup is measured by height, never by width: the kit's minimum is 16 px, and `Logo` draws it at 32 px (`h-8`). In a slot too narrow for it the monogram stands alone, as in the landing's top bar on a phone, where `LogoMark` carries the product name for screen readers.
 
-The CZFinance and cozar names, logos and icons are not covered by the MIT License: see [TRADEMARKS.md](./TRADEMARKS.md).
+The CZFinance and cozar names, logos and icons are not covered by the MIT License: see [TRADEMARKS.md](../TRADEMARKS.md).
 
 ## Principles for financial tracking
 
@@ -115,7 +115,7 @@ The numbers are the package's `--type-*` tokens and live in its `DESIGN.md`, nev
 
 ## Components
 
-The catalogue of components and the checklist for every added one: [docs/components.md](./docs/components.md).
+The catalogue of components and the checklist for every added one: [docs/components.md](./components.md).
 
 ## Screens
 

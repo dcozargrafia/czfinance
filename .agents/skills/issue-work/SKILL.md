@@ -42,7 +42,7 @@ Done when: you are inside the worktree on the new branch, and `pnpm check-types`
 
 ## 2. Build
 
-Work the issue to its Done when, by the repository's rules ([CODING_STANDARDS.md](../../../CODING_STANDARDS.md) and the docs AGENTS.md points to). Commit in logical, conventional commits. Something you find out of scope becomes a new issue (`issue-write`), not part of this branch.
+Work the issue to its Done when, by the repository's rules ([docs/coding-standards.md](../../../docs/coding-standards.md) and the docs AGENTS.md points to). Commit in logical, conventional commits. Something you find out of scope becomes a new issue (`issue-write`), not part of this branch.
 
 Done when: every Done when line of the issue holds, checked, not assumed.
 

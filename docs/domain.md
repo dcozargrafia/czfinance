@@ -1,6 +1,6 @@
 # Domain
 
-The finance domain: its goals, the decisions D1–D16 and the data model. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+The finance domain: its goals, the decisions D1–D16 and the data model. Terms are defined in [glossary.md](./glossary.md).
 
 ## Goals
 

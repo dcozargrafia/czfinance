@@ -39,7 +39,7 @@ export const CATEGORY_ICON_COMPONENTS: Record<CategoryIcon, LucideIcon> = {
 /**
  * The category-mark palette: the only colors in the app that are not tokens, and they live here
  * alone. A mark is a small dot on the canvas, so the card-face tones are too dim to read there, and
- * the pastel half of each pair is too pale on the light canvas. (DESIGN.md is updated separately to
+ * the pastel half of each pair is too pale on the light canvas. (docs/design.md is updated separately to
  * allow this palette.)
  */
 export const CATEGORY_MARK_COLORS: Record<PaletteColor, string> = {

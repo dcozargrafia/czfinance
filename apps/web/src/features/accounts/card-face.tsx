@@ -8,7 +8,7 @@ export type CardBrand = NonNullable<CardRow['brand']>
 export type CardColor = NonNullable<CardRow['color']>
 
 /**
- * The only colors in the app that are not tokens, and they paint card faces alone (DESIGN.md).
+ * The only colors in the app that are not tokens, and they paint card faces alone (docs/design.md).
  * The API stores the name of a color; the face is the one place that name becomes a look.
  */
 export const CARD_FACE_COLORS = {

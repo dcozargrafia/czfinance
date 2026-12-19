@@ -4,7 +4,7 @@ import { m } from '#/shared/i18n'
 import { Button } from '#/shared/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
 
-/** An unknown URL: the honest state DESIGN.md asks for instead of an empty document. */
+/** An unknown URL: the honest state docs/design.md asks for instead of an empty document. */
 export function NotFoundState() {
   return (
     <main className="container-page py-20">
@@ -23,7 +23,7 @@ export function NotFoundState() {
   )
 }
 
-/** A page that threw while rendering: the message if it has one, `role="alert"` per DESIGN.md. */
+/** A page that threw while rendering: the message if it has one, `role="alert"` per docs/design.md. */
 export function ErrorState({ error, reset }: ErrorComponentProps) {
   return (
     <main className="container-page py-20">

@@ -8,7 +8,7 @@ import { bankAccount, card, cashWallet, product } from './account.schema'
 /**
  * Source module: where money moves from or to (a product, a cash wallet, or a card).
  * Callers pass a SourceRef; this module owns ownership checks, currency, and the
- * three-nullable-FK storage shape (see GLOSSARY.md → Source).
+ * three-nullable-FK storage shape (see docs/glossary.md → Source).
  */
 export const SOURCE_TYPES = ['product', 'cash_wallet', 'card'] as const
 
