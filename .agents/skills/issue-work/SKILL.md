@@ -8,6 +8,8 @@ argument-hint: "[issue number]"
 
 Several sessions may work this repository at once, one perhaps coordinating the others, and the session that opens a pull request is rarely the one that hears of its merge. So nothing here lives in your memory: every run starts by **reading the state** from git and GitHub and resumes at the phase it shows. The rules behind each step are in [AGENTS.md](../../../AGENTS.md) (How work flows, Parallel work) and [docs/git-and-deploy.md](../../../docs/git-and-deploy.md).
 
+**Report back** when another session handed you the issue and named itself in the brief: once the pull request is open (step 3), or whenever you stop blocked, send that session a few lines with the pull request URL (or what blocks you and the decision you need), what changed, and what is unverified. Use whatever your harness offers to message another session. A session that took the issue itself, or whose harness cannot message, ends with its reply to the maintainer alone.
+
 ## 0. Read the state
 
 ```bash
@@ -65,7 +67,7 @@ Done when: every Done when line of the issue holds, checked, not assumed.
    The body says what changed and why, `Closes #<n>`, and under Verified the commands that ran with their result and what was not verified.
 4. Put the PR number in the fragment (`(PR #<pr>, #<n>)`), commit and push.
 
-Done when: the pull request exists, its `check` is running or green, and you have given its URL. A hotfix then needs `/release` from the maintainer for its version bump; say so.
+Done when: the pull request exists, its `check` is running or green, and you have given its URL, to the handing session too when you report back. A hotfix then needs `/release` from the maintainer for its version bump; say so.
 
 ## 4. Wait
 
