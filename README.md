@@ -2,14 +2,14 @@
 
 Personal finance tracker with an OAuth-protected MCP server, so AI agents can read and record your transactions.
 
-CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. What differs from upstream, and why, is listed in [docs/fork.md](./docs/fork.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
+CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. How it relates to upstream now: [docs/upstream.md](./docs/upstream.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
 
 One Cloudflare Worker serves both apps from one origin:
 
 - `apps/api` — Hono REST API, Better Auth (OAuth 2.1 authorization server), MCP server at `/mcp`, D1 + Drizzle. Mounted on `/api/*`, `/.well-known/*` and `/mcp`.
 - `apps/web` — the Worker itself (`src/server.ts`), a TanStack Start app: the landing page, sign-in and consent, onboarding, overview, accounts with a source detail page, movements (with CSV import), transfers, recurring, contacts, settings, and per-account documents.
 
-Agent rules: [AGENTS.md](./AGENTS.md). Architecture: [docs/architecture.md](./docs/architecture.md). Conventions: [CODING_STANDARDS.md](./CODING_STANDARDS.md). UI rules: [DESIGN.md](./DESIGN.md). Branches, CI and deploys: [docs/branching.md](./docs/branching.md).
+Agent rules: [AGENTS.md](./AGENTS.md). Architecture: [docs/architecture.md](./docs/architecture.md). Conventions: [CODING_STANDARDS.md](./CODING_STANDARDS.md). UI rules: [DESIGN.md](./DESIGN.md). Branches, CI and deploys: [docs/git-and-deploy.md](./docs/git-and-deploy.md).
 
 ## Run locally
 
@@ -20,29 +20,17 @@ pnpm db:migrate:local            # creates the local D1 database
 pnpm dev                         # http://localhost:3000
 ```
 
+`pnpm install` points git at `.githooks/` (the file size check); if you cloned without installing, run `git config core.hooksPath .githooks`. Do not skip the migrations: the dev server starts without them, but every API route answers `500` against an empty D1.
+
 Open http://localhost:3000, create an account, and follow the setup wizard: country, language, and the currencies you use. It creates your categories and a cash wallet ("Wallet"), then you add your banks, accounts, products and cards under **Accounts**.
 
 Without an account you can try the app: the landing page's **Try the demo** signs you in as a guest and fills it with six months of sample data. A guest cannot connect an AI agent over MCP, and keeps what it recorded when it signs up for real.
 
 ## Connect an agent
 
-Point any MCP client that supports remote servers with OAuth at `http://localhost:3000/mcp` (or `<your origin>/mcp` once deployed). The client registers itself, sends you to sign in and approve access, and then gets these tools:
+Point any MCP client that supports remote servers with OAuth at `http://localhost:3000/mcp` (or `<your origin>/mcp` once deployed). The client registers itself, sends you to sign in and approve access, and then gets the app's tools.
 
-| Tool | What it does |
-| --- | --- |
-| `get_settings` | Country, language, timezone and enabled currencies (read-only) |
-| `list_accounts`, `get_balance_history` | Every source with its id, balance or card debt; month-end assets and debt |
-| `create_bank`, `create_bank_account`, `create_cash_wallet` | Banks, their accounts, and cash wallets, so an agent can set up a source end to end |
-| `create_product`, `update_product`, `create_card`, `update_card` | Bank products and cards, including annual rate, brand and color |
-| `list_categories`, `create_category` | Categories, including the system ones on request |
-| `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact` | People and businesses, and where the money with one went |
-| `create_transaction`, `list_transactions`, `summarize_transactions`, `update_transaction`, `delete_transaction` | Income and expenses, and totals for a period |
-| `import_transactions` | A whole statement at once, with a dry-run preview and duplicate detection |
-| `create_transfer`, `list_transfers`, `mark_transfer_received` | Moving your own money; card payments and in-transit transfers |
-| `adjust_balance`, `list_balance_adjustments` | Set the real balance of a source, and the corrections made so far |
-| `list_recurring`, `create_recurring`, `delete_recurring`, `confirm_recurring`, `skip_recurring` | Subscriptions and bills, and the "to confirm" inbox |
-| `get_calendar` | Day by day: what moved and what falls due |
-| `list_documents`, `delete_document` | The files attached to a source |
+It can read and write almost everything the web app does: sources and balances, movements and statement imports, transfers, recurring bills and transfers, budgets, savings goals, contacts and forecasts. The full list is in [docs/mcp.md](./docs/mcp.md#tools).
 
 Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading files, onboarding, and changing settings stay in the web app.
 
@@ -57,7 +45,7 @@ Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading
 
 ## Deploying this instance
 
-This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/branching.md](./docs/branching.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
+This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/git-and-deploy.md](./docs/git-and-deploy.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
 
 **Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
 

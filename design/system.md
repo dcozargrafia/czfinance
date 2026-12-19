@@ -356,19 +356,13 @@ Recorded so a design never re-proposes them.
 | A section with no number, or a page that writes its own index | `DESIGN.md`, "Layout" |
 | Landing-style performance motion inside the app | `styles.css:144-148`, `DESIGN.md` "Motion" |
 | Em or en dashes in visible text | `DESIGN.md`, "Language" |
-| A rail around single-list pages (tried and reverted) | `docs/plans/2026-11-07-dashboard-pages-handoff.md:117-119` |
-| Section labels repeating the page h1 | `docs/plans/2026-11-07-dashboard-pages-handoff.md:115-116` |
-| New colors, cards or boxed lists on the overview | `odd/tasks/dashboard-distribution.md` S7 |
+| A rail around single-list pages (tried and reverted) | Tried on the dashboard pages and reverted |
+| Section labels repeating the page h1 | Decided on the dashboard pages |
+| New colors, cards or boxed lists on the overview | The overview redesign (#72) |
 
 ## Known open limits
 
-- Chart animation is off unconditionally, with no reduced-motion check
-  (`docs/plans/2026-10-19-web-redesign.md:52`).
-- Balance history month-ends are UTC (`docs/plans/2026-10-19-web-redesign.md:49`).
-- The authenticated top bar never renders in local validation: `workerd` cannot start, so only the
-  gitignored mock harness proves layout (`docs/plans/2026-11-07-dashboard-pages-handoff.md:94-95`,
-  `odd/tasks/dashboard-shell.md:58`).
+- Chart animation is off unconditionally, with no reduced-motion check (#62).
 - Grid items need `min-w-0`; a `type-display` amount inside a 5/12 column caused a 52px overflow at
-  1100 (`odd/tasks/dashboard-distribution.md:40`).
-- Recharts `YAxis width=64` so labels are not clipped at 7 columns
-  (`docs/plans/2026-11-07-dashboard-pages-handoff.md:123`).
+  1100.
+- Recharts `YAxis width=64` so labels are not clipped at 7 columns.

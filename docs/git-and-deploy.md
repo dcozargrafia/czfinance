@@ -1,4 +1,4 @@
-# Branches, CI and deploys
+# Git and deploy
 
 `main` is production. `develop` is where work meets before production. GitHub
 Actions checks every pull request and deploys `main`.
@@ -21,9 +21,10 @@ flowchart LR
 | `feat/<topic>`, `fix/<topic>` | One change. | Branch from `develop`, PR back into `develop`. |
 | `hotfix/<topic>` | Urgent production fix. | Branch from `main`, PR into `main`, then merge `main` back into `develop`. |
 
-Merge style: **squash** into `develop` (one commit per feature). Release PRs
-`develop` → `main` use a **merge commit**, so `develop` stays an ancestor of
-`main` and the next release does not replay old commits.
+Merge style: every pull request lands with a **merge commit**, into `develop`
+and into `main` alike, so `develop` stays an ancestor of `main` and the next
+release does not replay old commits. After a release or a hotfix, merge `main`
+back into `develop` right away.
 
 Stacked pull requests (a child PR whose base is its parent's branch) land only
 through `develop`: once the parent is merged, retarget the child to `develop`
@@ -79,18 +80,11 @@ pnpm exec wrangler rollback <deployment-id>
 A rollback reverts the Worker, not the database. Land the revert on `main`
 afterwards so the next deploy does not re-ship the broken version.
 
-## Commit attribution
+## Who merges
 
-Work that lands on `develop` is committed with `git` in a local checkout and then
-pushed: `git push` keeps the identity of the commit object itself, so the branch
-stays authored by its author. `main` accepts pull requests only, so release and
-hotfix PRs are merged with the **merge button in the GitHub web UI**, signed in
-as the maintainer, and the merge is attributed to that person.
-
-Never merge a pull request through the GitHub API and never write files through
-it: those actions are attributed to the GitHub App (`openbotgit[bot]`), which
-then appears as a contributor of the repository. An agent opens the PR into
-`main` and hands the merge to the maintainer.
+An agent pushes branches and opens pull requests; the maintainer merges them
+from the GitHub web UI. Never write files to the repository through
+the GitHub API: commits made that way are not attributed to their author.
 
 ## Branch protection
 
@@ -106,9 +100,9 @@ protected:
 | Deletions | blocked |
 
 `git push` to `main` fails for everyone, admins included, so a local merge
-cannot land there. `develop` is unprotected: merging `main` back into it after a
-hotfix and squash-merging feature PRs locally before pushing `develop` need no
-pull request.
+cannot land there. `develop` is unprotected, so merging `main` back into it
+after a release or a hotfix needs no pull request; feature work still lands
+through one.
 
 Change the settings in **Settings → Branches**, or read and write the same values
 with `gh api repos/<owner>/<repo>/branches/main/protection`.
@@ -140,35 +134,3 @@ What `pnpm version:bump` does and does not do, as measured in 0.2.0:
 - It rewrites each manifest with `JSON.stringify(pkg, null, 2)`, so a manifest
   that is not already in that shape gets reformatted.
 - It makes **no** git operation: the commit, the PR and the tag are yours.
-
-## Local development
-
-`pnpm dev` serves the whole Worker on http://localhost:3000: Vite with the
-Cloudflare plugin runs `apps/web/src/server.ts` in `workerd` — the web app, the
-API on `/api/*` and `/.well-known/*`, `/mcp` — with HMR. The first-run steps
-(`.dev.vars`, then `pnpm db:migrate:local`) live in
-[the README](../README.md#run-locally). Do not skip the migrations: the dev
-server starts without them, but the local D1 stays empty and every API route
-answers `500` (`Failed query: … from "instance_settings"`).
-
-`wrangler dev` cannot bundle this Worker. Wrangler bundles `main` from
-`wrangler.jsonc` (`apps/web/src/server.ts`) with esbuild, while TanStack Start
-resolves three of its entry specifiers through Vite only:
-`@tanstack/start-server-core`'s `createStartHandler` imports
-`#tanstack-router-entry`, `#tanstack-start-entry` and
-`#tanstack-start-plugin-adapters`, and `@tanstack/start-plugin-core` binds them
-in `resolve.alias` (`src/constants.ts`, `src/vite/planning.ts`), the last one to
-a virtual module (`src/vite/createVirtualModule.ts`). esbuild resolves `#…`
-through the `imports` map of the package that holds the importing file
-(`@tanstack/start-server-core/package.json`), which does not declare them, so the
-build stops with `Could not resolve "#tanstack-router-entry"`. Do not add esbuild
-aliases for those specifiers: they are the plugin's entry plan, and
-`#tanstack-start-plugin-adapters` is a virtual module no other bundler can
-produce.
-
-Production takes the other path: `vite build` bundles the Worker into
-`dist/server/index.js` and writes a `dist/server/wrangler.json` that is
-`no_bundle: true`, and `pnpm run deploy` ships that config. Running
-`wrangler dev -c dist/server/wrangler.json` locally does start, but it persists to
-its own `dist/server/.wrangler/state` — an empty D1 — and has no HMR: use it to
-reproduce a production build, not to develop.

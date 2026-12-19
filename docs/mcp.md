@@ -54,15 +54,14 @@ The consent page refuses too, so the agent's author sees why instead of a myster
   datetime, an amount is positive and the type carries the sign, which id comes from which list
   tool, a dry run before an import, and a confirmation before a delete.
 - The `tools/list` payload is **a fixed cost that grows with every tool** (it was 22,647 chars at
-  36 tools; the server now publishes **56**). Measure it by bundling a script that
+  36 tools; the server now publishes **67**). Measure it by bundling a script that
   builds `createMCPServer` with the real tool arrays (the esbuild next to wrangler, with
   `NODE_PATH=apps/api/node_modules`), then asking the server for `tools/list`: the sources use
   extensionless imports, so plain Node cannot load them.
 
 ## Gotchas
 
-- **Origin:** `<origin>` is the request's, passed to `createAuth` and `mcpResource`. Each hostname the Worker answers on is its own issuer, so a token from one does not work on another.
-- **Workers:** create the auth instance per request with `createAuth`, never at module scope. Better Auth starts D1 I/O on init, and a Worker hangs when a request awaits I/O that belongs to another request.
+- **Origin:** `<origin>` is the request's, passed to `createAuth` and `mcpResource`; see [architecture.md](./architecture.md#workspaces) for why the auth instance is per request.
 - **DCR is a shortcut:** `@better-auth/cimd` ships only a Node transport. Switch to `cimd()` once there is a Workers-safe `fetchClientMetadataResource`.
 
 ## Importing a statement
@@ -87,6 +86,10 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 | `adjust_balance`, `list_balance_adjustments` | Set the real balance of a source; the last 100 corrections |
 | `list_recurring`, `create_recurring`, `delete_recurring` | Manage subscriptions and bills; `pending: true` is the "to confirm" inbox |
 | `confirm_recurring`, `skip_recurring` | Work the "to confirm" inbox |
+| `list_recurring_transfers`, `create_recurring_transfer`, `delete_recurring_transfer` | Move money between the user's own sources on a schedule; the origin is never a card |
+| `confirm_recurring_transfer`, `skip_recurring_transfer` | Book or skip a due recurring transfer |
+| `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
+| `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back exactly as they were |
 | `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |

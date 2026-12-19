@@ -8,9 +8,13 @@
 - Database: singular `snake_case` tables (`transaction`), `snake_case` columns, `camelCase` Drizzle fields.
 - MCP tools are `snake_case` verbs (`create_transaction`).
 
+## Code style
+
+Single quotes, no semicolons, two-space indent, lines up to about 120 columns: match the code around you. There is no formatter configuration yet, so do not run `pnpm format`: Prettier's defaults would rewrite hundreds of files.
+
 ## Types and input validation
 
-- `any` lives only in the shim `apps/web/src/shared/api-globals.d.ts`.
+- Outside tests, `any` lives only in the shim `apps/web/src/shared/api-globals.d.ts`.
 - Parse every external input with zod at the boundary: HTTP bodies and query strings, MCP tool arguments, and env-dependent config.
 
 ## Tests
@@ -21,11 +25,11 @@ UI flows that write through the API (a multi-mutation form, a preview then commi
 
 ## Errors
 
-Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` in the same file.
+Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` (`shared/errors.ts`).
 
 ## Internationalization
 
-The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./docs/plans/2026-10-18-finance-domain-design.md#internationalization-d13). In code:
+The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./docs/domain.md#internationalization-d13). In code:
 
 - Every user-facing string, UI and error text alike, is a key in both `packages/i18n/messages/en.json` and `es.json`.
 - The API resolves the request locale in `shared/locale.ts`.
@@ -51,13 +55,9 @@ Change a generated file by rerunning its generator: `features/auth/auth.schema.t
 2. Add a route file under `src/routes/_app/` that only composes the feature page component.
 3. Take primitives from `#/shared/ui`; add new ones with `pnpm dlx shadcn@latest add <name>`, run from `apps/web`.
 
-## Diverging from upstream
+## React Doctor
 
-This fork tracks `diegoquinfa/dqfinance` as `upstream`. A change upstream does not have is a divergence, and divergences are recorded, not remembered.
-
-- Add or edit its row in the [docs/fork.md](./docs/fork.md) index and its full entry in the area file under `docs/divergences/` in the same pull request that introduces or changes it: what it is, the files, the commits, why it exists, and its `Upstream` status (candidate, keep local, or never).
-- What counts is the **content**: `git diff --stat upstream/develop develop`. A commit upstream does not have is not by itself a divergence, since the same change can land there through a cherry-pick, a squash or a merge from `main`.
-- When upstream takes our work, put the pull request link in the row. When we drop a change of ours, delete the row instead of leaving it as history.
+Not in the hook: run `pnpm lint:react` when you finish React work and fix what it finds in the files you touched. Its effect and re-render findings are the ones worth acting on.
 
 ## Pre-commit: file size
 
@@ -66,5 +66,3 @@ This fork tracks `diegoquinfa/dqfinance` as `upstream`. A change upstream does n
 - It measures the **staged blob**, so a partially staged file is judged on what will be committed.
 - It skips what no agent authors: lockfiles, codegen, installed skills under `.agents/skills/`, build output, binaries, and media. The list is `IGNORED` in `scripts/check-file-size.mjs`; add a pattern there when a new generator appears.
 - `packages/i18n/messages/*.json` is exempt: Paraglide keeps one catalog per locale, so a catalog grows with every feature and is not a file to split.
-
-After cloning without installing: `git config core.hooksPath .githooks`. On Linux and macOS, give the hook its exec bit with `git add --chmod=+x .githooks/pre-commit`.
