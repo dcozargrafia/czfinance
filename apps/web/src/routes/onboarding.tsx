@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { onboardingGate } from '#/features/settings/session-guard'
-import { OnboardingWizard } from '#/features/onboarding/onboarding-wizard'
+import { createFileRoute } from '@tanstack/react-router';
+import { onboardingGate } from '#/features/settings/session-guard';
+import { OnboardingWizard } from '#/features/onboarding/onboarding-wizard';
 
 export const Route = createFileRoute('/onboarding')({
   ssr: false,
@@ -8,4 +8,4 @@ export const Route = createFileRoute('/onboarding')({
   // falls through to the wizard, which redirects to sign-in.
   beforeLoad: onboardingGate,
   component: OnboardingWizard,
-})
+});

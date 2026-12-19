@@ -1,28 +1,27 @@
-import { useState } from 'react'
-import { useCategories, type Category } from '#/features/categories/categories-api'
-import { CategorySelect } from '#/features/categories/category-select'
-import { formatDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatSignedAmount } from '#/shared/money'
-import { Badge } from '#/shared/ui/badge'
-import type { ContactPick } from '#/features/counterparties/contact-pick'
-import type { InboxRow } from './inbox-api'
-import { InboxContactField } from './inbox-contacts'
+import { useState } from 'react';
+import { useCategories, type Category } from '#/features/categories/categories-api';
+import { CategorySelect } from '#/features/categories/category-select';
+import { formatDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatSignedAmount } from '#/shared/money';
+import { Badge } from '#/shared/ui/badge';
+import type { ContactPick } from '#/features/counterparties/contact-pick';
+import type { InboxRow } from './inbox-api';
+import { InboxContactField } from './inbox-contacts';
 
 /** The visible name of a staged movement: its text, else the kind in the reader's language. */
 export const titleOf = (row: InboxRow) =>
-  row.title || row.description || (row.type === 'income' ? m.label_income() : m.label_expense())
+  row.title || row.description || (row.type === 'income' ? m.label_income() : m.label_expense());
 
 /** Transfers carry no category (D3), and a row already recorded has no selector to book with. */
-const categorizable = (row: InboxRow) =>
-  !row.duplicate && row.pairRowId === null && row.absorbedInto === null
+const categorizable = (row: InboxRow) => !row.duplicate && row.pairRowId === null && row.absorbedInto === null;
 
 /** The ticked rows that can take a category, read from the inbox's own row map. */
 export function categorizableRows(picked: { id: string }[], rows: Map<string, InboxRow>): InboxRow[] {
   return picked.flatMap((pickedRow) => {
-    const row = rows.get(pickedRow.id)
-    return row && categorizable(row) ? [row] : []
-  })
+    const row = rows.get(pickedRow.id);
+    return row && categorizable(row) ? [row] : [];
+  });
 }
 
 /**
@@ -30,37 +29,38 @@ export function categorizableRows(picked: { id: string }[], rows: Map<string, In
  * (S8), the per-row and bulk writes, and the accept payload they feed (S1, S6, S9).
  */
 export function useInboxCategories() {
-  const query = useCategories()
+  const query = useCategories();
   // Category choices live only on screen (S8): absent means the row still shows its suggestion.
-  const [overrides, setOverrides] = useState<Record<string, string>>({})
-  const allCategories = Array.isArray(query.data) ? query.data : []
-  const categoriesOf = (kind: InboxRow['type']): Category[] => allCategories.filter((category) => category.kind === kind)
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const allCategories = Array.isArray(query.data) ? query.data : [];
+  const categoriesOf = (kind: InboxRow['type']): Category[] =>
+    allCategories.filter((category) => category.kind === kind);
   const categoryOf = (row: InboxRow) =>
-    Object.hasOwn(overrides, row.id) ? overrides[row.id]! : (row.suggestedCategoryId ?? '')
-  const isSuggested = (row: InboxRow) => row.suggestedCategoryId !== null && !Object.hasOwn(overrides, row.id)
+    Object.hasOwn(overrides, row.id) ? overrides[row.id]! : (row.suggestedCategoryId ?? '');
+  const isSuggested = (row: InboxRow) => row.suggestedCategoryId !== null && !Object.hasOwn(overrides, row.id);
   const setCategory = (rowId: string, categoryId: string) =>
-    setOverrides((current) => ({ ...current, [rowId]: categoryId }))
+    setOverrides((current) => ({ ...current, [rowId]: categoryId }));
   const assignBulk = (kind: InboxRow['type'], categoryId: string, rows: InboxRow[]) => {
-    if (!categoryId) return
+    if (!categoryId) return;
     setOverrides((current) => {
-      const next = { ...current }
-      for (const row of rows) if (row.type === kind) next[row.id] = categoryId
-      return next
-    })
-  }
+      const next = { ...current };
+      for (const row of rows) if (row.type === kind) next[row.id] = categoryId;
+      return next;
+    });
+  };
   /** What accept sends for these rows: only the rows with a chosen or suggested category. */
   const categoryIdsFor = (rows: InboxRow[]) => {
-    const categoryIds: Record<string, string> = {}
+    const categoryIds: Record<string, string> = {};
     for (const row of rows) {
-      const categoryId = categoryOf(row)
-      if (categoryId) categoryIds[row.id] = categoryId
+      const categoryId = categoryOf(row);
+      if (categoryId) categoryIds[row.id] = categoryId;
     }
-    return Object.keys(categoryIds).length > 0 ? categoryIds : undefined
-  }
-  return { categoriesOf, categoryOf, isSuggested, setCategory, assignBulk, categoryIdsFor }
+    return Object.keys(categoryIds).length > 0 ? categoryIds : undefined;
+  };
+  return { categoriesOf, categoryOf, isSuggested, setCategory, assignBulk, categoryIdsFor };
 }
 
-export type InboxCategories = ReturnType<typeof useInboxCategories>
+export type InboxCategories = ReturnType<typeof useInboxCategories>;
 
 /** One staged movement: a tick, what the bank said, the category picker, and the amount. */
 export function InboxMovement({
@@ -70,13 +70,13 @@ export function InboxMovement({
   categories,
   contacts,
 }: {
-  row: InboxRow
-  checked: boolean
-  onToggle: () => void
-  categories: InboxCategories
-  contacts: ContactPick
+  row: InboxRow;
+  checked: boolean;
+  onToggle: () => void;
+  categories: InboxCategories;
+  contacts: ContactPick;
 }) {
-  const title = titleOf(row)
+  const title = titleOf(row);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <input
@@ -109,17 +109,23 @@ export function InboxMovement({
         )}
         {categorizable(row) && <InboxContactField row={row} title={title} contacts={contacts} />}
       </div>
-      <p className={row.type === 'income' ? 'text-right font-medium text-income tabular-nums' : 'text-right font-medium tabular-nums'}>
+      <p
+        className={
+          row.type === 'income'
+            ? 'text-right font-medium text-income tabular-nums'
+            : 'text-right font-medium tabular-nums'
+        }
+      >
         <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
         {formatSignedAmount(row.type, row.amountCents / 100, row.currency)}
       </p>
     </li>
-  )
+  );
 }
 
 /** One bulk picker per kind among the ticked rows, so an expense category never lands on income. */
 export function InboxBulkCategories({ rows, categories }: { rows: InboxRow[]; categories: InboxCategories }) {
-  if (rows.length === 0) return null
+  if (rows.length === 0) return null;
   return (
     <div className="flex basis-full flex-wrap items-end gap-3">
       {(['expense', 'income'] as const).map((kind) =>
@@ -141,5 +147,5 @@ export function InboxBulkCategories({ rows, categories }: { rows: InboxRow[]; ca
         ) : null,
       )}
     </div>
-  )
+  );
 }

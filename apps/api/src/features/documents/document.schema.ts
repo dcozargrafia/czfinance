@@ -1,7 +1,7 @@
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card, cashWallet, product } from '../accounts/account.schema'
-import { createdAt, exactlyOne, id } from '../../shared/schema-columns'
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card, cashWallet, product } from '../accounts/account.schema';
+import { createdAt, exactlyOne, id } from '../../shared/schema-columns';
 
 /** A file attached to a source: contract, terms, fee table (design → Later: receipts/attachments). */
 export const document = sqliteTable(
@@ -26,4 +26,4 @@ export const document = sqliteTable(
     index('document_user_idx').on(table.userId),
     index('document_user_created_id_idx').on(table.userId, table.createdAt, table.id),
   ],
-)
+);

@@ -1,50 +1,50 @@
-import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { toast } from 'sonner'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Label } from '#/shared/ui/label'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, Sections } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { useCreateTransfer } from '../transfers/transfers-api'
-import { listProducts, useAccounts, useCreateProduct } from './accounts-api'
-import { percentToBps } from './rates'
+import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Label } from '#/shared/ui/label';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, Sections } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { useCreateTransfer } from '../transfers/transfers-api';
+import { listProducts, useAccounts, useCreateProduct } from './accounts-api';
+import { percentToBps } from './rates';
 
-const FORM_ID = 'new-pocket-form'
+const FORM_ID = 'new-pocket-form';
 
 /**
  * A pocket as a page: the money set aside inside an account, with its own rate (design D14).
  * The amount is recorded as a transfer from the parent, never as an adjustment.
  */
 export function NewPocketPage({ productId }: { productId?: string }) {
-  const accounts = useAccounts()
-  const create = useCreateProduct()
-  const transfer = useCreateTransfer()
-  const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
-  const [rate, setRate] = useState('')
-  const [payout, setPayout] = useState<'daily' | 'monthly'>('monthly')
+  const accounts = useAccounts();
+  const create = useCreateProduct();
+  const transfer = useCreateTransfer();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [rate, setRate] = useState('');
+  const [payout, setPayout] = useState<'daily' | 'monthly'>('monthly');
   // The pocket a previous attempt created, so a retry does not create it twice.
-  const [created, setCreated] = useState<string | null>(null)
+  const [created, setCreated] = useState<string | null>(null);
 
-  if (accounts.isPending) return <ListSkeleton rows={4} />
+  if (accounts.isPending) return <ListSkeleton rows={4} />;
   if (accounts.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {accounts.error.message}
       </p>
-    )
+    );
   }
 
   // A pocket lives inside a product, and a pocket cannot hold another pocket.
-  const parent = listProducts(accounts.data).find((product) => product.id === productId)
-  const valid = parent && parent.type !== 'pocket' ? parent : undefined
-  const pending = create.isPending || transfer.isPending
+  const parent = listProducts(accounts.data).find((product) => product.id === productId);
+  const valid = parent && parent.type !== 'pocket' ? parent : undefined;
+  const pending = create.isPending || transfer.isPending;
 
   const backLink = (
     <nav aria-label={m.nav_accounts()}>
@@ -55,17 +55,17 @@ export function NewPocketPage({ productId }: { productId?: string }) {
         {m.nav_accounts()}
       </Link>
     </nav>
-  )
+  );
 
   async function submit(form: FormData) {
-    if (!valid) return
-    setError(null)
-    const saved: string[] = created ? [m.toast_pocket_created()] : []
+    if (!valid) return;
+    setError(null);
+    const saved: string[] = created ? [m.toast_pocket_created()] : [];
     // What this attempt saved, so a retry only toasts what it really saved.
-    let pocketAdded = false
-    let transferAdded = false
+    let pocketAdded = false;
+    let transferAdded = false;
     try {
-      let pocketId = created
+      let pocketId = created;
       if (!pocketId) {
         const pocket = await create.mutateAsync({
           bankAccountId: valid.bankAccountId,
@@ -75,29 +75,29 @@ export function NewPocketPage({ productId }: { productId?: string }) {
           currency: valid.currency,
           annualRateBps: rate ? percentToBps(Number(rate)) : undefined,
           yieldPayout: rate ? payout : undefined,
-        })
-        pocketId = pocket.id
-        setCreated(pocket.id)
-        saved.push(m.toast_pocket_created())
-        pocketAdded = true
+        });
+        pocketId = pocket.id;
+        setCreated(pocket.id);
+        saved.push(m.toast_pocket_created());
+        pocketAdded = true;
       }
-      const amount = Number(form.get('amount') ?? 0)
+      const amount = Number(form.get('amount') ?? 0);
       if (amount > 0) {
         await transfer.mutateAsync({
           from: { type: 'product', id: valid.id },
           to: { type: 'product', id: pocketId },
           amount,
-        })
-        saved.push(m.toast_transfer_created())
-        transferAdded = true
+        });
+        saved.push(m.toast_transfer_created());
+        transferAdded = true;
       }
-      if (pocketAdded) toast.success(m.toast_pocket_created())
-      if (transferAdded) toast.success(m.toast_transfer_created())
-      void navigate({ to: '/accounts/$type/$id', params: { type: 'product', id: pocketId } })
+      if (pocketAdded) toast.success(m.toast_pocket_created());
+      if (transferAdded) toast.success(m.toast_transfer_created());
+      void navigate({ to: '/accounts/$type/$id', params: { type: 'product', id: pocketId } });
     } catch (failure) {
       // Say what was saved, and keep it so a retry does not create it twice.
-      const message = failure instanceof Error ? failure.message : m.error_generic()
-      setError(saved.length ? m.accounts_new_partial({ created: saved.join(' '), error: message }) : message)
+      const message = failure instanceof Error ? failure.message : m.error_generic();
+      setError(saved.length ? m.accounts_new_partial({ created: saved.join(' '), error: message }) : message);
     }
   }
 
@@ -120,7 +120,7 @@ export function NewPocketPage({ productId }: { productId?: string }) {
           </EmptyContent>
         </Empty>
       </>
-    )
+    );
   }
 
   return (
@@ -149,8 +149,8 @@ export function NewPocketPage({ productId }: { productId?: string }) {
         id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
-          event.preventDefault()
-          void submit(new FormData(event.currentTarget))
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
         }}
       >
         {/* The amount comes first and large: the money set aside is the number that matters. */}
@@ -228,5 +228,5 @@ export function NewPocketPage({ productId }: { productId?: string }) {
         </div>
       </form>
     </Sections>
-  )
+  );
 }

@@ -1,11 +1,11 @@
-import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm'
-import type { Db } from '../../db.ts'
-import type { AuthAccessControl } from '../auth/auth.ts'
-import { user } from '../auth/auth.schema.ts'
-import type { AccessEnv } from '../auth/invite-code.ts'
-import { getInstanceSettings } from './admin-settings.ts'
-import { invite } from './admin.schema.ts'
-import { hashInviteToken, inviteStatus } from './invite-rules.ts'
+import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import type { Db } from '../../db.ts';
+import type { AuthAccessControl } from '../auth/auth.ts';
+import { user } from '../auth/auth.schema.ts';
+import type { AccessEnv } from '../auth/invite-code.ts';
+import { getInstanceSettings } from './admin-settings.ts';
+import { invite } from './admin.schema.ts';
+import { hashInviteToken, inviteStatus } from './invite-rules.ts';
 
 /** True when zero non-anonymous users exist in D1 (first real sign-up bootstraps super_admin). */
 export async function checkNeedsSetup(db: Db): Promise<boolean> {
@@ -13,8 +13,8 @@ export async function checkNeedsSetup(db: Db): Promise<boolean> {
     .select({ count: sql<number>`count(*)` })
     .from(user)
     .where(sql`coalesce(${user.isAnonymous}, 0) = 0`)
-    .get()
-  return (row?.count ?? 0) === 0
+    .get();
+  return (row?.count ?? 0) === 0;
 }
 
 /** D1-backed implementation of AuthAccessControl, wired into createAuth at index.ts. */
@@ -23,23 +23,23 @@ export function createDbAuthAccess(db: Db, env: AccessEnv): AuthAccessControl {
     needsSetup: () => checkNeedsSetup(db),
 
     getInstancePolicy: async () => {
-      const settings = await getInstanceSettings(db, env)
-      return { registrationMode: settings.registrationMode, demoEnabled: settings.demoEnabled }
+      const settings = await getInstanceSettings(db, env);
+      return { registrationMode: settings.registrationMode, demoEnabled: settings.demoEnabled };
     },
 
     findValidInvite: async (rawToken: string, email?: string) => {
-      const tokenHash = await hashInviteToken(rawToken)
-      const row = await db.select().from(invite).where(eq(invite.tokenHash, tokenHash)).get()
-      if (!row || inviteStatus(row) !== 'active') return null
+      const tokenHash = await hashInviteToken(rawToken);
+      const row = await db.select().from(invite).where(eq(invite.tokenHash, tokenHash)).get();
+      if (!row || inviteStatus(row) !== 'active') return null;
       if (row.invitedEmail !== null) {
-        const normalized = email?.trim().toLowerCase() ?? ''
-        if (normalized !== row.invitedEmail) return null
+        const normalized = email?.trim().toLowerCase() ?? '';
+        if (normalized !== row.invitedEmail) return null;
       }
-      return row.id
+      return row.id;
     },
 
     consumeInvite: async (inviteId: string) => {
-      const now = new Date()
+      const now = new Date();
       const updated = await db
         .update(invite)
         .set({ usesCount: sql`${invite.usesCount} + 1` })
@@ -52,8 +52,8 @@ export function createDbAuthAccess(db: Db, env: AccessEnv): AuthAccessControl {
           ),
         )
         .returning({ id: invite.id })
-        .get()
-      return updated !== undefined
+        .get();
+      return updated !== undefined;
     },
 
     releaseInvite: async (inviteId: string) => {
@@ -61,7 +61,7 @@ export function createDbAuthAccess(db: Db, env: AccessEnv): AuthAccessControl {
       await db
         .update(invite)
         .set({ usesCount: sql`${invite.usesCount} - 1` })
-        .where(and(eq(invite.id, inviteId), gt(invite.usesCount, 0)))
+        .where(and(eq(invite.id, inviteId), gt(invite.usesCount, 0)));
     },
 
     promoteIfFirstSuperAdmin: async (userId: string) => {
@@ -75,8 +75,8 @@ export function createDbAuthAccess(db: Db, env: AccessEnv): AuthAccessControl {
           ),
         )
         .returning({ id: user.id })
-        .get()
-      return promoted !== undefined
+        .get();
+      return promoted !== undefined;
     },
 
     countOtherSuperAdmins: async (excludeUserId: string) => {
@@ -91,8 +91,8 @@ export function createDbAuthAccess(db: Db, env: AccessEnv): AuthAccessControl {
             sql`coalesce(${user.banned}, 0) = 0`,
           ),
         )
-        .get()
-      return row?.count ?? 0
+        .get();
+      return row?.count ?? 0;
     },
-  }
+  };
 }

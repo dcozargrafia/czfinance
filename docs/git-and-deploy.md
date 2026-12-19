@@ -101,12 +101,21 @@ protected:
 | Deletions | blocked |
 
 `git push` to `main` fails for everyone, admins included, so a local merge
-cannot land there. `develop` is unprotected, so merging `main` back into it
-after a release or a hotfix needs no pull request; feature work still lands
-through one.
+cannot land there.
+
+`develop` has a lighter rule: **deletions and force pushes blocked**, admins
+enforced, no pull request and no check required. Merging `main` back into it
+after a release or a hotfix stays a direct push; feature work still lands
+through a pull request.
+
+GitHub **deletes a pull request's head branch when it merges** (Settings →
+General → *Automatically delete head branches*). The rule on `develop` is what
+keeps a pull request from `develop` to `main` from deleting it; the release flow
+never opens one, it uses a `chore/release-*` branch. Only the local branch is
+left to delete after a merge.
 
 Change the settings in **Settings → Branches**, or read and write the same values
-with `gh api repos/<owner>/<repo>/branches/main/protection`.
+with `gh api repos/<owner>/<repo>/branches/<branch>/protection`.
 
 ## Changelog
 
@@ -114,7 +123,7 @@ User-facing and contributor-facing changes are recorded in [CHANGELOG.md](../CHA
 
 ## Versioning and releases
 
-The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across the root `package.json`, `apps/api`, `apps/web` and `packages/i18n`. Before 1.0, a release with a new feature bumps the minor, and one with only fixes the patch.
+The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across the root `package.json`, `apps/api`, `apps/web` and `packages/i18n`. Before 1.0, the version tells users of the app what changed for them, so the fragments decide the bump: any `### Added` or `### Removed` (something a user gains or loses) bumps the minor; anything else, `### Development` included, bumps the patch. `### Development` holds what only contributors see (skills, tooling, CI, docs for contributors), so a release made only of it is a patch.
 
 A release (the `release` skill runs these steps):
 
@@ -128,7 +137,7 @@ What `pnpm version:bump` does, as measured:
 
 - It leaves an **empty `## [Unreleased]`** above the dated section.
 - It is idempotent: if `## [<next version>]` already exists it skips the changelog, so a re-run after a failed commit does not duplicate it.
-- A fragment with a heading outside Keep a Changelog's sections stops it before anything is written.
+- A fragment with a heading outside Keep a Changelog's sections and `### Development` stops it before anything is written.
 - The date defaults to the **UTC** day; `--date YYYY-MM-DD` sets it.
 - It rewrites each manifest with `JSON.stringify(pkg, null, 2)`.
 - It makes **no** git operation.

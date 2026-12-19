@@ -1,30 +1,30 @@
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { useAccounts, findCard, findCardProduct, findProduct } from '#/features/accounts/accounts-api'
-import { AdjustBalanceDialog } from '#/features/accounts/adjust-balance-dialog'
-import { CardFace } from '#/features/accounts/card-face'
-import { EditCardDialog, EditProductDialog } from '#/features/accounts/edit-dialogs'
-import { bpsToPercent } from '#/features/accounts/rates'
-import { sourceKey, type SourceRef } from '#/features/accounts/sources'
-import { SourceDocuments } from '#/features/documents/source-documents'
-import { SourceCosts } from '#/features/recurring-expenses/source-costs'
-import { TransactionRow } from '#/features/transactions/transaction-row'
-import { useTransactions } from '#/features/transactions/transactions-api'
-import { NewTransferDialog } from '#/features/transfers/new-transfer-dialog'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatNumber } from '#/shared/money'
-import { todayDate } from '#/shared/dates'
-import { lastMonths } from '#/shared/periods'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Button } from '#/shared/ui/button'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Skeleton } from '#/shared/ui/skeleton'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { BalanceChart } from './balance-chart'
-import { useBalances } from './balances-api'
-import { PeriodTotals } from './period-totals'
-import { ViewAll } from './view-all'
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useAccounts, findCard, findCardProduct, findProduct } from '#/features/accounts/accounts-api';
+import { AdjustBalanceDialog } from '#/features/accounts/adjust-balance-dialog';
+import { CardFace } from '#/features/accounts/card-face';
+import { EditCardDialog, EditProductDialog } from '#/features/accounts/edit-dialogs';
+import { bpsToPercent } from '#/features/accounts/rates';
+import { sourceKey, type SourceRef } from '#/features/accounts/sources';
+import { SourceDocuments } from '#/features/documents/source-documents';
+import { SourceCosts } from '#/features/recurring-expenses/source-costs';
+import { TransactionRow } from '#/features/transactions/transaction-row';
+import { useTransactions } from '#/features/transactions/transactions-api';
+import { NewTransferDialog } from '#/features/transfers/new-transfer-dialog';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatNumber } from '#/shared/money';
+import { todayDate } from '#/shared/dates';
+import { lastMonths } from '#/shared/periods';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Button } from '#/shared/ui/button';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Skeleton } from '#/shared/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { BalanceChart } from './balance-chart';
+import { useBalances } from './balances-api';
+import { PeriodTotals } from './period-totals';
+import { ViewAll } from './view-all';
 
 function BackToAccounts() {
   return (
@@ -34,15 +34,15 @@ function BackToAccounts() {
       </span>
       {m.nav_accounts()}
     </Link>
-  )
+  );
 }
 
 /** One account, cash wallet or card: its balance (a debit card, where it spends from), its income and expenses, its movements. */
 export function SourcePage({ type, id }: SourceRef) {
-  const balances = useBalances()
-  const accounts = useAccounts()
-  const [months, setMonths] = useState<'6' | '12'>('6')
-  const recent = useTransactions({ limit: 20, sourceType: type, sourceId: id })
+  const balances = useBalances();
+  const accounts = useAccounts();
+  const [months, setMonths] = useState<'6' | '12'>('6');
+  const recent = useTransactions({ limit: 20, sourceType: type, sourceId: id });
 
   // A debit card is not in the balances view, so its page waits for the accounts tree to find it.
   if (balances.isPending || (type === 'card' && accounts.isPending)) {
@@ -52,23 +52,23 @@ export function SourcePage({ type, id }: SourceRef) {
         <Skeleton className="h-16 w-1/2 md:h-20" />
         <ListSkeleton rows={4} />
       </div>
-    )
+    );
   }
   if (balances.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {balances.error.message}
       </p>
-    )
+    );
   }
 
-  const account = balances.data.accounts.find((item) => item.ref.type === type && item.ref.id === id)
-  const card = type === 'card' ? balances.data.creditCards.find((item) => item.ref.id === id) : undefined
+  const account = balances.data.accounts.find((item) => item.ref.type === type && item.ref.id === id);
+  const card = type === 'card' ? balances.data.creditCards.find((item) => item.ref.id === id) : undefined;
   // The balances view carries neither a product's type nor a card's brand, color and last 4.
-  const cardRow = findCard(accounts.data, id)
+  const cardRow = findCard(accounts.data, id);
   // A debit card has no balance of its own: it spends from its product (design D4).
-  const spendsFrom = cardRow?.kind === 'debit' ? findCardProduct(accounts.data, id) : undefined
-  const source = account ?? card ?? (cardRow && spendsFrom && { name: cardRow.name, currency: spendsFrom.currency })
+  const spendsFrom = cardRow?.kind === 'debit' ? findCardProduct(accounts.data, id) : undefined;
+  const source = account ?? card ?? (cardRow && spendsFrom && { name: cardRow.name, currency: spendsFrom.currency });
   if (!source) {
     return (
       <div className="grid gap-6 py-10">
@@ -79,18 +79,18 @@ export function SourcePage({ type, id }: SourceRef) {
           </EmptyHeader>
         </Empty>
       </div>
-    )
+    );
   }
 
-  const ref: SourceRef = { type, id }
-  const cardDebt = (currency: string) => card?.debts.find((debt) => debt.currency === currency)?.amount ?? 0
-  const product = findProduct(accounts.data, id)
-  const rateBps = account?.annualRateBps ?? null
-  const estimate = account?.estimatedYield ?? null
+  const ref: SourceRef = { type, id };
+  const cardDebt = (currency: string) => card?.debts.find((debt) => debt.currency === currency)?.amount ?? 0;
+  const product = findProduct(accounts.data, id);
+  const rateBps = account?.annualRateBps ?? null;
+  const estimate = account?.estimatedYield ?? null;
   // A pocket holds money aside inside its parent: both ways of moving it open the transfer dialog.
-  const parent = product?.parentProductId ? findProduct(accounts.data, product.parentProductId) : undefined
-  const payout = account?.yieldPayout ?? null
-  const hasYield = rateBps !== null && Boolean(estimate)
+  const parent = product?.parentProductId ? findProduct(accounts.data, product.parentProductId) : undefined;
+  const payout = account?.yieldPayout ?? null;
+  const hasYield = rateBps !== null && Boolean(estimate);
   return (
     <Sections>
       <nav aria-label={m.nav_accounts()} className="pt-6 md:pt-10">
@@ -100,7 +100,9 @@ export function SourcePage({ type, id }: SourceRef) {
       <header className="grid gap-8 pt-6 pb-8 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
         <div className={parent ? 'grid gap-4 lg:col-span-7' : 'grid gap-4 lg:col-span-8'}>
           <Eyebrow>
-            {account ? (account.bankName ?? m.label_cash()) : `${m.label_card()} / ${card ? m.card_credit() : m.card_debit()}`}
+            {account
+              ? (account.bankName ?? m.label_cash())
+              : `${m.label_card()} / ${card ? m.card_credit() : m.card_debit()}`}
           </Eyebrow>
           <h1 className="type-title font-medium text-ink">{source.name}</h1>
           {spendsFrom ? (
@@ -155,7 +157,9 @@ export function SourcePage({ type, id }: SourceRef) {
               name={source.name}
               currency={source.currency}
               currentBalance={account ? account.balance : cardDebt(source.currency)}
-              debtCurrencies={card ? [...new Set([card.currency, ...card.debts.map((debt) => debt.currency)])] : undefined}
+              debtCurrencies={
+                card ? [...new Set([card.currency, ...card.debts.map((debt) => debt.currency)])] : undefined
+              }
             />
           )}
           {product && (
@@ -271,10 +275,7 @@ export function SourcePage({ type, id }: SourceRef) {
         </div>
       </Section>
 
-      <Section
-        label={m.overview_recent()}
-        action={<ViewAll to="/transactions" search={{ source: sourceKey(ref) }} />}
-      >
+      <Section label={m.overview_recent()} action={<ViewAll to="/transactions" search={{ source: sourceKey(ref) }} />}>
         {recent.isPending ? (
           <ListSkeleton rows={4} />
         ) : recent.error ? (
@@ -299,5 +300,5 @@ export function SourcePage({ type, id }: SourceRef) {
 
       <SourceDocuments source={ref} />
     </Sections>
-  )
+  );
 }

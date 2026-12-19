@@ -1,9 +1,9 @@
-import { Download, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
-import { formatDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatNumber } from '#/shared/money'
+import { Download, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { formatDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatNumber } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,56 +14,56 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import type { SourceRef } from '../accounts/sources'
-import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES } from '@dqfinance/api/constants'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import type { SourceRef } from '../accounts/sources';
+import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES } from '@dqfinance/api/constants';
 import {
   downloadDocument,
   useDeleteDocument,
   useDocuments,
   useUploadDocument,
   type SourceDocument,
-} from './documents-api'
+} from './documents-api';
 
 /** The tag of a row: the file kind, as the media type spells it. */
-const typeTag = (contentType: string) => contentType.split('/')[1]?.toUpperCase() ?? contentType.toUpperCase()
+const typeTag = (contentType: string) => contentType.split('/')[1]?.toUpperCase() ?? contentType.toUpperCase();
 
 const sizeLabel = (bytes: number) =>
   bytes >= 1024 * 1024
     ? m.document_size_mb({ size: formatNumber(bytes / (1024 * 1024)) })
-    : m.document_size_kb({ size: Math.max(1, Math.round(bytes / 1024)) })
+    : m.document_size_kb({ size: Math.max(1, Math.round(bytes / 1024)) });
 
 /** Upload: the picker checks what the API checks, so a rejected file never leaves the browser. */
 function AddDocumentForm({ source, close }: { source: SourceRef; close: () => void }) {
-  const upload = useUploadDocument(source)
-  const [error, setError] = useState<string | null>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [name, setName] = useState('')
+  const upload = useUploadDocument(source);
+  const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [name, setName] = useState('');
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!file) return setError(m.document_file_required())
-    if (file.size > MAX_DOCUMENT_BYTES) return setError(m.error_document_too_large())
-    setError(null)
+    event.preventDefault();
+    if (!file) return setError(m.document_file_required());
+    if (file.size > MAX_DOCUMENT_BYTES) return setError(m.error_document_too_large());
+    setError(null);
     upload.mutate(
       { file, name: name.trim() || undefined },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.toast_document_added())
+          close();
+          toast.success(m.toast_document_added());
         },
         onError: (failure) => setError(failure instanceof Error ? failure.message : m.error_generic()),
       },
-    )
+    );
   }
 
   return (
@@ -101,13 +101,13 @@ function AddDocumentForm({ source, close }: { source: SourceRef; close: () => vo
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** Delete asks first: the file and its row are gone for good. */
 function DeleteDocument({ file, source }: { file: SourceDocument; source: SourceRef }) {
-  const remove = useDeleteDocument(source)
-  const [error, setError] = useState<string | null>(null)
+  const remove = useDeleteDocument(source);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <>
@@ -141,30 +141,30 @@ function DeleteDocument({ file, source }: { file: SourceDocument; source: Source
       </AlertDialog>
       {error && <FieldError>{error}</FieldError>}
     </>
-  )
+  );
 }
 
 /** The files attached to one source: contract, terms, fee table (#5). */
 export function SourceDocuments({ source }: { source: SourceRef }) {
-  const documents = useDocuments(source)
-  const [downloading, setDownloading] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const documents = useDocuments(source);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   /** The API is another origin and sends the file as an attachment, so it arrives as a blob. */
   async function save(item: SourceDocument) {
-    setError(null)
-    setDownloading(item.id)
+    setError(null);
+    setDownloading(item.id);
     try {
-      const url = URL.createObjectURL(await downloadDocument(item.id))
-      const link = window.document.createElement('a')
-      link.href = url
-      link.download = item.name
-      link.click()
-      URL.revokeObjectURL(url)
+      const url = URL.createObjectURL(await downloadDocument(item.id));
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = item.name;
+      link.click();
+      URL.revokeObjectURL(url);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : m.error_generic())
+      setError(failure instanceof Error ? failure.message : m.error_generic());
     } finally {
-      setDownloading(null)
+      setDownloading(null);
     }
   }
 
@@ -228,5 +228,5 @@ export function SourceDocuments({ source }: { source: SourceRef }) {
         </ul>
       )}
     </Section>
-  )
+  );
 }

@@ -1,29 +1,29 @@
-import { Link, useSearch } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
-import type * as React from 'react'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatNumber } from '#/shared/money'
-import { BalanceChart } from '#/features/balances/balance-chart'
-import { netWorth } from '#/features/balances/totals'
-import { useSettings } from '#/features/settings/settings-api'
-import { Button } from '#/shared/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/shared/ui/dropdown-menu'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Separator } from '#/shared/ui/separator'
-import { useBalances } from '../balances/balances-api'
-import { AddCashWalletDialog, TypeBadge } from './add-dialogs'
-import { useBankConnections } from './bank-connections-api'
-import { BankConnectionsSection } from './bank-connections-section'
-import { cardKindLabels, productTypeLabels } from './account-options'
-import { useAccounts } from './accounts-api'
-import { brandLabel } from './card-face'
-import { bpsToPercent } from './rates'
-import { sourceKey, type SourceRef } from './sources'
+import { Link, useSearch } from '@tanstack/react-router';
+import { ChevronDown } from 'lucide-react';
+import type * as React from 'react';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatNumber } from '#/shared/money';
+import { BalanceChart } from '#/features/balances/balance-chart';
+import { netWorth } from '#/features/balances/totals';
+import { useSettings } from '#/features/settings/settings-api';
+import { Button } from '#/shared/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/shared/ui/dropdown-menu';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Separator } from '#/shared/ui/separator';
+import { useBalances } from '../balances/balances-api';
+import { AddCashWalletDialog, TypeBadge } from './add-dialogs';
+import { useBankConnections } from './bank-connections-api';
+import { BankConnectionsSection } from './bank-connections-section';
+import { cardKindLabels, productTypeLabels } from './account-options';
+import { useAccounts } from './accounts-api';
+import { brandLabel } from './card-face';
+import { bpsToPercent } from './rates';
+import { sourceKey, type SourceRef } from './sources';
 
-const typeLabel = (type: keyof typeof productTypeLabels) => productTypeLabels[type]()
-const kindLabel = (kind: keyof typeof cardKindLabels) => cardKindLabels[kind]()
+const typeLabel = (type: keyof typeof productTypeLabels) => productTypeLabels[type]();
+const kindLabel = (kind: keyof typeof cardKindLabels) => cardKindLabels[kind]();
 
 /** Every create action is a link to its page, on every screen size; the arrow says it navigates. */
 function CreateLink({
@@ -31,9 +31,9 @@ function CreateLink({
   search,
   label,
 }: {
-  to: '/accounts/new' | '/accounts/new-card'
-  search?: { bankId?: string; bankAccountId?: string; productId?: string }
-  label: string
+  to: '/accounts/new' | '/accounts/new-card';
+  search?: { bankId?: string; bankAccountId?: string; productId?: string };
+  label: string;
 }) {
   return (
     <Button variant="link" asChild>
@@ -42,11 +42,11 @@ function CreateLink({
         <span aria-hidden>→</span>
       </Link>
     </Button>
-  )
+  );
 }
 
 // Full width on mobile so the actions wrap below; beside them from sm up.
-const lineClass = 'flex min-w-0 basis-full items-baseline justify-between gap-4 sm:basis-0 sm:flex-1'
+const lineClass = 'flex min-w-0 basis-full items-baseline justify-between gap-4 sm:basis-0 sm:flex-1';
 
 /** A row that opens the source's detail page; the actions beside it stay outside the link. */
 function SourceLine({
@@ -58,14 +58,14 @@ function SourceLine({
   actions,
   nested = false,
 }: {
-  to?: SourceRef
-  name: React.ReactNode
-  badges: React.ReactNode
-  amount?: string
+  to?: SourceRef;
+  name: React.ReactNode;
+  badges: React.ReactNode;
+  amount?: string;
   /** A mono line under the amount, like the total a product holds with its pockets. */
-  sub?: string
-  actions?: React.ReactNode
-  nested?: boolean
+  sub?: string;
+  actions?: React.ReactNode;
+  nested?: boolean;
 }) {
   const body = (
     <>
@@ -87,7 +87,7 @@ function SourceLine({
         </div>
       )}
     </>
-  )
+  );
   return (
     <li className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 ${nested ? 'pl-5' : ''}`}>
       {to ? (
@@ -99,49 +99,49 @@ function SourceLine({
       )}
       {actions && <div className="flex items-center gap-4">{actions}</div>}
     </li>
-  )
+  );
 }
 
 export function AccountsPage() {
-  const accounts = useAccounts()
-  const balances = useBalances()
-  const connections = useBankConnections()
-  const settings = useSettings()
-  const { bankSync } = useSearch({ from: '/_app/accounts' })
+  const accounts = useAccounts();
+  const balances = useBalances();
+  const connections = useBankConnections();
+  const settings = useSettings();
+  const { bankSync } = useSearch({ from: '/_app/accounts' });
 
-  if (accounts.isPending || balances.isPending || settings.isPending) return <ListSkeleton rows={5} />
+  if (accounts.isPending || balances.isPending || settings.isPending) return <ListSkeleton rows={5} />;
   if (accounts.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {accounts.error.message}
       </p>
-    )
+    );
   }
 
-  const tree = accounts.data
-  const balanceRows = balances.data?.accounts ?? []
-  const debtRows = balances.data?.creditCards ?? []
+  const tree = accounts.data;
+  const balanceRows = balances.data?.accounts ?? [];
+  const debtRows = balances.data?.creditCards ?? [];
   // The primary currency leads; a balance row's currency is next, and USD is the last resort from
   // the old overview when settings and balances are both empty, so the chart still has a currency.
-  const primary = settings.data?.primaryCurrency ?? balanceRows[0]?.currency ?? 'USD'
+  const primary = settings.data?.primaryCurrency ?? balanceRows[0]?.currency ?? 'USD';
   // A card's debt counts in the card's currency, like its statement (foreign charges at cost).
   const worth = netWorth(
     balanceRows,
     debtRows.map((card) => ({ currency: card.currency, amount: card.total })),
     primary,
-  )
-  const balancesBySource = new Map(balanceRows.map((account) => [sourceKey(account.ref), account.balance]))
-  const debtsByCard = new Map(debtRows.map((card) => [card.ref.id, card]))
-  const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0
-  const cardDebt = (id: string) => debtsByCard.get(id)
+  );
+  const balancesBySource = new Map(balanceRows.map((account) => [sourceKey(account.ref), account.balance]));
+  const debtsByCard = new Map(debtRows.map((card) => [card.ref.id, card]));
+  const balanceOf = (ref: SourceRef) => balancesBySource.get(sourceKey(ref)) ?? 0;
+  const cardDebt = (id: string) => debtsByCard.get(id);
   // A product some linked bank account pays into: the badge says where its movements come from, and
   // whether the first fetch ever landed. A mapping alone is not a sync: a first fetch that died with
   // the request left the badge saying "Synced" over an empty inbox.
-  const linkState = new Map<string, 'synced' | 'pending'>()
+  const linkState = new Map<string, 'synced' | 'pending'>();
   for (const link of connections.data?.flatMap((connection) => connection.links) ?? []) {
-    if (!link.productId) continue
-    if (link.syncedThrough !== null) linkState.set(link.productId, 'synced')
-    else if (!linkState.has(link.productId)) linkState.set(link.productId, 'pending')
+    if (!link.productId) continue;
+    if (link.syncedThrough !== null) linkState.set(link.productId, 'synced');
+    else if (!linkState.has(link.productId)) linkState.set(link.productId, 'pending');
   }
 
   return (
@@ -168,7 +168,9 @@ export function AccountsPage() {
             <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
               {worth.map((entry) => (
                 <li key={entry.currency} className="grid gap-4">
-                  <p className="type-heading font-medium text-ink tabular-nums">{formatMoney(entry.net, entry.currency)}</p>
+                  <p className="type-heading font-medium text-ink tabular-nums">
+                    {formatMoney(entry.net, entry.currency)}
+                  </p>
                   <div className="grid gap-4">
                     <Separator />
                     <dl className="grid grid-cols-2 gap-y-4">
@@ -178,7 +180,9 @@ export function AccountsPage() {
                       </div>
                       <div>
                         <dt className="label-mono text-muted-foreground">{m.overview_liabilities()}</dt>
-                        <dd className="mt-1 text-soft tabular-nums">{formatMoney(entry.liabilities, entry.currency)}</dd>
+                        <dd className="mt-1 text-soft tabular-nums">
+                          {formatMoney(entry.liabilities, entry.currency)}
+                        </dd>
                       </div>
                     </dl>
                   </div>
@@ -221,7 +225,7 @@ export function AccountsPage() {
                     {bank.accounts.flatMap((account) => {
                       const last4 = account.last4 && (
                         <span className="label-mono whitespace-nowrap text-muted-foreground">•••• {account.last4}</span>
-                      )
+                      );
                       if (account.products.length === 0) {
                         return [
                           <SourceLine
@@ -241,15 +245,15 @@ export function AccountsPage() {
                               />
                             }
                           />,
-                        ]
+                        ];
                       }
                       return account.products.flatMap((product) => {
-                        const ref: SourceRef = { type: 'product', id: product.id }
-                        const pockets = product.pockets
+                        const ref: SourceRef = { type: 'product', id: product.id };
+                        const pockets = product.pockets;
                         // What the person really holds there: the product and the money set aside inside it.
                         const total =
                           balanceOf(ref) +
-                          pockets.reduce((sum, pocket) => sum + balanceOf({ type: 'product', id: pocket.id }), 0)
+                          pockets.reduce((sum, pocket) => sum + balanceOf({ type: 'product', id: pocket.id }), 0);
                         return [
                           <SourceLine
                             key={product.id}
@@ -269,9 +273,7 @@ export function AccountsPage() {
                                 {last4}
                               </>
                             }
-                            amount={
-                              balances.error ? undefined : formatMoney(balanceOf(ref), product.currency)
-                            }
+                            amount={balances.error ? undefined : formatMoney(balanceOf(ref), product.currency)}
                             sub={
                               balances.error || !pockets.length
                                 ? undefined
@@ -302,7 +304,7 @@ export function AccountsPage() {
                           />,
                           // A pocket hangs under the product it sets money aside from (design D14).
                           ...pockets.map((pocket) => {
-                            const pocketRef: SourceRef = { type: 'product', id: pocket.id }
+                            const pocketRef: SourceRef = { type: 'product', id: pocket.id };
                             return (
                               <SourceLine
                                 key={pocket.id}
@@ -319,22 +321,22 @@ export function AccountsPage() {
                                         {pocket.yieldPayout && (
                                           <>
                                             {' · '}
-                                            {pocket.yieldPayout === 'daily' ? m.yield_payout_daily() : m.yield_payout_monthly()}
+                                            {pocket.yieldPayout === 'daily'
+                                              ? m.yield_payout_daily()
+                                              : m.yield_payout_monthly()}
                                           </>
                                         )}
                                       </span>
                                     )}
                                   </>
                                 }
-                                amount={
-                                  balances.error ? undefined : formatMoney(balanceOf(pocketRef), pocket.currency)
-                                }
+                                amount={balances.error ? undefined : formatMoney(balanceOf(pocketRef), pocket.currency)}
                               />
-                            )
+                            );
                           }),
                           ...product.cards.map((card) => {
-                            const debt = cardDebt(card.id)
-                            const credit = card.kind === 'credit'
+                            const debt = cardDebt(card.id);
+                            const credit = card.kind === 'credit';
                             return (
                               <SourceLine
                                 key={card.id}
@@ -357,7 +359,9 @@ export function AccountsPage() {
                                     <span className="label-mono text-muted-foreground">
                                       {credit
                                         ? card.creditLimit !== null &&
-                                          m.accounts_card_limit({ amount: formatMoney(card.creditLimit, product.currency) })
+                                          m.accounts_card_limit({
+                                            amount: formatMoney(card.creditLimit, product.currency),
+                                          })
                                         : m.accounts_spends_from({ product: product.name })}
                                     </span>
                                   </>
@@ -368,10 +372,10 @@ export function AccountsPage() {
                                     : m.accounts_card_total({ amount: formatMoney(debt?.total ?? 0, product.currency) })
                                 }
                               />
-                            )
+                            );
                           }),
-                        ]
-                      })
+                        ];
+                      });
                     })}
                   </ul>
                 )}
@@ -385,7 +389,7 @@ export function AccountsPage() {
         <Section label={m.label_cash()}>
           <ul className={rowsClass}>
             {tree.cashWallets.map((wallet) => {
-              const ref: SourceRef = { type: 'cash_wallet', id: wallet.id }
+              const ref: SourceRef = { type: 'cash_wallet', id: wallet.id };
               return (
                 <SourceLine
                   key={wallet.id}
@@ -394,7 +398,7 @@ export function AccountsPage() {
                   badges={<TypeBadge>{wallet.currency}</TypeBadge>}
                   amount={balances.error ? undefined : formatMoney(balanceOf(ref), wallet.currency)}
                 />
-              )
+              );
             })}
           </ul>
         </Section>
@@ -403,5 +407,5 @@ export function AccountsPage() {
       {/* The consents behind the uploaded key, after the accounts they feed (decision L11). */}
       <BankConnectionsSection result={bankSync} />
     </Sections>
-  )
+  );
 }

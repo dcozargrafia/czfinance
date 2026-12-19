@@ -1,15 +1,15 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody } from '../../shared/http'
-import { requireSession } from '../auth/require-session'
-import { createBank, createBankInput } from './create-bank'
-import { createBankAccount, createBankAccountInput } from './create-bank-account'
-import { createCard, createCardInput } from './create-card'
-import { createCashWallet, createCashWalletInput } from './create-cash-wallet'
-import { createProduct, createProductInput } from './create-product'
-import { listAccounts } from './list-accounts'
-import { updateCard, updateCardInput } from './update-card'
-import { updateProduct, updateProductInput } from './update-product'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody } from '../../shared/http';
+import { requireSession } from '../auth/require-session';
+import { createBank, createBankInput } from './create-bank';
+import { createBankAccount, createBankAccountInput } from './create-bank-account';
+import { createCard, createCardInput } from './create-card';
+import { createCashWallet, createCashWalletInput } from './create-cash-wallet';
+import { createProduct, createProductInput } from './create-product';
+import { listAccounts } from './list-accounts';
+import { updateCard, updateCardInput } from './update-card';
+import { updateProduct, updateProductInput } from './update-product';
 
 export const accountsRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -34,4 +34,4 @@ export const accountsRoutes = new Hono<AppEnv>()
   )
   .post('/cash-wallets', jsonBody(createCashWalletInput), async (c) =>
     c.json(await createCashWallet(c.var.db, c.var.userId, c.req.valid('json')), 201),
-  )
+  );

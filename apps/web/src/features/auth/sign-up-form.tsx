@@ -1,72 +1,72 @@
-import { useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Separator } from '#/shared/ui/separator'
-import { Spinner } from '#/shared/ui/spinner'
-import { authClient, isOAuthFlow, isOAuthSearch } from './auth-client'
-import { useAuthConfig } from './auth-config-api'
-import { AuthLink } from './auth-link'
-import { LocaleSwitch } from './locale-switch'
-import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule'
+import { useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Separator } from '#/shared/ui/separator';
+import { Spinner } from '#/shared/ui/spinner';
+import { authClient, isOAuthFlow, isOAuthSearch } from './auth-client';
+import { useAuthConfig } from './auth-config-api';
+import { AuthLink } from './auth-link';
+import { LocaleSwitch } from './locale-switch';
+import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule';
 
 export function SignUpForm() {
-  const navigate = useNavigate()
-  const { searchStr } = useLocation()
-  const oauthFlow = isOAuthSearch(searchStr)
+  const navigate = useNavigate();
+  const { searchStr } = useLocation();
+  const oauthFlow = isOAuthSearch(searchStr);
   // An invite link is `/sign-up?invite=<token>`; the field starts with it.
-  const invite = new URLSearchParams(searchStr).get('invite') ?? ''
-  const { data: config, refetch: refetchConfig } = useAuthConfig()
+  const invite = new URLSearchParams(searchStr).get('invite') ?? '';
+  const { data: config, refetch: refetchConfig } = useAuthConfig();
   // The first account is always allowed: it becomes the administrator, so no code and no closed door.
-  const closed = config?.registrationMode === 'closed' && !config.needsSetup
-  const inviteRequired = config?.registrationMode === 'invite_only' && !config.needsSetup
-  const { refetch: refetchSession } = authClient.useSession()
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState<string>()
-  const [pending, setPending] = useState(false)
+  const closed = config?.registrationMode === 'closed' && !config.needsSetup;
+  const inviteRequired = config?.registrationMode === 'invite_only' && !config.needsSetup;
+  const { refetch: refetchSession } = authClient.useSession();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
 
-  const problem = passwordProblem(password, confirmPassword)
-  const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined
-  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword
+  const problem = passwordProblem(password, confirmPassword);
+  const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined;
+  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!ready) return
-    const form = new FormData(event.currentTarget)
-    setPending(true)
-    setError(undefined)
-    let result
+    event.preventDefault();
+    if (!ready) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(undefined);
+    let result;
     try {
       // `confirmPassword` and `inviteCode` are not part of Better Auth's type, but the server checks them before the route runs.
-      const inviteCode = String(form.get('inviteCode') ?? invite)
+      const inviteCode = String(form.get('inviteCode') ?? invite);
       const body = {
         name: String(form.get('name')),
         email: String(form.get('email')),
         password,
         confirmPassword,
         ...(inviteCode && { inviteCode }),
-      }
-      result = await authClient.signUp.email(body)
+      };
+      result = await authClient.signUp.email(body);
     } catch {
-      setPending(false)
-      return setError(m.error_network({ url: location.origin }))
+      setPending(false);
+      return setError(m.error_network({ url: location.origin }));
     }
     if (result.error) {
-      setPending(false)
+      setPending(false);
       if (result.error.code === 'REGISTRATION_CLOSED' || result.error.code === 'SIGNUP_INVITE_CODE_INVALID') {
-        void refetchConfig()
+        void refetchConfig();
       }
-      return setError(result.error.message ?? m.error_generic())
+      return setError(result.error.message ?? m.error_generic());
     }
     // During an OAuth flow the auth client redirects back to the agent on its own.
-    if (isOAuthFlow()) return
+    if (isOAuthFlow()) return;
     // Refresh the cached session first, or the signed-in shell still sees null and bounces back here.
-    await refetchSession()
-    void navigate({ to: '/overview' })
+    await refetchSession();
+    void navigate({ to: '/overview' });
   }
 
   if (closed) {
@@ -80,7 +80,7 @@ export function SignUpForm() {
           <AuthLink to="/sign-in">{m.auth_link_sign_in()}</AuthLink>
         </CardContent>
       </Card>
-    )
+    );
   }
 
   return (
@@ -147,5 +147,5 @@ export function SignUpForm() {
         </form>
       </CardContent>
     </Card>
-  )
+  );
 }

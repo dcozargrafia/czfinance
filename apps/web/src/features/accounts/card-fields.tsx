@@ -1,22 +1,30 @@
-import { useState } from 'react'
-import { m } from '#/shared/i18n'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { CARD_FACE_COLORS, brandLabel, cardBrands, cardColors, colorLabel, type CardBrand, type CardColor } from './card-face'
+import { useState } from 'react';
+import { m } from '#/shared/i18n';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import {
+  CARD_FACE_COLORS,
+  brandLabel,
+  cardBrands,
+  cardColors,
+  colorLabel,
+  type CardBrand,
+  type CardColor,
+} from './card-face';
 
-type Period = 'monthly' | 'annual'
+type Period = 'monthly' | 'annual';
 
 export type CardDetails = {
-  brand: CardBrand | null
-  interestRateBps: number | null
-  interestRatePeriod: Period | null
-  color: CardColor | null
-  creditLimit: number | null
-  statementDay: number | null
-  dueDay: number | null
-}
+  brand: CardBrand | null;
+  interestRateBps: number | null;
+  interestRatePeriod: Period | null;
+  color: CardColor | null;
+  creditLimit: number | null;
+  statementDay: number | null;
+  dueDay: number | null;
+};
 
 const empty: CardDetails = {
   brand: null,
@@ -26,7 +34,7 @@ const empty: CardDetails = {
   creditLimit: null,
   statementDay: null,
   dueDay: null,
-}
+};
 
 /**
  * Everything about a card beyond its kind, name and last 4: the fields #3 added (brand, the rate the
@@ -40,16 +48,16 @@ export function CardDetailsFields({
   card = empty,
   onPreview,
 }: {
-  idPrefix: string
-  kind: 'debit' | 'credit'
-  card?: CardDetails
+  idPrefix: string;
+  kind: 'debit' | 'credit';
+  card?: CardDetails;
   /** The page around it draws a live card face, so the brand and color it holds are reported up. */
-  onPreview?: (details: { brand: CardBrand | null; color: CardColor }) => void
+  onPreview?: (details: { brand: CardBrand | null; color: CardColor }) => void;
 }) {
-  const [brand, setBrand] = useState<CardBrand | ''>(card.brand ?? '')
-  const [period, setPeriod] = useState<Period>(card.interestRatePeriod ?? 'monthly')
-  const [color, setColor] = useState<CardColor>(card.color ?? 'ink')
-  const isCredit = kind === 'credit'
+  const [brand, setBrand] = useState<CardBrand | ''>(card.brand ?? '');
+  const [period, setPeriod] = useState<Period>(card.interestRatePeriod ?? 'monthly');
+  const [color, setColor] = useState<CardColor>(card.color ?? 'ink');
+  const isCredit = kind === 'credit';
 
   return (
     <>
@@ -59,9 +67,9 @@ export function CardDetailsFields({
           name="brand"
           value={brand}
           onValueChange={(value) => {
-            const next = value as CardBrand | ''
-            setBrand(next)
-            onPreview?.({ brand: next || null, color })
+            const next = value as CardBrand | '';
+            setBrand(next);
+            onPreview?.({ brand: next || null, color });
           }}
         >
           <SelectTrigger id={`${idPrefix}-brand`}>
@@ -118,9 +126,9 @@ export function CardDetailsFields({
           aria-labelledby={`${idPrefix}-color`}
           value={color}
           onValueChange={(value) => {
-            const next = value as CardColor
-            setColor(next)
-            onPreview?.({ brand: brand || null, color: next })
+            const next = value as CardColor;
+            setColor(next);
+            onPreview?.({ brand: brand || null, color: next });
           }}
         >
           {cardColors.map((name) => (
@@ -129,7 +137,11 @@ export function CardDetailsFields({
               value={name}
               className="size-10 grow-0 border border-line p-0 data-[state=on]:border-2 data-[state=on]:border-ink data-[state=on]:bg-transparent"
             >
-              <span aria-hidden className="size-4 border border-line" style={{ backgroundColor: CARD_FACE_COLORS[name] }} />
+              <span
+                aria-hidden
+                className="size-4 border border-line"
+                style={{ backgroundColor: CARD_FACE_COLORS[name] }}
+              />
               <span className="sr-only">{colorLabel(name)}</span>
             </ToggleGroupItem>
           ))}
@@ -166,11 +178,18 @@ export function CardDetailsFields({
             </Field>
             <Field>
               <FieldLabel htmlFor={`${idPrefix}-due-day`}>{m.label_due_day()}</FieldLabel>
-              <Input id={`${idPrefix}-due-day`} name="dueDay" type="number" min="1" max="31" defaultValue={card.dueDay ?? undefined} />
+              <Input
+                id={`${idPrefix}-due-day`}
+                name="dueDay"
+                type="number"
+                min="1"
+                max="31"
+                defaultValue={card.dueDay ?? undefined}
+              />
             </Field>
           </FieldGroup>
         </>
       )}
     </>
-  )
+  );
 }

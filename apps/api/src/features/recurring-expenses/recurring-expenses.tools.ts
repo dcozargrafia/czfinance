@@ -1,16 +1,16 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { mcpPushEffects } from '../push/send-push'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { mcpPushEffects } from '../push/send-push';
 import {
   confirmRecurringExpense,
   confirmRecurringExpenseInput,
   deleteRecurringExpense,
   skipRecurringExpense,
   skipRecurringExpenseInput,
-} from './confirm-recurring-expense'
-import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense'
-import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses'
+} from './confirm-recurring-expense';
+import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
+import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
 
 export const recurringExpenseTools = [
   toolDefinition({
@@ -38,7 +38,8 @@ export const recurringExpenseTools = [
 
   toolDefinition({
     name: 'confirm_recurring',
-    description: 'Record a due recurring expense as a real expense (optionally with the real amount) and move it to its next due date.',
+    description:
+      'Record a due recurring expense as a real expense (optionally with the real amount) and move it to its next due date.',
     inputSchema: confirmRecurringExpenseInput,
   }).server<McpContext>((input, ctx) =>
     confirmRecurringExpense(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
@@ -49,4 +50,4 @@ export const recurringExpenseTools = [
     description: 'Skip this occurrence of a recurring expense without recording anything (it was not charged).',
     inputSchema: skipRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => skipRecurringExpense(ctx.context.db, ctx.context.userId, input)),
-] as const
+] as const;

@@ -1,9 +1,9 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
-import { formatDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatSignedAmount } from '#/shared/money'
+import { Link } from '@tanstack/react-router';
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import { formatDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatSignedAmount } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,23 +13,23 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/shared/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/shared/ui/dropdown-menu'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toast } from 'sonner'
-import { kindTag } from './contact-kind'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/shared/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/shared/ui/dropdown-menu';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Spinner } from '#/shared/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toast } from 'sonner';
+import { kindTag } from './contact-kind';
 import {
   useDeleteCounterparty,
   useUpdateCounterparty,
   type Counterparty,
   type CounterpartyKind,
-} from './counterparties-api'
+} from './counterparties-api';
 
 /**
  * What moved with a contact, per currency. Money never mixes currencies, so the primary
@@ -40,15 +40,15 @@ export function ContactTotals({
   primaryCurrency,
   size = 'row',
 }: {
-  contact: Counterparty
+  contact: Counterparty;
   /** The user's main currency leads the block; the page lifts it so a list subscribes once. */
-  primaryCurrency?: string
-  size?: 'row' | 'page'
+  primaryCurrency?: string;
+  size?: 'row' | 'page';
 }) {
-  const lead = contact.totals.find((total) => total.currency === primaryCurrency) ?? contact.totals[0]
-  const others = contact.totals.filter((total) => total !== lead)
-  if (!lead) return null
-  const amountClass = size === 'page' ? 'type-heading font-medium' : 'font-medium'
+  const lead = contact.totals.find((total) => total.currency === primaryCurrency) ?? contact.totals[0];
+  const others = contact.totals.filter((total) => total !== lead);
+  if (!lead) return null;
+  const amountClass = size === 'page' ? 'type-heading font-medium' : 'font-medium';
   return (
     <div className={size === 'page' ? 'flex flex-col items-start gap-2' : 'flex flex-col items-end gap-1'}>
       {lead.spent > 0 && (
@@ -68,7 +68,9 @@ export function ContactTotals({
           {total.spent > 0 && (
             <>
               <span className="sr-only">{m.label_expense()}: </span>
-              <span className="text-muted-foreground">{formatSignedAmount('expense', total.spent, total.currency)}</span>
+              <span className="text-muted-foreground">
+                {formatSignedAmount('expense', total.spent, total.currency)}
+              </span>
             </>
           )}
           {total.spent > 0 && total.received > 0 && (
@@ -85,7 +87,7 @@ export function ContactTotals({
         </p>
       ))}
     </div>
-  )
+  );
 }
 
 /** One contact: the kind tag, the name, the money that moved and when it last moved. */
@@ -95,12 +97,12 @@ export function ContactRow({
   listSearch,
   compare,
 }: {
-  contact: Counterparty
-  primaryCurrency?: string
+  contact: Counterparty;
+  primaryCurrency?: string;
   /** The list's filters, carried to the detail page so going back keeps them. */
-  listSearch?: { kind?: 'all' | 'person' | 'business'; search?: string }
+  listSearch?: { kind?: 'all' | 'person' | 'business'; search?: string };
   /** The comparison: this row adds itself to the chart and takes itself out of it. */
-  compare?: { selected: boolean; onToggle: () => void }
+  compare?: { selected: boolean; onToggle: () => void };
 }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4">
@@ -148,13 +150,13 @@ export function ContactRow({
         <ContactMenu contact={contact} />
       </div>
     </li>
-  )
+  );
 }
 
 /** The row menu: rename the contact or delete it. */
 function ContactMenu({ contact }: { contact: Counterparty }) {
-  const [renaming, setRenaming] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   return (
     <>
       <DropdownMenu>
@@ -176,7 +178,7 @@ function ContactMenu({ contact }: { contact: Counterparty }) {
       <RenameContactDialog contact={contact} open={renaming} onOpenChange={setRenaming} />
       <DeleteContactDialog contact={contact} open={deleting} onOpenChange={setDeleting} />
     </>
-  )
+  );
 }
 
 /** The name and the kind of a contact, prefilled. */
@@ -185,19 +187,19 @@ function RenameContactDialog({
   open,
   onOpenChange,
 }: {
-  contact: Counterparty
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  contact: Counterparty;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const update = useUpdateCounterparty()
-  const [kind, setKind] = useState<CounterpartyKind>(contact.kind)
+  const update = useUpdateCounterparty();
+  const [kind, setKind] = useState<CounterpartyKind>(contact.kind);
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (next) setKind(contact.kind)
-        onOpenChange(next)
+        if (next) setKind(contact.kind);
+        onOpenChange(next);
       }}
     >
       <DialogContent>
@@ -207,23 +209,30 @@ function RenameContactDialog({
         </DialogHeader>
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             update.mutate(
               { id: contact.id, json: { name: String(form.get('name')), kind } },
               {
                 onSuccess: () => {
-                  onOpenChange(false)
-                  toast.success(m.toast_contact_updated())
+                  onOpenChange(false);
+                  toast.success(m.toast_contact_updated());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="rename-contact-name">{m.label_name()}</FieldLabel>
-              <Input id="rename-contact-name" name="name" defaultValue={contact.name} required maxLength={80} autoFocus />
+              <Input
+                id="rename-contact-name"
+                name="name"
+                defaultValue={contact.name}
+                required
+                maxLength={80}
+                autoFocus
+              />
             </Field>
             <Field>
               <div className="flex items-center gap-3">
@@ -253,7 +262,7 @@ function RenameContactDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 /** Deleting is safe: the movements stay and only lose the name. */
@@ -262,11 +271,11 @@ function DeleteContactDialog({
   open,
   onOpenChange,
 }: {
-  contact: Counterparty
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  contact: Counterparty;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const remove = useDeleteCounterparty()
+  const remove = useDeleteCounterparty();
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -282,13 +291,13 @@ function DeleteContactDialog({
             disabled={remove.isPending}
             onClick={(event) => {
               // Keep the dialog open while the request runs, and let its error show inside it.
-              event.preventDefault()
+              event.preventDefault();
               remove.mutate(contact.id, {
                 onSuccess: () => {
-                  onOpenChange(false)
-                  toast.success(m.toast_contact_deleted())
+                  onOpenChange(false);
+                  toast.success(m.toast_contact_deleted());
                 },
-              })
+              });
             }}
           >
             {remove.isPending && <Spinner data-icon="inline-start" />}
@@ -298,5 +307,5 @@ function DeleteContactDialog({
         <FieldError>{remove.error?.message}</FieldError>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }

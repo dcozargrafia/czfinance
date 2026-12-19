@@ -1,4 +1,4 @@
-import { nextDueDate, type Frequency } from '../recurring-expenses/next-due-date'
+import { nextDueDate, type Frequency } from '../recurring-expenses/next-due-date';
 
 /**
  * The due date before `current` (calendar dates, YYYY-MM-DD), or undefined when `current` is the
@@ -8,11 +8,11 @@ import { nextDueDate, type Frequency } from '../recurring-expenses/next-due-date
  * two can never disagree: undoing a recognised transfer rewinds exactly the step it advanced.
  */
 export function previousDueDate(startsOn: string, current: string, frequency: Frequency): string | undefined {
-  let previous: string | undefined
-  let day = startsOn
+  let previous: string | undefined;
+  let day = startsOn;
   while (day < current) {
-    previous = day
-    day = nextDueDate(startsOn, day, frequency)
+    previous = day;
+    day = nextDueDate(startsOn, day, frequency);
   }
-  return day === current ? previous : undefined
+  return day === current ? previous : undefined;
 }

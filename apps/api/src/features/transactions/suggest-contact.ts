@@ -1,10 +1,10 @@
-import { and, eq, isNotNull } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { learnedPicks, type RowText } from './suggest-key'
-import { transaction } from './transaction.schema'
+import { and, eq, isNotNull } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { learnedPicks, type RowText } from './suggest-key';
+import { transaction } from './transaction.schema';
 
 /** A recorded movement that carries a contact: what the contact suggestion learns from. */
-export type LearnedContact = RowText & { bookedOn: string; counterpartyId: string }
+export type LearnedContact = RowText & { bookedOn: string; counterpartyId: string };
 
 /**
  * The contact to propose for a pending row, learned from the movements that carry one: for the
@@ -12,7 +12,7 @@ export type LearnedContact = RowText & { bookedOn: string; counterpartyId: strin
  * movement teaches, whatever brought the contact in (a bank row, a statement import or the form).
  */
 export function suggestContacts(history: LearnedContact[]): (row: RowText) => string | undefined {
-  return learnedPicks(history.map((movement) => ({ ...movement, pickId: movement.counterpartyId })))
+  return learnedPicks(history.map((movement) => ({ ...movement, pickId: movement.counterpartyId })));
 }
 
 /**
@@ -29,7 +29,7 @@ export async function contactSuggestion(db: Db, userId: string): Promise<(row: R
       counterpartyId: transaction.counterpartyId,
     })
     .from(transaction)
-    .where(and(eq(transaction.userId, userId), isNotNull(transaction.counterpartyId)))
+    .where(and(eq(transaction.userId, userId), isNotNull(transaction.counterpartyId)));
   return suggestContacts(
     movements.flatMap((movement) =>
       movement.counterpartyId
@@ -44,5 +44,5 @@ export async function contactSuggestion(db: Db, userId: string): Promise<(row: R
           ]
         : [],
     ),
-  )
+  );
 }

@@ -1,68 +1,68 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
-import { useSettings } from '#/features/settings/settings-api'
-import { todayDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { lastMonths } from '#/shared/periods'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toast } from 'sonner'
-import { ContactCompareChart } from './contact-compare-chart'
-import { ContactRow } from './contact-row'
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useSettings } from '#/features/settings/settings-api';
+import { todayDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { lastMonths } from '#/shared/periods';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toast } from 'sonner';
+import { ContactCompareChart } from './contact-compare-chart';
+import { ContactRow } from './contact-row';
 import {
   useCounterparties,
   useCounterpartiesDetail,
   useCreateCounterparty,
   type CounterpartyKind,
   type NewCounterparty,
-} from './counterparties-api'
-import { useDebounced } from '#/shared/hooks/use-debounced'
-import type { CompareContact } from './compare-points'
+} from './counterparties-api';
+import { useDebounced } from '#/shared/hooks/use-debounced';
+import type { CompareContact } from './compare-points';
 
-type KindFilter = CounterpartyKind | 'all'
-type Months = '6' | '12'
+type KindFilter = CounterpartyKind | 'all';
+type Months = '6' | '12';
 
-const maxComparedContacts = 4
+const maxComparedContacts = 4;
 
 export const comparedIds = (value: string | undefined) =>
-  value ? [...new Set(value.split(',').filter(Boolean))].slice(0, maxComparedContacts) : []
+  value ? [...new Set(value.split(',').filter(Boolean))].slice(0, maxComparedContacts) : [];
 
 /** Adds a contact to the comparison or takes it out, keeping the others in the order they were chosen. */
 function toggled(ids: string[], id: string) {
-  if (ids.includes(id)) return ids.filter((other) => other !== id)
-  return ids.length < maxComparedContacts ? [...ids, id] : ids
+  if (ids.includes(id)) return ids.filter((other) => other !== id);
+  return ids.length < maxComparedContacts ? [...ids, id] : ids;
 }
 
 function NewContactForm({ close }: { close: () => void }) {
-  const [kind, setKind] = useState<NewCounterparty['kind']>('person')
-  const [name, setName] = useState('')
-  const create = useCreateCounterparty()
+  const [kind, setKind] = useState<NewCounterparty['kind']>('person');
+  const [name, setName] = useState('');
+  const create = useCreateCounterparty();
   // The API's search finds the name that is already there: a contact with the same name is a duplicate.
-  const term = useDebounced(name.trim())
-  const matches = useCounterparties({ search: term || undefined }, { enabled: term.length >= 2 })
-  const duplicate = (matches.data ?? []).find((contact) => contact.name.trim().toLowerCase() === term.toLowerCase())
+  const term = useDebounced(name.trim());
+  const matches = useCounterparties({ search: term || undefined }, { enabled: term.length >= 2 });
+  const duplicate = (matches.data ?? []).find((contact) => contact.name.trim().toLowerCase() === term.toLowerCase());
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
     // A contact with the same name is a duplicate: it is not created.
-    if (duplicate) return
-    const form = new FormData(event.currentTarget)
+    if (duplicate) return;
+    const form = new FormData(event.currentTarget);
     create.mutate(
       { name: String(form.get('name')), kind },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.toast_contact_created())
+          close();
+          toast.success(m.toast_contact_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -104,36 +104,36 @@ function NewContactForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 export function ContactsPage() {
   // The filters live in the URL (see routes/_app/contacts.tsx), so they survive a reload.
-  const search = useSearch({ from: '/_app/contacts' })
-  const navigate = useNavigate()
-  const { data: settings } = useSettings()
-  const [months, setMonths] = useState<Months>('12')
-  const kind = search.kind ?? 'all'
-  const term = search.search ?? ''
+  const search = useSearch({ from: '/_app/contacts' });
+  const navigate = useNavigate();
+  const { data: settings } = useSettings();
+  const [months, setMonths] = useState<Months>('12');
+  const kind = search.kind ?? 'all';
+  const term = search.search ?? '';
   // The chosen contacts travel in the URL too: a reload or a shared link keeps the comparison.
-  const compare = comparedIds(search.compare)
+  const compare = comparedIds(search.compare);
   // The list comes from the server; the search waits for the person to stop typing.
-  const debounced = useDebounced(term)
+  const debounced = useDebounced(term);
   const contacts = useCounterparties({
     kind: kind === 'all' ? undefined : kind,
     search: debounced.trim() || undefined,
-  })
-  const period = lastMonths(Number(months), todayDate())
-  const details = useCounterpartiesDetail(compare, { from: period.from })
+  });
+  const period = lastMonths(Number(months), todayDate());
+  const details = useCounterpartiesDetail(compare, { from: period.from });
   const chosen: CompareContact[] = details.flatMap((detail, index) =>
     detail.data ? [{ id: compare[index]!, name: detail.data.name, monthly: detail.data.monthly }] : [],
-  )
-  const comparing = details.some((detail) => detail.isPending)
+  );
+  const comparing = details.some((detail) => detail.isPending);
   const currency =
-    settings?.primaryCurrency ?? chosen.find((contact) => contact.monthly.length > 0)?.monthly[0]?.currency ?? ''
+    settings?.primaryCurrency ?? chosen.find((contact) => contact.monthly.length > 0)?.monthly[0]?.currency ?? '';
 
   const setFilters = (patch: Partial<typeof search>) =>
-    void navigate({ to: '/contacts', search: (previous) => ({ ...previous, ...patch }), replace: true })
+    void navigate({ to: '/contacts', search: (previous) => ({ ...previous, ...patch }), replace: true });
 
   const toggleCompare = (id: string) =>
     void navigate({
@@ -143,7 +143,7 @@ export function ContactsPage() {
         compare: toggled(comparedIds(previous.compare), id).join(',') || undefined,
       }),
       replace: true,
-    })
+    });
 
   return (
     <Sections>
@@ -246,7 +246,7 @@ export function ContactsPage() {
         <Section label={m.contacts_all()}>
           <ul className={rowsClass}>
             {contacts.data.map((contact) => {
-              const selected = compare.includes(contact.id)
+              const selected = compare.includes(contact.id);
               return (
                 <ContactRow
                   key={contact.id}
@@ -259,11 +259,11 @@ export function ContactsPage() {
                       : undefined
                   }
                 />
-              )
+              );
             })}
           </ul>
         </Section>
       )}
     </Sections>
-  )
+  );
 }

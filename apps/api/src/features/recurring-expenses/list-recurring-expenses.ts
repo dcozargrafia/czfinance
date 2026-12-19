@@ -1,28 +1,28 @@
-import { and, asc, eq, lte } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { todayIn } from '../../shared/dates'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
-import { cardProduct } from '../transactions/card-currency'
-import { sourceRefOf } from '../accounts/source'
-import { category } from '../categories/category.schema'
-import { categoryName } from '../categories/system-categories'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { requireSettings } from '../settings/get-settings'
-import { recurringExpense } from './recurring-expense.schema'
+import { and, asc, eq, lte } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { todayIn } from '../../shared/dates';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
+import { cardProduct } from '../transactions/card-currency';
+import { sourceRefOf } from '../accounts/source';
+import { category } from '../categories/category.schema';
+import { categoryName } from '../categories/system-categories';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { requireSettings } from '../settings/get-settings';
+import { recurringExpense } from './recurring-expense.schema';
 
 // The bank behind a source: the product's own bank account, and the one of a card's product.
-const sourceAccount = alias(bankAccount, 'source_account')
-const sourceBank = alias(bank, 'source_bank')
-const cardAccount = alias(bankAccount, 'card_account')
-const cardBank = alias(bank, 'card_bank')
+const sourceAccount = alias(bankAccount, 'source_account');
+const sourceBank = alias(bank, 'source_bank');
+const cardAccount = alias(bankAccount, 'card_account');
+const cardBank = alias(bank, 'card_bank');
 
 export const listRecurringExpensesInput = z.object({
   pending: z.boolean().optional().describe("Only items due today or earlier (the 'to confirm' inbox)"),
-})
+});
 
 export async function listRecurringExpenses(
   db: Db,
@@ -30,7 +30,7 @@ export async function listRecurringExpenses(
   locale: Locale,
   input: z.infer<typeof listRecurringExpensesInput> = {},
 ) {
-  const today = input.pending ? todayIn((await requireSettings(db, userId)).timezone) : null
+  const today = input.pending ? todayIn((await requireSettings(db, userId)).timezone) : null;
   const rows = await db
     .select({
       item: recurringExpense,
@@ -64,7 +64,7 @@ export async function listRecurringExpenses(
         today ? lte(recurringExpense.nextDueOn, today) : undefined,
       ),
     )
-    .orderBy(asc(recurringExpense.nextDueOn))
+    .orderBy(asc(recurringExpense.nextDueOn));
 
   return rows.map(({ item, ...j }) => ({
     id: item.id,
@@ -78,11 +78,14 @@ export async function listRecurringExpenses(
       bankName: item.productId ? j.sourceBankName : item.cardId ? j.cardBankName : null,
       last4: item.productId ? j.sourceLast4 : item.cardId ? j.cardLast4 : null,
     },
-    category: { id: item.categoryId, name: categoryName({ name: j.categoryName, systemKey: j.categorySystemKey }, locale) },
+    category: {
+      id: item.categoryId,
+      name: categoryName({ name: j.categoryName, systemKey: j.categorySystemKey }, locale),
+    },
     counterparty: item.counterpartyId ? { id: item.counterpartyId, name: j.counterpartyName! } : null,
     frequency: item.frequency,
     startsOn: item.startsOn,
     nextDueOn: item.nextDueOn,
     active: item.active,
-  }))
+  }));
 }

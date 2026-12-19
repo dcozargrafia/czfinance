@@ -16,7 +16,7 @@ const FROM_REQUEST: [header: string, name: string][] = [
   ['accept-charset', 'Psu-Accept-Charset'],
   ['accept-encoding', 'Psu-Accept-Encoding'],
   ['accept-language', 'Psu-Accept-language'],
-]
+];
 
 /**
  * The PSU headers one request can carry, skipping the ones it does not have. `Psu-Geo-Location` is
@@ -24,17 +24,17 @@ const FROM_REQUEST: [header: string, name: string][] = [
  * believes.
  */
 export function psuHeadersFromRequest(headers: Headers): Record<string, string> {
-  const built: Record<string, string> = {}
+  const built: Record<string, string> = {};
   for (const [header, name] of FROM_REQUEST) {
-    const value = headers.get(header)?.trim()
-    if (value) built[name] = value
+    const value = headers.get(header)?.trim();
+    if (value) built[name] = value;
   }
-  return built
+  return built;
 }
 
 /** Whether `built` carries every header the bank declared in `required_psu_headers`. */
 export function coversPsuHeaders(required: string[], built: Record<string, string>): boolean {
   // HTTP names are case-insensitive, and a bank may spell them differently than the request does.
-  const present = new Set(Object.keys(built).map((name) => name.toLowerCase()))
-  return required.every((name) => present.has(name.toLowerCase()))
+  const present = new Set(Object.keys(built).map((name) => name.toLowerCase()));
+  return required.every((name) => present.has(name.toLowerCase()));
 }

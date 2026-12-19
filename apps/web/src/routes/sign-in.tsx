@@ -1,19 +1,19 @@
-import { createFileRoute, useSearch } from '@tanstack/react-router'
-import { z } from 'zod'
-import { FocusLayout } from '#/shared/ui/page'
-import { SignInForm } from '#/features/auth/sign-in-form'
-import { m } from '#/shared/i18n'
+import { createFileRoute, useSearch } from '@tanstack/react-router';
+import { z } from 'zod';
+import { FocusLayout } from '#/shared/ui/page';
+import { SignInForm } from '#/features/auth/sign-in-form';
+import { m } from '#/shared/i18n';
 
 // The router reads a numeric query value as a number; validation wants raw text.
-const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined)
+const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined);
 
 const signInSearch = z.object({
   deleted: z.literal('1').optional().catch(undefined),
-})
+});
 
 /** Sign in, with a notice when the account was just deleted. */
 export function SignInPage() {
-  const { deleted } = useSearch({ from: '/sign-in' })
+  const { deleted } = useSearch({ from: '/sign-in' });
   return (
     // The panel title carries the logo here, so the corner one would repeat it.
     <FocusLayout logo={false}>
@@ -26,7 +26,7 @@ export function SignInPage() {
         <SignInForm />
       </div>
     </FocusLayout>
-  )
+  );
 }
 
 // Also the OAuth loginPage for MCP clients (see apps/api features/auth/auth.ts).
@@ -34,4 +34,4 @@ export const Route = createFileRoute('/sign-in')({
   validateSearch: (search) => signInSearch.parse({ deleted: text(search.deleted) }),
   ssr: false,
   component: SignInPage,
-})
+});

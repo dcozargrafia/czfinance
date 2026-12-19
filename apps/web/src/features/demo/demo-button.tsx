@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Spinner } from '#/shared/ui/spinner'
-import { authClient } from '#/features/auth/auth-client'
-import { useSeedDemo } from './demo-api'
+import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Spinner } from '#/shared/ui/spinner';
+import { authClient } from '#/features/auth/auth-client';
+import { useSeedDemo } from './demo-api';
 
 /**
  * "Try the demo": signs the visitor in as a guest and fills the app with sample data.
@@ -13,28 +13,28 @@ import { useSeedDemo } from './demo-api'
  * What the guest cannot do is connect an AI agent (see the MCP guard).
  */
 export function DemoButton({ variant = 'default' }: { variant?: 'default' | 'outline' }) {
-  const navigate = useNavigate()
-  const seed = useSeedDemo()
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string>()
+  const navigate = useNavigate();
+  const seed = useSeedDemo();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
 
   async function start() {
-    setPending(true)
-    setError(undefined)
-    const { error: signInError } = await authClient.signIn.anonymous()
+    setPending(true);
+    setError(undefined);
+    const { error: signInError } = await authClient.signIn.anonymous();
     if (signInError) {
-      setPending(false)
-      return setError(signInError.message ?? m.error_generic())
+      setPending(false);
+      return setError(signInError.message ?? m.error_generic());
     }
     try {
-      await seed.mutateAsync()
+      await seed.mutateAsync();
     } catch (cause) {
-      setPending(false)
-      return setError(cause instanceof Error ? cause.message : m.error_generic())
+      setPending(false);
+      return setError(cause instanceof Error ? cause.message : m.error_generic());
     }
-    setPending(false)
+    setPending(false);
     // The app shell reads the session from the cookie, so it finds the guest on its own.
-    void navigate({ to: '/overview' })
+    void navigate({ to: '/overview' });
   }
 
   return (
@@ -49,5 +49,5 @@ export function DemoButton({ variant = 'default' }: { variant?: 'default' | 'out
         </p>
       )}
     </div>
-  )
+  );
 }

@@ -1,9 +1,9 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
-import { formatDay, isoToDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { formatDay, isoToDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,17 +14,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, rowsClass } from '#/shared/ui/page'
-import { useBankCredentials } from '../settings/bank-sync-api'
-import { useSettings } from '../settings/settings-api'
-import { listProducts, useAccounts } from './accounts-api'
-import { TypeBadge } from './add-dialogs'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, rowsClass } from '#/shared/ui/page';
+import { useBankCredentials } from '../settings/bank-sync-api';
+import { useSettings } from '../settings/settings-api';
+import { listProducts, useAccounts } from './accounts-api';
+import { TypeBadge } from './add-dialogs';
 import {
   useBankConnections,
   useBankList,
@@ -34,14 +34,14 @@ import {
   useUpdateBankLink,
   type BankConnectionLink,
   type BankConnectionRow,
-} from './bank-connections-api'
+} from './bank-connections-api';
 
 const statusLabels: Record<BankConnectionRow['status'], () => string> = {
   active: m.bank_connections_status_active,
   pending: m.bank_connections_status_pending,
   expired: m.bank_connections_status_expired,
   failed: m.bank_connections_status_failed,
-}
+};
 
 /** One product the account may be mapped to: its name and currency, checked when it is the current one. */
 function ProductChoice({
@@ -50,10 +50,10 @@ function ProductChoice({
   current,
   onChoose,
 }: {
-  name: string
-  currency?: string
-  current: boolean
-  onChoose: () => void
+  name: string;
+  currency?: string;
+  current: boolean;
+  onChoose: () => void;
 }) {
   return (
     <li>
@@ -70,18 +70,18 @@ function ProductChoice({
         </span>
       </button>
     </li>
-  )
+  );
 }
 
 /** Maps one bank account to a product of its currency, or leaves it out of the sync. */
 function LinkRow({ link, products }: { link: BankConnectionLink; products: ReturnType<typeof listProducts> }) {
-  const update = useUpdateBankLink()
-  const sync = useSyncBankLink()
-  const mapped = products.find((product) => product.id === link.productId)
-  const candidates = products.filter((product) => product.currency === link.currency)
+  const update = useUpdateBankLink();
+  const sync = useSyncBankLink();
+  const mapped = products.find((product) => product.id === link.productId);
+  const candidates = products.filter((product) => product.currency === link.currency);
   // An account whose currency has no product cannot be mapped: the reason sits on the row, not in a
   // sheet a disabled trigger would never open.
-  const unmappable = candidates.length === 0
+  const unmappable = candidates.length === 0;
   const choose = (productId: string | null) =>
     update.mutate(
       { id: link.id, json: { productId } },
@@ -92,7 +92,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
             ? toast.error(m.bank_connections_first_sync_failed())
             : toast.success(m.bank_connections_mapped()),
       },
-    )
+    );
   // What came back is what the user wants to know: nothing new is an answer too, and a refusal (the
   // bank's daily limit, or a PSU header it needs) arrives already translated by the API.
   const syncNow = () =>
@@ -100,7 +100,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
       onSuccess: ({ movements }) =>
         toast.success(movements > 0 ? m.bank_connections_synced() : m.bank_connections_synced_none()),
       onError: (error) => toast.error(error.message),
-    })
+    });
 
   return (
     // The mapping control keeps its column from sm up; on a phone it takes the next line, because
@@ -146,8 +146,8 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
                     currency={product.currency}
                     current={product.id === link.productId}
                     onChoose={() => {
-                      choose(product.id)
-                      close()
+                      choose(product.id);
+                      close();
                     }}
                   />
                 ))}
@@ -157,8 +157,8 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
                 type="button"
                 aria-current={mapped ? undefined : 'true'}
                 onClick={() => {
-                  choose(null)
-                  close()
+                  choose(null);
+                  close();
                 }}
                 className="flex w-full items-baseline justify-between gap-4 border-t border-line pt-4 text-sm text-muted-foreground hover:text-ink"
               >
@@ -175,17 +175,17 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
         </p>
       )}
     </li>
-  )
+  );
 }
 
 /** Confirms and removes a connection: the consent goes too, the booked movements stay. */
 function RemoveConnection({ connection }: { connection: BankConnectionRow }) {
-  const remove = useDeleteBankConnection()
+  const remove = useDeleteBankConnection();
   // Only a consent that reached the bank has an expiry to announce; without one nothing is left there.
   const announce = ({ revoked }: { revoked: boolean }) => {
-    if (revoked || !connection.validUntil) return toast.success(m.bank_connections_removed())
-    toast.error(m.bank_connections_removed_unrevoked({ date: formatDay(isoToDay(connection.validUntil)) }))
-  }
+    if (revoked || !connection.validUntil) return toast.success(m.bank_connections_removed());
+    toast.error(m.bank_connections_removed_unrevoked({ date: formatDay(isoToDay(connection.validUntil)) }));
+  };
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -214,14 +214,14 @@ function RemoveConnection({ connection }: { connection: BankConnectionRow }) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }
 
 /** One connection: the bank, its consent and the accounts it shares, each with its product. */
 function ConnectionBlock({ connection }: { connection: BankConnectionRow }) {
-  const accounts = useAccounts()
-  const start = useStartConnection()
-  const products = listProducts(accounts.data)
+  const accounts = useAccounts();
+  const start = useStartConnection();
+  const products = listProducts(accounts.data);
 
   return (
     <div className="grid gap-3 border-t border-line py-6 first:border-t-0 first:pt-0">
@@ -261,15 +261,15 @@ function ConnectionBlock({ connection }: { connection: BankConnectionRow }) {
         <RemoveConnection connection={connection} />
       </div>
     </div>
-  )
+  );
 }
 
 /** The bank picker: the banks the user's own application reaches, by search. */
 function BankPicker({ country }: { country: string }) {
-  const banks = useBankList(country)
-  const start = useStartConnection()
-  const [query, setQuery] = useState('')
-  const found = (banks.data ?? []).filter((bank) => bank.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const banks = useBankList(country);
+  const start = useStartConnection();
+  const [query, setQuery] = useState('');
+  const found = (banks.data ?? []).filter((bank) => bank.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <div className="grid gap-4">
@@ -299,7 +299,9 @@ function BankPicker({ country }: { country: string }) {
                 onClick={() => start.mutate({ aspspName: bank.name, country: bank.country })}
                 className="group flex w-full items-baseline justify-between gap-4 py-4 text-left"
               >
-                <span className="text-ink transition-transform duration-500 group-hover:translate-x-1">{bank.name}</span>
+                <span className="text-ink transition-transform duration-500 group-hover:translate-x-1">
+                  {bank.name}
+                </span>
                 <span className="label-mono text-muted-foreground">
                   {m.bank_connections_consent_days({ days: bank.maxConsentDays })}
                 </span>
@@ -309,7 +311,7 @@ function BankPicker({ country }: { country: string }) {
         </ul>
       )}
     </div>
-  )
+  );
 }
 
 /**
@@ -317,29 +319,32 @@ function BankPicker({ country }: { country: string }) {
  * its accounts to a product. Settings holds the credentials and links here.
  */
 export function BankConnectionsSection({ result }: { result?: 'connected' | 'error' }) {
-  const credentials = useBankCredentials()
-  const connections = useBankConnections()
-  const settings = useSettings()
-  const country = settings.data?.country ?? 'ES'
-  const navigate = useNavigate()
+  const credentials = useBankCredentials();
+  const connections = useBankConnections();
+  const settings = useSettings();
+  const country = settings.data?.country ?? 'ES';
+  const navigate = useNavigate();
 
   // The callback leaves its result in the URL: announce it once, then take it away so a reload and a
   // shared address do not repeat a notice about something that already happened.
   useEffect(() => {
-    if (!result) return
-    if (result === 'error') toast.error(m.bank_connections_error())
-    else toast.success(m.bank_connections_connected())
-    void navigate({ to: '/accounts', search: (previous) => ({ ...previous, bankSync: undefined }), replace: true })
-  }, [result, navigate])
+    if (!result) return;
+    if (result === 'error') toast.error(m.bank_connections_error());
+    else toast.success(m.bank_connections_connected());
+    void navigate({ to: '/accounts', search: (previous) => ({ ...previous, bankSync: undefined }), replace: true });
+  }, [result, navigate]);
 
-  if (connections.isPending || credentials.isPending) return <ListSkeleton rows={3} />
+  if (connections.isPending || credentials.isPending) return <ListSkeleton rows={3} />;
 
   return (
     <Section
       label={m.bank_connections_title()}
       action={
         credentials.data?.configured ? (
-          <DialogPanel trigger={<Button variant="outline">{m.bank_connections_connect()}</Button>} title={m.bank_connections_picker_title()}>
+          <DialogPanel
+            trigger={<Button variant="outline">{m.bank_connections_connect()}</Button>}
+            title={m.bank_connections_picker_title()}
+          >
             {() => <BankPicker country={country} />}
           </DialogPanel>
         ) : undefined
@@ -375,5 +380,5 @@ export function BankConnectionsSection({ result }: { result?: 'connected' | 'err
         )}
       </div>
     </Section>
-  )
+  );
 }

@@ -1,19 +1,19 @@
-import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../../shared/mcp-context'
-import { mcpPushEffects } from '../push/send-push'
-import { createTransfer, createTransferInput } from './create-transfer'
-import { convertToTransfer, convertToTransferInput } from './convert-to-transfer'
-import { deleteTransfer, deleteTransferInput } from './delete-transfer'
-import { listTransfers, listTransfersInput } from './list-transfers'
-import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received'
-import { undoTransferConversion, undoTransferConversionInput } from './undo-transfer-conversion'
-import { updateTransfer, updateTransferToolInput } from './update-transfer'
+import { toolDefinition } from '@tanstack/ai';
+import type { McpContext } from '../../shared/mcp-context';
+import { mcpPushEffects } from '../push/send-push';
+import { createTransfer, createTransferInput } from './create-transfer';
+import { convertToTransfer, convertToTransferInput } from './convert-to-transfer';
+import { deleteTransfer, deleteTransferInput } from './delete-transfer';
+import { listTransfers, listTransfersInput } from './list-transfers';
+import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received';
+import { undoTransferConversion, undoTransferConversionInput } from './undo-transfer-conversion';
+import { updateTransfer, updateTransferToolInput } from './update-transfer';
 
 export const transferTools = [
   toolDefinition({
     name: 'create_transfer',
     description:
-      "Move money between two of their own sources: between accounts, a cash withdrawal or deposit, or a credit card payment. Never for money sent to another person: that is an expense (create_transaction).",
+      'Move money between two of their own sources: between accounts, a cash withdrawal or deposit, or a credit card payment. Never for money sent to another person: that is an expense (create_transaction).',
     inputSchema: createTransferInput,
   }).server<McpContext>((input, ctx) =>
     createTransfer(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
@@ -21,7 +21,7 @@ export const transferTools = [
 
   toolDefinition({
     name: 'list_transfers',
-    description: "List transfers, newest first. Each has a derived type (own_same_bank, withdrawal, card_payment, …).",
+    description: 'List transfers, newest first. Each has a derived type (own_same_bank, withdrawal, card_payment, …).',
     inputSchema: listTransfersInput,
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (input, ctx) => ({
@@ -31,7 +31,7 @@ export const transferTools = [
   toolDefinition({
     name: 'convert_to_transfer',
     description:
-      'Turn money that moved between their own sources into one transfer instead of an income and an expense. Pass a registered movement and the source on its other side, or two movements that are each other\'s half (one expense, one income, same amount and currency). Deleting them and booking one transfer is what stops it counting as income or expense. Refuses a purchase in instalments, a movement from a recurring expense, a card charge, and a fee or FX difference that already hangs off a transfer. Ask which source the other side is before calling, and confirm with the user first.',
+      "Turn money that moved between their own sources into one transfer instead of an income and an expense. Pass a registered movement and the source on its other side, or two movements that are each other's half (one expense, one income, same amount and currency). Deleting them and booking one transfer is what stops it counting as income or expense. Refuses a purchase in instalments, a movement from a recurring expense, a card charge, and a fee or FX difference that already hangs off a transfer. Ask which source the other side is before calling, and confirm with the user first.",
     inputSchema: convertToTransferInput,
   }).server<McpContext>((input, ctx) => convertToTransfer(ctx.context.db, ctx.context.userId, input)),
 
@@ -55,7 +55,7 @@ export const transferTools = [
   toolDefinition({
     name: 'update_transfer',
     description:
-      "Change a transfer: send only the fields to change; null removes the note or the fee. The fee and the FX difference follow the new amount, and both balances are read as if the old transfer had never been recorded. A change of origin or destination moves the money between the new sources.",
+      'Change a transfer: send only the fields to change; null removes the note or the fee. The fee and the FX difference follow the new amount, and both balances are read as if the old transfer had never been recorded. A change of origin or destination moves the money between the new sources.',
     inputSchema: updateTransferToolInput,
   }).server<McpContext>(async ({ id, ...input }, ctx) => updateTransfer(ctx.context.db, ctx.context.userId, id, input)),
 
@@ -66,4 +66,4 @@ export const transferTools = [
     inputSchema: deleteTransferInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransfer(ctx.context.db, ctx.context.userId, input.id)),
-] as const
+] as const;

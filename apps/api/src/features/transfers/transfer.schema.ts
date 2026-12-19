@@ -1,9 +1,9 @@
-import { isNull } from 'drizzle-orm'
-import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card, cashWallet, product } from '../accounts/account.schema'
-import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns'
-import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
+import { isNull } from 'drizzle-orm';
+import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card, cashWallet, product } from '../accounts/account.schema';
+import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns';
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 
 /** Moving the user's own money between two of their sources. Never income or expense. */
 export const transfer = sqliteTable(
@@ -44,7 +44,12 @@ export const transfer = sqliteTable(
     check('transfer_one_origin', exactlyOne(table.fromProductId, table.fromCashWalletId)),
     check('transfer_one_destination', exactlyOne(table.toProductId, table.toCashWalletId, table.toCardId)),
     index('transfer_user_sent_idx').on(table.userId, table.sentAt),
-    index('transfer_user_to_card_currency_received_idx').on(table.userId, table.toCardId, table.receivedCurrency, table.receivedAt),
+    index('transfer_user_to_card_currency_received_idx').on(
+      table.userId,
+      table.toCardId,
+      table.receivedCurrency,
+      table.receivedAt,
+    ),
     index('transfer_user_in_transit_sent_idx').on(table.userId, table.sentAt).where(isNull(table.receivedAt)),
   ],
-)
+);

@@ -1,17 +1,17 @@
-import { desc, eq } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import type { Db } from '../../db.ts'
-import { todayIn } from '../../shared/dates.ts'
-import type { Locale } from '../../shared/locale.ts'
-import { fromCents } from '../../shared/money.ts'
-import { card, cashWallet, product } from '../accounts/account.schema.ts'
-import { category } from '../categories/category.schema.ts'
-import { categoryName } from '../categories/system-categories.ts'
-import { counterparty } from '../counterparties/counterparty.schema.ts'
-import { userSettings } from '../settings/settings.schema.ts'
-import { transaction } from '../transactions/transaction.schema.ts'
-import { transfer } from '../transfers/transfer.schema.ts'
-import { encodeCsv } from './csv-encode.ts'
+import { desc, eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import type { Db } from '../../db.ts';
+import { todayIn } from '../../shared/dates.ts';
+import type { Locale } from '../../shared/locale.ts';
+import { fromCents } from '../../shared/money.ts';
+import { card, cashWallet, product } from '../accounts/account.schema.ts';
+import { category } from '../categories/category.schema.ts';
+import { categoryName } from '../categories/system-categories.ts';
+import { counterparty } from '../counterparties/counterparty.schema.ts';
+import { userSettings } from '../settings/settings.schema.ts';
+import { transaction } from '../transactions/transaction.schema.ts';
+import { transfer } from '../transfers/transfer.schema.ts';
+import { encodeCsv } from './csv-encode.ts';
 
 export const MOVEMENTS_CSV_HEADER = [
   'date',
@@ -23,13 +23,13 @@ export const MOVEMENTS_CSV_HEADER = [
   'category',
   'counterparty',
   'description',
-] as const
+] as const;
 
-const fromProduct = alias(product, 'from_product')
-const fromWallet = alias(cashWallet, 'from_wallet')
-const toProduct = alias(product, 'to_product')
-const toWallet = alias(cashWallet, 'to_wallet')
-const toCard = alias(card, 'to_card')
+const fromProduct = alias(product, 'from_product');
+const fromWallet = alias(cashWallet, 'from_wallet');
+const toProduct = alias(product, 'to_product');
+const toWallet = alias(cashWallet, 'to_wallet');
+const toCard = alias(card, 'to_card');
 
 /** Exports every movement as spreadsheet CSV: ledger transactions plus the two legs of each transfer. */
 export async function exportMovementsCsv(db: Db, userId: string, locale: Locale): Promise<string> {
@@ -37,8 +37,8 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     .select({ timezone: userSettings.timezone })
     .from(userSettings)
     .where(eq(userSettings.userId, userId))
-    .get()
-  const timezone = timezoneRow?.timezone ?? 'UTC'
+    .get();
+  const timezone = timezoneRow?.timezone ?? 'UTC';
 
   const transactionsQuery = db
     .select({
@@ -63,7 +63,7 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     .innerJoin(category, eq(category.id, transaction.categoryId))
     .leftJoin(counterparty, eq(counterparty.id, transaction.counterpartyId))
     .where(eq(transaction.userId, userId))
-    .orderBy(desc(transaction.occurredAt))
+    .orderBy(desc(transaction.occurredAt));
 
   const transfersQuery = db
     .select({
@@ -88,11 +88,11 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     .leftJoin(toWallet, eq(toWallet.id, transfer.toCashWalletId))
     .leftJoin(toCard, eq(toCard.id, transfer.toCardId))
     .where(eq(transfer.userId, userId))
-    .orderBy(desc(transfer.sentAt))
+    .orderBy(desc(transfer.sentAt));
 
   // Read outside db.batch(): its object-to-positional mapping collapses duplicate column names.
-  const transactions = await transactionsQuery
-  const transfers = await transfersQuery
+  const transactions = await transactionsQuery;
+  const transfers = await transfersQuery;
 
   const rows: string[][] = transactions.map((t) => [
     todayIn(timezone, t.occurredAt),
@@ -104,10 +104,10 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     categoryName({ name: t.categoryName, systemKey: t.categorySystemKey }, locale),
     t.counterpartyName ?? '',
     t.description ?? t.title ?? '',
-  ])
+  ]);
 
   for (const t of transfers) {
-    const note = t.note ?? ''
+    const note = t.note ?? '';
     rows.push(
       [
         todayIn(timezone, t.sentAt),
@@ -131,9 +131,9 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
         '',
         note,
       ],
-    )
+    );
   }
 
   // Column 3 is the amount: numeric, so a signed value never receives the formula prefix.
-  return encodeCsv(MOVEMENTS_CSV_HEADER, rows, [3])
+  return encodeCsv(MOVEMENTS_CSV_HEADER, rows, [3]);
 }

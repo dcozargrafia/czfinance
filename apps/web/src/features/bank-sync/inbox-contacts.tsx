@@ -1,9 +1,9 @@
-import { contactNameOf, useContactPick, type ContactPick } from '#/features/counterparties/contact-pick'
-import { CounterpartySelect } from '#/features/counterparties/counterparty-select'
-import { m } from '#/shared/i18n'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import type { InboxRow } from './inbox-api'
+import { contactNameOf, useContactPick, type ContactPick } from '#/features/counterparties/contact-pick';
+import { CounterpartySelect } from '#/features/counterparties/counterparty-select';
+import { m } from '#/shared/i18n';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import type { InboxRow } from './inbox-api';
 
 /**
  * Contact choices for the inbox: the learned suggestion per row, the screen-only override, the bulk
@@ -16,12 +16,12 @@ export function useInboxContacts(rows: InboxRow[]) {
       suggestedId: row.suggestedCounterpartyId ?? null,
       name: contactNameOf(row),
     })),
-  )
+  );
 }
 
 /** One inbox row's contact picker, with its suggestion mark and the button to create a missing one. */
 export function InboxContactField({ row, title, contacts }: { row: InboxRow; title: string; contacts: ContactPick }) {
-  const creatable = contacts.creatable(row.id)
+  const creatable = contacts.creatable(row.id);
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <CounterpartySelect
@@ -39,12 +39,12 @@ export function InboxContactField({ row, title, contacts }: { row: InboxRow; tit
         </Button>
       )}
     </div>
-  )
+  );
 }
 
 /** One contact for every ticked row. */
 export function InboxBulkContacts({ rows, contacts }: { rows: InboxRow[]; contacts: ContactPick }) {
-  if (rows.length === 0) return null
+  if (rows.length === 0) return null;
   return (
     <div className="grid gap-1">
       <label htmlFor="inbox-bulk-contact" className="label-mono text-muted-foreground">
@@ -55,10 +55,15 @@ export function InboxBulkContacts({ rows, contacts }: { rows: InboxRow[]; contac
         label={m.contact_bulk()}
         contacts={contacts.contacts}
         value=""
-        onChange={(counterpartyId) => contacts.assignBulk(counterpartyId, rows.map((row) => row.id))}
+        onChange={(counterpartyId) =>
+          contacts.assignBulk(
+            counterpartyId,
+            rows.map((row) => row.id),
+          )
+        }
         emptyLabel={m.contact_bulk_pick()}
         className="max-w-72"
       />
     </div>
-  )
+  );
 }

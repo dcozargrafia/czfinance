@@ -1,53 +1,53 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { CategoryMark } from '#/features/categories/category-mark'
-import { today } from '#/shared/dates'
-import { currentLocale, m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { useCategorySpending, type CategorySpending } from './spending-api'
-import { belowOnePercent, spendingChange, spendingShare, type SpendingChange } from './spending-change'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CategoryMark } from '#/features/categories/category-mark';
+import { today } from '#/shared/dates';
+import { currentLocale, m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { useCategorySpending, type CategorySpending } from './spending-api';
+import { belowOnePercent, spendingChange, spendingShare, type SpendingChange } from './spending-change';
 
 // Intl formatters are expensive to build and the month label renders on every navigation.
-const monthFormats = new Map<string, Intl.DateTimeFormat>()
+const monthFormats = new Map<string, Intl.DateTimeFormat>();
 function formatMonth(locale: string, options: Intl.DateTimeFormatOptions, month: string) {
-  const key = `${locale}/${options.month}/${options.year ?? ''}`
-  let format = monthFormats.get(key)
+  const key = `${locale}/${options.month}/${options.year ?? ''}`;
+  let format = monthFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, options)
-    monthFormats.set(key, format)
+    format = new Intl.DateTimeFormat(locale, options);
+    monthFormats.set(key, format);
   }
-  return format.format(new Date(`${month}-01T12:00`))
+  return format.format(new Date(`${month}-01T12:00`));
 }
 
-const monthLabel = (month: string) => formatMonth(currentLocale(), { month: 'long', year: 'numeric' }, month)
-const shortMonthLabel = (month: string) => formatMonth(currentLocale(), { month: 'short' }, month)
+const monthLabel = (month: string) => formatMonth(currentLocale(), { month: 'long', year: 'numeric' }, month);
+const shortMonthLabel = (month: string) => formatMonth(currentLocale(), { month: 'short' }, month);
 
 function shiftMonth(month: string, offset: number) {
-  const [year, monthNumber] = month.split('-').map(Number) as [number, number]
-  const shifted = new Date(year, monthNumber - 1 + offset, 1)
-  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`
+  const [year, monthNumber] = month.split('-').map(Number) as [number, number];
+  const shifted = new Date(year, monthNumber - 1 + offset, 1);
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
 }
 
 /** The inclusive calendar month range the movements list takes (`to` is the last day of the month). */
 function monthRange(month: string) {
-  const [year, monthNumber] = month.split('-').map(Number) as [number, number]
-  const lastDay = new Date(year, monthNumber, 0).getDate()
-  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` }
+  const [year, monthNumber] = month.split('-').map(Number) as [number, number];
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` };
 }
 
 function changeText(change: SpendingChange, period: string) {
-  if (change.kind === 'new') return m.spending_change_new()
-  if (change.kind === 'equal') return m.spending_change_equal({ period })
-  if (change.kind === 'up') return m.spending_change_up({ percent: change.percent, period })
-  return m.spending_change_down({ percent: change.percent, period })
+  if (change.kind === 'new') return m.spending_change_new();
+  if (change.kind === 'equal') return m.spending_change_equal({ period });
+  if (change.kind === 'up') return m.spending_change_up({ percent: change.percent, period });
+  return m.spending_change_down({ percent: change.percent, period });
 }
 
-type CurrencyBlock = CategorySpending['currencies'][number]
-type CategoryRow = CurrencyBlock['categories'][number]
+type CurrencyBlock = CategorySpending['currencies'][number];
+type CategoryRow = CurrencyBlock['categories'][number];
 
 /** One category: its mark and name, amount, bar against the biggest one, share and change. */
 function SpendingRow({
@@ -58,17 +58,17 @@ function SpendingRow({
   month,
   previousMonth,
 }: {
-  row: CategoryRow
-  currency: string
-  total: number
-  largest: number
-  month: string
-  previousMonth: string
+  row: CategoryRow;
+  currency: string;
+  total: number;
+  largest: number;
+  month: string;
+  previousMonth: string;
 }) {
-  const share = spendingShare(row.amount, total)
-  const change = spendingChange(row.amount, row.previousAmount)
-  const width = largest > 0 ? Math.round((row.amount / largest) * 100) : 0
-  const { from, to } = monthRange(month)
+  const share = spendingShare(row.amount, total);
+  const change = spendingChange(row.amount, row.previousAmount);
+  const width = largest > 0 ? Math.round((row.amount / largest) * 100) : 0;
+  const { from, to } = monthRange(month);
 
   return (
     <li>
@@ -104,7 +104,7 @@ function SpendingRow({
         </p>
       </Link>
     </li>
-  )
+  );
 }
 
 /** One currency's spending: its total and change, then each category largest first. */
@@ -113,12 +113,12 @@ function CurrencySpending({
   month,
   previousMonth,
 }: {
-  block: CurrencyBlock
-  month: string
-  previousMonth: string
+  block: CurrencyBlock;
+  month: string;
+  previousMonth: string;
 }) {
-  const largest = block.categories.reduce((max, row) => Math.max(max, row.amount), 0)
-  const previousLabel = shortMonthLabel(previousMonth)
+  const largest = block.categories.reduce((max, row) => Math.max(max, row.amount), 0);
+  const previousLabel = shortMonthLabel(previousMonth);
 
   return (
     <Section label={block.currency}>
@@ -150,22 +150,22 @@ function CurrencySpending({
         </ul>
       </div>
     </Section>
-  )
+  );
 }
 
 /** What one calendar month's expenses went to, per currency and category, against the month before. */
 export function CategorySpendingPage() {
-  const search = useSearch({ from: '/_app/spending' })
-  const navigate = useNavigate()
-  const currentMonth = today().slice(0, 7)
-  const selectedMonth = search.month ?? currentMonth
-  const spending = useCategorySpending(search.month)
+  const search = useSearch({ from: '/_app/spending' });
+  const navigate = useNavigate();
+  const currentMonth = today().slice(0, 7);
+  const selectedMonth = search.month ?? currentMonth;
+  const spending = useCategorySpending(search.month);
 
   const goToMonth = (month: string) =>
     void navigate({
       to: '/spending',
       search: (previous) => ({ ...previous, month: month === currentMonth ? undefined : month }),
-    })
+    });
 
   return (
     <Sections>
@@ -216,11 +216,9 @@ export function CategorySpendingPage() {
               previousMonth={spending.data.previousMonth}
             />
           ))}
-          <p className="max-w-prose py-8 text-sm text-muted-foreground md:py-12">
-            {m.spending_installments_note()}
-          </p>
+          <p className="max-w-prose py-8 text-sm text-muted-foreground md:py-12">{m.spending_installments_note()}</p>
         </>
       )}
     </Sections>
-  )
+  );
 }

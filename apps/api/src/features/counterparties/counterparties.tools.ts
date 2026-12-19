@@ -1,11 +1,11 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { createCounterparty, createCounterpartyInput } from './create-counterparty'
-import { deleteCounterparty, deleteCounterpartyInput } from './delete-counterparty'
-import { getCounterparty, getCounterpartyInput } from './get-counterparty'
-import { listCounterparties, listCounterpartiesInput } from './list-counterparties'
-import { updateCounterparty, updateCounterpartyToolInput } from './update-counterparty'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { createCounterparty, createCounterpartyInput } from './create-counterparty';
+import { deleteCounterparty, deleteCounterpartyInput } from './delete-counterparty';
+import { getCounterparty, getCounterpartyInput } from './get-counterparty';
+import { listCounterparties, listCounterpartiesInput } from './list-counterparties';
+import { updateCounterparty, updateCounterpartyToolInput } from './update-counterparty';
 
 export const counterpartyTools = [
   toolDefinition({
@@ -46,4 +46,4 @@ export const counterpartyTools = [
     description: 'Delete a contact. Its movements stay in the history; they only lose the name.',
     inputSchema: deleteCounterpartyInput,
   }).server<McpContext>((input, ctx) => deleteCounterparty(ctx.context.db, ctx.context.userId, input.id)),
-] as const
+] as const;

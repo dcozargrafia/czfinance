@@ -1,6 +1,6 @@
-import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { createdAt, id } from '../../shared/schema-columns'
+import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { createdAt, id } from '../../shared/schema-columns';
 
 /** A detected subscription the user dismissed, so the suggestion never comes back (issue #59). */
 export const subscriptionDismissal = sqliteTable(
@@ -16,4 +16,4 @@ export const subscriptionDismissal = sqliteTable(
     uniqueIndex('subscription_dismissal_user_key_idx').on(t.userId, t.suggestionKey),
     index('subscription_dismissal_user_idx').on(t.userId),
   ],
-)
+);

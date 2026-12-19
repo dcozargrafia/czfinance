@@ -1,23 +1,21 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError, found } from '../../shared/errors'
-import { moneyAmount, toCents } from '../../shared/money'
-import { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, card, product } from './account.schema'
-import { cardProductError } from './pocket-rules'
-import { rateBps } from './rate-bps'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError, found } from '../../shared/errors';
+import { moneyAmount, toCents } from '../../shared/money';
+import { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, card, product } from './account.schema';
+import { cardProductError } from './pocket-rules';
+import { rateBps } from './rate-bps';
 
-const dayOfMonth = z.number().int().min(1).max(31)
+const dayOfMonth = z.number().int().min(1).max(31);
 
 /** What a card can carry, beyond its kind and name; shared by create and update. */
 export const cardDetails = {
   brand: z.enum(CARD_BRANDS).nullish(),
-  interestRateBps: rateBps
-    .nullish()
-    .describe('Issuer rate in basis points (10000 = 100%); null for no rate'),
+  interestRateBps: rateBps.nullish().describe('Issuer rate in basis points (10000 = 100%); null for no rate'),
   interestRatePeriod: z.enum(INTEREST_RATE_PERIODS).nullish().describe('`monthly` (MV) or `annual` (EA)'),
   color: z.enum(CARD_COLORS).nullish().describe('Presentation only'),
-}
+};
 
 export const createCardInput = z.object({
   productId: z.string().min(1),
@@ -32,7 +30,7 @@ export const createCardInput = z.object({
   statementDay: dayOfMonth.optional(),
   dueDay: dayOfMonth.optional(),
   ...cardDetails,
-})
+});
 
 export async function createCard(db: Db, userId: string, input: z.infer<typeof createCardInput>) {
   const owner = found(
@@ -42,10 +40,10 @@ export async function createCard(db: Db, userId: string, input: z.infer<typeof c
       .where(and(eq(product.id, input.productId), eq(product.userId, userId)))
       .get(),
     'product_not_found',
-  )
-  const error = cardProductError(owner.type)
-  if (error) throw new AppError(error, 400)
-  const isCredit = input.kind === 'credit'
+  );
+  const error = cardProductError(owner.type);
+  if (error) throw new AppError(error, 400);
+  const isCredit = input.kind === 'credit';
   const [row] = await db
     .insert(card)
     .values({
@@ -63,6 +61,6 @@ export async function createCard(db: Db, userId: string, input: z.infer<typeof c
       interestRatePeriod: isCredit ? (input.interestRatePeriod ?? null) : null,
       color: input.color ?? null,
     })
-    .returning()
-  return row!
+    .returning();
+  return row!;
 }

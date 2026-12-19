@@ -8,6 +8,8 @@ argument-hint: "[issue number]"
 
 Several sessions may work this repository at once, one perhaps coordinating the others, and the session that opens a pull request is rarely the one that hears of its merge. So nothing here lives in your memory: every run starts by **reading the state** from git and GitHub and resumes at the phase it shows. The rules behind each step are in [AGENTS.md](../../../AGENTS.md) (How work flows, Parallel work) and [docs/git-and-deploy.md](../../../docs/git-and-deploy.md).
 
+**Report back** when another session handed you the issue and named itself in the brief: once the pull request is open (step 3), or whenever you stop blocked, send that session a few lines with the pull request URL (or what blocks you and the decision you need), what changed, and what is unverified. Use whatever your harness offers to message another session. A session that took the issue itself, or whose harness cannot message, ends with its reply to the maintainer alone.
+
 ## 0. Read the state
 
 ```bash
@@ -65,7 +67,7 @@ Done when: every Done when line of the issue holds, checked, not assumed.
    The body says what changed and why, `Closes #<n>`, and under Verified the commands that ran with their result and what was not verified.
 4. Put the PR number in the fragment (`(PR #<pr>, #<n>)`), commit and push.
 
-Done when: the pull request exists, its `check` is running or green, and you have given its URL. A hotfix then needs `/release` from the maintainer for its version bump; say so.
+Done when: the pull request exists, its `check` is running or green, and you have given its URL, to the handing session too when you report back. A hotfix then needs `/release` from the maintainer for its version bump; say so.
 
 ## 4. Wait
 
@@ -84,8 +86,10 @@ Done when: the issues are closed and no process of yours runs in the worktree.
 For each worktree under `.worktrees/`:
 
 1. Its branch's pull request is merged: `gh pr view <branch> --json state` says `MERGED`.
-2. Nothing runs inside it: `lsof +D .worktrees/<name>` prints nothing. A process there belongs to a live session or an orphan server: name it and leave the worktree.
-3. Then `git worktree remove --force .worktrees/<name>` and `git branch -D <branch>`.
+2. Nothing runs inside it: `lsof +D .worktrees/<name>` prints nothing. When something does, find whose it is (`ps -o pid,ppid,etime,command -p <pid>`):
+   - **A finished worker session** (an agent process and its MCP servers, from a session whose pull request is merged and whose last turn has ended): the harness keeps it alive after the work is done. End it, then check again; in T3 Code, archive its thread.
+   - **A session still working, an orphan server, or a process you cannot place:** name it and leave the worktree.
+3. Then `git worktree remove --force .worktrees/<name>` and `git branch -D <branch>`. GitHub already deleted the remote branch on merge.
 
 Finish with `git switch develop && git pull --ff-only` when the main checkout has nothing uncommitted.
 

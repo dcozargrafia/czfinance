@@ -1,7 +1,7 @@
-import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card, cashWallet, product } from '../accounts/account.schema'
-import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns'
+import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card, cashWallet, product } from '../accounts/account.schema';
+import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns';
 
 /** "Edit balance": records the real balance and the correction, never rewriting movements (design D2). */
 export const balanceAdjustment = sqliteTable(
@@ -25,4 +25,4 @@ export const balanceAdjustment = sqliteTable(
     check('balance_adjustment_one_source', exactlyOne(table.productId, table.cashWalletId, table.cardId)),
     index('balance_adjustment_user_idx').on(table.userId),
   ],
-)
+);

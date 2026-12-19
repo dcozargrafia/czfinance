@@ -1,18 +1,22 @@
-import { and, eq } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { AppError, found } from '../../shared/errors'
-import { log } from '../../shared/log'
-import { previousDueDate } from '../recurring-transfers/previous-due-date'
-import { inDueWindow } from '../recurring-transfers/recognize-recurring-transfer'
-import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
-import { transfer } from '../transfers/transfer.schema'
-import { bankSyncRow } from './bank-sync-row.schema'
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { AppError, found } from '../../shared/errors';
+import { log } from '../../shared/log';
+import { previousDueDate } from '../recurring-transfers/previous-due-date';
+import { inDueWindow } from '../recurring-transfers/recognize-recurring-transfer';
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
+import { transfer } from '../transfers/transfer.schema';
+import { bankSyncRow } from './bank-sync-row.schema';
 
 /** One waiting row of the transfer being undone: the day the bank booked it decides its due date. */
-type BookedRow = { id: string; bookedOn: string }
+type BookedRow = { id: string; bookedOn: string };
 
-const logKept = (userId: string, transferId: string, recurringTransferId: string, fields: Record<string, unknown> = {}) =>
-  log.info('recurring_transfer_undo_due_kept', { userId, transferId, recurringTransferId, ...fields })
+const logKept = (
+  userId: string,
+  transferId: string,
+  recurringTransferId: string,
+  fields: Record<string, unknown> = {},
+) => log.info('recurring_transfer_undo_due_kept', { userId, transferId, recurringTransferId, ...fields });
 
 /**
  * The guarded statement that puts back the due date the undone transfer paid, or null when the row
@@ -24,7 +28,13 @@ const logKept = (userId: string, transferId: string, recurringTransferId: string
  * whole frequency between them, which leaves the window, and the row keeps its newer date. Undoing a
  * transfer therefore never rewinds a decision the user already made.
  */
-async function dueDateToRestore(db: Db, userId: string, transferId: string, recurringTransferId: string, booked: BookedRow[]) {
+async function dueDateToRestore(
+  db: Db,
+  userId: string,
+  transferId: string,
+  recurringTransferId: string,
+  booked: BookedRow[],
+) {
   const item = await db
     .select({
       startsOn: recurringTransfer.startsOn,
@@ -33,16 +43,16 @@ async function dueDateToRestore(db: Db, userId: string, transferId: string, recu
     })
     .from(recurringTransfer)
     .where(and(eq(recurringTransfer.id, recurringTransferId), eq(recurringTransfer.userId, userId)))
-    .get()
+    .get();
   // The definition is gone: there is no schedule left to put a date back into.
-  if (!item) return null
-  const paidDay = previousDueDate(item.startsOn, item.nextDueOn, item.frequency)
+  if (!item) return null;
+  const paidDay = previousDueDate(item.startsOn, item.nextDueOn, item.frequency);
   if (paidDay === undefined || !booked.some((row) => inDueWindow(paidDay, row.bookedOn))) {
     logKept(userId, transferId, recurringTransferId, {
       nextDueOn: item.nextDueOn,
       bookedOn: booked.map((row) => row.bookedOn),
-    })
-    return null
+    });
+    return null;
   }
   // The statement is the guard, as in advance(): a date moved after this read is never overwritten.
   const statement = db
@@ -54,9 +64,9 @@ async function dueDateToRestore(db: Db, userId: string, transferId: string, recu
         eq(recurringTransfer.userId, userId),
         eq(recurringTransfer.nextDueOn, item.nextDueOn),
       ),
-    )
+    );
   // An object, never the bare builder: awaiting it would run the query outside the batch.
-  return { recurringTransferId, statement }
+  return { recurringTransferId, statement };
 }
 
 /**
@@ -79,19 +89,27 @@ export async function undoInboxTransfer(db: Db, userId: string, id: string) {
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .get(),
     'transfer_not_found',
-  )
-  const inboxRows = and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id))
-  const booked = await db.select({ id: bankSyncRow.id, bookedOn: bankSyncRow.bookedOn }).from(bankSyncRow).where(inboxRows)
+  );
+  const inboxRows = and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id));
+  const booked = await db
+    .select({ id: bankSyncRow.id, bookedOn: bankSyncRow.bookedOn })
+    .from(bankSyncRow)
+    .where(inboxRows);
   // No row behind it: the transfer was recorded by hand, or came from a movement.
-  if (booked.length === 0) throw new AppError('transfer_not_from_inbox', 409)
-  const rowsAgain = db.update(bankSyncRow).set({ status: 'pending', transferId: null, pairRowId: null }).where(inboxRows)
-  const remove = db.delete(transfer).where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
+  if (booked.length === 0) throw new AppError('transfer_not_from_inbox', 409);
+  const rowsAgain = db
+    .update(bankSyncRow)
+    .set({ status: 'pending', transferId: null, pairRowId: null })
+    .where(inboxRows);
+  const remove = db.delete(transfer).where(and(eq(transfer.id, id), eq(transfer.userId, userId)));
   const due =
-    owned.recurringTransferId === null ? null : await dueDateToRestore(db, userId, id, owned.recurringTransferId, booked)
-  const statements = [rowsAgain, remove, ...(due ? [due.statement] : [])].map((query) => query.toSQL())
+    owned.recurringTransferId === null
+      ? null
+      : await dueDateToRestore(db, userId, id, owned.recurringTransferId, booked);
+  const statements = [rowsAgain, remove, ...(due ? [due.statement] : [])].map((query) => query.toSQL());
   // One batch: the rows wait again exactly when the transfer they point at goes.
-  const results = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
+  const results = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)));
   // A date moved between the read and this batch matched no row: the newer date stands.
-  if (due && !results[2]?.meta.changes) logKept(userId, id, due.recurringTransferId)
-  return { id, restored: booked.length }
+  if (due && !results[2]?.meta.changes) logKept(userId, id, due.recurringTransferId);
+  return { id, restored: booked.length };
 }

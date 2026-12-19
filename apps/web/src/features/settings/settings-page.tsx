@@ -1,25 +1,25 @@
-import { useCategories } from '#/features/categories/categories-api'
-import { m } from '#/shared/i18n'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections } from '#/shared/ui/page'
-import { BankSyncSection } from './bank-sync-section'
-import { PasswordSection } from './password-section'
-import { PushSection } from './push-section'
-import { AccountDataSection } from './sections/account-data-section'
-import { CategoriesSection } from './sections/categories-section'
-import { CurrenciesSection } from './sections/currencies-section'
-import { PreferencesSection } from './sections/preferences-section'
-import { SessionSection } from './sections/session-section'
-import { useSettings, useUpdateSettings } from './settings-api'
-import { WebhooksBlock } from './webhooks-block'
+import { useCategories } from '#/features/categories/categories-api';
+import { m } from '#/shared/i18n';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections } from '#/shared/ui/page';
+import { BankSyncSection } from './bank-sync-section';
+import { PasswordSection } from './password-section';
+import { PushSection } from './push-section';
+import { AccountDataSection } from './sections/account-data-section';
+import { CategoriesSection } from './sections/categories-section';
+import { CurrenciesSection } from './sections/currencies-section';
+import { PreferencesSection } from './sections/preferences-section';
+import { SessionSection } from './sections/session-section';
+import { useSettings, useUpdateSettings } from './settings-api';
+import { WebhooksBlock } from './webhooks-block';
 
 export function SettingsPage() {
-  const settings = useSettings()
-  const update = useUpdateSettings()
-  const categories = useCategories()
+  const settings = useSettings();
+  const update = useUpdateSettings();
+  const categories = useCategories();
 
-  if (settings.isPending) return <ListSkeleton rows={3} />
-  if (!settings.data) return null
+  if (settings.isPending) return <ListSkeleton rows={3} />;
+  if (!settings.data) return null;
 
   return (
     <Sections>
@@ -52,5 +52,5 @@ export function SettingsPage() {
       <SessionSection />
       <AccountDataSection />
     </Sections>
-  )
+  );
 }

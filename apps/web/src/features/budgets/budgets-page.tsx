@@ -1,9 +1,9 @@
-import { useCategories } from '#/features/categories/categories-api'
-import { CategoryMark } from '#/features/categories/category-mark'
-import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card'
-import { useSafeToSpend } from '#/features/spending/spending-api'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
+import { useCategories } from '#/features/categories/categories-api';
+import { CategoryMark } from '#/features/categories/category-mark';
+import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card';
+import { useSafeToSpend } from '#/features/spending/spending-api';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,40 +14,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { budgetBalance } from './budget-balance'
-import { useBudgets, useDeleteBudget, useSetBudget, type Budget } from './budgets-api'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { budgetBalance } from './budget-balance';
+import { useBudgets, useDeleteBudget, useSetBudget, type Budget } from './budgets-api';
 
 /** The limit of a category: what it may spend in a month. */
 function SetLimitForm({ close }: { close: () => void }) {
-  const categories = useCategories()
-  const save = useSetBudget()
+  const categories = useCategories();
+  const save = useSetBudget();
   // A budget is about spending, so only expense categories can hold one.
-  const expenseCategories = (categories.data ?? []).filter((category) => category.kind === 'expense')
-  const defaultCategoryId = expenseCategories[0]?.id
+  const expenseCategories = (categories.data ?? []).filter((category) => category.kind === 'expense');
+  const defaultCategoryId = expenseCategories[0]?.id;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     save.mutate(
       { categoryId: String(form.get('categoryId')), amount: Number(form.get('amount')) },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.budgets_created())
+          close();
+          toast.success(m.budgets_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -98,14 +98,20 @@ function SetLimitForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** One budget: the category, its limit, what it spent and what is left of it. */
-function BudgetRow({ budget, category }: { budget: Budget; category?: { name: string; icon: string | null; color: string | null } }) {
-  const remove = useDeleteBudget()
-  const filled = Math.min(100, Math.max(0, budget.ratio * 100))
-  const balance = budgetBalance(budget)
+function BudgetRow({
+  budget,
+  category,
+}: {
+  budget: Budget;
+  category?: { name: string; icon: string | null; color: string | null };
+}) {
+  const remove = useDeleteBudget();
+  const filled = Math.min(100, Math.max(0, budget.ratio * 100));
+  const balance = budgetBalance(budget);
 
   return (
     <li className="grid gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-6">
@@ -125,7 +131,8 @@ function BudgetRow({ budget, category }: { budget: Budget; category?: { name: st
         </div>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
           <p className="label-mono text-muted-foreground">
-            {m.budgets_spent()} <span className="text-ink tabular-nums">{formatMoney(budget.spent, budget.currency)}</span>
+            {m.budgets_spent()}{' '}
+            <span className="text-ink tabular-nums">{formatMoney(budget.spent, budget.currency)}</span>
           </p>
           <p className="label-mono text-muted-foreground">
             {balance.overLimit ? m.budgets_over_limit() : m.budgets_left()}{' '}
@@ -159,15 +166,15 @@ function BudgetRow({ budget, category }: { budget: Budget; category?: { name: st
         </AlertDialog>
       </div>
     </li>
-  )
+  );
 }
 
 export function BudgetsPage() {
-  const budgets = useBudgets()
-  const categories = useCategories()
-  const safe = useSafeToSpend()
+  const budgets = useBudgets();
+  const categories = useCategories();
+  const safe = useSafeToSpend();
   // The API names a category by id; the name and the mark come from the categories.
-  const byId = new Map((categories.data ?? []).map((category) => [category.id, category]))
+  const byId = new Map((categories.data ?? []).map((category) => [category.id, category]));
 
   return (
     <Sections>
@@ -210,5 +217,5 @@ export function BudgetsPage() {
         )}
       </Section>
     </Sections>
-  )
+  );
 }

@@ -1,8 +1,8 @@
-import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { createdAt, id, timestamp } from '../../shared/schema-columns'
+import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { createdAt, id, timestamp } from '../../shared/schema-columns';
 
-export const CONNECTION_STATUSES = ['pending', 'active', 'expired', 'failed'] as const
+export const CONNECTION_STATUSES = ['pending', 'active', 'expired', 'failed'] as const;
 
 /**
  * One bank the user connected through their own Enable Banking application. `authState` lives only
@@ -35,4 +35,4 @@ export const bankConnection = sqliteTable(
     // A state is looked up on its own so an unknown one and another user's one are the same answer.
     index('bank_connection_auth_state_idx').on(table.authState),
   ],
-)
+);

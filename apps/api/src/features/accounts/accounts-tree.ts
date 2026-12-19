@@ -1,11 +1,11 @@
-import { fromCents } from '../../shared/money.ts'
-import type { bank, bankAccount, card, cashWallet, product } from './account.schema.ts'
+import { fromCents } from '../../shared/money.ts';
+import type { bank, bankAccount, card, cashWallet, product } from './account.schema.ts';
 
-type BankRow = typeof bank.$inferSelect
-type BankAccountRow = typeof bankAccount.$inferSelect
-type ProductRow = typeof product.$inferSelect
-type CardRow = typeof card.$inferSelect
-type CashWalletRow = typeof cashWallet.$inferSelect
+type BankRow = typeof bank.$inferSelect;
+type BankAccountRow = typeof bankAccount.$inferSelect;
+type ProductRow = typeof product.$inferSelect;
+type CardRow = typeof card.$inferSelect;
+type CashWalletRow = typeof cashWallet.$inferSelect;
 
 /** The fields every product shows, a pocket included. */
 const productView = (p: ProductRow) => ({
@@ -16,20 +16,20 @@ const productView = (p: ProductRow) => ({
   annualRateBps: p.annualRateBps,
   parentProductId: p.parentProductId,
   yieldPayout: p.yieldPayout,
-})
+});
 
 /**
  * The tree of everything the user owns: bank → account → product → cards, plus cash wallets.
  * A pocket is not repeated in the account's products: it hangs under its parent (design D14).
  */
 export function buildAccountsTree(rows: {
-  banks: BankRow[]
-  accounts: BankAccountRow[]
-  products: ProductRow[]
-  cards: CardRow[]
-  wallets: CashWalletRow[]
+  banks: BankRow[];
+  accounts: BankAccountRow[];
+  products: ProductRow[];
+  cards: CardRow[];
+  wallets: CashWalletRow[];
 }) {
-  const { banks, accounts, products, cards, wallets } = rows
+  const { banks, accounts, products, cards, wallets } = rows;
   return {
     banks: banks.map((b) => ({
       id: b.id,
@@ -68,5 +68,5 @@ export function buildAccountsTree(rows: {
         })),
     })),
     cashWallets: wallets.map((w) => ({ id: w.id, name: w.name, currency: w.currency })),
-  }
+  };
 }

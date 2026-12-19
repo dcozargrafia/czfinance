@@ -1,36 +1,36 @@
-import { eq, getTableName } from 'drizzle-orm'
-import type { BatchItem } from 'drizzle-orm/batch'
-import type { Db } from '../../db.ts'
-import { AppError } from '../../shared/errors.ts'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema.ts'
-import { user } from '../auth/auth.schema.ts'
-import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema.ts'
-import { bankAccountLink } from '../bank-sync/bank-account-link.schema.ts'
-import { bankConnection } from '../bank-sync/bank-connection.schema.ts'
-import { bankCredential } from '../bank-sync/bank-credential.schema.ts'
-import { bankSyncRow } from '../bank-sync/bank-sync-row.schema.ts'
-import { budget } from '../budgets/budget.schema.ts'
-import { cardStatement } from '../card-statements/card-statement.schema.ts'
-import { category } from '../categories/category.schema.ts'
-import { counterparty } from '../counterparties/counterparty.schema.ts'
-import { guestOwnedTables } from '../demo/move-guest-data.ts'
-import { document } from '../documents/document.schema.ts'
-import { expectedIncome } from '../expected-incomes/expected-income.schema.ts'
-import { pushSubscription } from '../push/push-subscription.schema.ts'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts'
-import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts'
-import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts'
-import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts'
-import { userCurrency, userSettings } from '../settings/settings.schema.ts'
-import { transaction } from '../transactions/transaction.schema.ts'
-import { transfer } from '../transfers/transfer.schema.ts'
-import { webhook } from '../webhooks/webhook.schema.ts'
+import { eq, getTableName } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
+import type { Db } from '../../db.ts';
+import { AppError } from '../../shared/errors.ts';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema.ts';
+import { user } from '../auth/auth.schema.ts';
+import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema.ts';
+import { bankAccountLink } from '../bank-sync/bank-account-link.schema.ts';
+import { bankConnection } from '../bank-sync/bank-connection.schema.ts';
+import { bankCredential } from '../bank-sync/bank-credential.schema.ts';
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema.ts';
+import { budget } from '../budgets/budget.schema.ts';
+import { cardStatement } from '../card-statements/card-statement.schema.ts';
+import { category } from '../categories/category.schema.ts';
+import { counterparty } from '../counterparties/counterparty.schema.ts';
+import { guestOwnedTables } from '../demo/move-guest-data.ts';
+import { document } from '../documents/document.schema.ts';
+import { expectedIncome } from '../expected-incomes/expected-income.schema.ts';
+import { pushSubscription } from '../push/push-subscription.schema.ts';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts';
+import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts';
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts';
+import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts';
+import { userCurrency, userSettings } from '../settings/settings.schema.ts';
+import { transaction } from '../transactions/transaction.schema.ts';
+import { transfer } from '../transfers/transfer.schema.ts';
+import { webhook } from '../webhooks/webhook.schema.ts';
 
-export const EXPORT_FORMAT = 'czfinance-export'
-export const EXPORT_VERSION = 1
+export const EXPORT_FORMAT = 'czfinance-export';
+export const EXPORT_VERSION = 1;
 
 /** Excluded explicit projections: no secret column is ever selected, not filtered afterwards. */
-type Projection = (db: Db, userId: string) => BatchItem<'sqlite'>
+type Projection = (db: Db, userId: string) => BatchItem<'sqlite'>;
 
 const projections: Record<string, Projection> = {
   user_settings: (db, userId) =>
@@ -304,10 +304,7 @@ const projections: Record<string, Projection> = {
       .where(eq(bankCredential.userId, userId)),
   // The whole table is device credentials: only the owner column is read and no row is exported.
   push_subscription: (db, userId) =>
-    db
-      .select({ userId: pushSubscription.userId })
-      .from(pushSubscription)
-      .where(eq(pushSubscription.userId, userId)),
+    db.select({ userId: pushSubscription.userId }).from(pushSubscription).where(eq(pushSubscription.userId, userId)),
   savings_goal: (db, userId) =>
     db
       .select({
@@ -436,7 +433,7 @@ const projections: Record<string, Projection> = {
       })
       .from(bankSyncRow)
       .where(eq(bankSyncRow.userId, userId)),
-}
+};
 
 /** Every owned table read in one D1 batch, one parameter per statement. */
 export async function exportUserData(db: Db, userId: string, now = new Date()) {
@@ -444,24 +441,24 @@ export async function exportUserData(db: Db, userId: string, now = new Date()) {
     .select({ name: user.name, email: user.email, createdAt: user.createdAt })
     .from(user)
     .where(eq(user.id, userId))
-    .get()
-  if (!userRow) throw new AppError('unauthorized', 401)
+    .get();
+  if (!userRow) throw new AppError('unauthorized', 401);
 
   const statements = guestOwnedTables.map((table) => {
-    const name = getTableName(table)
-    const projection = projections[name]
-    if (!projection) throw new AppError('internal', 500)
-    return projection(db, userId)
-  })
+    const name = getTableName(table);
+    const projection = projections[name];
+    if (!projection) throw new AppError('internal', 500);
+    return projection(db, userId);
+  });
   const results = (await db.batch(
     statements as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]],
-  )) as unknown as unknown[][]
+  )) as unknown as unknown[][];
 
-  const tables: Record<string, unknown[]> = {}
+  const tables: Record<string, unknown[]> = {};
   guestOwnedTables.forEach((table, index) => {
-    const name = getTableName(table)
-    tables[name] = name === 'push_subscription' ? [] : (results[index] ?? [])
-  })
+    const name = getTableName(table);
+    tables[name] = name === 'push_subscription' ? [] : (results[index] ?? []);
+  });
 
   return {
     format: EXPORT_FORMAT,
@@ -473,5 +470,5 @@ export async function exportUserData(db: Db, userId: string, now = new Date()) {
       createdAt: userRow.createdAt.toISOString(),
     },
     tables,
-  }
+  };
 }

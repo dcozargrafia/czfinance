@@ -1,5 +1,5 @@
-import { rowsClass } from '#/shared/ui/page'
-import { Skeleton } from '#/shared/ui/skeleton'
+import { rowsClass } from '#/shared/ui/page';
+import { Skeleton } from '#/shared/ui/skeleton';
 
 /** Skeleton rows shaped like the hairline list they replace. */
 export function ListSkeleton({ rows = 4 }: { rows?: number }) {
@@ -12,5 +12,5 @@ export function ListSkeleton({ rows = 4 }: { rows?: number }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }

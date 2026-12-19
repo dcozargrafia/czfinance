@@ -1,15 +1,15 @@
-import { sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card, cashWallet, product } from '../accounts/account.schema'
-import { category } from '../categories/category.schema'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema'
-import { transfer } from '../transfers/transfer.schema'
-import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns'
+import { sql } from 'drizzle-orm';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card, cashWallet, product } from '../accounts/account.schema';
+import { category } from '../categories/category.schema';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
+import { transfer } from '../transfers/transfer.schema';
+import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns';
 
-export const TRANSACTION_TYPES = ['income', 'expense'] as const
+export const TRANSACTION_TYPES = ['income', 'expense'] as const;
 
 export const transaction = sqliteTable(
   'transaction',
@@ -60,4 +60,4 @@ export const transaction = sqliteTable(
       .on(table.userId, table.externalId)
       .where(sql`${table.externalId} is not null`),
   ],
-)
+);

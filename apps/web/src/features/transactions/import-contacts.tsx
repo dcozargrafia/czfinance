@@ -1,17 +1,17 @@
-import { contactNameOf, useContactPick, type ContactPick } from '#/features/counterparties/contact-pick'
-import { CounterpartySelect } from '#/features/counterparties/counterparty-select'
-import { m } from '#/shared/i18n'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
+import { contactNameOf, useContactPick, type ContactPick } from '#/features/counterparties/contact-pick';
+import { CounterpartySelect } from '#/features/counterparties/counterparty-select';
+import { m } from '#/shared/i18n';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
 
 /** What one preview row says about its contact, keyed by the row's position in the statement. */
 export type ImportContactRow = {
-  title: string | null
-  description: string | null
-  suggestedCounterpartyId: string | null
-}
+  title: string | null;
+  description: string | null;
+  suggestedCounterpartyId: string | null;
+};
 
-const keyOf = (index: number) => String(index)
+const keyOf = (index: number) => String(index);
 
 /**
  * Contact choices for the CSV preview: one candidate per row, keyed by its position. The scope is the
@@ -25,13 +25,13 @@ export function useImportContacts(rows: ImportContactRow[], scope: unknown) {
       name: contactNameOf(row),
     })),
     scope,
-  )
+  );
 }
 
 /** The contact picker of one preview row, with its suggestion mark and the button to create a missing one. */
 export function ImportContactCell({ index, title, contacts }: { index: number; title: string; contacts: ContactPick }) {
-  const key = keyOf(index)
-  const creatable = contacts.creatable(key)
+  const key = keyOf(index);
+  const creatable = contacts.creatable(key);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <CounterpartySelect
@@ -49,7 +49,7 @@ export function ImportContactCell({ index, title, contacts }: { index: number; t
         </Button>
       )}
     </div>
-  )
+  );
 }
 
 /** One contact for every row that will be imported. */
@@ -58,10 +58,10 @@ export function ImportBulkContacts({
   contacts,
 }: {
   /** The positions of the rows that will be imported, duplicates left out. */
-  rows: number[]
-  contacts: ContactPick
+  rows: number[];
+  contacts: ContactPick;
 }) {
-  if (rows.length === 0) return null
+  if (rows.length === 0) return null;
   return (
     <div className="grid max-w-72 gap-1">
       <label htmlFor="import-bulk-contact" className="label-mono text-muted-foreground">
@@ -76,5 +76,5 @@ export function ImportBulkContacts({
         emptyLabel={m.contact_bulk_pick()}
       />
     </div>
-  )
+  );
 }

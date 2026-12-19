@@ -13,8 +13,8 @@ import {
   Settings,
   ShieldCheck,
   Users,
-} from 'lucide-react'
-import { m } from '#/shared/i18n'
+} from 'lucide-react';
+import { m } from '#/shared/i18n';
 
 /**
  * Every destination of the shell, in the order `docs/design.md` lists them. Each one says which
@@ -37,21 +37,20 @@ const destinations = [
   { to: '/contacts', label: m.nav_contacts, icon: Users, inRail: true, inTabs: false, inMenu: true },
   { to: '/admin', label: m.nav_admin, icon: ShieldCheck, inRail: true, inTabs: false, inMenu: true, adminOnly: true },
   { to: '/settings', label: m.nav_settings, icon: Settings, inRail: true, inTabs: false, inMenu: true },
-] as const
+] as const;
 
-const visible = (admin: boolean) =>
-  destinations.filter((destination) => !('adminOnly' in destination) || admin)
+const visible = (admin: boolean) => destinations.filter((destination) => !('adminOnly' in destination) || admin);
 
 /** The desktop rail: every destination, in reading order. */
-export const rail = visible(false).filter((destination) => destination.inRail)
-export const railFor = (admin: boolean) => visible(admin).filter((destination) => destination.inRail)
+export const rail = visible(false).filter((destination) => destination.inRail);
+export const railFor = (admin: boolean) => visible(admin).filter((destination) => destination.inRail);
 
 /** The four people open daily; the bottom bar has room for no more. */
-export const tabs = destinations.filter((destination) => destination.inTabs)
+export const tabs = destinations.filter((destination) => destination.inTabs);
 
 /** Importing a statement is a task, not a destination, so the menu lists it after the rest. */
 export const menuFor = (admin: boolean) => [
   ...visible(admin).filter((destination) => destination.inMenu && destination.to !== '/transactions/import'),
   ...visible(admin).filter((destination) => destination.inMenu && destination.to === '/transactions/import'),
-]
-export const menu = menuFor(false)
+];
+export const menu = menuFor(false);

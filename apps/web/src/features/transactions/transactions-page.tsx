@@ -1,29 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
-import { useSources, type SourceOption } from '#/features/accounts/sources'
-import { SourceSelect } from '#/features/accounts/source-select'
-import { formatDay, isoToDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { dayAfter } from '#/shared/periods'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, rowsClass } from '#/shared/ui/page'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toggleVariants } from '#/shared/ui/toggle-variants'
-import { ConvertToTransferDialog } from './convert-to-transfer-dialog'
-import { mergeProblem, type MergeProblem } from './convertible'
-import { NewTransactionDialog } from './new-transaction-dialog'
-import { parseSourceParam } from './source-param'
-import { TransactionRow } from './transaction-row'
-import { useSetTransactionsExcluded, useTransactions, type NewTransaction, type Transaction } from './transactions-api'
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { useSources, type SourceOption } from '#/features/accounts/sources';
+import { SourceSelect } from '#/features/accounts/source-select';
+import { formatDay, isoToDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { dayAfter } from '#/shared/periods';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, rowsClass } from '#/shared/ui/page';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toggleVariants } from '#/shared/ui/toggle-variants';
+import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
+import { mergeProblem, type MergeProblem } from './convertible';
+import { NewTransactionDialog } from './new-transaction-dialog';
+import { parseSourceParam } from './source-param';
+import { TransactionRow } from './transaction-row';
+import { useSetTransactionsExcluded, useTransactions, type NewTransaction, type Transaction } from './transactions-api';
 
-type TypeFilter = NewTransaction['type'] | 'all'
-type Filters = { source: string; from: string; to: string }
+type TypeFilter = NewTransaction['type'] | 'all';
+type Filters = { source: string; from: string; to: string };
 
 /** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
 const mergeProblems: Record<MergeProblem, () => string> = {
@@ -32,7 +32,7 @@ const mergeProblems: Record<MergeProblem, () => string> = {
   types: m.transactions_merge_types,
   amount: m.transactions_merge_amount,
   currency: m.transactions_merge_currency,
-}
+};
 
 /** Source and date range. Rendered inline on desktop and in a sheet on mobile, so the ids take a prefix. */
 function FilterFields({
@@ -41,10 +41,10 @@ function FilterFields({
   filters,
   onChange,
 }: {
-  idPrefix: string
-  sources: SourceOption[]
-  filters: Filters
-  onChange: (patch: Partial<Filters>) => void
+  idPrefix: string;
+  sources: SourceOption[];
+  filters: Filters;
+  onChange: (patch: Partial<Filters>) => void;
 }) {
   return (
     <>
@@ -75,7 +75,7 @@ function FilterFields({
         />
       </Field>
     </>
-  )
+  );
 }
 
 /** The filters sheet, opened from the title row on mobile: the icon is all that fits there. */
@@ -84,9 +84,9 @@ function FiltersSheet({
   filters,
   onChange,
 }: {
-  sources: SourceOption[]
-  filters: Filters
-  onChange: (patch: Partial<Filters>) => void
+  sources: SourceOption[];
+  filters: Filters;
+  onChange: (patch: Partial<Filters>) => void;
 }) {
   return (
     <DialogPanel
@@ -104,55 +104,59 @@ function FiltersSheet({
         </div>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 /** Movements in their list order (newest first), grouped under the day they happened. */
 function groupByDay(transactions: Transaction[]) {
-  const days = new Map<string, Transaction[]>()
+  const days = new Map<string, Transaction[]>();
   for (const transaction of transactions) {
-    const day = isoToDay(transaction.occurredAt)
-    const bucket = days.get(day)
-    if (bucket) bucket.push(transaction)
-    else days.set(day, [transaction])
+    const day = isoToDay(transaction.occurredAt);
+    const bucket = days.get(day);
+    if (bucket) bucket.push(transaction);
+    else days.set(day, [transaction]);
   }
-  return [...days]
+  return [...days];
 }
 
 export function TransactionsPage() {
   // Filters are search params (see routes/_app/transactions.tsx), so they survive a reload.
-  const search = useSearch({ from: '/_app/transactions' })
-  const navigate = useNavigate()
-  const type = search.type ?? 'all'
-  const source = parseSourceParam(search.source)
-  const filters: Filters = { source: source ? search.source ?? '' : '', from: search.from ?? '', to: search.to ?? '' }
-  const counterpartyId = search.counterpartyId ?? ''
-  const categoryId = search.categoryId ?? ''
-  const { sources } = useSources()
-  const selected = sources.find((option) => option.key === filters.source)
+  const search = useSearch({ from: '/_app/transactions' });
+  const navigate = useNavigate();
+  const type = search.type ?? 'all';
+  const source = parseSourceParam(search.source);
+  const filters: Filters = {
+    source: source ? (search.source ?? '') : '',
+    from: search.from ?? '',
+    to: search.to ?? '',
+  };
+  const counterpartyId = search.counterpartyId ?? '';
+  const categoryId = search.categoryId ?? '';
+  const { sources } = useSources();
+  const selected = sources.find((option) => option.key === filters.source);
 
   const setFilters = (patch: Partial<typeof search>) =>
-    void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true })
+    void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true });
 
   // The words live in the URL, like the other filters, and the field follows it.
-  const q = search.q ?? ''
-  const [query, setQuery] = useState(q)
-  const pushed = useRef(q)
+  const q = search.q ?? '';
+  const [query, setQuery] = useState(q);
+  const pushed = useRef(q);
   useEffect(() => {
     // The URL moved on its own (a back navigation): the field follows it.
-    if (q === pushed.current) return
-    pushed.current = q
-    setQuery(q)
-  }, [q])
+    if (q === pushed.current) return;
+    pushed.current = q;
+    setQuery(q);
+  }, [q]);
   useEffect(() => {
-    if (query === q) return
+    if (query === q) return;
     // The words go to the URL as they are typed, but not on every keystroke.
     const timer = setTimeout(() => {
-      pushed.current = query
-      setFilters({ q: query || undefined })
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query, q])
+      pushed.current = query;
+      setFilters({ q: query || undefined });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, q]);
 
   const transactions = useTransactions({
     limit: 100,
@@ -165,7 +169,7 @@ export function TransactionsPage() {
     counterpartyId: counterpartyId || undefined,
     categoryId: categoryId || undefined,
     q: q || undefined,
-  })
+  });
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
@@ -173,21 +177,21 @@ export function TransactionsPage() {
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
     filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
-  ].filter((chip) => !!chip)
+  ].filter((chip) => !!chip);
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
-  const [ticked, setTicked] = useState<string[]>([])
-  const tickedIds = new Set(ticked)
+  const [ticked, setTicked] = useState<string[]>([]);
+  const tickedIds = new Set(ticked);
   const pick = (id: string) =>
-    setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
-  const picked = (transactions.data ?? []).filter((transaction) => tickedIds.has(transaction.id))
-  const problem = mergeProblem(picked)
-  const setExcluded = useSetTransactionsExcluded()
-  const toExclude = picked.filter((transaction) => !transaction.excluded).map((transaction) => transaction.id)
-  const toInclude = picked.filter((transaction) => transaction.excluded).map((transaction) => transaction.id)
+    setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
+  const picked = (transactions.data ?? []).filter((transaction) => tickedIds.has(transaction.id));
+  const problem = mergeProblem(picked);
+  const setExcluded = useSetTransactionsExcluded();
+  const toExclude = picked.filter((transaction) => !transaction.excluded).map((transaction) => transaction.id);
+  const toInclude = picked.filter((transaction) => transaction.excluded).map((transaction) => transaction.id);
 
   function setSelectionExcluded(ids: string[], excluded: boolean) {
-    setExcluded.mutate({ ids, excluded }, { onSuccess: () => setTicked([]) })
+    setExcluded.mutate({ ids, excluded }, { onSuccess: () => setTicked([]) });
   }
 
   return (
@@ -279,19 +283,31 @@ export function TransactionsPage() {
               transaction={picked[0]}
               counterpart={picked[1]}
               trigger={
-                <Button variant="outline" disabled={problem !== null} title={problem ? mergeProblems[problem]() : undefined}>
+                <Button
+                  variant="outline"
+                  disabled={problem !== null}
+                  title={problem ? mergeProblems[problem]() : undefined}
+                >
                   {m.transactions_merge()}
                 </Button>
               }
             />
           )}
           {toExclude.length > 0 && (
-            <Button variant="outline" disabled={setExcluded.isPending} onClick={() => setSelectionExcluded(toExclude, true)}>
+            <Button
+              variant="outline"
+              disabled={setExcluded.isPending}
+              onClick={() => setSelectionExcluded(toExclude, true)}
+            >
               {m.transactions_excluded_action()}
             </Button>
           )}
           {toInclude.length > 0 && (
-            <Button variant="outline" disabled={setExcluded.isPending} onClick={() => setSelectionExcluded(toInclude, false)}>
+            <Button
+              variant="outline"
+              disabled={setExcluded.isPending}
+              onClick={() => setSelectionExcluded(toInclude, false)}
+            >
               {m.transactions_included_action()}
             </Button>
           )}
@@ -345,5 +361,5 @@ export function TransactionsPage() {
         </div>
       )}
     </>
-  )
+  );
 }

@@ -128,7 +128,9 @@
   background-repeat: no-repeat;
   background-position: 0 100%;
   background-size: 0% 1px;
-  transition: background-size var(--duration-link) var(--ease-out-expo), color var(--duration-quick);
+  transition:
+    background-size var(--duration-link) var(--ease-out-expo),
+    color var(--duration-quick);
   &:hover,
   &[aria-current='page'] {
     background-size: 100% 1px;

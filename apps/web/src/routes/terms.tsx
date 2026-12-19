@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { LegalPage } from '#/features/legal/legal-page'
-import { m } from '#/shared/i18n'
+import { createFileRoute } from '@tanstack/react-router';
+import { LegalPage } from '#/features/legal/legal-page';
+import { m } from '#/shared/i18n';
 
 /** The public terms page: what the software is, with no warranty, and who the user deals with. */
 export function TermsPage() {
@@ -17,9 +17,9 @@ export function TermsPage() {
         { heading: m.terms_operator_heading(), paragraphs: [m.terms_operator_body()] },
       ]}
     />
-  )
+  );
 }
 
 export const Route = createFileRoute('/terms')({
   component: TermsPage,
-})
+});

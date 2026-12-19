@@ -1,6 +1,6 @@
-import { z } from 'zod'
-import { AppError } from '../../shared/errors'
-import type { transaction } from '../transactions/transaction.schema'
+import { z } from 'zod';
+import { AppError } from '../../shared/errors';
+import type { transaction } from '../transactions/transaction.schema';
 
 /**
  * One movement exactly as it was before a transfer absorbed it.
@@ -29,16 +29,16 @@ export const convertedMovement = z.object({
   occurredAt: z.number().int(),
   externalId: z.string().nullable(),
   createdAt: z.number().int(),
-})
+});
 
-export type ConvertedMovement = z.infer<typeof convertedMovement>
+export type ConvertedMovement = z.infer<typeof convertedMovement>;
 
 /** What `transfer.converted_from` holds: the movements it replaced, in the order they were read. */
-export const convertedFromSnapshot = z.object({ movements: z.array(convertedMovement).min(1) })
+export const convertedFromSnapshot = z.object({ movements: z.array(convertedMovement).min(1) });
 
-export type ConvertedFrom = z.infer<typeof convertedFromSnapshot>
+export type ConvertedFrom = z.infer<typeof convertedFromSnapshot>;
 
-type MovementRow = typeof transaction.$inferSelect
+type MovementRow = typeof transaction.$inferSelect;
 
 /** Movements are always read complete, so the snapshot is a plain projection of the row. */
 export function toConvertedMovement(row: MovementRow): ConvertedMovement {
@@ -61,11 +61,11 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     occurredAt: row.occurredAt.getTime(),
     externalId: row.externalId,
     createdAt: row.createdAt.getTime(),
-  }
+  };
 }
 
 export function serialiseConvertedFrom(movements: MovementRow[]): ConvertedFrom {
-  return convertedFromSnapshot.parse({ movements: movements.map(toConvertedMovement) })
+  return convertedFromSnapshot.parse({ movements: movements.map(toConvertedMovement) });
 }
 
 /** The rows to write back, with their original ids so links elsewhere point where they did before. */
@@ -90,7 +90,7 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
     occurredAt: new Date(m.occurredAt),
     externalId: m.externalId,
     createdAt: new Date(m.createdAt),
-  }))
+  }));
 }
 
 /**
@@ -98,8 +98,8 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
  * snapshot written by an older shape is treated the same way rather than restored partially.
  */
 export function parseConvertedFrom(stored: string | null): ConvertedFrom {
-  if (!stored) throw new AppError('transfer_not_converted', 409)
-  const parsed = convertedFromSnapshot.safeParse(JSON.parse(stored))
-  if (!parsed.success) throw new AppError('transfer_not_converted', 409)
-  return parsed.data
+  if (!stored) throw new AppError('transfer_not_converted', 409);
+  const parsed = convertedFromSnapshot.safeParse(JSON.parse(stored));
+  if (!parsed.success) throw new AppError('transfer_not_converted', 409);
+  return parsed.data;
 }

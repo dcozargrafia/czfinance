@@ -1,9 +1,9 @@
-import { formatDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatSignedAmount } from '#/shared/money'
-import { Badge } from '#/shared/ui/badge'
-import { TransactionDetailDialog } from './transaction-detail-dialog'
-import type { Transaction } from './transactions-api'
+import { formatDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatSignedAmount } from '#/shared/money';
+import { Badge } from '#/shared/ui/badge';
+import { TransactionDetailDialog } from './transaction-detail-dialog';
+import type { Transaction } from './transactions-api';
 
 /**
  * One movement: what and when on the left, the amount on the right. Used by every movement list.
@@ -17,17 +17,17 @@ export function TransactionRow({
   showCounterparty = true,
   selection,
 }: {
-  transaction: Transaction
+  transaction: Transaction;
   /** Off in a list grouped by day, where the day heads the group. */
-  showDate?: boolean
-  showSource?: boolean
+  showDate?: boolean;
+  showSource?: boolean;
   /** Off on a contact's own page, where the name is already the title. */
-  showCounterparty?: boolean
+  showCounterparty?: boolean;
   /** The tick that picks the row, on the movements page for merging or marking many at once. */
-  selection?: { checked: boolean; onToggle: () => void }
+  selection?: { checked: boolean; onToggle: () => void };
 }) {
-  const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null
-  const title = transaction.title || transaction.category.name
+  const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
+  const title = transaction.title || transaction.category.name;
   return (
     <li className={selection ? 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4' : undefined}>
       {selection && (
@@ -104,5 +104,5 @@ export function TransactionRow({
         }
       />
     </li>
-  )
+  );
 }

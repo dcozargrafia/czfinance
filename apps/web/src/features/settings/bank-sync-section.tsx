@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { formatDay, isoToDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
+import { Link } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { formatDay, isoToDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,22 +12,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useBankCredentials, useDeleteBankCredentials, useSaveBankCredentials } from './bank-sync-api'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useBankCredentials, useDeleteBankCredentials, useSaveBankCredentials } from './bank-sync-api';
 
 /** The redirect URL the user must whitelist, on this instance. */
 function CallbackUrl() {
   // Read after hydration: the server renders the path, the browser adds this instance's origin.
-  const [origin, setOrigin] = useState('')
-  useEffect(() => setOrigin(window.location.origin), [])
-  return <p>{m.bank_sync_callback({ url: `${origin}/api/bank-sync/callback` })}</p>
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
+  return <p>{m.bank_sync_callback({ url: `${origin}/api/bank-sync/callback` })}</p>;
 }
 
 /** The key's reach and the URL to whitelist: what the user has to know before uploading one. */
@@ -37,39 +37,39 @@ function Explanation() {
       <p>{m.bank_sync_security()}</p>
       <CallbackUrl />
     </div>
-  )
+  );
 }
 
 /** The app ID and the key: the key is read here and never comes back from the API. */
 function CredentialsForm() {
-  const save = useSaveBankCredentials()
-  const [privateKey, setPrivateKey] = useState('')
-  const [reading, setReading] = useState(false)
-  const [error, setError] = useState<string>()
+  const save = useSaveBankCredentials();
+  const [privateKey, setPrivateKey] = useState('');
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState<string>();
 
   async function choose(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    setError(undefined)
-    if (!file) return setPrivateKey('')
-    setReading(true)
+    const file = event.target.files?.[0];
+    setError(undefined);
+    if (!file) return setPrivateKey('');
+    setReading(true);
     try {
-      setPrivateKey(await file.text())
+      setPrivateKey(await file.text());
     } catch {
-      setPrivateKey('')
-      setError(m.error_generic())
+      setPrivateKey('');
+      setError(m.error_generic());
     } finally {
-      setReading(false)
+      setReading(false);
     }
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(undefined)
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    setError(undefined);
+    const form = new FormData(event.currentTarget);
     save.mutate(
       { appId: String(form.get('appId')), privateKey },
       { onSuccess: () => toast.success(m.bank_sync_saved()), onError: (failure) => setError(failure.message) },
-    )
+    );
   }
 
   return (
@@ -100,7 +100,7 @@ function CredentialsForm() {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /**
@@ -109,16 +109,16 @@ function CredentialsForm() {
  * consent is still live at the bank.
  */
 function Configured({ appId, onNotice }: { appId: string; onNotice: (notice: string | undefined) => void }) {
-  const remove = useDeleteBankCredentials()
+  const remove = useDeleteBankCredentials();
 
   // A consent that could not be revoked is still live at the bank until its expiry, and that is the
   // one thing the user has to act on: it stays on screen, not in a toast that disappears.
   const announce = ({ revoked, validUntil }: { revoked: boolean; validUntil: string | null }) => {
-    if (revoked) return toast.success(m.bank_sync_deleted())
+    if (revoked) return toast.success(m.bank_sync_deleted());
     // Without a stored expiry the consent still needs revoking, so the warning cannot wait for a date.
-    if (!validUntil) return onNotice(m.bank_sync_deleted_unrevoked_undated())
-    onNotice(m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay(validUntil)) }))
-  }
+    if (!validUntil) return onNotice(m.bank_sync_deleted_unrevoked_undated());
+    onNotice(m.bank_sync_deleted_unrevoked({ date: formatDay(isoToDay(validUntil)) }));
+  };
 
   return (
     <div className="grid gap-4">
@@ -164,15 +164,15 @@ function Configured({ appId, onNotice }: { appId: string; onNotice: (notice: str
         <p className="text-sm text-muted-foreground">{m.bank_sync_manage_hint()}</p>
       </div>
     </div>
-  )
+  );
 }
 
 /** Settings → Bank sync: the user's own Enable Banking application credentials. */
 export function BankSyncSection() {
-  const credentials = useBankCredentials()
+  const credentials = useBankCredentials();
   // A consent that could not be revoked outlives the delete that reported it: the form replaces the
   // configured view, so the warning has to live above both of them or the user never sees it.
-  const [notice, setNotice] = useState<string>()
+  const [notice, setNotice] = useState<string>();
 
   return (
     <Section label={m.bank_sync_title()}>
@@ -205,5 +205,5 @@ export function BankSyncSection() {
         </div>
       )}
     </Section>
-  )
+  );
 }

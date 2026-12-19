@@ -1,8 +1,8 @@
-import { formatDay } from '#/shared/dates'
-import { useState } from 'react'
-import { ContactField, useContactId } from '#/features/counterparties/contact-field'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
+import { formatDay } from '#/shared/dates';
+import { useState } from 'react';
+import { ContactField, useContactId } from '#/features/counterparties/contact-field';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,52 +13,52 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
 import {
   useCreateExpectedIncome,
   useDeleteExpectedIncome,
   type ExpectedIncome,
   type NewExpectedIncome,
-} from './expected-incomes-api'
+} from './expected-incomes-api';
 
 const frequencies = [
   { value: 'weekly', label: m.frequency_weekly },
   { value: 'biweekly', label: m.frequency_biweekly },
   { value: 'monthly', label: m.frequency_monthly },
   { value: 'irregular', label: m.frequency_irregular },
-] as const satisfies readonly { value: NewExpectedIncome['frequency']; label: () => string }[]
+] as const satisfies readonly { value: NewExpectedIncome['frequency']; label: () => string }[];
 
 /** The label of a frequency the API stores as a plain word. */
 function frequencyLabel(frequency: string) {
-  return frequencies.find((option) => option.value === frequency)?.label() ?? frequency
+  return frequencies.find((option) => option.value === frequency)?.label() ?? frequency;
 }
 
 /** What the money is coming from, how much, and when the next one lands. */
 export function NewIncomeForm({ close }: { close: () => void }) {
-  const create = useCreateExpectedIncome()
-  const contactId = useContactId()
-  const [failed, setFailed] = useState<string>()
+  const create = useCreateExpectedIncome();
+  const contactId = useContactId();
+  const [failed, setFailed] = useState<string>();
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const nextOn = String(form.get('nextOn') ?? '')
-    let counterpartyId: string | undefined
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const nextOn = String(form.get('nextOn') ?? '');
+    let counterpartyId: string | undefined;
     try {
-      counterpartyId = await contactId(String(form.get('counterparty') ?? ''))
+      counterpartyId = await contactId(String(form.get('counterparty') ?? ''));
     } catch (thrown) {
       // Resolving the contact needs the network; its failure has to show, like the form's own.
-      setFailed(thrown instanceof Error ? thrown.message : String(thrown))
-      return
+      setFailed(thrown instanceof Error ? thrown.message : String(thrown));
+      return;
     }
-    setFailed(undefined)
+    setFailed(undefined);
     create.mutate(
       {
         name: String(form.get('name')),
@@ -69,11 +69,11 @@ export function NewIncomeForm({ close }: { close: () => void }) {
       },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.incomes_created())
+          close();
+          toast.success(m.incomes_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -130,12 +130,12 @@ export function NewIncomeForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** One expected income: what it is, how much, and the day the next one arrives. */
 export function IncomeRow({ income }: { income: ExpectedIncome }) {
-  const remove = useDeleteExpectedIncome()
+  const remove = useDeleteExpectedIncome();
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -145,8 +145,7 @@ export function IncomeRow({ income }: { income: ExpectedIncome }) {
           <Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>
         </p>
         <p className="label-mono text-muted-foreground">
-          {m.incomes_arrives()}{' '}
-          <span className="text-ink">{formatDay(income.nextOn)}</span>
+          {m.incomes_arrives()} <span className="text-ink">{formatDay(income.nextOn)}</span>
           {income.counterparty && ` / ${income.counterparty.name}`}
         </p>
       </div>
@@ -176,5 +175,5 @@ export function IncomeRow({ income }: { income: ExpectedIncome }) {
         </AlertDialog>
       </div>
     </li>
-  )
+  );
 }

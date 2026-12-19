@@ -1,14 +1,14 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError, found, type ErrorCode } from '../../shared/errors'
-import { log } from '../../shared/log'
-import { resolveSource, sourceColumns, sourceKey, sourceRefOf, type ResolvedSource } from '../accounts/source'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { planMovementConversion, type ConversionStatement } from '../transfers/convert-to-transfer'
-import { recurringTransferSide } from './create-recurring-transfer'
-import { recurringTransfer } from './recurring-transfer.schema'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError, found, type ErrorCode } from '../../shared/errors';
+import { log } from '../../shared/log';
+import { resolveSource, sourceColumns, sourceKey, sourceRefOf, type ResolvedSource } from '../accounts/source';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { planMovementConversion, type ConversionStatement } from '../transfers/convert-to-transfer';
+import { recurringTransferSide } from './create-recurring-transfer';
+import { recurringTransfer } from './recurring-transfer.schema';
 
 export const convertRecurringExpenseInput = z.object({
   id: z.string().min(1).describe('The recurring expense that becomes a recurring transfer'),
@@ -24,16 +24,15 @@ export const convertRecurringExpenseInput = z.object({
     .describe(
       'Answer how many movements converting the history would rewrite, and their total, without writing anything',
     ),
-})
+});
 
-export type ConvertRecurringExpenseInput = z.infer<typeof convertRecurringExpenseInput>
+export type ConvertRecurringExpenseInput = z.infer<typeof convertRecurringExpenseInput>;
 
 /** What the preview answers: the movements converting the history would rewrite, and their total. */
-export type ConversionPreview = { movements: number; totalCents: number; currency: string }
+export type ConversionPreview = { movements: number; totalCents: number; currency: string };
 
 export type ConvertRecurringExpenseResult =
-  | { preview: ConversionPreview }
-  | { recurringTransferId: string; convertedMovements: number }
+  { preview: ConversionPreview } | { recurringTransferId: string; convertedMovements: number };
 
 /**
  * The most past movements one conversion rewrites, all in its single batch.
@@ -45,16 +44,16 @@ export type ConvertRecurringExpenseResult =
  * movements keep it near 42. Splitting a longer history into several batches would leave it half
  * converted when one fails, so it is refused instead.
  */
-const MAX_HISTORY_MOVEMENTS = 18
+const MAX_HISTORY_MOVEMENTS = 18;
 
-type Movement = typeof transaction.$inferSelect
+type Movement = typeof transaction.$inferSelect;
 
 /** The movements the expense already confirmed, newest last, owned by the caller. */
 const linkedMovements = (db: Db, userId: string, recurringExpenseId: string) =>
   db
     .select()
     .from(transaction)
-    .where(and(eq(transaction.recurringExpenseId, recurringExpenseId), eq(transaction.userId, userId)))
+    .where(and(eq(transaction.recurringExpenseId, recurringExpenseId), eq(transaction.userId, userId)));
 
 /**
  * Every movement planned through the same path a hand conversion takes, or one refusal for all of them:
@@ -70,24 +69,24 @@ async function planHistory(
   destination: ResolvedSource,
   recurringExpenseId: string,
 ) {
-  const plans: { transferId: string; statements: ConversionStatement[] }[] = []
-  const refused: { id: string; code: ErrorCode; status: number }[] = []
+  const plans: { transferId: string; statements: ConversionStatement[] }[] = [];
+  const refused: { id: string; code: ErrorCode; status: number }[] = [];
   for (const movement of movements) {
     try {
-      plans.push(await planMovementConversion(db, userId, movement, destination, recurringExpenseId))
+      plans.push(await planMovementConversion(db, userId, movement, destination, recurringExpenseId));
     } catch (error) {
-      if (!(error instanceof AppError)) throw error
-      refused.push({ id: movement.id, code: error.code, status: error.status })
+      if (!(error instanceof AppError)) throw error;
+      refused.push({ id: movement.id, code: error.code, status: error.status });
     }
   }
-  const [first] = refused
+  const [first] = refused;
   if (first) {
     throw new AppError(first.code, first.status, {
       total: movements.length,
       refused: refused.map(({ id, code }) => ({ id, code })),
-    })
+    });
   }
-  return plans
+  return plans;
 }
 
 /**
@@ -106,7 +105,7 @@ function guardedRecurringInsert(
   recurringExpenseId: string,
   movements: number,
 ) {
-  const stillFree = `select count(*) = ? from "transaction" where user_id = ? and recurring_expense_id = ? and transfer_id is null`
+  const stillFree = `select count(*) = ? from "transaction" where user_id = ? and recurring_expense_id = ? and transfer_id is null`;
   return {
     sql: `with history (still_free) as (${stillFree})
     insert into recurring_transfer (
@@ -137,7 +136,7 @@ function guardedRecurringInsert(
       values.pushNotifiedOn ?? null,
       values.convertedFromId ?? null,
     ],
-  }
+  };
 }
 
 /**
@@ -161,21 +160,21 @@ export async function convertRecurringExpense(
       .where(and(eq(recurringExpense.id, input.id), eq(recurringExpense.userId, userId)))
       .get(),
     'recurring_not_found',
-  )
-  if (!item.active) throw new AppError('recurring_inactive', 409)
+  );
+  if (!item.active) throw new AppError('recurring_inactive', 409);
   // A card payment is debt taken on, not money moving between the user's own accounts (answer 3).
-  if (item.cardId) throw new AppError('recurring_transfer_card_origin', 400)
+  if (item.cardId) throw new AppError('recurring_transfer_card_origin', 400);
 
-  const from = sourceRefOf(item)
-  const to = await resolveSource(db, userId, input.to)
-  if (sourceKey(from) === sourceKey(input.to)) throw new AppError('same_source')
+  const from = sourceRefOf(item);
+  const to = await resolveSource(db, userId, input.to);
+  if (sourceKey(from) === sourceKey(input.to)) throw new AppError('same_source');
   // One fixed amount in one currency, as in create_recurring_transfer: the confirmation writes a plain
   // transfer between the two sides, so the destination has to hold the expense's currency.
-  if (to.currency !== item.currency) throw new AppError('invalid_input', 400)
+  if (to.currency !== item.currency) throw new AppError('invalid_input', 400);
 
-  const origin = sourceColumns(from)
-  const destination = sourceColumns(input.to)
-  const recurringTransferId = crypto.randomUUID()
+  const origin = sourceColumns(from);
+  const destination = sourceColumns(input.to);
+  const recurringTransferId = crypto.randomUUID();
   const values: typeof recurringTransfer.$inferInsert = {
     id: recurringTransferId,
     userId,
@@ -194,14 +193,14 @@ export async function convertRecurringExpense(
     notifiedOn: item.notifiedOn,
     pushNotifiedOn: item.pushNotifiedOn,
     convertedFromId: item.id,
-  }
+  };
   const stopExpense = db
     .update(recurringExpense)
     .set({ active: false })
-    .where(and(eq(recurringExpense.id, item.id), eq(recurringExpense.userId, userId)))
+    .where(and(eq(recurringExpense.id, item.id), eq(recurringExpense.userId, userId)));
 
   if (input.history === 'keep') {
-    if (input.preview) return { preview: { movements: 0, totalCents: 0, currency: item.currency } }
+    if (input.preview) return { preview: { movements: 0, totalCents: 0, currency: item.currency } };
     // One batch: the transfer, the expense stopping and its movements losing the link land together, so
     // a failure never leaves the expense converted halfway (D1 runs a batch as one transaction).
     await db.batch([
@@ -211,20 +210,20 @@ export async function convertRecurringExpense(
         .update(transaction)
         .set({ recurringExpenseId: null })
         .where(and(eq(transaction.recurringExpenseId, item.id), eq(transaction.userId, userId))),
-    ])
-    return { recurringTransferId, convertedMovements: 0 }
+    ]);
+    return { recurringTransferId, convertedMovements: 0 };
   }
 
-  const movements = await linkedMovements(db, userId, item.id)
+  const movements = await linkedMovements(db, userId, item.id);
   if (movements.length > MAX_HISTORY_MOVEMENTS) {
     throw new AppError('recurring_conversion_history_too_long', 400, {
       movements: movements.length,
       limit: MAX_HISTORY_MOVEMENTS,
-    })
+    });
   }
   // Planned before anything is written: a movement that cannot become a transfer refuses the whole
   // history here, while every read has written nothing.
-  const plans = await planHistory(db, userId, movements, to, item.id)
+  const plans = await planHistory(db, userId, movements, to, item.id);
   if (input.preview) {
     return {
       preview: {
@@ -232,13 +231,13 @@ export async function convertRecurringExpense(
         totalCents: movements.reduce((total, movement) => total + movement.amountCents, 0),
         currency: item.currency,
       },
-    }
+    };
   }
 
-  const statements = [guardedRecurringInsert(values, userId, item.id, movements.length), stopExpense.toSQL()]
-  for (const plan of plans) statements.push(...plan.statements)
+  const statements = [guardedRecurringInsert(values, userId, item.id, movements.length), stopExpense.toSQL()];
+  for (const plan of plans) statements.push(...plan.statements);
   try {
-    await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
+    await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)));
   } catch (error) {
     // The guarded insert refused the history, so D1 rolled the whole batch back: nothing was converted.
     if (String(error).includes('recurring_transfer_one_origin')) {
@@ -246,10 +245,10 @@ export async function convertRecurringExpense(
         userId,
         recurringExpenseId: item.id,
         movements: movements.length,
-      })
-      throw new AppError('recurring_conversion_history_changed', 409)
+      });
+      throw new AppError('recurring_conversion_history_changed', 409);
     }
-    throw error
+    throw error;
   }
-  return { recurringTransferId, convertedMovements: plans.length }
+  return { recurringTransferId, convertedMovements: plans.length };
 }

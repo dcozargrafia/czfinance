@@ -1,13 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { InboxPage } from '#/features/bank-sync/inbox-page'
-import { m } from '#/shared/i18n'
-import { calls, fail, resetApi, respond } from '#/test/fake-api'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InboxPage } from '#/features/bank-sync/inbox-page';
+import { m } from '#/shared/i18n';
+import { calls, fail, resetApi, respond } from '#/test/fake-api';
 
-vi.mock('#/shared/api', () => import('#/test/fake-api'))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('#/shared/api', () => import('#/test/fake-api'));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 /** A staged movement, in the shape the inbox answers with. */
 const row = (over: Record<string, unknown>) => ({
@@ -21,7 +21,7 @@ const row = (over: Record<string, unknown>) => ({
   possibleDuplicate: false,
   pairRowId: null,
   ...over,
-})
+});
 
 /** Two accounts waiting, one of them with a movement the user already has. */
 const ROWS = {
@@ -47,10 +47,10 @@ const ROWS = {
       rows: [row({ id: 'row-c', type: 'income', amountCents: 120000, title: 'Nómina' })],
     },
   ],
-}
+};
 
 /** Two halves of one transfer between the accounts, waiting for the user to accept or split. */
-const PAIR_ROW = row({ id: 'row-out', amountCents: 20000, title: 'Transferencia emitida', pairRowId: 'row-in' })
+const PAIR_ROW = row({ id: 'row-out', amountCents: 20000, title: 'Transferencia emitida', pairRowId: 'row-in' });
 const INCOME_ROW = row({
   id: 'row-in',
   type: 'income',
@@ -58,7 +58,7 @@ const INCOME_ROW = row({
   bookedOn: '2026-11-21',
   title: 'Transferencia recibida',
   pairRowId: 'row-out',
-})
+});
 const PAIRED = {
   pending: 2,
   groups: [
@@ -91,7 +91,7 @@ const PAIRED = {
       to: { bank: 'CaixaBank', ibanLast4: '5766' },
     },
   ],
-}
+};
 
 /** The leg that arrives in a later sync: its other half is already in a transfer the user recorded (S3). */
 const LATE_LEG = {
@@ -117,120 +117,125 @@ const LATE_LEG = {
       ],
     },
   ],
-}
+};
 
 function renderPage(inbox: unknown = ROWS) {
-  respond('bank-sync.inbox.$get', inbox)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  respond('bank-sync.inbox.$get', inbox);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <InboxPage />
     </QueryClientProvider>,
-  )
-  return client
+  );
+  return client;
 }
 
-const call = (path: string) => calls.find((entry) => entry.path.endsWith(path))
+const call = (path: string) => calls.find((entry) => entry.path.endsWith(path));
 
 /** The Tailwind classes of an element, as a set a test can ask questions about. */
-const classes = (element: Element) => element.className.split(/\s+/)
+const classes = (element: Element) => element.className.split(/\s+/);
 
 describe('review inbox', () => {
-  beforeEach(resetApi)
+  beforeEach(resetApi);
   afterEach(() => {
-    cleanup()
-    vi.clearAllMocks()
-  })
+    cleanup();
+    vi.clearAllMocks();
+  });
 
   it('lists the movements of each account, and the one already recorded stays marked (S5, S12)', async () => {
-    renderPage()
+    renderPage();
 
-    expect(await screen.findByText('Openbank •••• 1332')).toBeTruthy()
-    expect(screen.getByText('CaixaBank •••• 5766')).toBeTruthy()
-    expect(screen.getByText(m.import_duplicate())).toBeTruthy()
-    expect(screen.getByText(m.inbox_count({ count: 3 }))).toBeTruthy()
-  })
+    expect(await screen.findByText('Openbank •••• 1332')).toBeTruthy();
+    expect(screen.getByText('CaixaBank •••• 5766')).toBeTruthy();
+    expect(screen.getByText(m.import_duplicate())).toBeTruthy();
+    expect(screen.getByText(m.inbox_count({ count: 3 }))).toBeTruthy();
+  });
 
   it('selects a whole account but never the movements already recorded', async () => {
-    renderPage()
+    renderPage();
 
-    fireEvent.click(await screen.findByRole('checkbox', { name: m.inbox_select_all({ account: 'Openbank •••• 1332' }) }))
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: m.inbox_select_all({ account: 'Openbank •••• 1332' }) }),
+    );
 
     // The duplicate stays out, so accepting cannot double it.
-    expect(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) })).toBeTruthy()
-    respond('bank-sync.inbox.accept.$post', { accepted: 1, skipped: [] })
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }))
+    expect(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) })).toBeTruthy();
+    respond('bank-sync.inbox.accept.$post', { accepted: 1, skipped: [] });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }));
 
-    await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy())
-    expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({ json: { rowIds: ['row-a'] } })
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_accepted({ count: 1 })))
-  })
+    await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
+    expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({ json: { rowIds: ['row-a'] } });
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_accepted({ count: 1 })));
+  });
 
   it('says why a movement it sent booked nothing', async () => {
-    renderPage()
+    renderPage();
 
-    fireEvent.click(await screen.findByRole('checkbox', { name: m.inbox_select_row({ title: 'Ya registrado' }) }))
-    respond('bank-sync.inbox.accept.$post', { accepted: 0, skipped: [{ id: 'row-dup', reason: 'duplicate' }] })
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: m.inbox_select_row({ title: 'Ya registrado' }) }));
+    respond('bank-sync.inbox.accept.$post', { accepted: 0, skipped: [{ id: 'row-dup', reason: 'duplicate' }] });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }));
 
-    expect(await screen.findByText(new RegExp(`Ya registrado .* ${m.inbox_skip_duplicate()}`))).toBeTruthy()
-    expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
-  })
+    expect(await screen.findByText(new RegExp(`Ya registrado .* ${m.inbox_skip_duplicate()}`))).toBeTruthy();
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalled();
+  });
 
   it('dismisses the movements of one account', async () => {
-    renderPage()
+    renderPage();
 
-    fireEvent.click(await screen.findByRole('checkbox', { name: m.inbox_select_all({ account: 'CaixaBank •••• 5766' }) }))
-    respond('bank-sync.inbox.dismiss.$post', { dismissed: 1 })
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_dismiss({ count: 1 }) }))
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: m.inbox_select_all({ account: 'CaixaBank •••• 5766' }) }),
+    );
+    respond('bank-sync.inbox.dismiss.$post', { dismissed: 1 });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_dismiss({ count: 1 }) }));
 
-    await waitFor(() => expect(call('bank-sync.inbox.dismiss.$post')).toBeTruthy())
-    expect(call('bank-sync.inbox.dismiss.$post')?.args[0]).toEqual({ json: { rowIds: ['row-c'] } })
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_dismissed({ count: 1 })))
-  })
+    await waitFor(() => expect(call('bank-sync.inbox.dismiss.$post')).toBeTruthy());
+    expect(call('bank-sync.inbox.dismiss.$post')?.args[0]).toEqual({ json: { rowIds: ['row-c'] } });
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_dismissed({ count: 1 })));
+  });
 
   it('suggests the transfer as one card, books it as one transfer, or splits it (S6)', async () => {
-    const client = renderPage(PAIRED)
+    const client = renderPage(PAIRED);
 
-    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy()
+    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy();
     // A paired movement is not offered row by row until the user splits it.
-    expect(screen.queryByText('Transferencia emitida')).toBeNull()
+    expect(screen.queryByText('Transferencia emitida')).toBeNull();
 
-    respond('bank-sync.inbox.accept-pair.$post', { transferId: 'transfer-1' })
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_accept() }))
+    respond('bank-sync.inbox.accept-pair.$post', { transferId: 'transfer-1' });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_accept() }));
 
-    await waitFor(() => expect(call('bank-sync.inbox.accept-pair.$post')).toBeTruthy())
+    await waitFor(() => expect(call('bank-sync.inbox.accept-pair.$post')).toBeTruthy());
     expect(call('bank-sync.inbox.accept-pair.$post')?.args[0]).toEqual({
       json: { expenseRowId: 'row-out', incomeRowId: 'row-in' },
-    })
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()))
+    });
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()));
 
     // Split: the suggestion goes away and both halves are back in their accounts.
-    await client.refetchQueries()
-    fireEvent.click(await screen.findByRole('button', { name: m.inbox_pair_split() }))
-    expect(await screen.findByText('Transferencia recibida')).toBeTruthy()
-    expect(screen.getByText('Transferencia emitida')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: m.inbox_pair_split() })).toBeNull()
-  })
+    await client.refetchQueries();
+    fireEvent.click(await screen.findByRole('button', { name: m.inbox_pair_split() }));
+    expect(await screen.findByText('Transferencia recibida')).toBeTruthy();
+    expect(screen.getByText('Transferencia emitida')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: m.inbox_pair_split() })).toBeNull();
+  });
 
   it('keeps both actions on one row beside the numbered heading, never a column above it (D-A)', async () => {
-    renderPage()
+    renderPage();
 
-    const accept = await screen.findByRole('button', { name: m.inbox_accept({ count: 0 }) })
-    const dismiss = screen.getByRole('button', { name: m.inbox_dismiss({ count: 0 }) })
-    const actions = accept.parentElement as HTMLElement
+    const accept = await screen.findByRole('button', { name: m.inbox_accept({ count: 0 }) });
+    const dismiss = screen.getByRole('button', { name: m.inbox_dismiss({ count: 0 }) });
+    const actions = accept.parentElement as HTMLElement;
 
     // One row container: at phone widths the two buttons wrap neither inside nor above the heading.
-    expect(dismiss.parentElement).toBe(actions)
-    expect(classes(actions)).toContain('flex')
-    expect(classes(actions)).not.toContain('flex-wrap')
+    expect(dismiss.parentElement).toBe(actions);
+    expect(classes(actions)).toContain('flex');
+    expect(classes(actions)).not.toContain('flex-wrap');
 
     // The heading row beside them takes them under the label when they cannot fit on its line,
     // instead of squeezing the label into a break.
-    const headingRow = screen.getByRole('heading', { level: 2, name: m.inbox_movements() }).parentElement as HTMLElement
-    expect(headingRow.contains(actions)).toBe(true)
-    expect(classes(headingRow)).toContain('flex-wrap')
-  })
+    const headingRow = screen.getByRole('heading', { level: 2, name: m.inbox_movements() })
+      .parentElement as HTMLElement;
+    expect(headingRow.contains(actions)).toBe(true);
+    expect(classes(headingRow)).toContain('flex-wrap');
+  });
 
   it('explains an account with no product instead of reusing the skip reason (D-C)', async () => {
     renderPage({
@@ -247,73 +252,73 @@ describe('review inbox', () => {
           rows: [row({ id: 'row-unmapped' })],
         },
       ],
-    })
+    });
 
-    expect(await screen.findByText(m.inbox_unmapped_note())).toBeTruthy()
+    expect(await screen.findByText(m.inbox_unmapped_note())).toBeTruthy();
     // The terse reason stays in the list of movements left alone, never as the group's note.
-    expect(screen.queryByText(m.inbox_skip_unmapped())).toBeNull()
-  })
+    expect(screen.queryByText(m.inbox_skip_unmapped())).toBeNull();
+  });
 
   it('says there is nothing to review', async () => {
-    renderPage({ pending: 0, groups: [], pairs: [] })
+    renderPage({ pending: 0, groups: [], pairs: [] });
 
-    expect(await screen.findByText(m.inbox_empty())).toBeTruthy()
-    expect(screen.getByText(m.inbox_empty_hint())).toBeTruthy()
-  })
+    expect(await screen.findByText(m.inbox_empty())).toBeTruthy();
+    expect(screen.getByText(m.inbox_empty_hint())).toBeTruthy();
+  });
 
   it('counts one movement in the singular in the toasts (D-B)', () => {
-    expect(m.toast_inbox_accepted({ count: 1 }, { locale: 'es' })).toBe('Registrado 1.')
-    expect(m.toast_inbox_accepted({ count: 4 }, { locale: 'es' })).toBe('Registrados 4.')
-    expect(m.toast_inbox_dismissed({ count: 1 }, { locale: 'es' })).toBe('Descartado 1.')
-    expect(m.toast_inbox_dismissed({ count: 2 }, { locale: 'es' })).toBe('Descartados 2.')
+    expect(m.toast_inbox_accepted({ count: 1 }, { locale: 'es' })).toBe('Registrado 1.');
+    expect(m.toast_inbox_accepted({ count: 4 }, { locale: 'es' })).toBe('Registrados 4.');
+    expect(m.toast_inbox_dismissed({ count: 1 }, { locale: 'es' })).toBe('Descartado 1.');
+    expect(m.toast_inbox_dismissed({ count: 2 }, { locale: 'es' })).toBe('Descartados 2.');
     // English reads the same for either count.
-    expect(m.toast_inbox_accepted({ count: 1 })).toBe('Recorded 1.')
-    expect(m.toast_inbox_accepted({ count: 3 })).toBe('Recorded 3.')
-    expect(m.toast_inbox_dismissed({ count: 1 })).toBe('Left out 1.')
-  })
+    expect(m.toast_inbox_accepted({ count: 1 })).toBe('Recorded 1.');
+    expect(m.toast_inbox_accepted({ count: 3 })).toBe('Recorded 3.');
+    expect(m.toast_inbox_dismissed({ count: 1 })).toBe('Left out 1.');
+  });
 
   it('shows the API’s message when the inbox cannot be read', async () => {
-    fail('bank-sync.inbox.$get', 500, 'internal', 'Something went wrong on our side.')
+    fail('bank-sync.inbox.$get', 500, 'internal', 'Something went wrong on our side.');
 
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <InboxPage />
       </QueryClientProvider>,
-    )
+    );
 
-    expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side.')
-  })
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Something went wrong on our side.');
+  });
 
   it('offers the leg that arrives later as the other half of the transfer already booked (S3)', async () => {
-    renderPage(LATE_LEG)
+    renderPage(LATE_LEG);
 
     // The card names both accounts the way a suggested pair does, on the section of its own.
-    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy()
-    expect(screen.getByText(m.inbox_absorbed())).toBeTruthy()
-    expect(screen.getByText(m.inbox_absorbed_hint())).toBeTruthy()
+    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy();
+    expect(screen.getByText(m.inbox_absorbed())).toBeTruthy();
+    expect(screen.getByText(m.inbox_absorbed_hint())).toBeTruthy();
     // The row is not offered on its own while the card holds it.
-    expect(screen.queryByText('Transferencia recibida')).toBeNull()
+    expect(screen.queryByText('Transferencia recibida')).toBeNull();
 
-    respond('bank-sync.inbox.accept-into-transfer.$post', { transferId: 'transfer-1' })
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_accept() }))
+    respond('bank-sync.inbox.accept-into-transfer.$post', { transferId: 'transfer-1' });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_accept() }));
 
-    await waitFor(() => expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeTruthy())
+    await waitFor(() => expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeTruthy());
     expect(call('bank-sync.inbox.accept-into-transfer.$post')?.args[0]).toEqual({
       json: { rowId: 'row-late', transferId: 'transfer-1' },
-    })
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()))
-  })
+    });
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()));
+  });
 
   it('puts the late leg back on its account when it is not that transfer (S3)', async () => {
-    renderPage(LATE_LEG)
+    renderPage(LATE_LEG);
 
-    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_split() }))
+    expect(await screen.findByText(/Openbank .* CaixaBank/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_pair_split() }));
 
     // Back among the movements of its account, where it can be booked or dismissed on its own.
-    expect(await screen.findByText('Transferencia recibida')).toBeTruthy()
-    expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeUndefined()
-  })
-})
+    expect(await screen.findByText('Transferencia recibida')).toBeTruthy();
+    expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeUndefined();
+  });
+});

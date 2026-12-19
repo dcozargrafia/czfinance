@@ -1,5 +1,5 @@
-import { createServerFn } from '@tanstack/react-start'
-import { getRequestUrl } from '@tanstack/react-start/server'
+import { createServerFn } from '@tanstack/react-start';
+import { getRequestUrl } from '@tanstack/react-start/server';
 
 /**
  * The origin of the request.
@@ -8,4 +8,4 @@ import { getRequestUrl } from '@tanstack/react-start/server'
  * resolves a relative one. The call lives in a server function so the request is read on the
  * server and the client bundle never carries it.
  */
-export const requestOrigin = createServerFn({ method: 'GET' }).handler(() => getRequestUrl().origin)
+export const requestOrigin = createServerFn({ method: 'GET' }).handler(() => getRequestUrl().origin);

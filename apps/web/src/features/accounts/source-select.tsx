@@ -1,8 +1,16 @@
-import { useMemo } from 'react'
-import { m } from '#/shared/i18n'
-import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import type { SourceOption } from './sources'
+import { useMemo } from 'react';
+import { m } from '#/shared/i18n';
+import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '#/shared/ui/select';
+import type { SourceOption } from './sources';
 
 /** Grouped source picker (bank, then account-level items). The empty option clears the choice. */
 export function SourceSelect({
@@ -16,26 +24,26 @@ export function SourceSelect({
   className,
   emptyLabel = m.label_none(),
 }: {
-  id: string
-  label: string
-  hint?: string
-  error?: string
-  options: SourceOption[]
-  value: string
-  onChange: (key: string) => void
-  className?: string
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  options: SourceOption[];
+  value: string;
+  onChange: (key: string) => void;
+  className?: string;
   /** What the empty choice says: "None" in a form, "All sources" in a filter. */
-  emptyLabel?: string
+  emptyLabel?: string;
 }) {
   const groups = useMemo(() => {
-    const byGroup = new Map<string, SourceOption[]>()
+    const byGroup = new Map<string, SourceOption[]>();
     for (const option of options) {
-      const group = byGroup.get(option.group) ?? []
-      group.push(option)
-      byGroup.set(option.group, group)
+      const group = byGroup.get(option.group) ?? [];
+      group.push(option);
+      byGroup.set(option.group, group);
     }
-    return [...byGroup]
-  }, [options])
+    return [...byGroup];
+  }, [options]);
 
   return (
     <Field className={className} data-invalid={Boolean(error)}>
@@ -61,5 +69,5 @@ export function SourceSelect({
       </Select>
       {error ? <FieldError>{error}</FieldError> : hint ? <FieldDescription>{hint}</FieldDescription> : null}
     </Field>
-  )
+  );
 }

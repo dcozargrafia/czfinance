@@ -1,8 +1,8 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { found } from '../../shared/errors'
-import { bank, bankAccount } from './account.schema'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { found } from '../../shared/errors';
+import { bank, bankAccount } from './account.schema';
 
 export const createBankAccountInput = z.object({
   bankId: z.string().min(1),
@@ -11,7 +11,7 @@ export const createBankAccountInput = z.object({
     .string()
     .regex(/^\d{4}$/)
     .optional(),
-})
+});
 
 export async function createBankAccount(db: Db, userId: string, input: z.infer<typeof createBankAccountInput>) {
   found(
@@ -21,7 +21,10 @@ export async function createBankAccount(db: Db, userId: string, input: z.infer<t
       .where(and(eq(bank.id, input.bankId), eq(bank.userId, userId)))
       .get(),
     'bank_not_found',
-  )
-  const [row] = await db.insert(bankAccount).values({ userId, ...input }).returning()
-  return row!
+  );
+  const [row] = await db
+    .insert(bankAccount)
+    .values({ userId, ...input })
+    .returning();
+  return row!;
 }

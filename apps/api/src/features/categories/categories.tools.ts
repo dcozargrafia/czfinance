@@ -1,10 +1,10 @@
-import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../../shared/mcp-context'
-import { createCategory, createCategoryInput } from './create-category'
-import { deleteCategory, deleteCategoryInput } from './delete-category'
-import { listCategories, listCategoriesInput } from './list-categories'
-import { mergeCategories, mergeCategoriesInput } from './merge-categories'
-import { updateCategory, updateCategoryToolInput } from './update-category'
+import { toolDefinition } from '@tanstack/ai';
+import type { McpContext } from '../../shared/mcp-context';
+import { createCategory, createCategoryInput } from './create-category';
+import { deleteCategory, deleteCategoryInput } from './delete-category';
+import { listCategories, listCategoriesInput } from './list-categories';
+import { mergeCategories, mergeCategoriesInput } from './merge-categories';
+import { updateCategory, updateCategoryToolInput } from './update-category';
 
 export const categoryTools = [
   toolDefinition({
@@ -29,9 +29,7 @@ export const categoryTools = [
     description:
       'Rename a category and set its mark. null clears the icon or the color. The kind of a category never changes.',
     inputSchema: updateCategoryToolInput,
-  }).server<McpContext>(({ id, ...input }, ctx) =>
-    updateCategory(ctx.context.db, ctx.context.userId, id, input),
-  ),
+  }).server<McpContext>(({ id, ...input }, ctx) => updateCategory(ctx.context.db, ctx.context.userId, id, input)),
 
   toolDefinition({
     name: 'delete_category',
@@ -46,4 +44,4 @@ export const categoryTools = [
       'Merge a category into another one of the same kind: its movements, its recurring expenses and its budget move over and it disappears; when both have a budget, the source limit is dropped and the target one wins. Use it to rename a category that is already in use.',
     inputSchema: mergeCategoriesInput,
   }).server<McpContext>((input, ctx) => mergeCategories(ctx.context.db, ctx.context.userId, input)),
-] as const
+] as const;

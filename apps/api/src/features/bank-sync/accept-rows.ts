@@ -1,20 +1,20 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError } from '../../shared/errors'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { product } from '../accounts/account.schema'
-import { category } from '../categories/category.schema'
-import { counterparty } from '../counterparties/counterparty.schema'
-import type { PushEffects } from '../push/send-push'
-import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions'
-import { transaction } from '../transactions/transaction.schema'
-import { bankAccountLink } from './bank-account-link.schema'
-import { bankSyncRow } from './bank-sync-row.schema'
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError } from '../../shared/errors';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { product } from '../accounts/account.schema';
+import { category } from '../categories/category.schema';
+import { counterparty } from '../counterparties/counterparty.schema';
+import type { PushEffects } from '../push/send-push';
+import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
+import { transaction } from '../transactions/transaction.schema';
+import { bankAccountLink } from './bank-account-link.schema';
+import { bankSyncRow } from './bank-sync-row.schema';
 
 /** One accept or dismiss per request: more than an import holds, and far more than a person sees. */
-export const MAX_INBOX_ROWS = 500
+export const MAX_INBOX_ROWS = 500;
 
 export const acceptRowsInput = z.object({
   rowIds: z.array(z.string().min(1)).min(1).max(MAX_INBOX_ROWS).describe('The inbox rows to book'),
@@ -26,38 +26,38 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().min(1))
     .optional()
     .describe('The contact to book a row with, by row id; a row without one gets no contact'),
-})
+});
 
-export type AcceptRowsInput = z.infer<typeof acceptRowsInput>
+export type AcceptRowsInput = z.infer<typeof acceptRowsInput>;
 
 /** Why a row the caller sent was left alone. The reason is a code; the UI translates it. */
-export type SkipReason = 'not_pending' | 'unmapped' | 'currency_mismatch' | 'duplicate'
+export type SkipReason = 'not_pending' | 'unmapped' | 'currency_mismatch' | 'duplicate';
 
-export type AcceptRowsResult = { accepted: number; skipped: { id: string; reason: SkipReason }[] }
+export type AcceptRowsResult = { accepted: number; skipped: { id: string; reason: SkipReason }[] };
 
 type AcceptedCandidate = {
-  id: string
-  type: 'income' | 'expense'
-  amountCents: number
-  bookedOn: string
-  title: string | null
-  description: string | null
-  externalId: string
-  currency: string
-  productId: string | null
-  productCurrency: string | null
-}
+  id: string;
+  type: 'income' | 'expense';
+  amountCents: number;
+  bookedOn: string;
+  title: string | null;
+  description: string | null;
+  externalId: string;
+  currency: string;
+  productId: string | null;
+  productCurrency: string | null;
+};
 
 /** D1 takes 100 bound parameters per statement: the owner, the status and the product's owner leave 90 ids. */
-const ROWS_PER_STATEMENT = 90
+const ROWS_PER_STATEMENT = 90;
 /** The owner takes one of D1's 100 binds. */
-const IDS_PER_STATEMENT = 99
+const IDS_PER_STATEMENT = 99;
 
 /** Splits ids into pages that stay under D1's bind limit with the owner. */
 const chunks = (ids: string[]) =>
   Array.from({ length: Math.ceil(ids.length / IDS_PER_STATEMENT) }, (_, index) =>
     ids.slice(index * IDS_PER_STATEMENT, (index + 1) * IDS_PER_STATEMENT),
-  )
+  );
 
 /**
  * The category chosen for each candidate row, checked before anything is booked: every one must be
@@ -66,24 +66,24 @@ const chunks = (ids: string[]) =>
  * runs per account and would have booked the first accounts before refusing a later one.
  */
 async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[], chosen: Record<string, string>) {
-  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])))
-  const ids = [...new Set(byRow.values())]
-  const found = new Map<string, 'income' | 'expense'>()
+  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])));
+  const ids = [...new Set(byRow.values())];
+  const found = new Map<string, 'income' | 'expense'>();
   for (let index = 0; index < ids.length; index += IDS_PER_STATEMENT) {
     const page = await db
       .select({ id: category.id, kind: category.kind })
       .from(category)
-      .where(and(eq(category.userId, userId), inArray(category.id, ids.slice(index, index + IDS_PER_STATEMENT))))
-    for (const row of page) found.set(row.id, row.kind)
+      .where(and(eq(category.userId, userId), inArray(category.id, ids.slice(index, index + IDS_PER_STATEMENT))));
+    for (const row of page) found.set(row.id, row.kind);
   }
   for (const row of rows) {
-    const categoryId = byRow.get(row.id)
-    if (!categoryId) continue
-    const kind = found.get(categoryId)
-    if (!kind) throw new AppError('category_not_found', 404)
-    if (kind !== row.type) throw new AppError('category_kind_mismatch')
+    const categoryId = byRow.get(row.id);
+    if (!categoryId) continue;
+    const kind = found.get(categoryId);
+    if (!kind) throw new AppError('category_not_found', 404);
+    if (kind !== row.type) throw new AppError('category_kind_mismatch');
   }
-  return byRow
+  return byRow;
 }
 
 /**
@@ -93,20 +93,20 @@ async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[
  * would have booked the first accounts before refusing a later one.
  */
 async function chosenCounterparties(db: Db, userId: string, rows: AcceptedCandidate[], chosen: Record<string, string>) {
-  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])))
-  const ids = [...new Set(byRow.values())]
-  const found = new Set<string>()
+  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])));
+  const ids = [...new Set(byRow.values())];
+  const found = new Set<string>();
   await Promise.all(
     chunks(ids).map(async (pageIds) => {
       const page = await db
         .select({ id: counterparty.id })
         .from(counterparty)
-        .where(and(eq(counterparty.userId, userId), inArray(counterparty.id, pageIds)))
-      for (const row of page) found.add(row.id)
+        .where(and(eq(counterparty.userId, userId), inArray(counterparty.id, pageIds)));
+      for (const row of page) found.add(row.id);
     }),
-  )
-  for (const id of byRow.values()) if (!found.has(id)) throw new AppError('counterparty_not_found', 404)
-  return byRow
+  );
+  for (const id of byRow.values()) if (!found.has(id)) throw new AppError('counterparty_not_found', 404);
+  return byRow;
 }
 
 /**
@@ -115,11 +115,11 @@ async function chosenCounterparties(db: Db, userId: string, rows: AcceptedCandid
  * `in (…)` with all of them is past what D1 accepts.
  */
 async function pendingRows(db: Db, userId: string, ids: string[]) {
-  const chunks = []
+  const chunks = [];
   for (let index = 0; index < ids.length; index += ROWS_PER_STATEMENT) {
-    chunks.push(await pendingRowsPage(db, userId, ids.slice(index, index + ROWS_PER_STATEMENT)))
+    chunks.push(await pendingRowsPage(db, userId, ids.slice(index, index + ROWS_PER_STATEMENT)));
   }
-  return chunks.flat()
+  return chunks.flat();
 }
 
 function pendingRowsPage(db: Db, userId: string, ids: string[]) {
@@ -142,7 +142,7 @@ function pendingRowsPage(db: Db, userId: string, ids: string[]) {
       and(eq(bankAccountLink.id, bankSyncRow.linkId), eq(bankAccountLink.userId, bankSyncRow.userId)),
     )
     .leftJoin(product, and(eq(product.id, bankAccountLink.productId), eq(product.userId, userId)))
-    .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'pending'), inArray(bankSyncRow.id, ids)))
+    .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'pending'), inArray(bankSyncRow.id, ids)));
 }
 
 /**
@@ -173,8 +173,8 @@ async function markAccepted(db: Db, userId: string, rowIds: string[]) {
         )`,
       ),
     )
-    .returning({ id: bankSyncRow.id })
-  return new Set(marked.map((row) => row.id))
+    .returning({ id: bankSyncRow.id });
+  return new Set(marked.map((row) => row.id));
 }
 
 /**
@@ -190,26 +190,26 @@ export async function acceptRows(
   input: AcceptRowsInput,
   effects?: PushEffects,
 ): Promise<AcceptRowsResult> {
-  const ids = [...new Set(input.rowIds)]
-  const skipped = new Map<string, SkipReason>()
+  const ids = [...new Set(input.rowIds)];
+  const skipped = new Map<string, SkipReason>();
   // `pendingRows` splits the read itself: a whole inbox is more rows than one statement takes.
-  const candidates = await pendingRows(db, userId, ids)
-  const byId = new Map(candidates.map((row) => [row.id, row]))
+  const candidates = await pendingRows(db, userId, ids);
+  const byId = new Map(candidates.map((row) => [row.id, row]));
   // The request's rows that are not the user's pending rows: another user's, or already dealt with.
-  for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending')
+  for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending');
   const [categoryOf, counterpartyOf] = await Promise.all([
     chosenCategories(db, userId, candidates, input.categoryIds ?? {}),
     chosenCounterparties(db, userId, candidates, input.counterpartyIds ?? {}),
-  ])
+  ]);
 
-  const byProduct = new Map<string, AcceptedCandidate[]>()
+  const byProduct = new Map<string, AcceptedCandidate[]>();
   for (const row of candidates) {
-    if (!row.productId) skipped.set(row.id, 'unmapped')
-    else if (row.productCurrency !== row.currency) skipped.set(row.id, 'currency_mismatch')
-    else byProduct.set(row.productId, [...(byProduct.get(row.productId) ?? []), row])
+    if (!row.productId) skipped.set(row.id, 'unmapped');
+    else if (row.productCurrency !== row.currency) skipped.set(row.id, 'currency_mismatch');
+    else byProduct.set(row.productId, [...(byProduct.get(row.productId) ?? []), row]);
   }
 
-  let accepted = 0
+  let accepted = 0;
   for (const [productId, rows] of byProduct) {
     const command: ImportTransactionsCommand = {
       source: { type: 'product', id: productId },
@@ -224,29 +224,29 @@ export async function acceptRows(
         categoryId: categoryOf.get(row.id),
         counterpartyId: counterpartyOf.get(row.id),
       })),
-    }
-    const preview = await importTransactions(db, userId, locale, command, effects)
-    const booked: string[] = []
-    const duplicated: string[] = []
+    };
+    const preview = await importTransactions(db, userId, locale, command, effects);
+    const booked: string[] = [];
+    const duplicated: string[] = [];
     preview.rows.forEach((row, index) => {
-      if (row.duplicate) duplicated.push(rows[index]!.id)
-      else booked.push(rows[index]!.id)
-    })
+      if (row.duplicate) duplicated.push(rows[index]!.id);
+      else booked.push(rows[index]!.id);
+    });
     // Marked per product, right after its import: a later failure leaves this account consistent.
     // A duplicate whose bank id is already in the ledger is marked too, so an accept that stopped
     // between the import and the mark converges on retry instead of reporting a clearance it cannot take.
-    const toMark = [...booked, ...duplicated]
-    const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>()
-    for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate')
-    accepted += preview.created
+    const toMark = [...booked, ...duplicated];
+    const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>();
+    for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate');
+    accepted += preview.created;
   }
 
   return {
     accepted,
     // The caller sees its own order, and the reason of every row it sent that booked nothing.
     skipped: ids.flatMap((id) => {
-      const reason = skipped.get(id)
-      return reason ? [{ id, reason }] : []
+      const reason = skipped.get(id);
+      return reason ? [{ id, reason }] : [];
     }),
-  }
+  };
 }

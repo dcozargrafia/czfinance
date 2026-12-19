@@ -1,11 +1,11 @@
-import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
-import { test } from 'node:test'
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
 
-const SRC_ROOT = path.resolve(import.meta.dirname, '..')
-const FEATURES_ROOT = path.join(SRC_ROOT, 'features')
-const SHARED_ROOT = path.join(SRC_ROOT, 'shared')
+const SRC_ROOT = path.resolve(import.meta.dirname, '..');
+const FEATURES_ROOT = path.join(SRC_ROOT, 'features');
+const SHARED_ROOT = path.join(SRC_ROOT, 'shared');
 
 /** Feature dependency order documented in docs/architecture.md (earlier -> later). */
 const FEATURE_ORDER = [
@@ -34,10 +34,10 @@ const FEATURE_ORDER = [
   'user-data',
   'scheduled',
   'mcp',
-] as const
+] as const;
 
 /** Cross-cutting foundations that any feature may import. */
-const FOUNDATIONS = new Set(['auth', 'email', 'push'])
+const FOUNDATIONS = new Set(['auth', 'email', 'push']);
 
 /**
  * Documented backward data-reference exceptions (see docs/architecture.md).
@@ -68,72 +68,72 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'transactions/transaction.schema.ts -> recurring-expenses/recurring-expense.schema',
   'transactions/transaction.schema.ts -> recurring-transfers/recurring-transfer.schema',
   'transactions/transaction.schema.ts -> transfers/transfer.schema',
-])
+]);
 
-const IMPORT_RE = /\bfrom\s+['"]([^'"]+)['"]/g
+const IMPORT_RE = /\bfrom\s+['"]([^'"]+)['"]/g;
 
 function stripTsExt(spec: string) {
-  return spec.replace(/\.ts$/, '')
+  return spec.replace(/\.ts$/, '');
 }
 
 test('shared/ never imports from features/', () => {
-  const violations: string[] = []
+  const violations: string[] = [];
   for (const file of fs.readdirSync(SHARED_ROOT)) {
     // constants.ts is the package's pure subpath barrel (@dqfinance/api/constants) re-exporting pure domain constants.
-    if (!file.endsWith('.ts') || file.endsWith('.test.ts') || file === 'constants.ts') continue
-    const src = fs.readFileSync(path.join(SHARED_ROOT, file), 'utf8')
+    if (!file.endsWith('.ts') || file.endsWith('.test.ts') || file === 'constants.ts') continue;
+    const src = fs.readFileSync(path.join(SHARED_ROOT, file), 'utf8');
     for (const match of src.matchAll(IMPORT_RE)) {
       if (match[1]!.includes('/features/')) {
-        violations.push(`shared/${file} -> ${match[1]}`)
+        violations.push(`shared/${file} -> ${match[1]}`);
       }
     }
   }
-  assert.deepEqual(violations, [], `shared/ must not import from features/:\n${violations.join('\n')}`)
-})
+  assert.deepEqual(violations, [], `shared/ must not import from features/:\n${violations.join('\n')}`);
+});
 
 test('API features respect dependency order, never import features/mcp/, and document all backward edges', () => {
-  const orderIndex = new Map<string, number>(FEATURE_ORDER.map((f, i) => [f, i]))
-  const violations: string[] = []
-  const unknownFeatures: string[] = []
+  const orderIndex = new Map<string, number>(FEATURE_ORDER.map((f, i) => [f, i]));
+  const violations: string[] = [];
+  const unknownFeatures: string[] = [];
 
   for (const feat of fs.readdirSync(FEATURES_ROOT)) {
-    const dir = path.join(FEATURES_ROOT, feat)
-    if (!fs.statSync(dir).isDirectory()) continue
+    const dir = path.join(FEATURES_ROOT, feat);
+    if (!fs.statSync(dir).isDirectory()) continue;
     if (!FOUNDATIONS.has(feat) && !orderIndex.has(feat)) {
-      unknownFeatures.push(feat)
-      continue
+      unknownFeatures.push(feat);
+      continue;
     }
 
     for (const file of fs.readdirSync(dir)) {
-      if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
-      const src = fs.readFileSync(path.join(dir, file), 'utf8')
+      if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+      const src = fs.readFileSync(path.join(dir, file), 'utf8');
       for (const match of src.matchAll(IMPORT_RE)) {
-        const spec = match[1]!
-        if (!spec.startsWith('../')) continue
-        const parts = spec.slice(3).split('/')
-        const target = parts[0]!
-        if (target === '..' || target === feat || !fs.existsSync(path.join(FEATURES_ROOT, target))) continue
+        const spec = match[1]!;
+        if (!spec.startsWith('../')) continue;
+        const parts = spec.slice(3).split('/');
+        const target = parts[0]!;
+        if (target === '..' || target === feat || !fs.existsSync(path.join(FEATURES_ROOT, target))) continue;
 
         // mcp/ is strictly a leaf adapter: no other feature may import from it.
         if (target === 'mcp') {
-          violations.push(`${feat}/${file} -> ${target}/${stripTsExt(parts.slice(1).join('/'))} (mcp is leaf-only)`)
-          continue
+          violations.push(`${feat}/${file} -> ${target}/${stripTsExt(parts.slice(1).join('/'))} (mcp is leaf-only)`);
+          continue;
         }
 
-        if (FOUNDATIONS.has(target) || FOUNDATIONS.has(feat)) continue
+        if (FOUNDATIONS.has(target) || FOUNDATIONS.has(feat)) continue;
 
-        const fromIdx = orderIndex.get(feat)!
-        const toIdx = orderIndex.get(target)!
+        const fromIdx = orderIndex.get(feat)!;
+        const toIdx = orderIndex.get(target)!;
         if (toIdx > fromIdx) {
-          const edge = `${feat}/${file} -> ${target}/${stripTsExt(parts.slice(1).join('/'))}`
+          const edge = `${feat}/${file} -> ${target}/${stripTsExt(parts.slice(1).join('/'))}`;
           if (!ALLOWED_BACKWARD_EDGES.has(edge)) {
-            violations.push(edge)
+            violations.push(edge);
           }
         }
       }
     }
   }
 
-  assert.deepEqual(unknownFeatures, [], `Unregistered feature folders: ${unknownFeatures.join(', ')}`)
-  assert.deepEqual(violations, [], `Illegal cross-feature imports found:\n${violations.join('\n')}`)
-})
+  assert.deepEqual(unknownFeatures, [], `Unregistered feature folders: ${unknownFeatures.join(', ')}`);
+  assert.deepEqual(violations, [], `Illegal cross-feature imports found:\n${violations.join('\n')}`);
+});

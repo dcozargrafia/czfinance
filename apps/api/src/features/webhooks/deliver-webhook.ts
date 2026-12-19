@@ -1,16 +1,16 @@
-import { publicUrl } from '../../shared/public-url.ts'
-import { signatureHeader } from './webhook-signature.ts'
+import { publicUrl } from '../../shared/public-url.ts';
+import { signatureHeader } from './webhook-signature.ts';
 
 /** How long a webhook gets to answer before the call is a failure. */
-const WEBHOOK_TIMEOUT_MS = 5000
+const WEBHOOK_TIMEOUT_MS = 5000;
 
-export type Delivery = { delivered: boolean; status: number; error?: string }
+export type Delivery = { delivered: boolean; status: number; error?: string };
 
 /**
  * The identity of a delivery, built from the bill and the due date it announces. Two checks that
  * select the same due bill send the same id, so the receiver can drop the second copy.
  */
-export const billDeliveryId = (billId: string, dueOn: string) => `${billId}:${dueOn}`
+export const billDeliveryId = (billId: string, dueOn: string) => `${billId}:${dueOn}`;
 
 /**
  * The identity of a recurring-transfer announcement. The `recurring-transfer:` prefix is what keeps a
@@ -18,7 +18,7 @@ export const billDeliveryId = (billId: string, dueOn: string) => `${billId}:${du
  * every delivery id a receiver already saw keeps its value.
  */
 export const recurringTransferDeliveryId = (recurringTransferId: string, dueOn: string) =>
-  `recurring-transfer:${recurringTransferId}:${dueOn}`
+  `recurring-transfer:${recurringTransferId}:${dueOn}`;
 
 /**
  * Calls one webhook with a signed body. A hook that fails is a failure of the call, not of the
@@ -35,9 +35,9 @@ export async function deliverWebhook(
   payload: unknown,
   deliveryId: string,
 ): Promise<Delivery> {
-  const url = publicUrl(hook.url)
-  if (!url) return { delivered: false, status: 0, error: 'the endpoint is not a public https URL' }
-  const body = JSON.stringify(payload)
+  const url = publicUrl(hook.url);
+  if (!url) return { delivered: false, status: 0, error: 'the endpoint is not a public https URL' };
+  const body = JSON.stringify(payload);
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -51,17 +51,17 @@ export async function deliverWebhook(
       },
       body,
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-    })
+    });
     if (response.status >= 300 && response.status < 400)
-      return { delivered: false, status: response.status, error: `the endpoint redirected (${response.status})` }
+      return { delivered: false, status: response.status, error: `the endpoint redirected (${response.status})` };
     return response.ok
       ? { delivered: true, status: response.status }
-      : { delivered: false, status: response.status, error: `the endpoint answered ${response.status}` }
+      : { delivered: false, status: response.status, error: `the endpoint answered ${response.status}` };
   } catch (error) {
     return {
       delivered: false,
       status: 0,
       error: error instanceof Error ? error.message : 'the call failed',
-    }
+    };
   }
 }

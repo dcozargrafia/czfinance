@@ -1,15 +1,15 @@
-import { useState } from 'react'
-import { currenciesByLabel, currencyLabel } from '#/shared/currencies'
-import { m } from '#/shared/i18n'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { CodeCombobox } from '#/shared/ui/code-combobox'
-import { Field, FieldError, FieldLabel } from '#/shared/ui/field'
-import { Eyebrow, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { useUpdateSettings } from '../settings-api'
+import { useState } from 'react';
+import { currenciesByLabel, currencyLabel } from '#/shared/currencies';
+import { m } from '#/shared/i18n';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { CodeCombobox } from '#/shared/ui/code-combobox';
+import { Field, FieldError, FieldLabel } from '#/shared/ui/field';
+import { Eyebrow, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { useUpdateSettings } from '../settings-api';
 
-type SettingsUpdate = ReturnType<typeof useUpdateSettings>
+type SettingsUpdate = ReturnType<typeof useUpdateSettings>;
 
 /** The currencies the user works in: the primary one is fixed, the others can be added or removed. */
 export function CurrenciesSection({
@@ -17,15 +17,15 @@ export function CurrenciesSection({
   savedCurrencies,
   update,
 }: {
-  primary: string
-  savedCurrencies: string[]
-  update: SettingsUpdate
+  primary: string;
+  savedCurrencies: string[];
+  update: SettingsUpdate;
 }) {
-  const [currencyToAdd, setCurrencyToAdd] = useState('USD')
+  const [currencyToAdd, setCurrencyToAdd] = useState('USD');
   // null means untouched: the saved list is what the server holds until the user edits it.
-  const [draft, setDraft] = useState<string[] | null>(null)
-  const currencies = draft ?? savedCurrencies
-  const others = currencies.filter((code) => code !== primary)
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const currencies = draft ?? savedCurrencies;
+  const others = currencies.filter((code) => code !== primary);
 
   return (
     <div className="grid content-start min-w-0 gap-6 lg:col-span-7">
@@ -40,11 +40,7 @@ export function CurrenciesSection({
         {others.map((code) => (
           <li key={code} className="flex items-center justify-between gap-3 py-3 text-ink">
             {currencyLabel(code)}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setDraft(currencies.filter((value) => value !== code))}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setDraft(currencies.filter((value) => value !== code))}>
               {m.action_delete()}
             </Button>
           </li>
@@ -85,5 +81,5 @@ export function CurrenciesSection({
         )}
       </div>
     </div>
-  )
+  );
 }

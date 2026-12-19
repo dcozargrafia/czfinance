@@ -1,41 +1,41 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from '@tanstack/react-router'
-import { authClient } from '#/features/auth/auth-client'
-import { browserCountry, countriesByLabel, currenciesByLabel, currencyLabel } from '#/shared/currencies'
-import { currentLocale, localeNames, m, type Locale } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { CodeCombobox } from '#/shared/ui/code-combobox'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { FocusLayout } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { useCompleteOnboarding } from './onboarding-api'
+import { useMemo, useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from '@tanstack/react-router';
+import { authClient } from '#/features/auth/auth-client';
+import { browserCountry, countriesByLabel, currenciesByLabel, currencyLabel } from '#/shared/currencies';
+import { currentLocale, localeNames, m, type Locale } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { CodeCombobox } from '#/shared/ui/code-combobox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { FocusLayout } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { useCompleteOnboarding } from './onboarding-api';
 
 /** Wizard: country, language and timezone, then the currencies the user works with. */
 export function OnboardingWizard() {
-  const navigate = useNavigate()
-  const { data: session, isPending } = authClient.useSession()
-  const complete = useCompleteOnboarding()
-  const [step, setStep] = useState<1 | 2>(1)
-  const [country, setCountry] = useState(() => (typeof navigator === 'undefined' ? '' : (browserCountry() ?? '')))
-  const [locale, setLocale] = useState<Locale>(() => currentLocale())
+  const navigate = useNavigate();
+  const { data: session, isPending } = authClient.useSession();
+  const complete = useCompleteOnboarding();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [country, setCountry] = useState(() => (typeof navigator === 'undefined' ? '' : (browserCountry() ?? '')));
+  const [locale, setLocale] = useState<Locale>(() => currentLocale());
   const [timezone] = useState(() =>
     typeof Intl === 'undefined' ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone,
-  )
-  const [primaryCurrency, setPrimaryCurrency] = useState('COP')
-  const [extra, setExtra] = useState<string[]>([])
-  const [currencyToAdd, setCurrencyToAdd] = useState('USD')
+  );
+  const [primaryCurrency, setPrimaryCurrency] = useState('COP');
+  const [extra, setExtra] = useState<string[]>([]);
+  const [currencyToAdd, setCurrencyToAdd] = useState('USD');
 
-  const currencies = useMemo(() => currenciesByLabel(), [])
-  const countries = useMemo(() => countriesByLabel(), [])
+  const currencies = useMemo(() => currenciesByLabel(), []);
+  const countries = useMemo(() => countriesByLabel(), []);
 
-  if (isPending) return <div className="min-h-dvh" aria-busy="true" />
-  if (!session) return <Navigate to="/sign-in" />
+  if (isPending) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!session) return <Navigate to="/sign-in" />;
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
     complete.mutate(
       {
         country,
@@ -48,7 +48,7 @@ export function OnboardingWizard() {
       {
         onSuccess: () => void navigate({ to: '/accounts' }),
       },
-    )
+    );
   }
 
   return (
@@ -56,9 +56,7 @@ export function OnboardingWizard() {
       <Card>
         <CardHeader>
           <CardTitle>{m.onboarding_title()}</CardTitle>
-          <CardDescription>
-            {step === 1 ? m.onboarding_step_country() : m.onboarding_step_money()}
-          </CardDescription>
+          <CardDescription>{step === 1 ? m.onboarding_step_country() : m.onboarding_step_money()}</CardDescription>
         </CardHeader>
         <CardContent>
           {step === 1 && (
@@ -104,8 +102,8 @@ export function OnboardingWizard() {
                     items={currencies}
                     value={primaryCurrency}
                     onValueChange={(code) => {
-                      setPrimaryCurrency(code)
-                      setExtra((codes) => codes.filter((other) => other !== code))
+                      setPrimaryCurrency(code);
+                      setExtra((codes) => codes.filter((other) => other !== code));
                     }}
                   />
                   <FieldDescription>{m.onboarding_primary_currency_hint()}</FieldDescription>
@@ -115,7 +113,12 @@ export function OnboardingWizard() {
                   <FieldLabel htmlFor="extra-currency">{m.label_other_currencies()}</FieldLabel>
                   <div className="flex gap-2">
                     <div className="min-w-0 flex-1">
-                      <CodeCombobox id="extra-currency" items={currencies} value={currencyToAdd} onValueChange={setCurrencyToAdd} />
+                      <CodeCombobox
+                        id="extra-currency"
+                        items={currencies}
+                        value={currencyToAdd}
+                        onValueChange={setCurrencyToAdd}
+                      />
                     </div>
                     <Button
                       type="button"
@@ -160,9 +163,8 @@ export function OnboardingWizard() {
               </FieldGroup>
             </form>
           )}
-
         </CardContent>
       </Card>
     </FocusLayout>
-  )
+  );
 }

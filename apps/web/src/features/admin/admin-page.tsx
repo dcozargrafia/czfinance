@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { Navigate } from '@tanstack/react-router'
-import { toast } from 'sonner'
-import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client'
-import { formatDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
+import { useState } from 'react';
+import { Navigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
+import { formatDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,18 +14,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { Toggle } from '#/shared/ui/toggle'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { Toggle } from '#/shared/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
 import {
   useAdminSettings,
   useCreateInvite,
@@ -35,27 +35,32 @@ import {
   useUpdateUser,
   useUsers,
   type Invite,
-} from './admin-api'
+} from './admin-api';
 
 const MODE_LABEL = {
   open: m.admin_mode_open,
   invite_only: m.admin_mode_invite_only,
   closed: m.admin_mode_closed,
-} as const
+} as const;
 
 const STATUS_LABEL = {
   active: m.admin_invite_status_active,
   used_up: m.admin_invite_status_used_up,
   expired: m.admin_invite_status_expired,
   revoked: m.admin_invite_status_revoked,
-} as const
+} as const;
 
-const failure = (error: Error | null) => error && <p role="alert" className="text-sm text-destructive">{error.message}</p>
+const failure = (error: Error | null) =>
+  error && (
+    <p role="alert" className="text-sm text-destructive">
+      {error.message}
+    </p>
+  );
 
 /** Who may create an account, and whether visitors may try the demo. */
 function RegistrationSection() {
-  const settings = useAdminSettings()
-  const update = useUpdateAdminSettings()
+  const settings = useAdminSettings();
+  const update = useUpdateAdminSettings();
 
   return (
     <Section label={m.admin_registration()}>
@@ -103,17 +108,17 @@ function RegistrationSection() {
         </div>
       )}
     </Section>
-  )
+  );
 }
 
 /** The form, then the link it made: the raw token exists only in this response. */
 function NewInviteForm({ close, emailConfigured }: { close: () => void; emailConfigured: boolean }) {
-  const create = useCreateInvite()
-  const [restrict, setRestrict] = useState(false)
-  const created = create.data
+  const create = useCreateInvite();
+  const [restrict, setRestrict] = useState(false);
+  const created = create.data;
 
   if (created) {
-    const { url, emailStatus } = created
+    const { url, emailStatus } = created;
     return (
       <FieldGroup>
         {emailStatus === 'sent' && created.invite.invitedEmail && (
@@ -126,7 +131,13 @@ function NewInviteForm({ close, emailConfigured }: { close: () => void; emailCon
         )}
         <Field>
           <FieldLabel htmlFor="invite-url">{m.admin_invite_link()}</FieldLabel>
-          <Input id="invite-url" value={url} readOnly onFocus={(event) => event.currentTarget.select()} className="font-mono" />
+          <Input
+            id="invite-url"
+            value={url}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+            className="font-mono"
+          />
           <FieldDescription>{m.admin_invite_once()}</FieldDescription>
         </Field>
         <div className="flex justify-end gap-2">
@@ -141,25 +152,25 @@ function NewInviteForm({ close, emailConfigured }: { close: () => void; emailCon
           </Button>
         </div>
       </FieldGroup>
-    )
+    );
   }
 
   // An empty number field means no limit, so it is left out of the request.
-  const optionalNumber = (value: FormDataEntryValue | null) => (value ? Number(value) : undefined)
+  const optionalNumber = (value: FormDataEntryValue | null) => (value ? Number(value) : undefined);
 
   return (
     <form
       onSubmit={(event) => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        const email = String(form.get('email')).trim()
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const email = String(form.get('email')).trim();
         create.mutate({
           label: String(form.get('label')) || undefined,
           maxUses: optionalNumber(form.get('maxUses')),
           expiresInHours: optionalNumber(form.get('expiresInHours')),
           email: email || undefined,
           restrictToEmail: restrict || undefined,
-        })
+        });
       }}
     >
       <FieldGroup>
@@ -181,13 +192,29 @@ function NewInviteForm({ close, emailConfigured }: { close: () => void; emailCon
         {!restrict && (
           <Field>
             <FieldLabel htmlFor="invite-max-uses">{m.admin_invite_max_uses()}</FieldLabel>
-            <Input id="invite-max-uses" name="maxUses" type="number" min={1} step={1} inputMode="numeric" className="max-w-32" />
+            <Input
+              id="invite-max-uses"
+              name="maxUses"
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              className="max-w-32"
+            />
             <FieldDescription>{m.admin_invite_optional()}</FieldDescription>
           </Field>
         )}
         <Field>
           <FieldLabel htmlFor="invite-expires">{m.admin_invite_expires_hours()}</FieldLabel>
-          <Input id="invite-expires" name="expiresInHours" type="number" min={1} step={1} inputMode="numeric" className="max-w-32" />
+          <Input
+            id="invite-expires"
+            name="expiresInHours"
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            className="max-w-32"
+          />
           <FieldDescription>{m.admin_invite_optional()}</FieldDescription>
         </Field>
         <FieldError>{create.error?.message}</FieldError>
@@ -202,15 +229,15 @@ function NewInviteForm({ close, emailConfigured }: { close: () => void; emailCon
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 function InviteRow({ invite }: { invite: Invite }) {
-  const revoke = useRevokeInvite()
+  const revoke = useRevokeInvite();
   const uses =
     invite.maxUses == null
       ? m.admin_invite_uses_unlimited({ used: invite.usesCount })
-      : m.admin_invite_uses({ used: invite.usesCount, max: invite.maxUses })
+      : m.admin_invite_uses({ used: invite.usesCount, max: invite.maxUses });
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -255,22 +282,19 @@ function InviteRow({ invite }: { invite: Invite }) {
         </AlertDialog>
       )}
     </li>
-  )
+  );
 }
 
 function InvitesSection() {
-  const invites = useInvites()
-  const emailConfigured = Boolean(useAdminSettings().data?.emailConfigured)
+  const invites = useInvites();
+  const emailConfigured = Boolean(useAdminSettings().data?.emailConfigured);
 
   return (
     <Section
       label={m.admin_invites()}
       action={
         // The dialog unmounts its form on close, so the next invite starts empty and the link is gone.
-        <DialogPanel
-          trigger={<Button variant="link">{m.admin_invite_new()}</Button>}
-          title={m.admin_invite_new()}
-        >
+        <DialogPanel trigger={<Button variant="link">{m.admin_invite_new()}</Button>} title={m.admin_invite_new()}>
           {(close) => <NewInviteForm close={close} emailConfigured={emailConfigured} />}
         </DialogPanel>
       }
@@ -293,14 +317,14 @@ function InvitesSection() {
         </ul>
       )}
     </Section>
-  )
+  );
 }
 
 function UsersSection({ selfId }: { selfId: string }) {
-  const users = useUsers()
-  const update = useUpdateUser()
+  const users = useUsers();
+  const update = useUpdateUser();
   const act = (change: Parameters<typeof update.mutate>[0]) =>
-    update.mutate(change, { onError: (error) => toast.error(error.message) })
+    update.mutate(change, { onError: (error) => toast.error(error.message) });
 
   return (
     <Section label={m.admin_users()}>
@@ -311,7 +335,7 @@ function UsersSection({ selfId }: { selfId: string }) {
       ) : (
         <ul className={rowsClass}>
           {users.data.map((user) => {
-            const isAdmin = user.role === SUPER_ADMIN
+            const isAdmin = user.role === SUPER_ADMIN;
             return (
               <li key={user.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="grid gap-1">
@@ -345,19 +369,19 @@ function UsersSection({ selfId }: { selfId: string }) {
                   </div>
                 )}
               </li>
-            )
+            );
           })}
         </ul>
       )}
     </Section>
-  )
+  );
 }
 
 /** The server's own page, for its administrators only: registration, invites and users. */
 export function AdminPage() {
-  const { data: session } = authClient.useSession()
+  const { data: session } = authClient.useSession();
   // The shell already waited for the session; anyone but an administrator goes home (the API refuses them too).
-  if (session?.user.role !== SUPER_ADMIN) return <Navigate to="/overview" />
+  if (session?.user.role !== SUPER_ADMIN) return <Navigate to="/overview" />;
 
   return (
     <>
@@ -366,5 +390,5 @@ export function AdminPage() {
       <InvitesSection />
       <UsersSection selfId={session.user.id} />
     </>
-  )
+  );
 }

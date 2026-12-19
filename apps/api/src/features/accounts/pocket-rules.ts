@@ -1,19 +1,19 @@
-import type { ErrorCode } from '../../shared/http'
+import type { ErrorCode } from '../../shared/http';
 
 /** The product a pocket sets money aside from, as the rules need to see it. */
 export type PocketParent = {
-  id: string
-  type: string
-  currency: string
-  bankAccountId: string
-}
+  id: string;
+  type: string;
+  currency: string;
+  bankAccountId: string;
+};
 
 export type PocketCreateInput = {
-  type: string
-  currency: string
-  bankAccountId: string
-  parentProductId?: string | null
-}
+  type: string;
+  currency: string;
+  bankAccountId: string;
+  parentProductId?: string | null;
+};
 
 /**
  * The error a pocket creation must fail with, or null when it is valid.
@@ -21,12 +21,12 @@ export type PocketCreateInput = {
  * same currency, one level only (design D14).
  */
 export function pocketCreateError(input: PocketCreateInput, parent: PocketParent | null): ErrorCode | null {
-  if (!input.parentProductId) return input.type === 'pocket' ? 'pocket_parent_required' : null
-  if (input.type !== 'pocket') return 'pocket_type_required'
-  if (!parent) return 'product_not_found'
-  if (parent.type === 'pocket' || parent.bankAccountId !== input.bankAccountId) return 'pocket_parent_invalid'
-  if (parent.currency !== input.currency) return 'pocket_currency_mismatch'
-  return null
+  if (!input.parentProductId) return input.type === 'pocket' ? 'pocket_parent_required' : null;
+  if (input.type !== 'pocket') return 'pocket_type_required';
+  if (!parent) return 'product_not_found';
+  if (parent.type === 'pocket' || parent.bankAccountId !== input.bankAccountId) return 'pocket_parent_invalid';
+  if (parent.currency !== input.currency) return 'pocket_currency_mismatch';
+  return null;
 }
 
 /**
@@ -40,15 +40,15 @@ export function pocketUpdateError(
   hasPockets: boolean,
 ): ErrorCode | null {
   if (input.type && input.type !== existing.type && (existing.type === 'pocket' || input.type === 'pocket')) {
-    return 'pocket_type_locked'
+    return 'pocket_type_locked';
   }
   if (input.currency && input.currency !== existing.currency && (existing.type === 'pocket' || hasPockets)) {
-    return 'pocket_currency_mismatch'
+    return 'pocket_currency_mismatch';
   }
-  return null
+  return null;
 }
 
 /** A pocket has no cards (design D14). */
 export function cardProductError(productType: string): ErrorCode | null {
-  return productType === 'pocket' ? 'card_on_pocket' : null
+  return productType === 'pocket' ? 'card_on_pocket' : null;
 }

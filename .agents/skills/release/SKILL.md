@@ -30,7 +30,7 @@ git merge-base --is-ancestor origin/main origin/develop && echo "develop has mai
 
 - **Release:** `origin/develop` has a green `check` (`gh run list --branch develop --limit 1`). List the fragments in `changelog/unreleased/` and the pull requests merged into `develop` since the last tag (`git log --merges --first-parent --oneline <tag>..origin/develop`); a merged pull request with something to tell and no fragment gets one written now, from its body.
 - **Hotfix:** the `hotfix/*` pull request is open with its fix and its fragment.
-- The bump follows the fragments: any `### Added` → minor, otherwise patch, unless the argument says otherwise.
+- The bump follows the fragments: any `### Added` or `### Removed` → minor, otherwise patch (`### Development` alone is a patch), unless the argument says otherwise. An `### Added` or `### Removed` entry that only contributors see is misfiled: move it to `### Development` before proposing.
 
 **Wait:** show the version, the fragments and the gaps, and get the maintainer's OK.
 

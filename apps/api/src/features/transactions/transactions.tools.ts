@@ -1,13 +1,13 @@
-import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../../shared/mcp-context'
-import { mcpPushEffects } from '../push/send-push'
-import { createTransaction, createTransactionInput } from './create-transaction'
-import { deleteTransaction, deleteTransactionInput } from './delete-transaction'
-import { importTransactions, importTransactionsInput } from './import-transactions'
-import { listTransactions, listTransactionsInput } from './list-transactions'
-import { searchTransactions, searchTransactionsInput } from './search-transactions'
-import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions'
-import { updateTransaction, updateTransactionToolInput } from './update-transaction'
+import { toolDefinition } from '@tanstack/ai';
+import type { McpContext } from '../../shared/mcp-context';
+import { mcpPushEffects } from '../push/send-push';
+import { createTransaction, createTransactionInput } from './create-transaction';
+import { deleteTransaction, deleteTransactionInput } from './delete-transaction';
+import { importTransactions, importTransactionsInput } from './import-transactions';
+import { listTransactions, listTransactionsInput } from './list-transactions';
+import { searchTransactions, searchTransactionsInput } from './search-transactions';
+import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
+import { updateTransaction, updateTransactionToolInput } from './update-transaction';
 
 // ctx.context.userId comes from the verified OAuth token (sub claim), never from tool input.
 export const transactionTools = [
@@ -75,4 +75,4 @@ export const transactionTools = [
     inputSchema: deleteTransactionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransaction(ctx.context.db, ctx.context.userId, input.id)),
-] as const
+] as const;

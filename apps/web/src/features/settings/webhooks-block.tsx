@@ -1,5 +1,5 @@
-import { authClient } from '#/features/auth/auth-client'
-import { m } from '#/shared/i18n'
+import { authClient } from '#/features/auth/auth-client';
+import { m } from '#/shared/i18n';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,34 +10,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useCreateWebhook, useDeleteWebhook, useWebhooks, type Webhook } from './webhooks-api'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useCreateWebhook, useDeleteWebhook, useWebhooks, type Webhook } from './webhooks-api';
 
 /** Where the app calls, and the secret it signs the call with. */
 function NewWebhookForm({ close }: { close: () => void }) {
-  const create = useCreateWebhook()
+  const create = useCreateWebhook();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     create.mutate(
       { url: String(form.get('url')), secret: String(form.get('secret')) },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.webhooks_created())
+          close();
+          toast.success(m.webhooks_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -64,12 +64,12 @@ function NewWebhookForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** One hook: where the app calls, and the tail of the secret that signs the call. */
 function WebhookRow({ hook }: { hook: Webhook }) {
-  const remove = useDeleteWebhook()
+  const remove = useDeleteWebhook();
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -100,15 +100,15 @@ function WebhookRow({ hook }: { hook: Webhook }) {
         </AlertDialogContent>
       </AlertDialog>
     </li>
-  )
+  );
 }
 
 /** The places the app calls, and how early it warns before a bill falls due. */
 export function WebhooksBlock() {
-  const webhooks = useWebhooks()
+  const webhooks = useWebhooks();
   // A guest may not set up a webhook: the add action is hidden, and the API refuses it as well.
-  const { data: session } = authClient.useSession()
-  const isGuest = Boolean(session?.user.isAnonymous)
+  const { data: session } = authClient.useSession();
+  const isGuest = Boolean(session?.user.isAnonymous);
 
   return (
     <Section
@@ -144,5 +144,5 @@ export function WebhooksBlock() {
         )}
       </div>
     </Section>
-  )
+  );
 }
