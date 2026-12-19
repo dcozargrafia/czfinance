@@ -76,6 +76,7 @@ export async function unwrap(call: Promise<Reply>): Promise<unknown> {
 
 export async function unwrapBlob(call: Promise<Reply>): Promise<Blob> {
   const response = await call
-  if (!response.ok) throw new ApiError('internal', 'Request failed', response.status)
-  return new Blob()
+  if (response.ok) return new Blob()
+  const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null
+  throw new ApiError(body?.code ?? 'internal', body?.message ?? 'Request failed', response.status)
 }
