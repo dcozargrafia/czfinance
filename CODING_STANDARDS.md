@@ -55,9 +55,11 @@ Change a generated file by rerunning its generator: `features/auth/auth.schema.t
 2. Add a route file under `src/routes/_app/` that only composes the feature page component.
 3. Take primitives from `#/shared/ui`; add new ones with `pnpm dlx shadcn@latest add <name>`, run from `apps/web`.
 
-## Pre-commit
+## React Doctor
 
-The hook runs React Doctor on the staged files first; it prints what it finds but never blocks the commit. Then it checks file size.
+Not in the hook: run `pnpm lint:react` when you finish React work and fix what it finds in the files you touched. Its effect and re-render findings are the ones worth acting on.
+
+## Pre-commit: file size
 
 `.githooks/pre-commit` refuses a commit when a staged file exceeds its tier's limit (1 token = 4 bytes): **5,000 tokens** (20,000 bytes) for code, and **12,000 tokens** (48,000 bytes) for prose and reference: any `*.md` file not already ignored, and anything under the repository-root `design/` folder. Ignored paths keep priority over both tiers, and a failure report names the limit each file broke.
 

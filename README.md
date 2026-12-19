@@ -20,7 +20,7 @@ pnpm db:migrate:local            # creates the local D1 database
 pnpm dev                         # http://localhost:3000
 ```
 
-`pnpm install` points git at `.githooks/` (the size and React Doctor checks); if you cloned without installing, run `git config core.hooksPath .githooks`. Do not skip the migrations: the dev server starts without them, but every API route answers `500` against an empty D1.
+`pnpm install` points git at `.githooks/` (the file size check); if you cloned without installing, run `git config core.hooksPath .githooks`. Do not skip the migrations: the dev server starts without them, but every API route answers `500` against an empty D1.
 
 Open http://localhost:3000, create an account, and follow the setup wizard: country, language, and the currencies you use. It creates your categories and a cash wallet ("Wallet"), then you add your banks, accounts, products and cards under **Accounts**.
 
