@@ -101,12 +101,21 @@ protected:
 | Deletions | blocked |
 
 `git push` to `main` fails for everyone, admins included, so a local merge
-cannot land there. `develop` is unprotected, so merging `main` back into it
-after a release or a hotfix needs no pull request; feature work still lands
-through one.
+cannot land there.
+
+`develop` has a lighter rule: **deletions and force pushes blocked**, admins
+enforced, no pull request and no check required. Merging `main` back into it
+after a release or a hotfix stays a direct push; feature work still lands
+through a pull request.
+
+GitHub **deletes a pull request's head branch when it merges** (Settings →
+General → *Automatically delete head branches*). The rule on `develop` is what
+keeps a pull request from `develop` to `main` from deleting it; the release flow
+never opens one, it uses a `chore/release-*` branch. Only the local branch is
+left to delete after a merge.
 
 Change the settings in **Settings → Branches**, or read and write the same values
-with `gh api repos/<owner>/<repo>/branches/main/protection`.
+with `gh api repos/<owner>/<repo>/branches/<branch>/protection`.
 
 ## Changelog
 

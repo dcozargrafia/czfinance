@@ -87,7 +87,7 @@ For each worktree under `.worktrees/`:
 
 1. Its branch's pull request is merged: `gh pr view <branch> --json state` says `MERGED`.
 2. Nothing runs inside it: `lsof +D .worktrees/<name>` prints nothing. A process there belongs to a live session or an orphan server: name it and leave the worktree.
-3. Then `git worktree remove --force .worktrees/<name>` and `git branch -D <branch>`.
+3. Then `git worktree remove --force .worktrees/<name>` and `git branch -D <branch>`. GitHub already deleted the remote branch on merge.
 
 Finish with `git switch develop && git pull --ff-only` when the main checkout has nothing uncommitted.
 
