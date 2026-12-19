@@ -40,7 +40,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 ## Parallel work
 
-Several sessions may work at once, sometimes one coordinator handing issues to the others. Git and GitHub hold the state, never a session's memory: any session can resume any step by reading `git worktree list`, the branch and its pull request.
+Several sessions may work at once, sometimes one coordinator handing issues to the others; a coordinator names its own session in the hand-off brief, so the worker can report back (`issue-work`). Git and GitHub hold the state, never a session's memory: any session can resume any step by reading `git worktree list`, the branch and its pull request.
 
 - **One issue, one worktree** in the gitignored `.worktrees/`: `git worktree add .worktrees/<number>-<slug> -b <type>/<number>-<slug> origin/develop`. A branch or worktree that already exists for an issue means another session holds it. Work in the main checkout only when no other session is active, and say so.
 - **A fresh worktree** has no `node_modules` and an empty local D1 (`apps/web/.wrangler/state`): run `pnpm install --frozen-lockfile --offline`, `pnpm --filter @dqfinance/i18n build` (`tsc` fails without the Paraglide output), and `pnpm --filter @dqfinance/web db:migrate:local`. Install one worktree at a time; pnpm serializes on its store lock. Port 3000 may belong to another worktree, so read the port `pnpm dev` prints.
