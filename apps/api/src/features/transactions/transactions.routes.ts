@@ -29,6 +29,6 @@ export const transactionsRoutes = new Hono<AppEnv>()
     c.json(await setTransactionsExcluded(c.var.db, c.var.userId, c.req.valid('json'))),
   )
   .patch('/:id', jsonBody(updateTransactionInput), async (c) =>
-    c.json(await updateTransaction(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'))),
+    c.json(await updateTransaction(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), httpPushEffects(c))),
   )
   .delete('/:id', async (c) => c.json(await deleteTransaction(c.var.db, c.var.userId, c.req.param('id'))))

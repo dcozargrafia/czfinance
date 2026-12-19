@@ -31,6 +31,7 @@ const FEATURE_ORDER = [
   'budgets',
   'bank-sync',
   'demo',
+  'user-data',
   'scheduled',
   'mcp',
 ] as const

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { api, unwrap } from '#/shared/api'
+import { ApiError, api, unwrap } from '#/shared/api'
 import { m } from '#/shared/i18n'
 import { invalidateFor } from '#/shared/invalidation'
 
@@ -72,6 +72,19 @@ export const pushSupported = () =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 export const hasPushSubscription = async () => Boolean(await currentSubscription())
+
+/**
+ * Whether the Worker has its VAPID keys. A 503 push_not_configured means it does not; any other
+ * failure (server unreachable) is not this question, so it stays out of the section's message.
+ */
+export async function pushServerConfigured(): Promise<boolean> {
+  try {
+    await unwrap(api.api['push-subscriptions']['vapid-public-key'].$get())
+    return true
+  } catch (caught) {
+    return !(caught instanceof ApiError && caught.code === 'push_not_configured')
+  }
+}
 
 /**
  * Signed-in shell: refresh the stored subscription the browser already allowed, and refresh the

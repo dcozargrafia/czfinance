@@ -36,6 +36,13 @@ Each divergence has a row here and its full entry under [`docs/divergences/`](./
 | D18 | The design canvas: `design/system.md` and `design/system.html` tracked, the `design/*/` artboard folders ignored | `a6b8670` (this branch) | Web UI and screens | [D18](./divergences/ui.md#d18) |
 | D19 | A Web App Manifest makes the web app installable (#52) | this branch (`feat/52-web-app-manifest`) | Small local choices | [D19](./divergences/small.md#d19) |
 | D20 | One TypeScript version across the monorepo: `apps/web` pinned on `7.0.2` like the root and `apps/api` (#53) | this branch (`chore/53-one-typescript-version`) | Small local choices | [D20](./divergences/small.md#d20) |
+| D21 | Due recurring expenses and transfers are announced by web push too, once per due date per channel (#55) | this branch (`feat/55-due-bill-push`) | Small local choices | [D21](./divergences/small.md#d21) |
+| D22 | Contacts learned for the bank inbox and the CSV import preview, with a one-click create from the counterparty name (#79) | this branch (`feat/79-inbox-contacts`) | Reports, categories and excluded movements | [D22](./divergences/reports.md#d22) |
+| D23 | Push unavailable: iOS shows the Add to Home Screen steps, a Worker without VAPID keys is named as a server problem, Brave gets its hint (#81) | this branch (`feat/81-push-messages`) | Web UI and screens | [D23](./divergences/ui.md#d23) |
+| D24 | A faster new-movement form: preselects the last source used on the device and that source's most-used category, and folds the optional fields under "More details" (#56) | this branch (`feat/56-quick-movement-form`) | Web UI and screens | [D24](./divergences/ui.md#d24) |
+| D25 | A push announces a budget once when an expense makes its category cross 80% or 100% of the month (#57) | this branch (`feat/57-budget-alerts`) | Reports, categories and excluded movements | [D25](./divergences/reports.md#d25) |
+| D26 | Export all my data and delete my account (#58) | `c0388d3` (export), `d2ba67c` (shared owned-rows delete), `1740401` (delete account), plus this branch's web, catalog and docs commit | Small local choices | [D26](./divergences/small.md#d26) |
+| D27 | Detected subscriptions: repeated unlinked charges are listed on /recurring as "Is this a subscription?", can be dismissed for good, and converted into a recurring expense that links the past movements (#59) | this branch (`feat/59-detect-subscriptions`) | Web UI and screens | [D27](./divergences/ui.md#d27) |
 
 ## Already settled
 

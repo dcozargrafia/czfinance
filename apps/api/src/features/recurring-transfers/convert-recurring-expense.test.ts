@@ -166,14 +166,31 @@ test('a converted expense keeps the due date the bill already announced', async 
   seed(sqlite)
   const db = createDb(d1)
   // The bill reminder already announced the due date the expense is waiting on.
-  sqlite.exec(`UPDATE recurring_expense SET notified_on = '2026-03-10' WHERE id = 'rec-1'`)
+  sqlite.exec(`UPDATE recurring_expense SET notified_on = '2026-03-10', push_notified_on = '2026-03-10' WHERE id = 'rec-1'`)
 
   await convertRecurringExpense(db, USER_ID, intoSavings('rec-1'))
 
-  const row = sqlite.prepare('SELECT next_due_on, notified_on FROM recurring_transfer').get() as Record<string, unknown>
+  const row = sqlite.prepare('SELECT next_due_on, notified_on, push_notified_on FROM recurring_transfer').get() as Record<
+    string,
+    unknown
+  >
   // The same due date is still being waited on, so it must not be announced a second time as a transfer.
   assert.equal(row.next_due_on, '2026-03-10')
   assert.equal(row.notified_on, '2026-03-10')
+  assert.equal(row.push_notified_on, '2026-03-10')
+})
+
+test('converting a history keeps the push stamp of the due date too', async (t) => {
+  const { sqlite, d1 } = openTestDb()
+  t.after(() => sqlite.close())
+  seed(sqlite)
+  sqlite.exec(`UPDATE recurring_expense SET notified_on = '2026-03-10', push_notified_on = '2026-03-10' WHERE id = 'rec-1'`)
+
+  await convertRecurringExpense(createDb(d1), USER_ID, convertingHistory('rec-1'))
+
+  const row = sqlite.prepare('SELECT notified_on, push_notified_on FROM recurring_transfer').get() as Record<string, unknown>
+  assert.equal(row.notified_on, '2026-03-10')
+  assert.equal(row.push_notified_on, '2026-03-10')
 })
 
 test('a card-sourced expense is refused and nothing changes', async (t) => {

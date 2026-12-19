@@ -211,6 +211,27 @@
       "when": 1797543828144,
       "tag": "0029_blue_champions",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797575837035,
+      "tag": "0030_calm_shadowcat",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1797621067540,
+      "tag": "0031_sparkling_doctor_spectrum",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797623459783,
+      "tag": "0032_red_morph",
+      "breakpoints": true
     }
   ]
 }

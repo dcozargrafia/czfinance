@@ -6,6 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
+### Added
+
+- **Due bills and recurring transfers reach the phone** (PR #80, #55) — **Daniel Cózar** (`@dcozargrafia`):
+  - The daily cron announces due recurring expenses and transfers by **web push**, not only by webhook, once per due date and per channel (`push_notified_on`, migration 0030). Opening the app never silences the day's push. The lead-days setting moves from Webhooks to Notifications and governs both channels.
+- **Contacts in the bank inbox, learned like categories** (PR #85, #79) — **Daniel Cózar** (`@dcozargrafia`):
+  - Pending bank rows and the CSV import preview propose the contact used before for the same counterparty (marked «Sugerido»), per row or in bulk, with a one-click `Crear "X"` (business) that never creates silently. The choice teaches the next suggestion; `POST /inbox/accept` and the import validate the contact against the session user (D22).
+- **A faster new-movement form** (PR #86, #56) — **Daniel Cózar** (`@dcozargrafia`):
+  - The form proposes the last source used on the device (per type) and that source's most-used category; only amount, source and category stay up front, the rest folds under «Más detalles». Editing shows everything; a late suggestion never overwrites a manual choice (D24).
+- **Budget alerts at 80% and when over** (PR #87, #57) — **Daniel Cózar** (`@dcozargrafia`):
+  - An expense that makes its category budget cross 80% or 100% of the month sends a push, once per threshold, budget and month (`notified_80_for`/`notified_100_for`, migration 0031), checked when the expense is written — including imports and inbox accepts, one alert per import. No devices means no stamp, so enabling notifications later still alerts on the next crossing (D25).
+- **Export all my data and delete my account** (PR #89, #58) — **Daniel Cózar** (`@dcozargrafia`):
+  - `GET /api/user-data/export` (JSON of everything, secrets never included) and `…/transactions.csv` (Excel-ready, formula-injection guarded); `POST /api/user-data/delete` asks the password and the typed email, is capped at 5 attempts an hour, protects the last super admin, revokes the bank session, and deletes every owned row in one atomic batch — R2 documents after, best effort. The privacy page now says the app has in-account deletion (D26).
+- **Subscriptions you never registered, detected** (PR #88, #59) — **Daniel Cózar** (`@dcozargrafia`):
+  - `/recurring` asks «¿Es esto una suscripción?» for repeated unlinked charges (same counterparty, ±15% amount, monthly or yearly cadence, active streak), prefills the recurring-expense form with the median and links the past charges in one atomic batch. Dismissals are remembered per user (`subscription_dismissal`, migration 0032) (D27).
+
+### Changed
+
+- **Notifications explain themselves** (PR #84, #81) — **Daniel Cózar** (`@dcozargrafia`):
+  - On iPhone/iPad in a Safari tab the Notifications section gives the Add to Home Screen steps instead of «this browser cannot»; a Worker without its VAPID keys is named as a server configuration problem; Brave gets its Google-services hint (D23).
+- **Deploying this instance documents the web push keys** (PR #83, #82) — **Daniel Cózar** (`@dcozargrafia`): the README's deployment section now explains the `VAPID_*` Worker secrets, how to generate them and what rotation costs.
+
+
 ## [0.7.0] - 2026-12-18
 
 ### Added

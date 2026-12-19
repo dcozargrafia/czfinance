@@ -10,13 +10,16 @@ import { publicUrl } from '../../shared/public-url'
 import { expiredPushStatus } from './expired-push-status'
 import { pushConfigFrom, type PushConfig } from './push-config'
 import { pushSubscription } from './push-subscription.schema'
-import { pushCopy, type PushKind } from './push-copy'
+import { claimBudgetAlerts } from '../budgets/budget-alerts'
+import { pushCopy, type BudgetAlert, type PushKind } from './push-copy'
 
 export type WaitUntil = (task: Promise<void>) => void
 
 /** Side-effect capability injected by adapters so use cases own notification decisions. */
 export type PushEffects = {
   notify: (kind: PushKind) => Promise<void> | void
+  /** After expenses in these categories were written: alerts the budgets they pushed past 80% or 100%. */
+  checkBudgets: (categoryIds: string[]) => Promise<void> | void
 }
 
 export function pushEffects(
@@ -28,6 +31,11 @@ export function pushEffects(
 ): PushEffects {
   return {
     notify: (kind) => schedulePush(waitUntil, db, userId, locale, config, kind),
+    checkBudgets: (categoryIds) => {
+      const task = alertBudgets(db, userId, locale, config, categoryIds)
+      if (!waitUntil) return task
+      waitUntil(task)
+    },
   }
 }
 
@@ -59,9 +67,9 @@ export function schedulePush(waitUntil: WaitUntil | undefined, ...args: Paramete
 const PUSH_BATCH_SIZE = 5
 
 /**
- * Delivers one notification to the subscriptions a caller already read, five at a time. It never
- * throws: the write already landed, so a failed push is logged and the remaining subscriptions are
- * still tried.
+ * Delivers one notification, or one notification per kind, to the subscriptions a caller already
+ * read, five at a time. It never throws: the write already landed, so a failed push is logged and
+ * the remaining subscriptions are still tried.
  */
 export async function deliverPush(
   db: Db,
@@ -69,43 +77,47 @@ export async function deliverPush(
   subscriptions: (typeof pushSubscription.$inferSelect)[],
   locale: Locale,
   config: PushConfig,
-  kind: PushKind,
+  kind: PushKind | BudgetAlert | (PushKind | BudgetAlert)[],
 ) {
-  const message: PushMessage = {
-    data: pushCopy(kind, locale),
-    options: { ttl: 60, urgency: 'normal' },
-  }
-  // Collected and deleted together: the daily run budgets one delete per user, however many of
-  // that user's devices answered gone.
-  const gone: string[] = []
-  const deliver = async (row: (typeof subscriptions)[number]) => {
-    try {
-      // Recheck stored endpoints before fetching them.
-      if (!publicUrl(row.endpoint)) {
-        log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
-        return
+  const kinds = Array.isArray(kind) ? kind : [kind]
+  // Collected across every kind and deleted together: the daily run budgets one delete per user,
+  // however many kinds it sends and however many devices answered gone.
+  const gone = new Set<string>()
+  for (const current of kinds) {
+    const message: PushMessage = {
+      data: pushCopy(current, locale),
+      options: { ttl: 60, urgency: 'normal' },
+    }
+    const live = subscriptions.filter((row) => !gone.has(row.id))
+    const deliver = async (row: (typeof subscriptions)[number]) => {
+      try {
+        // Recheck stored endpoints before fetching them.
+        if (!publicUrl(row.endpoint)) {
+          log.error('push.invalid_endpoint', { userId, subscriptionId: row.id })
+          return
+        }
+        const payload = await buildPushPayload(
+          message,
+          { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
+          config,
+        )
+        const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
+        if (expiredPushStatus(response.status)) {
+          gone.add(row.id)
+        } else if (!response.ok) {
+          log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
+        }
+      } catch (error) {
+        log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
       }
-      const payload = await buildPushPayload(
-        message,
-        { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
-        config,
-      )
-      const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) })
-      if (expiredPushStatus(response.status)) {
-        gone.push(row.id)
-      } else if (!response.ok) {
-        log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status })
-      }
-    } catch (error) {
-      log.error('push.delivery_error', { userId, subscriptionId: row.id, error })
+    }
+    for (let i = 0; i < live.length; i += PUSH_BATCH_SIZE) {
+      await Promise.all(live.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
     }
   }
-  for (let i = 0; i < subscriptions.length; i += PUSH_BATCH_SIZE) {
-    await Promise.all(subscriptions.slice(i, i + PUSH_BATCH_SIZE).map(deliver))
-  }
-  if (gone.length === 0) return
+  if (gone.size === 0) return
   try {
-    await db.delete(pushSubscription).where(inArray(pushSubscription.id, gone))
+    await db.delete(pushSubscription).where(inArray(pushSubscription.id, [...gone]))
   } catch (error) {
     log.error('push.expired_delete_failed', { userId, error })
   }
@@ -127,5 +139,29 @@ export async function sendPush(
     await deliverPush(db, userId, subscriptions, locale, config, kind)
   } catch (error) {
     log.error('push.notification_failed', { userId, error })
+  }
+}
+
+/**
+ * Pushes the budget thresholds these categories just crossed (#57). The devices are read before
+ * anything is claimed, so a user without one keeps the month open. Like `sendPush`, it never throws.
+ */
+export async function alertBudgets(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  config: PushConfig | null,
+  categoryIds: string[],
+) {
+  if (!config || categoryIds.length === 0) return
+  try {
+    let subscriptions: (typeof pushSubscription.$inferSelect)[] = []
+    const alerts = await claimBudgetAlerts(db, userId, locale, categoryIds, async () => {
+      subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId))
+      return subscriptions.length > 0
+    })
+    if (alerts.length) await deliverPush(db, userId, subscriptions, locale, config, alerts)
+  } catch (error) {
+    log.error('push.budget_alert_failed', { userId, error })
   }
 }

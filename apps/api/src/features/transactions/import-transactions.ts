@@ -8,10 +8,12 @@ import { moneyAmount, toCents } from '../../shared/money'
 import { resolveSource, sourceColumns, sourceRef, type SourceRef } from '../accounts/source'
 import { category } from '../categories/category.schema'
 import { categoryName, systemCategoryId } from '../categories/system-categories'
+import { counterparty } from '../counterparties/counterparty.schema'
 import { requireSettings } from '../settings/get-settings'
 import type { PushEffects } from '../push/send-push'
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction'
 import { dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts'
+import { contactSuggestion } from './suggest-contact'
 import { TRANSACTION_TYPES, transaction } from './transaction.schema'
 
 export const MAX_IMPORT_ROWS = 500
@@ -38,6 +40,11 @@ export const importTransactionsInput = z.object({
           .min(1)
           .optional()
           .describe('From list_categories. Omit to book as "Other expenses" or "Other income".'),
+        counterpartyId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('From list_contacts. Omit for a movement with no contact.'),
       }),
     )
     .min(1)
@@ -65,6 +72,13 @@ export type ImportRowView = {
   description: string | null
   categoryId: string
   categoryName: string
+  /** The contact the row is booked with; null when it names none. */
+  counterpartyId: string | null
+  /**
+   * The contact learned for this row's counterparty, to preselect. Null when there is none, and on
+   * a real import: only the dry run, which shows it, learns.
+   */
+  suggestedCounterpartyId: string | null
   /** The movement is already recorded: it is not imported. */
   duplicate: boolean
   /** Nothing says it is the same movement, so it is imported and only shown as a possible one. */
@@ -81,6 +95,7 @@ type ParsedRow = {
   title: string | null
   description: string | null
   categoryId?: string
+  counterpartyId?: string
   externalId: string | null
 }
 
@@ -108,6 +123,7 @@ export async function importTransactions(
     title: row.title || null,
     description: row.description || null,
     categoryId: row.categoryId,
+    counterpartyId: row.counterpartyId,
     externalId: row.externalId || null,
   }))
 
@@ -115,7 +131,9 @@ export async function importTransactions(
     existingMovements(db, userId, source.ref, rows, timezone),
     externalIdsTaken(db, userId, rows),
     categoriesOf(db, userId, locale, rows),
+    refuseForeignCounterparties(db, userId, rows),
   ])
+  const suggestContact = input.dryRun ? await contactSuggestion(db, userId) : undefined
   const verdicts = duplicateFlags(
     rows.map((row) => ({
       type: row.type,
@@ -137,6 +155,8 @@ export async function importTransactions(
     description: row.description,
     categoryId: categories[index]!.id,
     categoryName: categories[index]!.name,
+    counterpartyId: row.counterpartyId ?? null,
+    suggestedCounterpartyId: suggestContact?.(row) ?? null,
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
   }))
@@ -156,6 +176,7 @@ export async function importTransactions(
           currency: source.currency,
           ...sourceColumns(source.ref),
           categoryId,
+          counterpartyId: row.counterpartyId ?? null,
           title: row.title,
           description: row.description,
           occurredAt: row.at,
@@ -166,6 +187,9 @@ export async function importTransactions(
     await db.batch([statements[0]!, ...statements.slice(1)])
     // A preview or all-duplicate import changes nothing, so only a real import is announced.
     await effects?.notify('import')
+    // One check for the whole import, so a bulk import alerts once per budget and threshold.
+    const spent = new Set(fresh.flatMap(({ row, categoryId }) => (row.type === 'expense' ? [categoryId] : [])))
+    if (spent.size) await effects?.checkBudgets([...spent])
   }
   return { created: fresh.length, skipped: rows.length - fresh.length, rows: preview }
 }
@@ -174,8 +198,8 @@ export async function importTransactions(
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value)
 
-/** 13 bound columns per row, so 7 rows keep one INSERT under D1's 100-variable limit. */
-const ROWS_PER_STATEMENT = 7
+/** 14 bound columns per row (the category, the contact and the generated id included), so 6 rows keep one INSERT under D1's 100-variable limit. */
+const ROWS_PER_STATEMENT = 6
 
 const chunks = <T>(rows: T[], size: number) =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size))
@@ -230,6 +254,27 @@ async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Prom
     ),
   )
   return found.flat().flatMap((row) => (row.externalId ? [row.externalId] : []))
+}
+
+/**
+ * Refuses a contact that is not the user's before anything is written: another user's contact gets
+ * the same answer as a missing one, so the response never tells that it exists.
+ */
+async function refuseForeignCounterparties(db: Db, userId: string, rows: ParsedRow[]) {
+  const chosen = [...new Set(rows.flatMap((row) => (row.counterpartyId ? [row.counterpartyId] : [])))]
+  if (!chosen.length) return
+  const found = new Set<string>()
+  // One of D1's 100 binds is reserved for the owner.
+  await Promise.all(
+    chunks(chosen, 99).map(async (ids) => {
+      const page = await db
+        .select({ id: counterparty.id })
+        .from(counterparty)
+        .where(and(eq(counterparty.userId, userId), inArray(counterparty.id, ids)))
+      for (const row of page) found.add(row.id)
+    }),
+  )
+  if (chosen.some((id) => !found.has(id))) throw new AppError('counterparty_not_found', 404)
 }
 
 type ResolvedCategory = { id: string; name: string }

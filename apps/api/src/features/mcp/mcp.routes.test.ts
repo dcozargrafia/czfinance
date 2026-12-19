@@ -116,7 +116,8 @@ test('MCP create_transaction responds before its scheduled push finishes', { tim
   assert.equal(response.status, 200)
   const body = await response.text()
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM "transaction"').get()?.count, 1, body)
-  assert.equal(tasks.length, 1)
+  // An expense schedules two tasks after the response: its push and its budget check (#57).
+  assert.equal(tasks.length, 2)
   release()
   await Promise.all(tasks)
 })

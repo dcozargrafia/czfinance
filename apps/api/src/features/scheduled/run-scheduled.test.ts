@@ -234,7 +234,8 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY })
   const now = Date.parse('2026-11-29T13:17:00Z')
   const due = shiftDay(todayIn('UTC', new Date(now)), 1)
-  // Ten users with a bill inside their lead time and a hook that receives it: up to four queries each.
+  // Ten users with a bill and a transfer inside their lead time, an active hook, and a dead device:
+  // the new worst case, four queries each.
   for (let index = 0; index < 10; index += 1) {
     const id = `bill-${index}`
     const run = (sql: string, ...params: (string | number)[]) => app.sqlite.prepare(sql).run(...params)
@@ -244,12 +245,16 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
     run(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`, `bank-${id}`, id)
     run(`INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Checking', 1)`, `account-${id}`, id, `bank-${id}`)
     run(`INSERT INTO product (id, user_id, bank_account_id, type, name, currency, created_at) VALUES (?, ?, ?, 'checking', 'Card', 'COP', 1)`, `product-${id}`, id, `account-${id}`)
+    run(`INSERT INTO product (id, user_id, bank_account_id, type, name, currency, created_at) VALUES (?, ?, ?, 'savings', 'Savings', 'COP', 1)`, `savings-${id}`, id, `account-${id}`)
     run(`INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES (?, ?, ?, 'credit', 'Visa', 1)`, `card-${id}`, id, `product-${id}`)
     run(`INSERT INTO category (id, user_id, name, kind, created_at) VALUES (?, ?, 'Food', 'expense', 1)`, `category-${id}`, id)
     run(`INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES (?, ?, 'Gym', 5000000, 'COP', ?, ?, 'monthly', ?, ?, 1, 1)`, `due-${id}`, id, `card-${id}`, `category-${id}`, due, due)
+    run(`INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id, frequency, starts_on, next_due_on, active, created_at) VALUES (?, ?, 'To savings', 2500000, 'COP', ?, ?, 'monthly', ?, ?, 1, 1)`, `transfer-${id}`, id, `product-${id}`, `savings-${id}`, due, due)
+    seedPushSubscription(app.sqlite, id, `https://push.example.com/${id}`)
   }
-  // Six users with a linked account: more than the bank cohort, so a full cohort runs. The first
-  // one's consent ends inside its last week, so the expiry reminder also has a full cohort.
+  // Six users with a linked account: more than the bank cohort, so a full cohort runs. The first two
+  // consents end inside their last week, so the expiry reminder also has a full cohort.
+  const expiryEndpoints: string[] = []
   for (let index = 0; index < 6; index += 1) {
     const { userId, cookie } = await app.signUp(`saver-${index}@example.com`)
     // A user reaches /accounts through onboarding, so a connection always comes with settings.
@@ -259,27 +264,28 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
     seedConsent(
       app.sqlite,
       userId,
-      { id: `connection-${index}`, validUntil: index === 0 ? now + 5 * DAY_MS : undefined },
+      { id: `connection-${index}`, validUntil: index < 2 ? now + 5 * DAY_MS : undefined },
       [{ hash: `hash-${index}`, uid: `uid-${index}`, productId: `product-${userId}` }],
     )
+    if (index < 2) expiryEndpoints.push(seedPushSubscription(app.sqlite, userId, `https://push.example.com/expiry-${index}`))
   }
-  const saver = (app.sqlite.prepare(`SELECT user_id AS userId FROM bank_connection WHERE id = 'connection-0'`).get() as {
-    userId: string
-  }).userId
-  const pushEndpoint = seedPushSubscription(app.sqlite, saver)
   const fetched: string[] = []
   let delivered = 0
   const pushed: string[] = []
   const original = globalThis.fetch
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input))
-    if (url.origin !== 'https://api.enablebanking.com') {
-      if (url.origin === 'https://push.example.com') pushed.push(url.toString())
-      else delivered += 1
-      return new Response(null, { status: 204 })
+    if (url.origin === 'https://push.example.com') {
+      // Every device answers gone: each user's delete is one query, whatever kind or device count.
+      pushed.push(url.toString())
+      return new Response(null, { status: 410 })
     }
-    fetched.push(url.pathname)
-    return transactionsPage([movementOf()])
+    if (url.origin === 'https://api.enablebanking.com') {
+      fetched.push(url.pathname)
+      return transactionsPage([movementOf()])
+    }
+    delivered += 1
+    return new Response(null, { status: 204 })
   }) as typeof fetch
 
   const prepare = app.d1.prepare.bind(app.d1)
@@ -302,15 +308,18 @@ test('a run with both cohorts full stays inside D1’s 50-query budget (S9)', as
     await runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push: vapidConfig() })
     mock.restoreAll()
 
-    assert.equal(delivered, 7, 'the bill reminders keep the larger share of the budget')
-    assert.deepEqual(pushed, [pushEndpoint], 'one expiring consent is reminded once')
+    assert.equal(delivered, 14, 'both due kinds reach each selected hook')
+    assert.equal(pushed.length, 9, 'one push per kind per bill user, plus the two expiry reminders')
+    assert.ok(expiryEndpoints.every((endpoint) => pushed.includes(endpoint)), 'both expiring consents are reminded once')
     assert.equal(fetched.length, 4, 'the bank cohort is bounded, and truncated to its size')
     assert.equal(syncRows(app.sqlite).length, 4)
-    // 39 with these cohorts, and 50 in the worst case the constants reserve: one cleanup batch,
-    // three cohort reads (bills, bank sync, expiry), three due checks at three queries each here and
-    // at four each when a user has both a bill and a recurring transfer due, one sync at three, and
-    // one reminder at two. The cleanup batch counts as one query, so the cohorts are independent of
-    // the guest tables: 46 shared / bills 28 + expiry 6 + bank 12.
+    const devices = (app.sqlite.prepare('SELECT count(*) AS n FROM push_subscription').get() as { n: number }).n
+    assert.equal(devices, 3, 'the seven selected users and both reminded users lost their dead device')
+    // 50 in the worst case the constants reserve: one cleanup batch, three cohort reads (bills,
+    // expiry, bank), seven due checks at four queries each (scan, hooks+subscriptions batch, dead
+    // device delete, both tables' stamp batch), four bank syncs at three, and two expiry reminders
+    // at three (subscription read, reminded_for write, dead-device delete). The cleanup batch counts
+    // as one query, so the cohorts are independent of the guest tables: 46 shared / 28 + 6 + 12.
     const queries = statements - batched + batches
     assert.ok(queries <= 50, `the run spent ${queries} queries`)
   } finally {

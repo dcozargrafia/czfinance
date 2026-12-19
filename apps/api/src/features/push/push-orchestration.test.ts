@@ -20,6 +20,7 @@ function spyEffects() {
     notify: (kind) => {
       notified.push(kind)
     },
+    checkBudgets: () => {},
   }
   return { notified, effects }
 }

@@ -141,7 +141,6 @@ function AppLayout() {
             ))}
             <li className="p-2">
               <NewOperationDialog
-                compact
                 trigger={
                   <button
                     type="button"

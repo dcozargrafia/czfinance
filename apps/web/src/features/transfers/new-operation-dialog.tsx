@@ -5,15 +5,15 @@ import { DialogPanel } from '#/shared/ui/dialog-panel'
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
 import { NewTransferForm } from './new-transfer-dialog'
 
-export function NewOperationDialog({ trigger, compact = false }: { trigger: ReactNode; compact?: boolean }) {
+export function NewOperationDialog({ trigger }: { trigger: ReactNode }) {
   return (
     <DialogPanel trigger={trigger} title={m.transactions_new()}>
-      {(close) => <QuickOperationForm close={close} compact={compact} />}
+      {(close) => <QuickOperationForm close={close} />}
     </DialogPanel>
   )
 }
 
-function QuickOperationForm({ close, compact }: { close: () => void; compact: boolean }) {
+function QuickOperationForm({ close }: { close: () => void }) {
   const [kind, setKind] = useState<'expense' | 'income' | 'transfer'>('expense')
 
   return (
@@ -34,7 +34,7 @@ function QuickOperationForm({ close, compact }: { close: () => void; compact: bo
       {kind === 'transfer' ? (
         <NewTransferForm close={close} />
       ) : (
-        <TransactionForm close={close} fixedType={kind} compactDetails={compact} />
+        <TransactionForm close={close} fixedType={kind} />
       )}
     </div>
   )

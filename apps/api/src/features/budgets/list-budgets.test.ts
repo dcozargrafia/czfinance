@@ -97,3 +97,33 @@ test('a spread purchase weighs its share on every month it spans', async () => {
     assert.equal(view.ratio, 0.5)
   }
 })
+
+test('every budget reports the same limit, spent, left, ratio and close for a mixed month', async () => {
+  pinClock()
+  const { sqlite, d1 } = openTestDb()
+  seedCardUser(sqlite)
+  const at = (iso: string) => Date.parse(iso)
+  sqlite.exec(`
+    INSERT INTO category (id, user_id, name, kind, created_at) VALUES ('category-2', 'user-1', 'Fun', 'expense', 1);
+    INSERT INTO budget (id, user_id, category_id, amount_cents, currency, created_at)
+    VALUES ('budget-1', 'user-1', 'category-1', 100000, 'COP', 1), ('budget-2', 'user-1', 'category-2', 50000, 'COP', 1);
+    INSERT INTO \`transaction\` (id, user_id, type, amount_cents, currency, card_id, category_id, installment_months, excluded, occurred_at, created_at)
+    VALUES
+      ('ordinary', 'user-1', 'expense', 30000, 'COP', 'card-1', 'category-1', NULL, 0, ${at('2026-10-05T12:00:00Z')}, 1),
+      ('excluded', 'user-1', 'expense', 9000, 'COP', 'card-1', 'category-1', NULL, 1, ${at('2026-10-06T12:00:00Z')}, 1),
+      ('spread', 'user-1', 'expense', 60000, 'COP', 'card-1', 'category-1', 6, 0, ${at('2026-08-20T12:00:00Z')}, 1),
+      ('income', 'user-1', 'income', 70000, 'COP', 'card-1', 'category-2', NULL, 0, ${at('2026-10-07T12:00:00Z')}, 1),
+      ('over', 'user-1', 'expense', 55000, 'COP', 'card-1', 'category-2', NULL, 0, ${at('2026-10-08T12:00:00Z')}, 1),
+      ('last-month', 'user-1', 'expense', 40000, 'COP', 'card-1', 'category-2', NULL, 0, ${at('2026-09-20T12:00:00Z')}, 1);
+  `)
+
+  const views = await listBudgets(createDb(d1), USER_ID)
+
+  assert.deepEqual(
+    views.sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: 'budget-1', categoryId: 'category-1', currency: 'COP', limit: 1000, spent: 400, left: 600, ratio: 0.4, close: false },
+      { id: 'budget-2', categoryId: 'category-2', currency: 'COP', limit: 500, spent: 550, left: -50, ratio: 1.1, close: true },
+    ],
+  )
+})
