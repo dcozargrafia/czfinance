@@ -114,7 +114,7 @@ User-facing and contributor-facing changes are recorded in [CHANGELOG.md](../CHA
 
 ## Versioning and releases
 
-The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across the root `package.json`, `apps/api`, `apps/web` and `packages/i18n`. Before 1.0, a release with a new feature bumps the minor, and one with only fixes the patch.
+The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across the root `package.json`, `apps/api`, `apps/web` and `packages/i18n`. Before 1.0, the version tells users of the app what changed for them, so the fragments decide the bump: any `### Added` or `### Removed` (something a user gains or loses) bumps the minor; anything else, `### Development` included, bumps the patch. `### Development` holds what only contributors see (skills, tooling, CI, docs for contributors), so a release made only of it is a patch.
 
 A release (the `release` skill runs these steps):
 
@@ -128,7 +128,7 @@ What `pnpm version:bump` does, as measured:
 
 - It leaves an **empty `## [Unreleased]`** above the dated section.
 - It is idempotent: if `## [<next version>]` already exists it skips the changelog, so a re-run after a failed commit does not duplicate it.
-- A fragment with a heading outside Keep a Changelog's sections stops it before anything is written.
+- A fragment with a heading outside Keep a Changelog's sections and `### Development` stops it before anything is written.
 - The date defaults to the **UTC** day; `--date YYYY-MM-DD` sets it.
 - It rewrites each manifest with `JSON.stringify(pkg, null, 2)`.
 - It makes **no** git operation.

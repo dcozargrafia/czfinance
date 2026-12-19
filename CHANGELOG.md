@@ -2,7 +2,7 @@
 
 All notable changes to CZFinance are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A release's `### Development` section, after the others, holds what only contributors to the project see.
 
 What is not released yet lives as one fragment per pull request in [changelog/unreleased/](./changelog/unreleased/README.md); a release folds them in here.
 
