@@ -35,8 +35,8 @@ test('markdown and design/ paths are judged against the doc limit, code against 
   for (const file of [
     'DESIGN.md',
     'docs/architecture.md',
-    'docs/fork-workflow.md',
-    'odd/tasks/budgets.md',
+    'docs/git-and-deploy.md',
+    'apps/web/notes/screens.md',
     'design/tokens.md',
     'design/tokens.json',
   ]) {
