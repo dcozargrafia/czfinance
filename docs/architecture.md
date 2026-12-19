@@ -1,14 +1,65 @@
 # CZFinance — architecture
 
+## Stack
+
+The code: one pnpm monorepo, built with Turborepo, that compiles into one Worker.
+
+```mermaid
+flowchart LR
+  subgraph i18n["packages/i18n"]
+    P["Paraglide catalogs<br/>en.json · es.json"]
+  end
+  subgraph api["apps/api (a library)"]
+    H["Hono app<br/>index.ts"] --> R["REST routes<br/>/api/*"]
+    H --> BA["Better Auth<br/>OAuth 2.1 server"]
+    H --> M["MCP server<br/>/mcp (TanStack AI)"]
+    R --> UC["use cases<br/>features/*"]
+    M --> UC
+    UC --> DZ["Drizzle + zod"]
+  end
+  subgraph web["apps/web (the Worker)"]
+    S["src/server.ts"] --> TS["TanStack Start<br/>Router · Query"]
+    TS --> UI["React 19 · shadcn/ui<br/>Tailwind · @cozardev/tokens"]
+  end
+  S -->|"/api/* · /.well-known/* · /mcp"| H
+  TS -->|"Hono RPC client"| R
+  P --> api
+  P --> web
+```
+
+What runs: one Cloudflare Worker serves the web app, the API and `/mcp` from one origin, so the session cookie is first-party.
+
+```mermaid
+flowchart TB
+  B["Browser / installed PWA"] --> W
+  A["AI agent<br/>MCP client with OAuth"] -->|/mcp| W
+  GH["GitHub Actions<br/>on push to main"] -->|"D1 migrations, then wrangler deploy"| W
+  subgraph CF["Cloudflare"]
+    C["Cron 13:17 UTC"] -->|scheduled| W["Worker dqfinance"]
+    W --> D1[("D1 dqfinance-db")]
+    W --> R2[("R2 dqfinance-documents")]
+    W --> EM["send_email binding"]
+  end
+  W -.->|"only when its secrets are set"| EXT
+  subgraph EXT["External, optional"]
+    EB["Enable Banking<br/>each user's own app"]
+    PS["Web push services"]
+    WH["User webhooks"]
+    MAIL["Resend / SMTP"]
+  end
+```
+
 ## Workspaces
 
 - `apps/api`: REST API, OAuth 2.1 authorization server, and the MCP server at `/mcp` (Hono, D1 + Drizzle). A library, not a Worker of its own. MCP wiring: [mcp.md](./mcp.md).
 - `apps/web`: the web app, plus the OAuth sign-in and consent pages (TanStack Start). It is the one Cloudflare Worker: `src/server.ts` hands `/api/*`, `/.well-known/*` and `/mcp` to `apps/api` and the rest to TanStack Start, so both share one origin and the session cookie is first-party.
+- `packages/i18n`: the one message catalog both apps use (Paraglide).
 
 The Worker's `wrangler.jsonc` sits at the repo root, where the Deploy to Cloudflare button reads it; the Vite plugin points at it with `configPath`. Run `wrangler` from `apps/web` with an explicit `-c`: Wrangler ignores the build's redirected config when the user config lives in another directory.
 
 `wrangler dev` cannot run this Worker: TanStack Start resolves its `#tanstack-*` entry specifiers through Vite only, and one of them is a virtual module, so esbuild stops with `Could not resolve "#tanstack-router-entry"`. Develop with `pnpm dev` (Vite with the Cloudflare plugin, in `workerd`, with HMR), and do not add esbuild aliases for those specifiers. Production bundles with `vite build` into `dist/server/`, whose generated `wrangler.json` is `no_bundle: true`; `wrangler dev -c dist/server/wrangler.json` reproduces a production build against its own empty D1.
-- `packages/i18n`: the one message catalog both apps use (Paraglide).
+
+Create the auth instance per request with `createAuth`, never at module scope: Better Auth starts D1 I/O when it is created, and a Worker hangs when a request awaits I/O that belongs to another request. Pass the request's origin: each hostname the Worker answers on is its own OAuth issuer, so a token from one does not work on another.
 
 ## Vertical slices
 
@@ -54,7 +105,16 @@ Anything two features need that is not a domain noun moves to `shared/`, and `sh
 
 ## Scheduled work
 
-One daily cron trigger (`triggers` in `wrangler.jsonc`, 13:17 UTC) calls the Worker's `scheduled` handler, which runs `runScheduled` (`features/scheduled/run-scheduled.ts`). It deletes the abandoned guests (created more than seven days ago, with no live session) and every row they own, in one batch of one statement per table, ordered children first: a `restrict` foreign key stops the cascade from the user row alone, and a statement per guest would hit D1's per-invocation query limit. Their uploaded documents stay in R2. Then it checks the bills of each user who set a reminder and is reachable: an active webhook, or, only when the VAPID push config is present, a `push_subscription`. The cohort query selects the user's `timezone`, `reminderLeadDays` and `locale` in the same statement, and passes them with the push config into `checkDueBills`. The web shell still calls `POST /api/webhooks/check` on load; both run the same check, which announces a due date once per channel: the webhook stamp `notified_on` is written only when every active hook received the call, while the push stamp `push_notified_on` is written when the user had at least one device, whatever the send outcome (with no device nothing is stamped, so the push is still owed), sending at most one push per kind per user per run. The HTTP check stays webhook-only and never reads `push_subscription` or touches `push_notified_on`, so opening the app never silences the cron's push. Then it reminds the users whose bank consent ends inside its last week, so they reconnect before it dies, and finally it syncs bank movements (S9); each user in every step runs in its own try/catch, so one unreachable bank or one dead push endpoint costs nobody else their day. The 50 queries of an invocation are planned in full, counting a `db.batch()` call as one query, as D1's per-invocation limit does however many statements it carries ([limits](https://developers.cloudflare.com/d1/platform/limits/)): guest cleanup is one batch, each job reads its cohort with one query, a due check costs up to four queries (the single due scan, one `db.batch()` reading the hooks and push subscriptions, the dead-device delete in `deliverPush`, and one `db.batch()` writing both tables' `notified_on` and `push_notified_on` stamps), a bank sync three (the account read, one insert for every movement it found, one update for every window it moves), and an expiry reminder two (the subscription read and the `reminded_for` write), three when any stored endpoint answered gone, since `deliverPush` deletes them all in one statement. What is left is shared, two thirds to the bill reminders, and of the rest the sync takes what remains after the reminder keeps one slot; a new entry in `guestOwnedTables` costs the cohorts nothing (today: 7 bill reminders, 2 expiry reminders, 4 bank syncs per run). The budget counts D1 queries only: the external fetches (bank pages, webhooks, pushes) fall under the Workers subrequest limit, a separate cap tracked in issue #76 (https://github.com/dcozargrafia/czfinance/issues/76). All three cohorts rotate daily and each takes only the users whose turn it is. Without `BANK_CREDENTIALS_KEY` the sync does not run at all (S2), and without the VAPID keys no push leaves the Worker (the due cohort falls back to active webhooks only), so a user who never configured a bank sees no behavior change (S1).
+A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in `apps/api/src/features/scheduled/run-scheduled.ts`. It does four jobs, in order:
+
+1. **Guest cleanup.** Deletes the guests created more than seven days ago with no live session, and every row they own. Their R2 documents stay.
+2. **Bill reminders.** Announces the bills due to each user who set a reminder and can be reached: an active webhook, or a push device when the VAPID keys are set. The web shell runs the same check on load, webhooks only. How a due date is announced once per channel is in `webhooks/check-due-bills.ts`.
+3. **Consent reminders.** One push to each user whose bank consent ends inside its last week.
+4. **Bank sync.** Brings new movements into the review inbox. Off without `BANK_CREDENTIALS_KEY`.
+
+Every user runs in its own try/catch, so one dead bank or push endpoint costs nobody else their day.
+
+**The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
 
 ## Turborepo
 

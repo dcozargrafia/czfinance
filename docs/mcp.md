@@ -61,8 +61,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 
 ## Gotchas
 
-- **Origin:** `<origin>` is the request's, passed to `createAuth` and `mcpResource`. Each hostname the Worker answers on is its own issuer, so a token from one does not work on another.
-- **Workers:** create the auth instance per request with `createAuth`, never at module scope. Better Auth starts D1 I/O on init, and a Worker hangs when a request awaits I/O that belongs to another request.
+- **Origin:** `<origin>` is the request's, passed to `createAuth` and `mcpResource`; see [architecture.md](./architecture.md#workspaces) for why the auth instance is per request.
 - **DCR is a shortcut:** `@better-auth/cimd` ships only a Node transport. Switch to `cimd()` once there is a Workers-safe `fetchClientMetadataResource`.
 
 ## Importing a statement

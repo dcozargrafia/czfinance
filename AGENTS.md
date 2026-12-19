@@ -21,8 +21,8 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## Read before
 
 - Writing code, adding a feature, adding a user-facing string, editing a generated file, or a commit the size hook refused: [CODING_STANDARDS.md](./CODING_STANDARDS.md).
-- Placing a file, importing across features, deriving a balance or a source, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md), and what each feature folder owns: [docs/features.md](./docs/features.md).
-- Writing an MCP tool, changing the OAuth flow, or creating the auth instance: [docs/mcp.md](./docs/mcp.md).
+- Placing a file, importing across features, deriving a balance or a source, creating the auth instance, adding work to the cron, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md), and what each feature folder owns: [docs/features.md](./docs/features.md).
+- Writing an MCP tool or changing the OAuth flow: [docs/mcp.md](./docs/mcp.md).
 - Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
 - Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens, the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [docs/domain.md](./docs/domain.md).
