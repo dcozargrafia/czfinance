@@ -1,0 +1,5 @@
+# Commits git blame skips: run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once,
+# GitHub reads this file by itself.
+
+# style: format the codebase with Prettier (#93)
+42f988bfa9119de0de0cfcc97c50a49368f4ee42

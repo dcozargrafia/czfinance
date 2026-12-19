@@ -10,7 +10,7 @@
 
 ## Code style
 
-Prettier formats the code: [`.prettierrc.json`](../.prettierrc.json) holds the style and [`.prettierignore`](../.prettierignore) what it leaves alone (Markdown, generated files, third-party skills). Run `pnpm format` before committing; CI fails the `check` job on any file `pnpm format:check` reports.
+Prettier formats the code: [`.prettierrc.json`](../.prettierrc.json) holds the style and [`.prettierignore`](../.prettierignore) what it leaves alone (Markdown, generated files, third-party skills). Run `pnpm format` before committing; CI fails the `check` job on any file `pnpm format:check` reports. The one-time reformat is listed in [`.git-blame-ignore-revs`](../.git-blame-ignore-revs); run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so local `git blame` skips it.
 
 ## Types and input validation
 
