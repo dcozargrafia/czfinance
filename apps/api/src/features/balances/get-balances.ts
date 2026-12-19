@@ -1,12 +1,12 @@
-import { and, eq, ne, sql } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { fromCents } from '../../shared/money'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
-import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { transfer } from '../transfers/transfer.schema'
-import { computeBalancesAt, type Balances, type Ledger } from './compute-balances'
-import { estimateYield } from '../accounts/product-yield'
+import { and, eq, ne, sql } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { fromCents } from '../../shared/money';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
+import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { transfer } from '../transfers/transfer.schema';
+import { computeBalancesAt, type Balances, type Ledger } from './compute-balances';
+import { estimateYield } from '../accounts/product-yield';
 
 /**
  * Every movement of a user, as the pure balance core reads it. `excludeTransferId` leaves one
@@ -97,14 +97,19 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
       })
       .from(balanceAdjustment)
       .where(eq(balanceAdjustment.userId, userId)),
-  ])
-  const ledger = { products, cashWallets, cards, transactions, transfers, adjustments } satisfies Ledger
-  return ledger
+  ]);
+  const ledger = { products, cashWallets, cards, transactions, transfers, adjustments } satisfies Ledger;
+  return ledger;
 }
 
 /** Every balance, card debt, and in-transit amount of a user as of `now` (in cents). */
-export async function getBalances(db: Db, userId: string, excludeTransferId?: string, now = new Date()): Promise<Balances> {
-  return computeBalancesAt({ ...await getLedger(db, userId, excludeTransferId), at: now })
+export async function getBalances(
+  db: Db,
+  userId: string,
+  excludeTransferId?: string,
+  now = new Date(),
+): Promise<Balances> {
+  return computeBalancesAt({ ...(await getLedger(db, userId, excludeTransferId)), at: now });
 }
 
 /** Decimal amounts for HTTP and MCP responses. */
@@ -128,7 +133,7 @@ export const toBalancesView = (balances: Balances) => ({
     })),
   })),
   inTransit: balances.inTransit.map((t) => ({ currency: t.currency, amount: fromCents(t.amountCents) })),
-})
+});
 
 const toYieldView = (estimate: { monthlyCents: number; dailyCents: number } | null) =>
-  estimate && { monthly: fromCents(estimate.monthlyCents), daily: fromCents(estimate.dailyCents) }
+  estimate && { monthly: fromCents(estimate.monthlyCents), daily: fromCents(estimate.dailyCents) };

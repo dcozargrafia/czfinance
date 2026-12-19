@@ -1,32 +1,32 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { fromCents } from '../../shared/money'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
-import { category } from '../categories/category.schema'
-import { bankSyncRow } from '../bank-sync/bank-sync-row.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { transferType, TRANSFER_TYPES } from './transfer-type'
-import { transfer } from './transfer.schema'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { fromCents } from '../../shared/money';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
+import { category } from '../categories/category.schema';
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { transferType, TRANSFER_TYPES } from './transfer-type';
+import { transfer } from './transfer.schema';
 
 export const listTransfersInput = z.object({
   inTransit: z.boolean().optional().describe('Only transfers not yet arrived'),
   type: z.enum(TRANSFER_TYPES).optional(),
   limit: z.number().int().min(1).max(200).optional().describe('Defaults to 50'),
-})
+});
 
-const fromProduct = alias(product, 'from_product')
-const fromAccount = alias(bankAccount, 'from_account')
-const fromBank = alias(bank, 'from_bank')
-const fromWallet = alias(cashWallet, 'from_wallet')
-const toProduct = alias(product, 'to_product')
-const toAccount = alias(bankAccount, 'to_account')
-const toBank = alias(bank, 'to_bank')
-const toWallet = alias(cashWallet, 'to_wallet')
-const toCardProduct = alias(product, 'to_card_product')
-const toCardAccount = alias(bankAccount, 'to_card_account')
-const toCardBank = alias(bank, 'to_card_bank')
+const fromProduct = alias(product, 'from_product');
+const fromAccount = alias(bankAccount, 'from_account');
+const fromBank = alias(bank, 'from_bank');
+const fromWallet = alias(cashWallet, 'from_wallet');
+const toProduct = alias(product, 'to_product');
+const toAccount = alias(bankAccount, 'to_account');
+const toBank = alias(bank, 'to_bank');
+const toWallet = alias(cashWallet, 'to_wallet');
+const toCardProduct = alias(product, 'to_card_product');
+const toCardAccount = alias(bankAccount, 'to_card_account');
+const toCardBank = alias(bank, 'to_card_bank');
 
 // Mirror transferType and the source selection below. SQLite IS matches null bank IDs too.
 const typeFilter = sql`case
@@ -36,7 +36,7 @@ const typeFilter = sql`case
   when nullif(${transfer.fromProductId}, '') is null then 'deposit'
   when ${fromAccount.bankId} is coalesce(${toAccount.bankId}, ${toCardAccount.bankId}) then 'own_same_bank'
   else 'own_other_bank'
-end`
+end`;
 
 export async function listTransfers(db: Db, userId: string, input: z.infer<typeof listTransfersInput>) {
   const rows = await db
@@ -80,12 +80,12 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
       ),
     )
     .orderBy(desc(transfer.sentAt))
-    .limit(input.limit ?? 50)
-  if (rows.length === 0) return []
+    .limit(input.limit ?? 50);
+  if (rows.length === 0) return [];
 
   // FX differences live as linked transactions; add them back to show what was actually paid.
   // Bind the entire page as one JSON array to stay under D1's 100-parameter limit.
-  const pageIds = JSON.stringify(rows.map(({ transfer }) => transfer.id))
+  const pageIds = JSON.stringify(rows.map(({ transfer }) => transfer.id));
   const fxRows = await db
     .select({ transferId: transaction.transferId, type: transaction.type, amountCents: transaction.amountCents })
     .from(transaction)
@@ -96,8 +96,10 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
         inArray(transaction.transferId, sql`(select value from json_each(${pageIds}))`),
         inArray(category.systemKey, ['fx_loss', 'fx_gain']),
       ),
-    )
-  const fxByTransfer = new Map(fxRows.map((f) => [f.transferId, f.type === 'expense' ? f.amountCents : -f.amountCents]))
+    );
+  const fxByTransfer = new Map(
+    fxRows.map((f) => [f.transferId, f.type === 'expense' ? f.amountCents : -f.amountCents]),
+  );
 
   // A transfer that came from the inbox: its rows point at it (S3, S5). Read as a data reference,
   // the way balances/get-balances.ts reads the transfer table.
@@ -109,13 +111,17 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
         eq(bankSyncRow.userId, userId),
         inArray(bankSyncRow.transferId, sql`(select value from json_each(${pageIds}))`),
       ),
-    )
-  const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])))
+    );
+  const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])));
 
   return rows.map(({ transfer: t, ...j }) => {
-    const fx = fxByTransfer.get(t.id) ?? 0
-    const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const)
-    const toType = t.toProductId ? ('product' as const) : t.toCashWalletId ? ('cash_wallet' as const) : ('card' as const)
+    const fx = fxByTransfer.get(t.id) ?? 0;
+    const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const);
+    const toType = t.toProductId
+      ? ('product' as const)
+      : t.toCashWalletId
+        ? ('cash_wallet' as const)
+        : ('card' as const);
     return {
       id: t.id,
       type: transferType(
@@ -151,6 +157,6 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
       fromInbox: fromInboxIds.has(t.id),
       sentAt: t.sentAt.toISOString(),
       receivedAt: t.receivedAt?.toISOString() ?? null,
-    }
-  })
+    };
+  });
 }

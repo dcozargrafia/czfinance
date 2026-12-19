@@ -1,6 +1,6 @@
-import { fileURLToPath } from 'node:url'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
 
 // Component smoke tests only: the pure helpers stay on `node:test` (see package.json).
 export default defineConfig({
@@ -10,4 +10,4 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['src/**/*.test.tsx'],
   },
-})
+});

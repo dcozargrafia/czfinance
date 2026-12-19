@@ -1,15 +1,15 @@
-import { asc, eq } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import type { Db } from '../../db'
-import { fromCents } from '../../shared/money'
-import { cashWallet, product } from '../accounts/account.schema'
-import { recurringTransfer } from './recurring-transfer.schema'
+import { asc, eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import type { Db } from '../../db';
+import { fromCents } from '../../shared/money';
+import { cashWallet, product } from '../accounts/account.schema';
+import { recurringTransfer } from './recurring-transfer.schema';
 
 // Both sides are the same two tables, so each one needs its own alias.
-const fromProduct = alias(product, 'from_product')
-const fromWallet = alias(cashWallet, 'from_wallet')
-const toProduct = alias(product, 'to_product')
-const toWallet = alias(cashWallet, 'to_wallet')
+const fromProduct = alias(product, 'from_product');
+const fromWallet = alias(cashWallet, 'from_wallet');
+const toProduct = alias(product, 'to_product');
+const toWallet = alias(cashWallet, 'to_wallet');
 
 /** The caller's recurring transfers, soonest due first. It never returns another user's rows. */
 export async function listRecurringTransfers(db: Db, userId: string) {
@@ -27,7 +27,7 @@ export async function listRecurringTransfers(db: Db, userId: string) {
     .leftJoin(toProduct, eq(toProduct.id, recurringTransfer.toProductId))
     .leftJoin(toWallet, eq(toWallet.id, recurringTransfer.toCashWalletId))
     .where(eq(recurringTransfer.userId, userId))
-    .orderBy(asc(recurringTransfer.nextDueOn))
+    .orderBy(asc(recurringTransfer.nextDueOn));
 
   return rows.map(({ item, ...j }) => ({
     id: item.id,
@@ -44,5 +44,5 @@ export async function listRecurringTransfers(db: Db, userId: string) {
     startsOn: item.startsOn,
     nextDueOn: item.nextDueOn,
     active: item.active,
-  }))
+  }));
 }

@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm'
-import type { Db } from '../../db'
-import type { Locale } from '../../shared/locale'
-import { user } from '../auth/auth.schema'
-import { userSettings } from '../settings/settings.schema'
-import { blocksMcp } from './guest-rule'
+import { eq } from 'drizzle-orm';
+import type { Db } from '../../db';
+import type { Locale } from '../../shared/locale';
+import { user } from '../auth/auth.schema';
+import { userSettings } from '../settings/settings.schema';
+import { blocksMcp } from './guest-rule';
 
 /**
  * The check lives here and not only at the authorization endpoint, so a token that was issued
@@ -15,6 +15,6 @@ export async function getMcpLocale(db: Db, userId: string): Promise<Locale | nul
     .from(user)
     .leftJoin(userSettings, eq(userSettings.userId, user.id))
     .where(eq(user.id, userId))
-    .get()
-  return row && !blocksMcp(row) ? (row.locale ?? 'en') : null
+    .get();
+  return row && !blocksMcp(row) ? (row.locale ?? 'en') : null;
 }

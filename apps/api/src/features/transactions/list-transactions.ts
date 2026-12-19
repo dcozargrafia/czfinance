@@ -1,23 +1,23 @@
-import { and, desc, eq, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { isoDate } from '../../shared/dates'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
-import { cardProduct } from './card-currency'
-import { SOURCE_TYPES, sourceRefOf } from '../accounts/source'
-import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema'
-import { categoryName } from '../categories/system-categories'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { requireSettings } from '../settings/get-settings'
-import { dayFilter } from './day-filter'
-import { searchFilter, searchPattern } from './search-filter'
-import { searchTerms } from './search-terms'
-import { TRANSACTION_TYPES, transaction } from './transaction.schema'
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { isoDate } from '../../shared/dates';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
+import { cardProduct } from './card-currency';
+import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
+import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema';
+import { categoryName } from '../categories/system-categories';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { requireSettings } from '../settings/get-settings';
+import { dayFilter } from './day-filter';
+import { searchFilter, searchPattern } from './search-filter';
+import { searchTerms } from './search-terms';
+import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
-const utf8 = new TextEncoder()
+const utf8 = new TextEncoder();
 
 /** The words to look for in a movement. */
 export const searchQuery = z
@@ -25,16 +25,16 @@ export const searchQuery = z
   .trim()
   .max(200)
   .superRefine((query, ctx) => {
-    const terms = searchTerms(query)
+    const terms = searchTerms(query);
     // Each term repeats the localized category CASE (13 binds per term across all fields).
     if (terms.length > 6) {
-      ctx.addIssue({ code: 'custom', message: 'Search supports at most 6 terms' })
+      ctx.addIssue({ code: 'custom', message: 'Search supports at most 6 terms' });
     }
     if (terms.some((term) => utf8.encode(searchPattern(term)).byteLength > 50)) {
-      ctx.addIssue({ code: 'custom', message: 'Each search term must fit in a 50-byte LIKE pattern' })
+      ctx.addIssue({ code: 'custom', message: 'Each search term must fit in a 50-byte LIKE pattern' });
     }
   })
-  .describe('Words to look for in the title, the description and the category; every word must appear')
+  .describe('Words to look for in the title, the description and the category; every word must appear');
 
 export const listTransactionsInput = z.object({
   type: z.enum(TRANSACTION_TYPES).optional(),
@@ -46,22 +46,22 @@ export const listTransactionsInput = z.object({
   to: isoDate.optional().describe('Exclusive end date, YYYY-MM-DD (user timezone)'),
   q: searchQuery.optional(),
   limit: z.number().int().min(1).max(200).optional().describe('Defaults to 50'),
-})
+});
 
 // The bank behind a source: the product's own bank account, and the one of a card's product.
-const sourceAccount = alias(bankAccount, 'source_account')
-const sourceBank = alias(bank, 'source_bank')
-const cardAccount = alias(bankAccount, 'card_account')
-const cardBank = alias(bank, 'card_bank')
+const sourceAccount = alias(bankAccount, 'source_account');
+const sourceBank = alias(bank, 'source_bank');
+const cardAccount = alias(bankAccount, 'card_account');
+const cardBank = alias(bank, 'card_bank');
 
 // A system category stores no name, so the search reads the name the list shows: its translation.
 const searchableCategoryName = (locale: Locale) => {
   const systemNames = sql.join(
     SYSTEM_CATEGORY_KEYS.map((key) => sql`when ${key} then ${categoryName({ name: null, systemKey: key }, locale)}`),
     sql` `,
-  )
-  return sql`coalesce(${category.name}, case ${category.systemKey} ${systemNames} end)`
-}
+  );
+  return sql`coalesce(${category.name}, case ${category.systemKey} ${systemNames} end)`;
+};
 
 /**
  * The WHERE of a movement query. The query must left-join `card` on `transaction.cardId`.
@@ -81,7 +81,7 @@ export function transactionFilters(
         ? // A product's movements include its debit cards' (credit card charges are card debt).
           or(eq(transaction.productId, input.sourceId), and(eq(card.productId, input.sourceId), eq(card.kind, 'debit')))
         : eq(input.sourceType === 'card' ? transaction.cardId : transaction.cashWalletId, input.sourceId)
-      : undefined
+      : undefined;
 
   return and(
     eq(transaction.userId, userId),
@@ -95,11 +95,16 @@ export function transactionFilters(
       description: transaction.description,
       category: locale ? searchableCategoryName(locale) : category.name,
     }),
-  )
+  );
 }
 
-export async function listTransactions(db: Db, userId: string, locale: Locale, input: z.infer<typeof listTransactionsInput>) {
-  const { timezone } = await requireSettings(db, userId)
+export async function listTransactions(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  input: z.infer<typeof listTransactionsInput>,
+) {
+  const { timezone } = await requireSettings(db, userId);
   const rows = await db
     .select({
       transaction,
@@ -129,7 +134,7 @@ export async function listTransactions(db: Db, userId: string, locale: Locale, i
     .leftJoin(cardBank, eq(cardBank.id, cardAccount.bankId))
     .where(transactionFilters(userId, input, timezone, locale))
     .orderBy(desc(transaction.occurredAt))
-    .limit(input.limit ?? 50)
+    .limit(input.limit ?? 50);
 
   return rows.map(({ transaction: t, ...joined }) => ({
     id: t.id,
@@ -161,7 +166,7 @@ export async function listTransactions(db: Db, userId: string, locale: Locale, i
     transferId: t.transferId,
     recurringExpenseId: t.recurringExpenseId,
     occurredAt: t.occurredAt.toISOString(),
-  }))
+  }));
 }
 
-export type TransactionListItem = Awaited<ReturnType<typeof listTransactions>>[number]
+export type TransactionListItem = Awaited<ReturnType<typeof listTransactions>>[number];

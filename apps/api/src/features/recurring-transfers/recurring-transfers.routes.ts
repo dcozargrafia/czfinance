@@ -1,17 +1,17 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody } from '../../shared/http'
-import { requireSession } from '../auth/require-session'
-import { httpPushEffects } from '../push/send-push'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody } from '../../shared/http';
+import { requireSession } from '../auth/require-session';
+import { httpPushEffects } from '../push/send-push';
 import {
   confirmRecurringTransfer,
   confirmRecurringTransferInput,
   skipRecurringTransfer,
-} from './confirm-recurring-transfer'
-import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense'
-import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer'
-import { deleteRecurringTransfer } from './delete-recurring-transfer'
-import { listRecurringTransfers } from './list-recurring-transfers'
+} from './confirm-recurring-transfer';
+import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense';
+import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
+import { deleteRecurringTransfer } from './delete-recurring-transfer';
+import { listRecurringTransfers } from './list-recurring-transfers';
 
 export const recurringTransfersRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -25,9 +25,9 @@ export const recurringTransfersRoutes = new Hono<AppEnv>()
     const result = await convertRecurringExpense(c.var.db, c.var.userId, {
       ...c.req.valid('json'),
       id: c.req.param('id'),
-    })
+    });
     // A preview answers what the conversion would write, so it creates nothing.
-    return c.json(result, 'preview' in result ? 200 : 201)
+    return c.json(result, 'preview' in result ? 200 : 201);
   })
   .post('/:id/confirm', jsonBody(confirmRecurringTransferInput.omit({ id: true })), async (c) =>
     c.json(
@@ -42,4 +42,4 @@ export const recurringTransfersRoutes = new Hono<AppEnv>()
   .post('/:id/skip', async (c) =>
     c.json(await skipRecurringTransfer(c.var.db, c.var.userId, { id: c.req.param('id') })),
   )
-  .delete('/:id', async (c) => c.json(await deleteRecurringTransfer(c.var.db, c.var.userId, c.req.param('id'))))
+  .delete('/:id', async (c) => c.json(await deleteRecurringTransfer(c.var.db, c.var.userId, c.req.param('id'))));

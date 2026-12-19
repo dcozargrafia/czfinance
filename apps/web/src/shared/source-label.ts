@@ -4,4 +4,4 @@
  * name alone.
  */
 export const sourceLabel = (source: { name: string; bankName: string | null }) =>
-  source.bankName ? `${source.bankName} · ${source.name}` : source.name
+  source.bankName ? `${source.bankName} · ${source.name}` : source.name;

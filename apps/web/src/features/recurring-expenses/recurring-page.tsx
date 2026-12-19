@@ -1,16 +1,16 @@
-import { useLocation } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
-import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api'
-import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/income-management'
-import { ConvertRecurringExpenseDialog } from '#/features/recurring-transfers/convert-recurring-expense-dialog'
-import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
-import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
-import { RecurringTransfersList } from '#/features/recurring-transfers/recurring-transfers-list'
-import { formatDay, today } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { frequencies } from '#/shared/recurring-form'
-import { sourceLabel } from '#/shared/source-label'
+import { useLocation } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
+import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api';
+import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/income-management';
+import { ConvertRecurringExpenseDialog } from '#/features/recurring-transfers/convert-recurring-expense-dialog';
+import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
+import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
+import { RecurringTransfersList } from '#/features/recurring-transfers/recurring-transfers-list';
+import { formatDay, today } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { frequencies } from '#/shared/recurring-form';
+import { sourceLabel } from '#/shared/source-label';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,43 +21,43 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { NewRecurringForm } from './new-recurring-form'
-import { PendingRecurringExpenses } from './pending-recurring-expenses'
-import { useDeleteRecurring, useRecurringExpenses, useSubscriptionSuggestions } from './recurring-expenses-api'
-import { SubscriptionSuggestions } from './subscription-suggestions'
-import { firstRecurringError } from './recurring-outcome'
-import { monthlyTotal } from './monthly-total'
-import { MonthlyTotalLabel } from './monthly-total-label'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { NewRecurringForm } from './new-recurring-form';
+import { PendingRecurringExpenses } from './pending-recurring-expenses';
+import { useDeleteRecurring, useRecurringExpenses, useSubscriptionSuggestions } from './recurring-expenses-api';
+import { SubscriptionSuggestions } from './subscription-suggestions';
+import { firstRecurringError } from './recurring-outcome';
+import { monthlyTotal } from './monthly-total';
+import { MonthlyTotalLabel } from './monthly-total-label';
 
 export function RecurringPage() {
-  const hash = useLocation({ select: (location) => location.hash })
-  const incomeHeading = useRef<HTMLHeadingElement>(null)
+  const hash = useLocation({ select: (location) => location.hash });
+  const incomeHeading = useRef<HTMLHeadingElement>(null);
 
   // The signed-in shell can mount after the router first tries to scroll to the hash.
   useEffect(() => {
-    if (hash === 'expected-incomes') incomeHeading.current?.scrollIntoView()
-  }, [hash])
+    if (hash === 'expected-incomes') incomeHeading.current?.scrollIntoView();
+  }, [hash]);
 
-  const all = useRecurringExpenses(false)
-  const pending = useRecurringExpenses(true)
-  const suggestions = useSubscriptionSuggestions()
-  const suggestionItems = suggestions.data?.length ? suggestions.data : []
-  const incomes = useExpectedIncomes()
-  const transfers = useRecurringTransfers()
-  const remove = useDeleteRecurring()
-  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
-  const pendingExpenses = pending.data ?? []
+  const all = useRecurringExpenses(false);
+  const pending = useRecurringExpenses(true);
+  const suggestions = useSubscriptionSuggestions();
+  const suggestionItems = suggestions.data?.length ? suggestions.data : [];
+  const incomes = useExpectedIncomes();
+  const transfers = useRecurringTransfers();
+  const remove = useDeleteRecurring();
+  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
+  const pendingExpenses = pending.data ?? [];
   // Nothing is due only once both lists answered and neither has anything: the transfers list has no
   // pending filter, so its empty state is the due list itself.
   const nothingDue =
-    !pending.isPending && !transfers.isPending && pendingExpenses.length === 0 && dueTransfers.length === 0
+    !pending.isPending && !transfers.isPending && pendingExpenses.length === 0 && dueTransfers.length === 0;
 
   return (
     <Sections>
@@ -124,7 +124,8 @@ export function RecurringPage() {
                       <p className="flex flex-wrap items-center gap-2 text-ink">
                         {item.name}
                         <Badge variant="secondary">
-                          {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ?? item.frequency}
+                          {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ??
+                            item.frequency}
                         </Badge>
                         {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
                       </p>
@@ -135,7 +136,9 @@ export function RecurringPage() {
                       </p>
                     </div>
                     <div className="ml-auto flex items-center gap-3">
-                      <span className="font-medium text-ink tabular-nums">{formatMoney(item.amount, item.currency)}</span>
+                      <span className="font-medium text-ink tabular-nums">
+                        {formatMoney(item.amount, item.currency)}
+                      </span>
                       {/* A card payment is debt the statement already books, so it cannot become a transfer. */}
                       {item.source.type !== 'card' && <ConvertRecurringExpenseDialog item={item} />}
                       <AlertDialog>
@@ -174,7 +177,14 @@ export function RecurringPage() {
               <h3 id="expected-incomes" ref={incomeHeading} className="scroll-mt-20">
                 <Eyebrow>{m.recurring_incomes()}</Eyebrow>
               </h3>
-              <DialogPanel trigger={<Button variant="outline" size="sm">{m.incomes_new()}</Button>} title={m.incomes_new()}>
+              <DialogPanel
+                trigger={
+                  <Button variant="outline" size="sm">
+                    {m.incomes_new()}
+                  </Button>
+                }
+                title={m.incomes_new()}
+              >
                 {(close) => <NewIncomeForm close={close} />}
               </DialogPanel>
             </div>
@@ -203,15 +213,15 @@ export function RecurringPage() {
         </div>
       </Section>
     </Sections>
-  )
+  );
 }
 
 function confirmOrSkipError(...errors: (Error | null)[]) {
-  const error = firstRecurringError(...errors)
-  if (!error) return null
+  const error = firstRecurringError(...errors);
+  if (!error) return null;
   return (
     <p role="alert" className="text-sm text-destructive">
       {error.message}
     </p>
-  )
+  );
 }

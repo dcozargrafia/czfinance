@@ -1,25 +1,25 @@
-import { useEffect } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowDown } from 'lucide-react'
-import { cn } from 'cn'
-import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Logo, LogoMark } from '#/shared/ui/logo'
-import { Section, Sections } from '#/shared/ui/page'
-import { authClient } from '#/features/auth/auth-client'
-import { signUpOffered, useAuthConfig } from '#/features/auth/auth-config-api'
-import { DemoButton } from '#/features/demo/demo-button'
-import { AgentChat } from './agent-chat'
-import { ConnectSteps } from './connect-steps'
-import { FeatureGrid } from './feature-grid'
-import { LedgerField } from './ledger-field'
-import { LiveLedger } from './live-ledger'
-import { Reveal, RisingWords } from './motion'
-import { ScreensShowcase } from './screens-showcase'
-import { ScrollStatement } from './scroll-statement'
+import { useEffect } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArrowDown } from 'lucide-react';
+import { cn } from 'cn';
+import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Logo, LogoMark } from '#/shared/ui/logo';
+import { Section, Sections } from '#/shared/ui/page';
+import { authClient } from '#/features/auth/auth-client';
+import { signUpOffered, useAuthConfig } from '#/features/auth/auth-config-api';
+import { DemoButton } from '#/features/demo/demo-button';
+import { AgentChat } from './agent-chat';
+import { ConnectSteps } from './connect-steps';
+import { FeatureGrid } from './feature-grid';
+import { LedgerField } from './ledger-field';
+import { LiveLedger } from './live-ledger';
+import { Reveal, RisingWords } from './motion';
+import { ScreensShowcase } from './screens-showcase';
+import { ScrollStatement } from './scroll-statement';
 
 /** This fork's repository: the code CZFinance runs, with its README and the upstream MIT license. */
-const REPO = 'https://github.com/dcozargrafia/czfinance'
+const REPO = 'https://github.com/dcozargrafia/czfinance';
 
 /**
  * The signed-out home: what the app is, how it works, what an assistant does with it, and how to
@@ -30,19 +30,19 @@ const REPO = 'https://github.com/dcozargrafia/czfinance'
  * ledger that recomputes, a conversation that plays, and sections that rise as they arrive.
  */
 export function LandingPage() {
-  const year = new Date().getFullYear()
-  const navigate = useNavigate()
+  const year = new Date().getFullYear();
+  const navigate = useNavigate();
   // The demo appears once the server says it is on; "Create an account" stays unless registration is closed.
-  const { data: config } = useAuthConfig()
-  const demo = Boolean(config?.demoEnabled)
-  const signUp = signUpOffered(config)
+  const { data: config } = useAuthConfig();
+  const demo = Boolean(config?.demoEnabled);
+  const signUp = signUpOffered(config);
   // A signed-in visitor goes to the app, as before. The check runs in the browser, so the page
   // can be rendered on the server for the crawlers that read it.
   useEffect(() => {
     void authClient.getSession().then(({ data }) => {
-      if (data?.user) void navigate({ to: '/overview' })
-    })
-  }, [navigate])
+      if (data?.user) void navigate({ to: '/overview' });
+    });
+  }, [navigate]);
 
   return (
     <div className="min-h-dvh overflow-x-clip">
@@ -72,113 +72,116 @@ export function LandingPage() {
       </header>
 
       <Sections>
-      <main id="main">
-        <section className="relative">
-          <LedgerField />
-          <div className="container-page relative grid min-h-[calc(100dvh-4rem)] content-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-12">
-            <div className="grid gap-8 lg:col-span-7">
-              <span className="label-mono animate-rise text-muted-foreground">
-                <span aria-hidden className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
-                {m.landing_hero_eyebrow()}
-              </span>
-              <h1 className="type-display font-medium">
-                <RisingWords text={m.auth_tagline_lead()} className="text-ink" delay={150} />
-                <RisingWords text={m.auth_tagline_rest()} className="text-muted-foreground" delay={350} />
-              </h1>
-              <p className="animate-rise max-w-xl text-base text-muted-foreground" style={{ animationDelay: '700ms' }}>
-                {m.landing_hero_body()}
-              </p>
-              <div className="animate-rise flex flex-wrap items-start gap-3" style={{ animationDelay: '850ms' }}>
-                {demo && <DemoButton />}
-                {signUp && (
-                  <Button variant="outline" asChild>
-                    <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
-                  </Button>
-                )}
+        <main id="main">
+          <section className="relative">
+            <LedgerField />
+            <div className="container-page relative grid min-h-[calc(100dvh-4rem)] content-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-12">
+              <div className="grid gap-8 lg:col-span-7">
+                <span className="label-mono animate-rise text-muted-foreground">
+                  <span aria-hidden className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+                  {m.landing_hero_eyebrow()}
+                </span>
+                <h1 className="type-display font-medium">
+                  <RisingWords text={m.auth_tagline_lead()} className="text-ink" delay={150} />
+                  <RisingWords text={m.auth_tagline_rest()} className="text-muted-foreground" delay={350} />
+                </h1>
+                <p
+                  className="animate-rise max-w-xl text-base text-muted-foreground"
+                  style={{ animationDelay: '700ms' }}
+                >
+                  {m.landing_hero_body()}
+                </p>
+                <div className="animate-rise flex flex-wrap items-start gap-3" style={{ animationDelay: '850ms' }}>
+                  {demo && <DemoButton />}
+                  {signUp && (
+                    <Button variant="outline" asChild>
+                      <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
+                    </Button>
+                  )}
+                </div>
               </div>
+              <div className="animate-rise lg:col-span-5" style={{ animationDelay: '500ms' }}>
+                <LiveLedger />
+              </div>
+              <a
+                href="#how"
+                className="label-mono animate-rise flex w-fit items-center gap-2 text-muted-foreground hover:text-ink max-lg:hidden lg:col-span-12"
+                style={{ animationDelay: '1200ms' }}
+              >
+                <ArrowDown aria-hidden className="size-3.5 animate-bounce" />
+                {m.landing_hero_scroll()}
+              </a>
             </div>
-            <div className="animate-rise lg:col-span-5" style={{ animationDelay: '500ms' }}>
-              <LiveLedger />
-            </div>
-            <a
-              href="#how"
-              className="label-mono animate-rise flex w-fit items-center gap-2 text-muted-foreground hover:text-ink max-lg:hidden lg:col-span-12" style={{ animationDelay: '1200ms' }}
-            >
-              <ArrowDown aria-hidden className="size-3.5 animate-bounce" />
-              {m.landing_hero_scroll()}
-            </a>
-          </div>
-        </section>
+          </section>
 
-        <div className="container-page">
-          <div id="how" className="scroll-mt-16">
-            <Section label={m.landing_section_how()}>
-              <ScrollStatement text={m.landing_how_statement()} />
+          <div className="container-page">
+            <div id="how" className="scroll-mt-16">
+              <Section label={m.landing_section_how()}>
+                <ScrollStatement text={m.landing_how_statement()} />
+              </Section>
+            </div>
+
+            <Section label={m.landing_section_agent()}>
+              <div className="grid grid-cols-1 gap-12 xl:grid-cols-9 xl:gap-x-12">
+                <Reveal className="xl:col-span-5">
+                  <AgentChat />
+                </Reveal>
+                <div className="grid content-start gap-10 xl:col-span-4">
+                  <Reveal className="grid gap-4">
+                    <h3 className="type-heading font-medium">
+                      <span className="text-ink">{m.landing_agent_lead()}</span>{' '}
+                      <span className="text-muted-foreground">{m.landing_agent_rest()}</span>
+                    </h3>
+                    <p className="text-sm text-muted-foreground">{m.landing_agent_body()}</p>
+                  </Reveal>
+                  <ConnectSteps />
+                  <Reveal className="grid gap-3">
+                    <p className="text-sm text-muted-foreground">{m.landing_agent_note()}</p>
+                    <a href={`${REPO}#connect-an-agent`} className="label-mono link-draw w-fit text-ink">
+                      {m.landing_agent_guide()} →
+                    </a>
+                  </Reveal>
+                </div>
+              </div>
+            </Section>
+
+            <Section label={m.landing_section_features()}>
+              <FeatureGrid />
+            </Section>
+
+            {/* The heading pins beside the screens while they follow the scroll (Section's rail is its first child). */}
+            <Section
+              label={m.landing_section_screens()}
+              className="lg:[&>div:first-child]:sticky lg:[&>div:first-child]:top-[calc(50vh-10rem)] lg:[&>div:first-child]:self-start"
+            >
+              <Reveal className="grid gap-8">
+                <p className="max-w-2xl text-sm text-muted-foreground">{m.landing_screens_body()}</p>
+                <ScreensShowcase />
+              </Reveal>
             </Section>
           </div>
 
-          <Section label={m.landing_section_agent()}>
-            <div className="grid grid-cols-1 gap-12 xl:grid-cols-9 xl:gap-x-12">
-              <Reveal className="xl:col-span-5">
-                <AgentChat />
+          <section className="relative mt-12 border-t border-line">
+            <LedgerField className="[mask-image:linear-gradient(to_top,black_30%,transparent)]" />
+            <div className="container-page relative grid gap-8 py-24 md:py-36">
+              <Reveal className="grid max-w-4xl gap-8">
+                <h2 className="type-display font-medium">
+                  <span className="text-ink">{m.landing_final_lead()}</span>{' '}
+                  <span className="text-muted-foreground">{m.landing_final_rest()}</span>
+                </h2>
+                <p className="max-w-xl text-base text-muted-foreground">{m.landing_final_body()}</p>
+                <div className="flex flex-wrap items-start gap-3">
+                  {demo && <DemoButton />}
+                  {signUp && (
+                    <Button variant="outline" asChild>
+                      <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
+                    </Button>
+                  )}
+                </div>
               </Reveal>
-              <div className="grid content-start gap-10 xl:col-span-4">
-                <Reveal className="grid gap-4">
-                  <h3 className="type-heading font-medium">
-                    <span className="text-ink">{m.landing_agent_lead()}</span>{' '}
-                    <span className="text-muted-foreground">{m.landing_agent_rest()}</span>
-                  </h3>
-                  <p className="text-sm text-muted-foreground">{m.landing_agent_body()}</p>
-                </Reveal>
-                <ConnectSteps />
-                <Reveal className="grid gap-3">
-                  <p className="text-sm text-muted-foreground">{m.landing_agent_note()}</p>
-                  <a href={`${REPO}#connect-an-agent`} className="label-mono link-draw w-fit text-ink">
-                    {m.landing_agent_guide()} →
-                  </a>
-                </Reveal>
-              </div>
             </div>
-          </Section>
-
-          <Section label={m.landing_section_features()}>
-            <FeatureGrid />
-          </Section>
-
-          {/* The heading pins beside the screens while they follow the scroll (Section's rail is its first child). */}
-          <Section
-            label={m.landing_section_screens()}
-            className="lg:[&>div:first-child]:sticky lg:[&>div:first-child]:top-[calc(50vh-10rem)] lg:[&>div:first-child]:self-start"
-          >
-            <Reveal className="grid gap-8">
-              <p className="max-w-2xl text-sm text-muted-foreground">{m.landing_screens_body()}</p>
-              <ScreensShowcase />
-            </Reveal>
-          </Section>
-
-        </div>
-
-        <section className="relative mt-12 border-t border-line">
-          <LedgerField className="[mask-image:linear-gradient(to_top,black_30%,transparent)]" />
-          <div className="container-page relative grid gap-8 py-24 md:py-36">
-            <Reveal className="grid max-w-4xl gap-8">
-              <h2 className="type-display font-medium">
-                <span className="text-ink">{m.landing_final_lead()}</span>{' '}
-                <span className="text-muted-foreground">{m.landing_final_rest()}</span>
-              </h2>
-              <p className="max-w-xl text-base text-muted-foreground">{m.landing_final_body()}</p>
-              <div className="flex flex-wrap items-start gap-3">
-                {demo && <DemoButton />}
-                {signUp && (
-                  <Button variant="outline" asChild>
-                    <Link to="/sign-up">{m.auth_submit_sign_up()}</Link>
-                  </Button>
-                )}
-              </div>
-            </Reveal>
-          </div>
-        </section>
-      </main>
+          </section>
+        </main>
       </Sections>
 
       <footer className="border-t border-line">
@@ -207,12 +210,12 @@ export function LandingPage() {
         </div>
       </footer>
     </div>
-  )
+  );
 }
 
 /** The language, as two mono codes. Switching reloads the page, like the picker in the app. */
 function LocaleLinks() {
-  const locale = currentLocale()
+  const locale = currentLocale();
   return (
     <div className="flex items-center gap-3">
       {Object.entries(localeNames).map(([code]) => (
@@ -226,5 +229,5 @@ function LocaleLinks() {
         </button>
       ))}
     </div>
-  )
+  );
 }

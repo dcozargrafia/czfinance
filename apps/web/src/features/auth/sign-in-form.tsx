@@ -1,50 +1,50 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Logo } from '#/shared/ui/logo'
-import { Separator } from '#/shared/ui/separator'
-import { Spinner } from '#/shared/ui/spinner'
-import { authClient, isOAuthFlow } from './auth-client'
-import { signUpOffered, useAuthConfig } from './auth-config-api'
-import { AuthLink } from './auth-link'
-import { LocaleSwitch } from './locale-switch'
-import { MIN_PASSWORD_LENGTH } from './password-rule'
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Logo } from '#/shared/ui/logo';
+import { Separator } from '#/shared/ui/separator';
+import { Spinner } from '#/shared/ui/spinner';
+import { authClient, isOAuthFlow } from './auth-client';
+import { signUpOffered, useAuthConfig } from './auth-config-api';
+import { AuthLink } from './auth-link';
+import { LocaleSwitch } from './locale-switch';
+import { MIN_PASSWORD_LENGTH } from './password-rule';
 
 export function SignInForm() {
-  const navigate = useNavigate()
-  const { refetch: refetchSession } = authClient.useSession()
-  const [error, setError] = useState<string>()
-  const [pending, setPending] = useState(false)
+  const navigate = useNavigate();
+  const { refetch: refetchSession } = authClient.useSession();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
   // The reset link is only worth offering when the server can send one.
-  const { data: config } = useAuthConfig()
+  const { data: config } = useAuthConfig();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const email = String(form.get('email'))
-    const password = String(form.get('password'))
-    setPending(true)
-    setError(undefined)
-    let result
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email'));
+    const password = String(form.get('password'));
+    setPending(true);
+    setError(undefined);
+    let result;
     try {
-      result = await authClient.signIn.email({ email, password })
+      result = await authClient.signIn.email({ email, password });
     } catch {
-      setPending(false)
-      return setError(m.error_network({ url: location.origin }))
+      setPending(false);
+      return setError(m.error_network({ url: location.origin }));
     }
     if (result.error) {
-      setPending(false)
-      return setError(result.error.message ?? m.error_generic())
+      setPending(false);
+      return setError(result.error.message ?? m.error_generic());
     }
     // During an OAuth flow the auth client redirects back to the agent on its own.
-    if (isOAuthFlow()) return
+    if (isOAuthFlow()) return;
     // Refresh the cached session first, or the signed-in shell still sees null and bounces back here.
-    await refetchSession()
-    void navigate({ to: '/overview' })
+    await refetchSession();
+    void navigate({ to: '/overview' });
   }
 
   return (
@@ -88,5 +88,5 @@ export function SignInForm() {
         </form>
       </CardContent>
     </Card>
-  )
+  );
 }

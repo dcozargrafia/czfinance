@@ -1,11 +1,11 @@
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card, cashWallet, product } from '../accounts/account.schema'
-import { category } from '../categories/category.schema'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { cents, createdAt, exactlyOne, id } from '../../shared/schema-columns'
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card, cashWallet, product } from '../accounts/account.schema';
+import { category } from '../categories/category.schema';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { cents, createdAt, exactlyOne, id } from '../../shared/schema-columns';
 
-export const FREQUENCIES = ['weekly', 'monthly', 'yearly'] as const
+export const FREQUENCIES = ['weekly', 'monthly', 'yearly'] as const;
 
 export const recurringExpense = sqliteTable(
   'recurring_expense',
@@ -39,4 +39,4 @@ export const recurringExpense = sqliteTable(
     index('recurring_expense_user_due_idx').on(table.userId, table.nextDueOn),
     index('recurring_expense_category_user_idx').on(table.categoryId, table.userId),
   ],
-)
+);

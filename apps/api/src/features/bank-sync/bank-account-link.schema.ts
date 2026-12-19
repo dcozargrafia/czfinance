@@ -1,8 +1,8 @@
-import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { product } from '../accounts/account.schema'
-import { bankConnection } from './bank-connection.schema'
-import { id } from '../../shared/schema-columns'
+import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { product } from '../accounts/account.schema';
+import { bankConnection } from './bank-connection.schema';
+import { id } from '../../shared/schema-columns';
 
 /**
  * One bank account of a connection, mapped to a product or left unmapped.
@@ -33,4 +33,4 @@ export const bankAccountLink = sqliteTable(
     uniqueIndex('bank_account_link_identity_idx').on(table.userId, table.identificationHash),
     index('bank_account_link_connection_idx').on(table.connectionId),
   ],
-)
+);

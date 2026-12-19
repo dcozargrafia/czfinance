@@ -1,69 +1,75 @@
-import { useEffect, useState } from 'react'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Section } from '#/shared/ui/page'
-import { ApiError } from '#/shared/api'
-import { disablePush, enablePush, hasPushSubscription, pushServerConfigured, pushSupported } from './push-api'
-import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiState } from './push-state'
-import { useSettings, useUpdateSettings } from './settings-api'
+import { useEffect, useState } from 'react';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Section } from '#/shared/ui/page';
+import { ApiError } from '#/shared/api';
+import { disablePush, enablePush, hasPushSubscription, pushServerConfigured, pushSupported } from './push-api';
+import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiState } from './push-state';
+import { useSettings, useUpdateSettings } from './settings-api';
 
 /** The one place the app asks for notification permission, and only when the user clicks. */
 export function PushSection() {
-  const [state, setState] = useState<PushUiState>('checking')
-  const [brave, setBrave] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string>()
+  const [state, setState] = useState<PushUiState>('checking');
+  const [brave, setBrave] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
-    let active = true
-    setBrave(isBrave(navigator as unknown as { brave?: unknown }))
+    let active = true;
+    setBrave(isBrave(navigator as unknown as { brave?: unknown }));
     const standalone = isStandalone(
       navigator as Navigator & { standalone?: boolean },
       window.matchMedia('(display-mode: standalone)').matches,
-    )
-    const base = { userAgent: navigator.userAgent, standalone, permission: 'default' as NotificationPermission, subscribed: false, serverConfigured: true }
+    );
+    const base = {
+      userAgent: navigator.userAgent,
+      standalone,
+      permission: 'default' as NotificationPermission,
+      subscribed: false,
+      serverConfigured: true,
+    };
     if (!pushSupported()) {
-      setState(pushUiState({ ...base, supported: false }))
-      return
+      setState(pushUiState({ ...base, supported: false }));
+      return;
     }
-    const permission = Notification.permission
+    const permission = Notification.permission;
     if (permission === 'denied') {
-      setState(pushUiState({ ...base, permission, supported: true }))
-      return
+      setState(pushUiState({ ...base, permission, supported: true }));
+      return;
     }
     void Promise.all([pushServerConfigured(), hasPushSubscription()]).then(([serverConfigured, subscribed]) => {
-      if (!active) return
-      setState(pushUiState({ ...base, permission, supported: true, subscribed, serverConfigured }))
-    })
+      if (!active) return;
+      setState(pushUiState({ ...base, permission, supported: true, subscribed, serverConfigured }));
+    });
     return () => {
-      active = false
-    }
-  }, [])
+      active = false;
+    };
+  }, []);
 
   async function toggle() {
-    setPending(true)
-    setError(undefined)
+    setPending(true);
+    setError(undefined);
     try {
       if (state === 'on') {
-        await disablePush()
-        setState('off')
+        await disablePush();
+        setState('off');
       } else {
-        const permission = await Notification.requestPermission()
+        const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
-          setState(permission === 'denied' ? 'denied' : 'off')
+          setState(permission === 'denied' ? 'denied' : 'off');
         } else {
-          await enablePush()
-          setState('on')
+          await enablePush();
+          setState('on');
         }
       }
     } catch (caught) {
       // The server may have lost its VAPID keys since the section loaded: say who fixes it.
-      if (caught instanceof ApiError && isServerNotConfigured(caught.code)) setState('server')
-      else setError(caught instanceof Error ? caught.message : m.error_generic())
+      if (caught instanceof ApiError && isServerNotConfigured(caught.code)) setState('server');
+      else setError(caught instanceof Error ? caught.message : m.error_generic());
     }
-    setPending(false)
+    setPending(false);
   }
 
   return (
@@ -93,17 +99,17 @@ export function PushSection() {
         <LeadDaysField />
       </div>
     </Section>
-  )
+  );
 }
 
 /** How early the app warns before a bill falls due, by push and by webhook. Zero turns both off. */
 function LeadDaysField() {
-  const settings = useSettings()
-  const update = useUpdateSettings()
+  const settings = useSettings();
+  const update = useUpdateSettings();
   // The draft is what the user typed, as text so the field can be empty.
   // The saved setting is what the server holds, and the label shows it.
-  const [draft, setDraft] = useState<string | null>(null)
-  const days = settings.data?.reminderLeadDays ?? 0
+  const [draft, setDraft] = useState<string | null>(null);
+  const days = settings.data?.reminderLeadDays ?? 0;
 
   return (
     <Field className="max-w-sm">
@@ -117,17 +123,17 @@ function LeadDaysField() {
         inputMode="numeric"
         value={draft ?? days}
         onChange={(event) => {
-          const text = event.target.value
-          setDraft(text)
+          const text = event.target.value;
+          setDraft(text);
           // Only a whole number is saved: a cleared or half-typed field is not a zero,
           // so typing never turns the warning off.
-          if (!/^\d+$/.test(text)) return
+          if (!/^\d+$/.test(text)) return;
           // A refused change falls back to the saved setting, so the field never lies.
-          update.mutate({ reminderLeadDays: Number(text) }, { onError: () => setDraft(null) })
+          update.mutate({ reminderLeadDays: Number(text) }, { onError: () => setDraft(null) });
         }}
         onBlur={() => {
           // A field left empty shows the saved setting again.
-          if (draft === '') setDraft(null)
+          if (draft === '') setDraft(null);
         }}
         className="max-w-32 tabular-nums"
       />
@@ -137,5 +143,5 @@ function LeadDaysField() {
       </p>
       <FieldError>{update.error?.message}</FieldError>
     </Field>
-  )
+  );
 }

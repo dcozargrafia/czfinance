@@ -45,7 +45,7 @@ const FILLER = new Set([
   'pagos',
   'compra',
   'compras',
-])
+]);
 
 /**
  * The words of a query that carry meaning, in the order they were typed. Punctuation splits words,
@@ -53,6 +53,4 @@ const FILLER = new Set([
  * filler words has no words left: it matches everything instead of nothing.
  */
 export const searchTerms = (query: string): string[] =>
-  query
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 1 && !FILLER.has(word.toLowerCase()))
+  query.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !FILLER.has(word.toLowerCase()));

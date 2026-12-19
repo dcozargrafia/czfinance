@@ -1,25 +1,25 @@
-import { Link, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
-import { useSettings } from '#/features/settings/settings-api'
-import { NewTransactionDialog } from '#/features/transactions/new-transaction-dialog'
-import { TransactionRow } from '#/features/transactions/transaction-row'
-import { useTransactions } from '#/features/transactions/transactions-api'
-import { formatDate, todayDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatSignedAmount } from '#/shared/money'
-import { lastMonths } from '#/shared/periods'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { useCounterparty } from './counterparties-api'
-import { ContactSpendingChart } from './contact-spending-chart'
-import { kindTag } from './contact-kind'
-import { ContactTotals } from './contact-row'
+import { Link, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useSettings } from '#/features/settings/settings-api';
+import { NewTransactionDialog } from '#/features/transactions/new-transaction-dialog';
+import { TransactionRow } from '#/features/transactions/transaction-row';
+import { useTransactions } from '#/features/transactions/transactions-api';
+import { formatDate, todayDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatSignedAmount } from '#/shared/money';
+import { lastMonths } from '#/shared/periods';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { useCounterparty } from './counterparties-api';
+import { ContactSpendingChart } from './contact-spending-chart';
+import { kindTag } from './contact-kind';
+import { ContactTotals } from './contact-row';
 
-type Months = '6' | '12'
+type Months = '6' | '12';
 
 /**
  * One contact: its name, its kind and the money that moved, then the spending broken down by
@@ -27,26 +27,26 @@ type Months = '6' | '12'
  */
 export function ContactPage({ id }: { id: string }) {
   // The list's filters travel here, so the back link returns to the list as it was.
-  const listSearch = useSearch({ from: '/_app/contacts_/$id' })
-  const [months, setMonths] = useState<Months>('12')
-  const { data: settings } = useSettings()
-  const period = lastMonths(Number(months), todayDate())
-  const contact = useCounterparty(id, { from: period.from })
-  const movements = useTransactions({ counterpartyId: id, limit: 50 })
+  const listSearch = useSearch({ from: '/_app/contacts_/$id' });
+  const [months, setMonths] = useState<Months>('12');
+  const { data: settings } = useSettings();
+  const period = lastMonths(Number(months), todayDate());
+  const contact = useCounterparty(id, { from: period.from });
+  const movements = useTransactions({ counterpartyId: id, limit: 50 });
 
   if (contact.isPending) {
     return (
       <div className="grid gap-6 py-10" aria-busy="true">
         <ListSkeleton rows={4} />
       </div>
-    )
+    );
   }
   if (contact.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {contact.error.message}
       </p>
-    )
+    );
   }
   if (!contact.data) {
     return (
@@ -58,18 +58,18 @@ export function ContactPage({ id }: { id: string }) {
           </EmptyHeader>
         </Empty>
       </div>
-    )
+    );
   }
 
-  const row = contact.data
-  const primaryCurrency = settings?.primaryCurrency
+  const row = contact.data;
+  const primaryCurrency = settings?.primaryCurrency;
   // The chart and the breakdown follow the period; the money above is the whole history, the way
   // the list shows it.
   const categories = primaryCurrency
     ? row.byCategory.filter((entry) => entry.currency === primaryCurrency)
-    : row.byCategory
-  const biggest = categories.reduce((max, item) => Math.max(max, Math.abs(item.amount)), 1)
-  const chartCurrency = primaryCurrency ?? categories[0]?.currency ?? ''
+    : row.byCategory;
+  const biggest = categories.reduce((max, item) => Math.max(max, Math.abs(item.amount)), 1);
+  const chartCurrency = primaryCurrency ?? categories[0]?.currency ?? '';
 
   return (
     <Sections>
@@ -124,7 +124,11 @@ export function ContactPage({ id }: { id: string }) {
         }
       >
         <div className={chartCurrency ? 'grid gap-10 lg:grid-cols-12 lg:gap-x-12' : 'grid gap-10'}>
-          <div className={chartCurrency ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'}>
+          <div
+            className={
+              chartCurrency ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'
+            }
+          >
             <h3>
               <Eyebrow>{m.contacts_categories()}</Eyebrow>
             </h3>
@@ -156,7 +160,7 @@ export function ContactPage({ id }: { id: string }) {
                         />
                       </div>
                     </li>
-                  )
+                  );
                 })}
               </ul>
             )}
@@ -215,7 +219,7 @@ export function ContactPage({ id }: { id: string }) {
         )}
       </Section>
     </Sections>
-  )
+  );
 }
 
 function BackToContacts({ search }: { search: { kind?: 'all' | 'person' | 'business'; search?: string } }) {
@@ -230,5 +234,5 @@ function BackToContacts({ search }: { search: { kind?: 'all' | 'person' | 'busin
       </span>
       {m.nav_contacts()}
     </Link>
-  )
+  );
 }

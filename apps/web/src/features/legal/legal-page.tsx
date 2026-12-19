@@ -1,17 +1,17 @@
-import { Link } from '@tanstack/react-router'
-import { cn } from 'cn'
-import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
-import { Logo, LogoMark } from '#/shared/ui/logo'
-import { Section, Sections } from '#/shared/ui/page'
+import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
+import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n';
+import { Logo, LogoMark } from '#/shared/ui/logo';
+import { Section, Sections } from '#/shared/ui/page';
 
 /** The date this instance's legal pages were last reviewed. Bumped by the operator when they change. */
-export const LEGAL_LAST_UPDATED = '2026-12-11'
+export const LEGAL_LAST_UPDATED = '2026-12-11';
 
 /** One block of a legal page: a numbered section with one or more paragraphs. */
 export type LegalSection = {
-  heading: string
-  paragraphs: string[]
-}
+  heading: string;
+  paragraphs: string[];
+};
 
 /**
  * A public, signed-out legal page (privacy or terms). A thin top bar with the lockup and the
@@ -69,12 +69,12 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: st
         </div>
       </footer>
     </div>
-  )
+  );
 }
 
 /** The language, as two mono codes. Switching reloads the page, like the picker on the landing. */
 function LocaleLinks() {
-  const locale = currentLocale()
+  const locale = currentLocale();
   return (
     <div className="flex items-center gap-3">
       {Object.entries(localeNames).map(([code]) => (
@@ -88,5 +88,5 @@ function LocaleLinks() {
         </button>
       ))}
     </div>
-  )
+  );
 }

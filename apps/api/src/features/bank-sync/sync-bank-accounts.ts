@@ -1,23 +1,23 @@
-import { and, desc, eq, exists, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
-import type { Db } from '../../db'
-import { todayIn } from '../../shared/dates'
-import { log } from '../../shared/log'
-import { bankAccountLink } from './bank-account-link.schema'
-import { bankConnection } from './bank-connection.schema'
-import { bankCredential } from './bank-credential.schema'
-import { enableBanking } from './enable-banking-client'
-import { unsealCredentials } from './read-credentials'
-import { fetchLinkMovements, type LinkFetch, storeMovements, type SyncTarget } from './sync-link'
+import { and, desc, eq, exists, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import type { Db } from '../../db';
+import { todayIn } from '../../shared/dates';
+import { log } from '../../shared/log';
+import { bankAccountLink } from './bank-account-link.schema';
+import { bankConnection } from './bank-connection.schema';
+import { bankCredential } from './bank-credential.schema';
+import { enableBanking } from './enable-banking-client';
+import { unsealCredentials } from './read-credentials';
+import { fetchLinkMovements, type LinkFetch, storeMovements, type SyncTarget } from './sync-link';
 
 export type SyncSummary = {
   /** The accounts that answered: a link whose fetch failed is not one of them. */
-  links: number
+  links: number;
   /** The movements those fetches returned, before the unique key drops the ones already stored. */
-  movements: number
-}
+  movements: number;
+};
 
-const empty = { links: 0, movements: 0, failures: 0 }
+const empty = { links: 0, movements: 0, failures: 0 };
 
 /**
  * The accounts of the user a sync may fetch (S4, S9): mapped to a product, on a live consent, and on
@@ -25,7 +25,7 @@ const empty = { links: 0, movements: 0, failures: 0 }
  * leaves two active rows (T2.1 R3-002), and fetching both would read the same movements twice.
  */
 function linkTargets(db: Db, userId: string, now: Date, linkId?: string) {
-  const newest = alias(bankConnection, 'newest_connection')
+  const newest = alias(bankConnection, 'newest_connection');
   const newestActive = db
     .select({ id: newest.id })
     .from(newest)
@@ -38,7 +38,7 @@ function linkTargets(db: Db, userId: string, now: Date, linkId?: string) {
       ),
     )
     .orderBy(desc(newest.createdAt), desc(newest.id))
-    .limit(1)
+    .limit(1);
 
   // The credential comes with the links: unsealing it is the only other thing a sync needs, and
   // one row per user keeps the step at one query instead of two (D1's budget).
@@ -69,10 +69,10 @@ function linkTargets(db: Db, userId: string, now: Date, linkId?: string) {
         linkId === undefined ? undefined : eq(bankAccountLink.id, linkId),
       ),
     )
-    .orderBy(bankAccountLink.id)
+    .orderBy(bankAccountLink.id);
 }
 
-export type SyncTrigger = 'mapping' | 'manual'
+export type SyncTrigger = 'mapping' | 'manual';
 
 /**
  * Syncs the user's linked accounts (S9): one provider fetch per account, and two statements for all
@@ -90,27 +90,27 @@ async function run(
   linkId?: string,
   psuHeaders?: Record<string, string>,
 ) {
-  const rows = await linkTargets(db, userId, now, linkId)
-  if (rows.length === 0) return empty
+  const rows = await linkTargets(db, userId, now, linkId);
+  if (rows.length === 0) return empty;
 
-  const { appId, keyCiphertext, keyIv } = rows[0]!
-  const api = enableBanking(await unsealCredentials({ appId, keyCiphertext, keyIv }, userId, secret))
+  const { appId, keyCiphertext, keyIv } = rows[0]!;
+  const api = enableBanking(await unsealCredentials({ appId, keyCiphertext, keyIv }, userId, secret));
   const targets: SyncTarget[] = rows.map(({ linkId, ebAccountUid, currency, syncedThrough }) => ({
     linkId,
     ebAccountUid,
     currency,
     syncedThrough,
-  }))
-  const day = todayIn('UTC', now)
-  const fetches: LinkFetch[] = []
-  let failures = 0
+  }));
+  const day = todayIn('UTC', now);
+  const fetches: LinkFetch[] = [];
+  let failures = 0;
   for (const target of targets) {
     try {
-      fetches.push(await fetchLinkMovements(api, target, day, psuHeaders))
+      fetches.push(await fetchLinkMovements(api, target, day, psuHeaders));
     } catch (error) {
-      failures += 1
-      log.error('bank_sync.link_failed', { job: 'bank_sync', linkId: target.linkId, error })
-      if (linkId !== undefined) throw error
+      failures += 1;
+      log.error('bank_sync.link_failed', { job: 'bank_sync', linkId: target.linkId, error });
+      if (linkId !== undefined) throw error;
     }
   }
 
@@ -122,23 +122,29 @@ async function run(
       unusable: total.unusable + fetch.skipped.unusable,
     }),
     { notBooked: 0, withoutId: 0, otherCurrency: 0, unusable: 0 },
-  )
+  );
   // A movement the sync could not identify or read is not silent: it never reaches the inbox, so
   // the count is the only trace it leaves.
-  if (Object.values(skipped).some((count) => count > 0)) log.error('bank_sync.rows_skipped', { job: 'bank_sync', userId, ...skipped })
+  if (Object.values(skipped).some((count) => count > 0))
+    log.error('bank_sync.rows_skipped', { job: 'bank_sync', userId, ...skipped });
 
-  await storeMovements(db, userId, fetches)
+  await storeMovements(db, userId, fetches);
   return {
     links: fetches.length,
     movements: fetches.reduce((total, fetch) => total + fetch.movements.length, 0),
     failures,
-  }
+  };
 }
 
 /** The daily sync of one user's linked accounts, from the scheduled run. */
-export async function syncBankAccounts(db: Db, userId: string, secret: string | undefined, now = new Date()): Promise<SyncSummary> {
-  const { links, movements } = await run(db, userId, secret, now)
-  return { links, movements }
+export async function syncBankAccounts(
+  db: Db,
+  userId: string,
+  secret: string | undefined,
+  now = new Date(),
+): Promise<SyncSummary> {
+  const { links, movements } = await run(db, userId, secret, now);
+  return { links, movements };
 }
 
 /**
@@ -157,18 +163,18 @@ export async function syncOneLink(
   trigger: SyncTrigger,
   psuHeaders?: Record<string, string>,
 ): Promise<{ outcome: 'done' | 'failed'; movements: number }> {
-  const startedAt = Date.now()
-  let outcome: 'done' | 'failed' = 'failed'
-  let links = 0
-  let movements = 0
-  log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId, trigger })
+  const startedAt = Date.now();
+  let outcome: 'done' | 'failed' = 'failed';
+  let links = 0;
+  let movements = 0;
+  log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId, trigger });
   try {
-    const result = await run(db, userId, secret, now, linkId, psuHeaders)
-    links = result.links
-    movements = result.movements
+    const result = await run(db, userId, secret, now, linkId, psuHeaders);
+    links = result.links;
+    movements = result.movements;
     // A link with no target left (no consent, no readable key) is as unfinished as a failed fetch.
-    outcome = links === 1 && result.failures === 0 ? 'done' : 'failed'
-    return { outcome, movements }
+    outcome = links === 1 && result.failures === 0 ? 'done' : 'failed';
+    return { outcome, movements };
   } finally {
     // Also on the way out of a failure: the event pair stays closed whatever the caller reports.
     log.info('bank_sync.first_fetch_finished', {
@@ -179,7 +185,7 @@ export async function syncOneLink(
       links,
       movements,
       elapsedMs: Date.now() - startedAt,
-    })
+    });
   }
 }
 
@@ -195,8 +201,8 @@ export async function syncMappedLink(
   now = new Date(),
   psuHeaders?: Record<string, string>,
 ): Promise<'done' | 'failed'> {
-  const { outcome } = await syncOneLink(db, userId, linkId, secret, now, 'mapping', psuHeaders)
-  return outcome
+  const { outcome } = await syncOneLink(db, userId, linkId, secret, now, 'mapping', psuHeaders);
+  return outcome;
 }
 
 /**
@@ -205,9 +211,9 @@ export async function syncMappedLink(
  * the cohort returns.
  */
 export async function bankSyncCohort(db: Db, { day, size, now }: { day: number; size: number; now: Date }) {
-  if (size < 1) return []
-  const count = sql`count(*) over ()`
-  const position = sql`row_number() over (order by ${bankCredential.userId}) - 1`
+  if (size < 1) return [];
+  const count = sql`count(*) over ()`;
+  const position = sql`row_number() over (order by ${bankCredential.userId}) - 1`;
 
   return db
     .select({ userId: bankCredential.userId })
@@ -232,5 +238,5 @@ export async function bankSyncCohort(db: Db, { day, size, now }: { day: number; 
       ),
     )
     .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
-    .limit(size)
+    .limit(size);
 }

@@ -1,13 +1,13 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { createBank, createBankInput } from './create-bank'
-import { createBankAccount, createBankAccountInput } from './create-bank-account'
-import { createCard, createCardInput } from './create-card'
-import { createCashWallet, createCashWalletInput } from './create-cash-wallet'
-import { createProduct, createProductInput } from './create-product'
-import { updateCard, updateCardInput } from './update-card'
-import { updateProduct, updateProductInput } from './update-product'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { createBank, createBankInput } from './create-bank';
+import { createBankAccount, createBankAccountInput } from './create-bank-account';
+import { createCard, createCardInput } from './create-card';
+import { createCashWallet, createCashWalletInput } from './create-cash-wallet';
+import { createProduct, createProductInput } from './create-product';
+import { updateCard, updateCardInput } from './update-card';
+import { updateProduct, updateProductInput } from './update-product';
 
 // Setup lives in the web app, but the same fields are reachable by an agent (design → MCP tools).
 export const accountTools = [
@@ -57,4 +57,4 @@ export const accountTools = [
       'Change a card: name, last4, credit limit, statement and due days, brand, interest rate and period, or color. null clears an optional field.',
     inputSchema: updateCardInput.extend({ id: z.string().min(1) }),
   }).server<McpContext>(async ({ id, ...input }, ctx) => updateCard(ctx.context.db, ctx.context.userId, id, input)),
-] as const
+] as const;

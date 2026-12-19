@@ -1,8 +1,8 @@
-import type { ErrorComponentProps } from '@tanstack/react-router'
-import { Link } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
+import type { ErrorComponentProps } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
 
 /** An unknown URL: the honest state docs/design.md asks for instead of an empty document. */
 export function NotFoundState() {
@@ -20,7 +20,7 @@ export function NotFoundState() {
         </EmptyContent>
       </Empty>
     </main>
-  )
+  );
 }
 
 /** A page that threw while rendering: the message if it has one, `role="alert"` per docs/design.md. */
@@ -39,5 +39,5 @@ export function ErrorState({ error, reset }: ErrorComponentProps) {
         </EmptyContent>
       </Empty>
     </main>
-  )
+  );
 }

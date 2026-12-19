@@ -6,5 +6,5 @@
  * own, so it can be checked without a database.
  */
 export function blocksWebhooks(row: { isAnonymous?: boolean | null } | undefined): boolean {
-  return row?.isAnonymous === true
+  return row?.isAnonymous === true;
 }

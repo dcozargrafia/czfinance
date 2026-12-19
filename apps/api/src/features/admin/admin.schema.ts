@@ -1,8 +1,8 @@
-import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { user } from '../auth/auth.schema.ts'
+import { sql } from 'drizzle-orm';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { user } from '../auth/auth.schema.ts';
 
-export const INSTANCE_SETTINGS_ID = 'default'
+export const INSTANCE_SETTINGS_ID = 'default';
 
 export const instanceSettings = sqliteTable('instance_settings', {
   id: text('id').primaryKey(),
@@ -11,7 +11,7 @@ export const instanceSettings = sqliteTable('instance_settings', {
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),
-})
+});
 
 export const invite = sqliteTable(
   'invite',
@@ -30,4 +30,4 @@ export const invite = sqliteTable(
       .notNull(),
   },
   (table) => [index('invite_created_by_idx').on(table.createdBy)],
-)
+);

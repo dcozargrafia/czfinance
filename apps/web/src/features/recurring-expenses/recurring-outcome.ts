@@ -3,5 +3,5 @@
  * The pending list's error comes before the schedule's, so the closest one wins.
  */
 export function firstRecurringError(...errors: (Error | null)[]): Error | null {
-  return errors.find((error) => error != null) ?? null
+  return errors.find((error) => error != null) ?? null;
 }

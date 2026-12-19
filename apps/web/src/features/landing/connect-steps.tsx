@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
-import { cn } from 'cn'
-import { m } from '#/shared/i18n'
-import { useInView, useReducedMotion } from './motion'
+import { useEffect, useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
+import { cn } from 'cn';
+import { m } from '#/shared/i18n';
+import { useInView, useReducedMotion } from './motion';
 
 const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
   {
@@ -53,7 +53,7 @@ const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
       </span>
     ),
   },
-]
+];
 
 /**
  * The three steps of connecting an assistant, as a timeline that plays: a lilac node walks down the
@@ -61,25 +61,25 @@ const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
  * granted, the connection). It loops while on screen; with reduced motion every step shows at once.
  */
 export function ConnectSteps() {
-  const [ref, inView] = useInView<HTMLOListElement>()
-  const reduced = useReducedMotion()
+  const [ref, inView] = useInView<HTMLOListElement>();
+  const reduced = useReducedMotion();
   // How many steps are reached; one past the last holds the finished state before starting over.
-  const [reached, setReached] = useState(0)
-  const shown = reduced ? STEPS.length : reached
+  const [reached, setReached] = useState(0);
+  const shown = reduced ? STEPS.length : reached;
 
   useEffect(() => {
-    if (!inView || reduced) return
+    if (!inView || reduced) return;
     const timer = setTimeout(
       () => setReached((current) => (current > STEPS.length ? 0 : current + 1)),
       reached === 0 ? 400 : reached > STEPS.length ? 3500 : 1900,
-    )
-    return () => clearTimeout(timer)
-  }, [inView, reduced, reached])
+    );
+    return () => clearTimeout(timer);
+  }, [inView, reduced, reached]);
 
   return (
     <ol ref={ref} className="grid">
       {STEPS.map((step, index) => {
-        const on = index < shown
+        const on = index < shown;
         return (
           <li key={step.title.name} className="grid grid-cols-[1.5rem_1fr] gap-x-4">
             {/* The node, and the line down to the next one, which fills once this step is done. */}
@@ -106,15 +106,19 @@ export function ConnectSteps() {
                 <span className={cn('label-mono transition-colors duration-500', on ? 'text-signal' : 'text-faint')}>
                   0{index + 1}
                 </span>
-                <span className={cn('text-base transition-colors duration-500', on ? 'text-ink' : 'text-muted-foreground')}>
+                <span
+                  className={cn('text-base transition-colors duration-500', on ? 'text-ink' : 'text-muted-foreground')}
+                >
                   {step.title()}
                 </span>
               </span>
-              <span className={cn('transition-opacity duration-500', on ? 'opacity-100' : 'opacity-40')}>{step.art(on)}</span>
+              <span className={cn('transition-opacity duration-500', on ? 'opacity-100' : 'opacity-40')}>
+                {step.art(on)}
+              </span>
             </span>
           </li>
-        )
+        );
       })}
     </ol>
-  )
+  );
 }

@@ -6,8 +6,8 @@
  * more digit than the orders of magnitude between the largest value and the gap between ticks.
  */
 export const axisSignificantDigits = (values: number[], tickCount: number): number => {
-  const largest = Math.max(...values.map(Math.abs))
-  const step = (Math.max(...values) - Math.min(...values)) / Math.max(1, tickCount - 1)
-  if (!largest || !step) return 2
-  return Math.min(6, Math.max(2, Math.ceil(Math.log10(largest / step)) + 1))
-}
+  const largest = Math.max(...values.map(Math.abs));
+  const step = (Math.max(...values) - Math.min(...values)) / Math.max(1, tickCount - 1);
+  if (!largest || !step) return 2;
+  return Math.min(6, Math.max(2, Math.ceil(Math.log10(largest / step)) + 1));
+};

@@ -1,46 +1,45 @@
-import { useNavigate } from '@tanstack/react-router'
-import { useState, type FormEvent } from 'react'
-import { authClient } from '#/features/auth/auth-client'
-import { ApiError } from '#/shared/api'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Eyebrow, Section } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { exportMovementsCsv, exportUserData, useDeleteAccount } from '../account-data-api'
+import { useNavigate } from '@tanstack/react-router';
+import { useState, type FormEvent } from 'react';
+import { authClient } from '#/features/auth/auth-client';
+import { ApiError } from '#/shared/api';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Eyebrow, Section } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { exportMovementsCsv, exportUserData, useDeleteAccount } from '../account-data-api';
 
-type ExportKind = 'json' | 'csv'
+type ExportKind = 'json' | 'csv';
 
 /** The API answers attachments, so the file arrives as a blob and saves through a temporary link. */
 function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const link = window.document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
+  const url = URL.createObjectURL(blob);
+  const link = window.document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 /** The two downloads: a JSON backup of everything and the movements as a CSV. */
 function ExportBlock() {
-  const [downloading, setDownloading] = useState<ExportKind>()
-  const [error, setError] = useState<string>()
+  const [downloading, setDownloading] = useState<ExportKind>();
+  const [error, setError] = useState<string>();
 
   async function download(kind: ExportKind) {
-    setError(undefined)
-    setDownloading(kind)
-    const date = new Date().toISOString().slice(0, 10)
+    setError(undefined);
+    setDownloading(kind);
+    const date = new Date().toISOString().slice(0, 10);
     try {
-      const blob = kind === 'json' ? await exportUserData() : await exportMovementsCsv()
-      const name =
-        kind === 'json' ? m.data_export_json_filename({ date }) : m.data_export_csv_filename({ date })
-      saveBlob(blob, name)
+      const blob = kind === 'json' ? await exportUserData() : await exportMovementsCsv();
+      const name = kind === 'json' ? m.data_export_json_filename({ date }) : m.data_export_csv_filename({ date });
+      saveBlob(blob, name);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : m.error_generic())
+      setError(failure instanceof Error ? failure.message : m.error_generic());
     } finally {
-      setDownloading(undefined)
+      setDownloading(undefined);
     }
   }
 
@@ -66,7 +65,7 @@ function ExportBlock() {
         </p>
       )}
     </div>
-  )
+  );
 }
 
 /** Every delete refusal the dialog knows in the reader's language. */
@@ -78,39 +77,39 @@ const DELETE_ERRORS = {
   last_super_admin: m.error_last_super_admin,
   invalid_input: m.error_invalid_input,
   unauthorized: m.error_unauthorized,
-}
+};
 
 /** The inline message for a failed delete: a known code from the catalog, else what the API said. */
 function deleteErrorMessage(failure: unknown) {
   if (failure instanceof ApiError) {
-    const known = DELETE_ERRORS[failure.code as keyof typeof DELETE_ERRORS]
-    if (known) return known()
-    if (failure.message) return failure.message
+    const known = DELETE_ERRORS[failure.code as keyof typeof DELETE_ERRORS];
+    if (known) return known();
+    if (failure.message) return failure.message;
   }
-  return failure instanceof Error && failure.message ? failure.message : m.error_generic()
+  return failure instanceof Error && failure.message ? failure.message : m.error_generic();
 }
 
 function DeleteAccountForm({ email, close }: { email: string; close: () => void }) {
-  const navigate = useNavigate()
-  const remove = useDeleteAccount()
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState<string>()
+  const navigate = useNavigate();
+  const remove = useDeleteAccount();
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState<string>();
 
-  const matches = confirmation.trim().toLowerCase() === email.trim().toLowerCase()
-  const ready = matches && password.length > 0
+  const matches = confirmation.trim().toLowerCase() === email.trim().toLowerCase();
+  const ready = matches && password.length > 0;
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!ready || remove.isPending) return
-    setError(undefined)
+    event.preventDefault();
+    if (!ready || remove.isPending) return;
+    setError(undefined);
     remove.mutate(
       { password, confirmation },
       {
         onSuccess: () => void navigate({ to: '/sign-in', search: { deleted: '1' } }),
         onError: (failure) => setError(deleteErrorMessage(failure)),
       },
-    )
+    );
   }
 
   return (
@@ -164,7 +163,7 @@ function DeleteAccountForm({ email, close }: { email: string; close: () => void 
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** The delete action: its consequences, the password and the email confirmation. */
@@ -175,20 +174,17 @@ function DeleteAccountDialog({ email }: { email: string }) {
         <Eyebrow>{m.account_delete_title()}</Eyebrow>
       </h3>
       <p className="text-sm text-muted-foreground">{m.account_delete_hint()}</p>
-      <DialogPanel
-        trigger={<Button variant="outline">{m.account_delete()}</Button>}
-        title={m.account_delete_title()}
-      >
+      <DialogPanel trigger={<Button variant="outline">{m.account_delete()}</Button>} title={m.account_delete_title()}>
         {(close) => <DeleteAccountForm email={email} close={close} />}
       </DialogPanel>
     </div>
-  )
+  );
 }
 
 /** Settings → Data and account: export everything, and delete the account. */
 export function AccountDataSection() {
-  const { data: session } = authClient.useSession()
-  const user = session?.user
+  const { data: session } = authClient.useSession();
+  const user = session?.user;
 
   return (
     <Section label={m.settings_data()}>
@@ -197,5 +193,5 @@ export function AccountDataSection() {
         {user && !user.isAnonymous && <DeleteAccountDialog email={user.email} />}
       </div>
     </Section>
-  )
+  );
 }

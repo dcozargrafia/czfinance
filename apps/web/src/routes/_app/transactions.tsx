@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
-import { TransactionsPage } from '#/features/transactions/transactions-page'
+import { createFileRoute } from '@tanstack/react-router';
+import { z } from 'zod';
+import { TransactionsPage } from '#/features/transactions/transactions-page';
 
 // The filters live in the URL: a reload keeps them, and a link can preselect a source.
 const transactionsSearch = z.object({
@@ -14,9 +14,9 @@ const transactionsSearch = z.object({
   counterpartyId: z.string().optional().catch(''),
   // A category's row in the spending page links here to see its expenses.
   categoryId: z.string().optional().catch(''),
-})
+});
 
 export const Route = createFileRoute('/_app/transactions')({
   validateSearch: (search) => transactionsSearch.parse(search),
   component: TransactionsPage,
-})
+});

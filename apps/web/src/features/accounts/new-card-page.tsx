@@ -1,46 +1,46 @@
-import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { toast } from 'sonner'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, Sections } from '#/shared/ui/page'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { useAccounts, useCreateCard, type CardInput } from './accounts-api'
-import { cardKinds } from './account-options'
-import { CardFace, type CardBrand, type CardColor } from './card-face'
-import { CardDetailsFields } from './card-fields'
-import { percentToBps } from './rates'
+import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, Sections } from '#/shared/ui/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { useAccounts, useCreateCard, type CardInput } from './accounts-api';
+import { cardKinds } from './account-options';
+import { CardFace, type CardBrand, type CardColor } from './card-face';
+import { CardDetailsFields } from './card-fields';
+import { percentToBps } from './rates';
 
-const FORM_ID = 'new-card-form'
+const FORM_ID = 'new-card-form';
 
 /**
  * #7: a card as a page, with the face it will have in the wallet drawn above the fields as they are
  * typed. A card always belongs to a product, so the product is picked here instead of the dialog's.
  */
 export function NewCardPage({ productId }: { productId?: string }) {
-  const accounts = useAccounts()
-  const create = useCreateCard()
-  const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
-  const [kind, setKind] = useState<CardInput['kind']>('debit')
-  const [name, setName] = useState('')
-  const [last4, setLast4] = useState('')
-  const [face, setFace] = useState<{ brand: CardBrand | null; color: CardColor }>({ brand: null, color: 'ink' })
+  const accounts = useAccounts();
+  const create = useCreateCard();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [kind, setKind] = useState<CardInput['kind']>('debit');
+  const [name, setName] = useState('');
+  const [last4, setLast4] = useState('');
+  const [face, setFace] = useState<{ brand: CardBrand | null; color: CardColor }>({ brand: null, color: 'ink' });
   // null means untouched: the first product wins, so landing before the tree loads is safe.
-  const [product, setProduct] = useState<string | null>(productId ?? null)
+  const [product, setProduct] = useState<string | null>(productId ?? null);
 
-  if (accounts.isPending) return <ListSkeleton rows={4} />
+  if (accounts.isPending) return <ListSkeleton rows={4} />;
   if (accounts.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {accounts.error.message}
       </p>
-    )
+    );
   }
 
   const products = accounts.data.banks.flatMap((bank) =>
@@ -50,10 +50,10 @@ export function NewCardPage({ productId }: { productId?: string }) {
         label: `${bank.name} · ${account.name} · ${item.name}`,
       })),
     ),
-  )
-  const productValue = product ?? products[0]?.id ?? ''
-  const isCredit = kind === 'credit'
-  const pending = create.isPending
+  );
+  const productValue = product ?? products[0]?.id ?? '';
+  const isCredit = kind === 'credit';
+  const pending = create.isPending;
 
   const backLink = (
     <nav aria-label={m.nav_accounts()}>
@@ -64,7 +64,7 @@ export function NewCardPage({ productId }: { productId?: string }) {
         {m.nav_accounts()}
       </Link>
     </nav>
-  )
+  );
 
   if (products.length === 0) {
     return (
@@ -85,17 +85,17 @@ export function NewCardPage({ productId }: { productId?: string }) {
           </EmptyContent>
         </Empty>
       </>
-    )
+    );
   }
 
   async function submit(form: FormData) {
-    setError(null)
-    const rate = String(form.get('interestRate')).trim()
-    const brand = String(form.get('brand'))
-    const limit = String(form.get('limit')).trim()
-    const statementDay = String(form.get('statementDay')).trim()
-    const dueDay = String(form.get('dueDay')).trim()
-    const cardLast4 = String(form.get('last4')).trim()
+    setError(null);
+    const rate = String(form.get('interestRate')).trim();
+    const brand = String(form.get('brand'));
+    const limit = String(form.get('limit')).trim();
+    const statementDay = String(form.get('statementDay')).trim();
+    const dueDay = String(form.get('dueDay')).trim();
+    const cardLast4 = String(form.get('last4')).trim();
     try {
       const card = await create.mutateAsync({
         productId: productValue,
@@ -107,13 +107,14 @@ export function NewCardPage({ productId }: { productId?: string }) {
         dueDay: isCredit && dueDay ? Number(dueDay) : undefined,
         brand: brand ? (brand as CardBrand) : undefined,
         interestRateBps: isCredit && rate ? percentToBps(Number(rate)) : undefined,
-        interestRatePeriod: isCredit && rate ? (String(form.get('interestRatePeriod')) as 'monthly' | 'annual') : undefined,
+        interestRatePeriod:
+          isCredit && rate ? (String(form.get('interestRatePeriod')) as 'monthly' | 'annual') : undefined,
         color: String(form.get('color')) as CardColor,
-      })
-      toast.success(m.toast_card_created())
-      void navigate({ to: '/accounts/$type/$id', params: { type: 'card', id: card.id } })
+      });
+      toast.success(m.toast_card_created());
+      void navigate({ to: '/accounts/$type/$id', params: { type: 'card', id: card.id } });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : m.error_generic())
+      setError(failure instanceof Error ? failure.message : m.error_generic());
     }
   }
 
@@ -137,8 +138,8 @@ export function NewCardPage({ productId }: { productId?: string }) {
         id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
-          event.preventDefault()
-          void submit(new FormData(event.currentTarget))
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
         }}
       >
         <Section label={m.label_card()}>
@@ -234,5 +235,5 @@ export function NewCardPage({ productId }: { productId?: string }) {
         </div>
       </form>
     </Sections>
-  )
+  );
 }

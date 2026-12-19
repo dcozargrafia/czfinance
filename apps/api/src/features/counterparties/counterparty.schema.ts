@@ -1,8 +1,8 @@
-import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { createdAt, id } from '../../shared/schema-columns'
+import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { createdAt, id } from '../../shared/schema-columns';
 
-export const COUNTERPARTY_KINDS = ['person', 'business'] as const
+export const COUNTERPARTY_KINDS = ['person', 'business'] as const;
 
 /** Who money went to or came from (docs/glossary.md → Counterparty). Shown as "Contacts" and "Businesses". */
 export const counterparty = sqliteTable(
@@ -15,4 +15,4 @@ export const counterparty = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('counterparty_user_name_idx').on(table.userId, table.name)],
-)
+);

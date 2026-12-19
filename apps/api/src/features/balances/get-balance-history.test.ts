@@ -1,21 +1,21 @@
-import assert from 'node:assert/strict'
-import { mock, test } from 'node:test'
-import { openTestDb } from '../../test/fake-d1.ts'
-import { seedCardUser, USER_ID } from '../../test/seed.ts'
-import '../../test/ts-imports.ts'
-import { assetsAndLiabilities, computeBalancesAt, computeBalanceSeries, monthEnds } from './compute-balances.ts'
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { openTestDb } from '../../test/fake-d1.ts';
+import { seedCardUser, USER_ID } from '../../test/seed.ts';
+import '../../test/ts-imports.ts';
+import { assetsAndLiabilities, computeBalancesAt, computeBalanceSeries, monthEnds } from './compute-balances.ts';
 
-const { createDb } = await import('../../db.ts')
-const { getBalances, getLedger } = await import('./get-balances.ts')
-const { getBalanceHistory } = await import('./get-balance-history.ts')
-const { balanceTools } = await import('./balances.tools.ts')
+const { createDb } = await import('../../db.ts');
+const { getBalances, getLedger } = await import('./get-balances.ts');
+const { getBalanceHistory } = await import('./get-balance-history.ts');
+const { balanceTools } = await import('./balances.tools.ts');
 
 test('cumulative history matches per-date replay, including in-transit order and foreign adjustments', async () => {
-  const now = new Date('2026-03-20T12:00:00Z')
-  mock.timers.enable({ apis: ['Date'], now })
+  const now = new Date('2026-03-20T12:00:00Z');
+  mock.timers.enable({ apis: ['Date'], now });
   try {
-    const { sqlite, d1 } = openTestDb()
-    seedCardUser(sqlite)
+    const { sqlite, d1 } = openTestDb();
+    seedCardUser(sqlite);
     sqlite.exec(`
       insert into cash_wallet (id, user_id, name, currency, created_at)
       values ('usd-wallet', 'user-1', 'USD wallet', 'USD', 0);
@@ -34,16 +34,25 @@ test('cumulative history matches per-date replay, including in-transit order and
               unixepoch('2026-01-12') * 1000, null),
              ('edited-date', 'user-1', 'product-1', null, null, 'card-1', 4000, 'COP', 10, 'USD', 4000,
               unixepoch('2026-03-01') * 1000, unixepoch('2026-01-15') * 1000);
-    `)
-    const db = createDb(d1)
-    const ledger = await getLedger(db, USER_ID)
-    const dates = monthEnds(24, now)
-    const expected = dates.map((at) => computeBalancesAt({ ...ledger, at }))
-    assert.deepEqual(computeBalanceSeries(ledger, dates), expected)
-    const [january, february, march] = expected.slice(-3)
-    assert.deepEqual(january!.inTransit, [{ currency: 'COP', amountCents: 8900 }, { currency: 'USD', amountCents: 5 }])
-    assert.deepEqual(february!.inTransit, [{ currency: 'USD', amountCents: 5 }, { currency: 'COP', amountCents: 900 }])
-    assert.deepEqual([january, february, march].map((b) => b!.creditCards[0]!.totalCents), [29273, 21273, 21400])
+    `);
+    const db = createDb(d1);
+    const ledger = await getLedger(db, USER_ID);
+    const dates = monthEnds(24, now);
+    const expected = dates.map((at) => computeBalancesAt({ ...ledger, at }));
+    assert.deepEqual(computeBalanceSeries(ledger, dates), expected);
+    const [january, february, march] = expected.slice(-3);
+    assert.deepEqual(january!.inTransit, [
+      { currency: 'COP', amountCents: 8900 },
+      { currency: 'USD', amountCents: 5 },
+    ]);
+    assert.deepEqual(february!.inTransit, [
+      { currency: 'USD', amountCents: 5 },
+      { currency: 'COP', amountCents: 900 },
+    ]);
+    assert.deepEqual(
+      [january, february, march].map((b) => b!.creditCards[0]!.totalCents),
+      [29273, 21273, 21400],
+    );
     assert.deepEqual(
       await getBalanceHistory(db, USER_ID, { months: 24, sourceType: 'card', sourceId: 'card-1' }),
       expected.map((balances, i) => ({
@@ -51,36 +60,36 @@ test('cumulative history matches per-date replay, including in-transit order and
         totals: assetsAndLiabilities(balances),
         source: { currency: 'COP', amountCents: balances.creditCards[0]!.totalCents },
       })),
-    )
+    );
   } finally {
-    mock.timers.reset()
+    mock.timers.reset();
   }
-})
+});
 
 test('balances and card debt still count an excluded movement', async (t) => {
-  const { sqlite, d1 } = openTestDb()
-  t.after(() => sqlite.close())
-  seedCardUser(sqlite)
+  const { sqlite, d1 } = openTestDb();
+  t.after(() => sqlite.close());
+  seedCardUser(sqlite);
   sqlite.exec(`
     INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, excluded, occurred_at, created_at) VALUES
       ('income', 'user-1', 'income', 100000, 'COP', 'product-1', 'category-1', 1, 1000, 1),
       ('expense', 'user-1', 'expense', 20000, 'COP', 'product-1', 'category-1', 1, 2000, 1);
     INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, card_id, category_id, excluded, occurred_at, created_at) VALUES
       ('charge', 'user-1', 'expense', 30000, 'COP', 'card-1', 'category-1', 1, 3000, 1);
-  `)
+  `);
 
-  const balances = await getBalances(createDb(d1), USER_ID)
+  const balances = await getBalances(createDb(d1), USER_ID);
 
   assert.equal(
     balances.accounts.find((account) => account.ref.type === 'product' && account.ref.id === 'product-1')?.balanceCents,
     80000,
-  )
-  assert.equal(balances.creditCards[0]?.totalCents, 30000)
-})
+  );
+  assert.equal(balances.creditCards[0]?.totalCents, 30000);
+});
 
 test('list_accounts keeps the account-tree debit-card order without reloading the tree', async () => {
-  const { sqlite, d1 } = openTestDb()
-  seedCardUser(sqlite)
+  const { sqlite, d1 } = openTestDb();
+  seedCardUser(sqlite);
   sqlite.exec(`
     insert into bank (id, user_id, name, created_at) values ('bank-0', 'user-1', 'Earlier bank', 0);
     insert into bank_account (id, user_id, bank_id, name, created_at)
@@ -93,16 +102,21 @@ test('list_accounts keeps the account-tree debit-card order without reloading th
            ('debit-a', 'user-1', 'product-1', 'debit', 'Second at tie', 1),
            ('debit-0', 'user-1', 'product-0', 'debit', 'First bank', 2),
            ('debit-pocket', 'user-1', 'pocket-1', 'debit', 'Excluded', 0);
-  `)
-  const read = mock.method(d1, 'prepare')
-  const { execute } = balanceTools[0]
-  assert.ok(execute)
-  const ctx = { context: { db: createDb(d1), userId: USER_ID } } as Parameters<typeof execute>[1]
-  const result = await execute({}, ctx) as { debitCards: unknown[] }
+  `);
+  const read = mock.method(d1, 'prepare');
+  const { execute } = balanceTools[0];
+  assert.ok(execute);
+  const ctx = { context: { db: createDb(d1), userId: USER_ID } } as Parameters<typeof execute>[1];
+  const result = (await execute({}, ctx)) as { debitCards: unknown[] };
   assert.deepEqual(result.debitCards, [
-    { source: { type: 'card', id: 'debit-0' }, name: 'First bank', currency: 'USD', spendsFrom: 'Earlier bank product' },
+    {
+      source: { type: 'card', id: 'debit-0' },
+      name: 'First bank',
+      currency: 'USD',
+      spendsFrom: 'Earlier bank product',
+    },
     { source: { type: 'card', id: 'debit-z' }, name: 'First at tie', currency: 'COP', spendsFrom: 'Card' },
     { source: { type: 'card', id: 'debit-a' }, name: 'Second at tie', currency: 'COP', spendsFrom: 'Card' },
-  ])
-  assert.equal(read.mock.callCount(), 6)
-})
+  ]);
+  assert.equal(read.mock.callCount(), 6);
+});

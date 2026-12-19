@@ -1,17 +1,17 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { mcpPushEffects } from '../push/send-push'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { mcpPushEffects } from '../push/send-push';
 import {
   confirmRecurringTransfer,
   confirmRecurringTransferInput,
   skipRecurringTransfer,
   skipRecurringTransferInput,
-} from './confirm-recurring-transfer'
-import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense'
-import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer'
-import { deleteRecurringTransfer } from './delete-recurring-transfer'
-import { listRecurringTransfers } from './list-recurring-transfers'
+} from './confirm-recurring-transfer';
+import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense';
+import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
+import { deleteRecurringTransfer } from './delete-recurring-transfer';
+import { listRecurringTransfers } from './list-recurring-transfers';
 
 export const recurringTransferTools = [
   toolDefinition({
@@ -42,7 +42,8 @@ export const recurringTransferTools = [
 
   toolDefinition({
     name: 'skip_recurring_transfer',
-    description: 'Skip this due date of a recurring transfer without moving any money, and move it to its next due date.',
+    description:
+      'Skip this due date of a recurring transfer without moving any money, and move it to its next due date.',
     inputSchema: skipRecurringTransferInput,
   }).server<McpContext>((input, ctx) => skipRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
 
@@ -58,4 +59,4 @@ export const recurringTransferTools = [
       "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. The recurring expense stops. `history` decides what its past movements become: 'keep' leaves them as expenses and unlinks them, 'convert' rewrites each one into the transfer it should have been, all of them or none, and every one stays undoable. Ask the user before converting; `preview: true` first answers how many movements that would rewrite and their total, writing nothing.",
     inputSchema: convertRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => convertRecurringExpense(ctx.context.db, ctx.context.userId, input)),
-] as const
+] as const;

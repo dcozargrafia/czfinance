@@ -1,4 +1,4 @@
-import { cva } from 'class-variance-authority'
+import { cva } from 'class-variance-authority';
 
 // Square mono chips. The chosen one inverts to ink, like the segmented control it replaces.
 // Kept out of the component files: a non-component export there defeats Fast Refresh.
@@ -21,4 +21,4 @@ export const toggleVariants = cva(
       size: 'default',
     },
   },
-)
+);

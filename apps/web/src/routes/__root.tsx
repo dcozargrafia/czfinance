@@ -1,25 +1,25 @@
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import type { QueryClient } from '@tanstack/react-query'
-import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
-import { HeadContent, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { useEffect } from 'react'
-import { currentLocale, m } from '#/shared/i18n'
-import { requestOrigin } from '#/shared/request-origin'
-import { THEME_INIT_SCRIPT } from '#/shared/theme'
-import { Toaster } from '#/shared/ui/sonner'
-import { ErrorState, NotFoundState } from '#/shared/ui/route-state'
-import appCss from '../styles.css?url'
+import { TanStackDevtools } from '@tanstack/react-devtools';
+import type { QueryClient } from '@tanstack/react-query';
+import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
+import { HeadContent, Scripts, createRootRouteWithContext } from '@tanstack/react-router';
+import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
+import { useEffect } from 'react';
+import { currentLocale, m } from '#/shared/i18n';
+import { requestOrigin } from '#/shared/request-origin';
+import { THEME_INIT_SCRIPT } from '#/shared/theme';
+import { Toaster } from '#/shared/ui/sonner';
+import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
+import appCss from '../styles.css?url';
 
 interface RouterContext {
-  queryClient: QueryClient
+  queryClient: QueryClient;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: async () => ({ origin: await requestOrigin() }),
   head: ({ loaderData }) => {
-    const origin = loaderData?.origin ?? ''
-    const image = `${origin}/og.png`
+    const origin = loaderData?.origin ?? '';
+    const image = `${origin}/og.png`;
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -49,12 +49,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         // iOS 16.4–17 delivers web push only to a home-screen app whose manifest says standalone.
         { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
-    }
+    };
   },
   shellComponent: RootDocument,
   notFoundComponent: NotFoundState,
   errorComponent: ErrorState,
-})
+});
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   // The theme script in <head> sets data-theme before hydration, so the server HTML never carries it.
@@ -81,14 +81,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }
 
 // Renders nothing on both server and client, so it cannot cause a hydration mismatch.
 function LocaleDocument() {
   useEffect(() => {
-    document.documentElement.lang = currentLocale()
-    document.documentElement.dataset.locale = currentLocale()
-  }, [])
-  return null
+    document.documentElement.lang = currentLocale();
+    document.documentElement.dataset.locale = currentLocale();
+  }, []);
+  return null;
 }

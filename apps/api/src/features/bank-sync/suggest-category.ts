@@ -1,15 +1,15 @@
-import { learnedPicks, type RowText } from '../transactions/suggest-key'
+import { learnedPicks, type RowText } from '../transactions/suggest-key';
 
-type MovementType = 'income' | 'expense'
+type MovementType = 'income' | 'expense';
 
 /** An accepted bank row, with the category its movement carries today. */
 export type LearnedMovement = RowText & {
-  bookedOn: string
-  categoryId: string
-  categoryKind: MovementType
+  bookedOn: string;
+  categoryId: string;
+  categoryKind: MovementType;
   /** A system category ("Other expenses", fees, FX) is a default, not the user's choice. */
-  system: boolean
-}
+  system: boolean;
+};
 
 /**
  * The category to propose for a pending row (S3–S5), learned from the bank movements the user
@@ -27,5 +27,5 @@ export function suggestCategories(history: LearnedMovement[]): (row: RowText) =>
         bookedOn: movement.bookedOn,
         pickId: movement.categoryId,
       })),
-  )
+  );
 }

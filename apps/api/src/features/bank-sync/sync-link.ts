@@ -1,38 +1,38 @@
-import { sql } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { log } from '../../shared/log'
-import { shiftDay } from '../calendar/calendar-days'
-import { bankAccountLink } from './bank-account-link.schema'
-import { mapMovements, type SkippedMovements, type SyncMovement } from './bank-movement'
-import { bankSyncRow } from './bank-sync-row.schema'
-import type { BankProvider } from './enable-banking-client'
+import { sql } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { log } from '../../shared/log';
+import { shiftDay } from '../calendar/calendar-days';
+import { bankAccountLink } from './bank-account-link.schema';
+import { mapMovements, type SkippedMovements, type SyncMovement } from './bank-movement';
+import { bankSyncRow } from './bank-sync-row.schema';
+import type { BankProvider } from './enable-banking-client';
 
 /** The provider returns about 25 movements a page; 90 days of the busiest account took 12. */
-export const MAX_PAGES = 20
+export const MAX_PAGES = 20;
 /** A freshly mapped account opens with its last 90 days, fetched in the mapping request itself. */
-export const FIRST_FETCH_DAYS = 90
+export const FIRST_FETCH_DAYS = 90;
 /** Every sync re-reads the last five days: a bank can book or amend a movement after the fact. */
-export const OVERLAP_DAYS = 5
+export const OVERLAP_DAYS = 5;
 
 /** The account a sync fetches, and the day its window stands at. */
 export type SyncTarget = {
-  linkId: string
-  ebAccountUid: string
-  currency: string
-  syncedThrough: string | null
-}
+  linkId: string;
+  ebAccountUid: string;
+  currency: string;
+  syncedThrough: string | null;
+};
 
 export type LinkFetch = {
-  linkId: string
-  movements: SyncMovement[]
-  skipped: SkippedMovements
+  linkId: string;
+  movements: SyncMovement[];
+  skipped: SkippedMovements;
   /** The newest booked day this fetch saw, skipped rows included. */
-  bookedThrough: string | null
-}
+  bookedThrough: string | null;
+};
 
 /** The first day to ask for: the last booked day minus the overlap, or the first 90 days. */
 export const dateFrom = (syncedThrough: string | null, today: string) =>
-  syncedThrough ? shiftDay(syncedThrough, -OVERLAP_DAYS) : shiftDay(today, -FIRST_FETCH_DAYS)
+  syncedThrough ? shiftDay(syncedThrough, -OVERLAP_DAYS) : shiftDay(today, -FIRST_FETCH_DAYS);
 
 /**
  * Every movement one link's window returns, following the provider's `continuation_key` up to
@@ -48,26 +48,27 @@ export async function fetchLinkMovements(
   today: string,
   psuHeaders?: Record<string, string>,
 ): Promise<LinkFetch> {
-  const movements: SyncMovement[] = []
-  const skipped: SkippedMovements = { notBooked: 0, withoutId: 0, otherCurrency: 0, unusable: 0 }
-  let bookedThrough: string | null = null
-  let continuationKey: string | undefined
-  const from = dateFrom(link.syncedThrough, today)
+  const movements: SyncMovement[] = [];
+  const skipped: SkippedMovements = { notBooked: 0, withoutId: 0, otherCurrency: 0, unusable: 0 };
+  let bookedThrough: string | null = null;
+  let continuationKey: string | undefined;
+  const from = dateFrom(link.syncedThrough, today);
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const answer = await api.transactions(link.ebAccountUid, { dateFrom: from, continuationKey }, psuHeaders)
-    const mapped = mapMovements(answer.transactions ?? [], link.currency)
-    movements.push(...mapped.movements)
-    for (const reason of Object.keys(skipped) as (keyof SkippedMovements)[]) skipped[reason] += mapped.skipped[reason]
-    if (mapped.bookedThrough && (!bookedThrough || mapped.bookedThrough > bookedThrough)) bookedThrough = mapped.bookedThrough
-    continuationKey = answer.continuation_key ?? undefined
-    if (!continuationKey) return { linkId: link.linkId, movements, skipped, bookedThrough }
+    const answer = await api.transactions(link.ebAccountUid, { dateFrom: from, continuationKey }, psuHeaders);
+    const mapped = mapMovements(answer.transactions ?? [], link.currency);
+    movements.push(...mapped.movements);
+    for (const reason of Object.keys(skipped) as (keyof SkippedMovements)[]) skipped[reason] += mapped.skipped[reason];
+    if (mapped.bookedThrough && (!bookedThrough || mapped.bookedThrough > bookedThrough))
+      bookedThrough = mapped.bookedThrough;
+    continuationKey = answer.continuation_key ?? undefined;
+    if (!continuationKey) return { linkId: link.linkId, movements, skipped, bookedThrough };
   }
   // The pages after the cap are not fetched, and the window still moves to the newest day seen: the
   // inbox gets the newest rows and the event is the trace of the older ones this fetch cut. The cap
   // only bites on a first 90-day fetch (12 pages was the busiest account); a daily window is 1 or 2.
-  log.error('bank_sync.page_cap', { job: 'bank_sync', linkId: link.linkId, pages: MAX_PAGES })
-  return { linkId: link.linkId, movements, skipped, bookedThrough }
+  log.error('bank_sync.page_cap', { job: 'bank_sync', linkId: link.linkId, pages: MAX_PAGES });
+  return { linkId: link.linkId, movements, skipped, bookedThrough };
 }
 
 /**
@@ -80,8 +81,8 @@ export async function fetchLinkMovements(
 export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[]) {
   const rows = fetches.flatMap((fetch) =>
     fetch.movements.map((movement) => ({ id: crypto.randomUUID(), linkId: fetch.linkId, ...movement })),
-  )
-  const windows = fetches.flatMap((fetch) => (fetch.bookedThrough ? [[fetch.linkId, fetch.bookedThrough]] : []))
+  );
+  const windows = fetches.flatMap((fetch) => (fetch.bookedThrough ? [[fetch.linkId, fetch.bookedThrough]] : []));
 
   if (rows.length) {
     await db.run(sql`
@@ -99,7 +100,7 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
         entry.value ->> 'description',
         'pending'
       from json_each(${JSON.stringify(rows)}) as entry
-    `)
+    `);
   }
   if (windows.length) {
     await db.run(sql`
@@ -107,6 +108,6 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
       set ${sql.identifier(bankAccountLink.syncedThrough.name)} = entry.value ->> 1
       from json_each(${JSON.stringify(windows)}) as entry
       where ${bankAccountLink.id} = (entry.value ->> 0) and ${bankAccountLink.userId} = ${userId}
-    `)
+    `);
   }
 }

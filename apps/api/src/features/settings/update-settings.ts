@@ -1,11 +1,11 @@
-import { and, eq, notInArray } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { isTimeZone } from '../../shared/dates'
-import { AppError } from '../../shared/errors'
-import { currencyCode, toCents } from '../../shared/money'
-import { requireSettings } from './get-settings'
-import { LOCALES, userCurrency, userSettings } from './settings.schema'
+import { and, eq, notInArray } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { isTimeZone } from '../../shared/dates';
+import { AppError } from '../../shared/errors';
+import { currencyCode, toCents } from '../../shared/money';
+import { requireSettings } from './get-settings';
+import { LOCALES, userCurrency, userSettings } from './settings.schema';
 
 export const updateSettingsInput = z.object({
   locale: z.enum(LOCALES).optional(),
@@ -17,23 +17,23 @@ export const updateSettingsInput = z.object({
   spendingTarget: z.number().nonnegative().multipleOf(0.01).nullish(),
   // How many days before a bill falls due the app warns; null stops the warning.
   reminderLeadDays: z.number().int().min(0).max(60).nullish(),
-})
+});
 
 export async function updateSettings(db: Db, userId: string, input: z.infer<typeof updateSettingsInput>) {
-  const settings = await requireSettings(db, userId)
-  const codes = input.currencies && [...new Set(input.currencies)]
-  if (codes && !codes.includes(settings.primaryCurrency)) throw new AppError('primary_currency_required')
+  const settings = await requireSettings(db, userId);
+  const codes = input.currencies && [...new Set(input.currencies)];
+  if (codes && !codes.includes(settings.primaryCurrency)) throw new AppError('primary_currency_required');
 
-  const { locale, timezone, spendingTarget, reminderLeadDays } = input
+  const { locale, timezone, spendingTarget, reminderLeadDays } = input;
   const scalars = {
     locale,
     timezone,
     spendingTargetCents: spendingTarget == null ? spendingTarget : toCents(spendingTarget),
     reminderLeadDays,
-  }
+  };
   const update = Object.values(scalars).some((value) => value !== undefined)
     ? db.update(userSettings).set(scalars).where(eq(userSettings.userId, userId))
-    : undefined
+    : undefined;
   if (codes) {
     const currencyWrites = [
       db.delete(userCurrency).where(and(eq(userCurrency.userId, userId), notInArray(userCurrency.code, codes))),
@@ -41,10 +41,10 @@ export async function updateSettings(db: Db, userId: string, input: z.infer<type
         .insert(userCurrency)
         .values(codes.map((code) => ({ userId, code })))
         .onConflictDoNothing(),
-    ] as const
-    await db.batch(update ? [update, ...currencyWrites] : currencyWrites)
+    ] as const;
+    await db.batch(update ? [update, ...currencyWrites] : currencyWrites);
   } else if (update) {
-    await update
+    await update;
   }
-  return requireSettings(db, userId)
+  return requireSettings(db, userId);
 }

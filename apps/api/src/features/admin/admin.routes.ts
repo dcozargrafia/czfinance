@@ -1,9 +1,9 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody } from '../../shared/http'
-import { requireSuperAdmin } from '../auth/require-super-admin'
-import { getInstanceSettings, updateInstanceSettings, updateInstanceSettingsInput } from './admin-settings'
-import { createInvite, createInviteInput, listInvites, revokeInvite } from './invites'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody } from '../../shared/http';
+import { requireSuperAdmin } from '../auth/require-super-admin';
+import { getInstanceSettings, updateInstanceSettings, updateInstanceSettingsInput } from './admin-settings';
+import { createInvite, createInviteInput, listInvites, revokeInvite } from './invites';
 
 export const adminRoutes = new Hono<AppEnv>()
   .use(requireSuperAdmin)
@@ -21,4 +21,4 @@ export const adminRoutes = new Hono<AppEnv>()
       201,
     ),
   )
-  .delete('/invites/:id', async (c) => c.json(await revokeInvite(c.var.db, c.req.param('id'))))
+  .delete('/invites/:id', async (c) => c.json(await revokeInvite(c.var.db, c.req.param('id'))));

@@ -1,5 +1,5 @@
-import * as m from '@dqfinance/i18n/messages'
-import type { Locale } from './locale'
+import * as m from '@dqfinance/i18n/messages';
+import type { Locale } from './locale';
 
 export const ERROR_CODES = [
   'unauthorized',
@@ -90,30 +90,30 @@ export const ERROR_CODES = [
   'wrong_password',
   'email_confirmation_mismatch',
   'rate_limited',
-] as const
+] as const;
 
-export type ErrorCode = (typeof ERROR_CODES)[number]
+export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** A failure the caller can act on. Its code is stable; transport layers translate the message. */
 export class AppError extends Error {
   // Written out instead of constructor parameter properties: those are not erasable syntax, and a
   // test that imports this module under Node's strip-only TypeScript loader would die on them.
-  readonly code: ErrorCode
-  readonly status: number
-  readonly issues?: unknown
+  readonly code: ErrorCode;
+  readonly status: number;
+  readonly issues?: unknown;
 
   constructor(code: ErrorCode, status = 400, issues?: unknown) {
-    super(code)
-    this.code = code
-    this.status = status
-    this.issues = issues
+    super(code);
+    this.code = code;
+    this.status = status;
+    this.issues = issues;
   }
 }
 
-export const errorMessage = (code: ErrorCode, locale: Locale) => m[`error_${code}`]({}, { locale })
+export const errorMessage = (code: ErrorCode, locale: Locale) => m[`error_${code}`]({}, { locale });
 
 /** Throws AppError(code, 404) when a row lookup came back empty. */
 export function found<T>(row: T | undefined, code: ErrorCode): T {
-  if (row === undefined) throw new AppError(code, 404)
-  return row
+  if (row === undefined) throw new AppError(code, 404);
+  return row;
 }

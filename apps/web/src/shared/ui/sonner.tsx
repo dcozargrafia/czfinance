@@ -1,13 +1,13 @@
-import { CircleCheck, Info, Loader2, OctagonX, TriangleAlert } from 'lucide-react'
-import { Toaster as Sonner, type ToasterProps } from 'sonner'
-import { useResolvedTheme } from '#/shared/ui/theme-switch'
+import { CircleCheck, Info, Loader2, OctagonX, TriangleAlert } from 'lucide-react';
+import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import { useResolvedTheme } from '#/shared/ui/theme-switch';
 
 /**
  * One toast stack for the app, painted on a raised surface with a hairline border like a dialog:
  * square, no shadow, ink text. Sonner picks its own palette from `theme`, so it follows the page.
  */
 function Toaster(props: ToasterProps) {
-  const theme = useResolvedTheme()
+  const theme = useResolvedTheme();
   return (
     <Sonner
       theme={theme}
@@ -31,7 +31,7 @@ function Toaster(props: ToasterProps) {
       toastOptions={{ style: { boxShadow: 'none', fontSize: '14px' } }}
       {...props}
     />
-  )
+  );
 }
 
-export { Toaster }
+export { Toaster };

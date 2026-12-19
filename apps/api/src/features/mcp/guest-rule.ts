@@ -6,6 +6,6 @@
  */
 export function blocksMcp(row: { isAnonymous?: boolean | null } | undefined): boolean {
   // A user that no longer exists owns nothing, so the token is stale.
-  if (!row) return true
-  return row.isAnonymous === true
+  if (!row) return true;
+  return row.isAnonymous === true;
 }

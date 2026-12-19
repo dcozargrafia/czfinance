@@ -1,12 +1,12 @@
-import type { PocketParent } from './pocket-rules'
+import type { PocketParent } from './pocket-rules';
 
 /** A product as the set-aside rule reads it; a cash wallet has no type and is never set aside. */
-type SetAsideProduct = { type: string }
+type SetAsideProduct = { type: string };
 
 /** The product a pocket lives in, as the rule reads it: the same view `pocketCreateError` takes. */
-type SetAsideParent = Pick<PocketParent, 'type'>
+type SetAsideParent = Pick<PocketParent, 'type'>;
 
-const SET_ASIDE_TYPES = ['savings', 'investment']
+const SET_ASIDE_TYPES = ['savings', 'investment'];
 
 /**
  * True when the product's money is set aside: it counts in patrimonio (everything the user owns)
@@ -18,7 +18,7 @@ const SET_ASIDE_TYPES = ['savings', 'investment']
  * the product has none. Derived, never stored: it reads the type the user already chose.
  */
 export const isSetAside = (product: SetAsideProduct | null, parent: SetAsideParent | null = null): boolean => {
-  if (product === null) return false
-  if (SET_ASIDE_TYPES.includes(product.type)) return true
-  return product.type === 'pocket' && parent !== null && SET_ASIDE_TYPES.includes(parent.type)
-}
+  if (product === null) return false;
+  if (SET_ASIDE_TYPES.includes(product.type)) return true;
+  return product.type === 'pocket' && parent !== null && SET_ASIDE_TYPES.includes(parent.type);
+};

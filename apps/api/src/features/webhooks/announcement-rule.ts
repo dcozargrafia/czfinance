@@ -9,4 +9,4 @@
  * delivery, not the event: `X-DQFinance-Delivery` carries the same id (`billDeliveryId`, or
  * `recurringTransferDeliveryId` for a transfer), so a receiver that dedups drops the second copy.
  */
-export const isAnnounced = (received: number, hooks: number): boolean => hooks > 0 && received === hooks
+export const isAnnounced = (received: number, hooks: number): boolean => hooks > 0 && received === hooks;

@@ -1,6 +1,6 @@
-import { toolDefinition } from '@tanstack/ai'
-import type { McpContext } from '../../shared/mcp-context'
-import { getCalendar, getCalendarInput } from './get-calendar'
+import { toolDefinition } from '@tanstack/ai';
+import type { McpContext } from '../../shared/mcp-context';
+import { getCalendar, getCalendarInput } from './get-calendar';
 
 export const calendarTools = [
   toolDefinition({
@@ -10,4 +10,4 @@ export const calendarTools = [
     inputSchema: getCalendarInput,
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>((input, ctx) => getCalendar(ctx.context.db, ctx.context.userId, ctx.context.locale, input)),
-] as const
+] as const;

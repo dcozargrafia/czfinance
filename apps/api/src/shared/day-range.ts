@@ -17,12 +17,12 @@ const wallAt = (timeZone: string, instant: Date) => {
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(instant)
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
-  const part = (type: string) => Number(values[type])
-  const wall = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'))
-  return { day: `${values.year}-${values.month}-${values.day}`, offset: wall - instant.getTime() }
-}
+  }).formatToParts(instant);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const part = (type: string) => Number(values[type]);
+  const wall = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  return { day: `${values.year}-${values.month}-${values.day}`, offset: wall - instant.getTime() };
+};
 
 /**
  * The instant the calendar day starts in that timezone, e.g.
@@ -35,17 +35,17 @@ const wallAt = (timeZone: string, instant: Date) => {
  * proposal, and the day begins at the earliest proposal that reads its date.
  */
 export const startOfDayIn = (timeZone: string, day: string) => {
-  const guess = new Date(`${day}T00:00:00Z`)
-  const first = new Date(guess.getTime() - wallAt(timeZone, guess).offset)
-  const atFirst = wallAt(timeZone, first)
-  const second = new Date(guess.getTime() - atFirst.offset)
-  const atSecond = second.getTime() === first.getTime() ? atFirst : wallAt(timeZone, second)
-  if (atFirst.day === day && atSecond.day === day) return second < first ? second : first
-  if (atFirst.day === day) return first
-  if (atSecond.day === day) return second
+  const guess = new Date(`${day}T00:00:00Z`);
+  const first = new Date(guess.getTime() - wallAt(timeZone, guess).offset);
+  const atFirst = wallAt(timeZone, first);
+  const second = new Date(guess.getTime() - atFirst.offset);
+  const atSecond = second.getTime() === first.getTime() ? atFirst : wallAt(timeZone, second);
+  if (atFirst.day === day && atSecond.day === day) return second < first ? second : first;
+  if (atFirst.day === day) return first;
+  if (atSecond.day === day) return second;
   // A day the clock skipped entirely has no first instant; its edge is the later guess.
-  return second > first ? second : first
-}
+  return second > first ? second : first;
+};
 
 /**
  * The instants a range of calendar days covers: the start day included, the end
@@ -54,4 +54,4 @@ export const startOfDayIn = (timeZone: string, day: string) => {
 export const dayRangeIn = (timeZone: string, from?: string, to?: string) => ({
   start: from ? startOfDayIn(timeZone, from) : null,
   end: to ? startOfDayIn(timeZone, to) : null,
-})
+});

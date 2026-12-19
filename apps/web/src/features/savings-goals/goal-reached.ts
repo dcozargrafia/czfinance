@@ -6,10 +6,10 @@
 export const goalsToCelebrate = (
   goals: { id: string; reached: boolean; celebrated: boolean }[],
   sent: ReadonlySet<string>,
-) => goals.filter((goal) => goal.reached && !goal.celebrated && !sent.has(goal.id))
+) => goals.filter((goal) => goal.reached && !goal.celebrated && !sent.has(goal.id));
 
 export const reachesGoal = (goal: { target: number; contributed: number }, amount: number): boolean => {
-  const target = Math.round(goal.target * 100)
-  const before = Math.round(goal.contributed * 100)
-  return before < target && before + Math.round(amount * 100) >= target
-}
+  const target = Math.round(goal.target * 100);
+  const before = Math.round(goal.contributed * 100);
+  return before < target && before + Math.round(amount * 100) >= target;
+};

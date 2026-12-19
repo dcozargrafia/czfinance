@@ -1,13 +1,13 @@
 /** What the conversion rules read of a movement, so any movement the API lists can be passed in. */
 export type ConvertibleMovement = {
-  type: 'expense' | 'income'
-  amount: number
-  currency: string
-  installmentMonths: number | null
-  transferId: string | null
-  recurringExpenseId: string | null
-  source: { type: 'product' | 'cash_wallet' | 'card' }
-}
+  type: 'expense' | 'income';
+  amount: number;
+  currency: string;
+  installmentMonths: number | null;
+  transferId: string | null;
+  recurringExpenseId: string | null;
+  source: { type: 'product' | 'cash_wallet' | 'card' };
+};
 
 /**
  * Whether a movement the user already registered can become a transfer (S6): not one a transfer
@@ -20,11 +20,11 @@ export function convertible(movement: ConvertibleMovement): boolean {
     !movement.recurringExpenseId &&
     !movement.installmentMonths &&
     movement.source.type !== 'card'
-  )
+  );
 }
 
 /** Why two movements cannot become one transfer, or null when they can. */
-export type MergeProblem = 'count' | 'not_convertible' | 'types' | 'amount' | 'currency'
+export type MergeProblem = 'count' | 'not_convertible' | 'types' | 'amount' | 'currency';
 
 /**
  * The rule for merging two movements (S1d, S4): exactly two, both convertible, one expense and one
@@ -32,11 +32,11 @@ export type MergeProblem = 'count' | 'not_convertible' | 'types' | 'amount' | 'c
  * which rule is missing before the user tries.
  */
 export function mergeProblem(movements: ConvertibleMovement[]): MergeProblem | null {
-  if (movements.length !== 2) return 'count'
-  const [first, second] = movements as [ConvertibleMovement, ConvertibleMovement]
-  if (!convertible(first) || !convertible(second)) return 'not_convertible'
-  if (first.type === second.type) return 'types'
-  if (first.amount !== second.amount) return 'amount'
-  if (first.currency !== second.currency) return 'currency'
-  return null
+  if (movements.length !== 2) return 'count';
+  const [first, second] = movements as [ConvertibleMovement, ConvertibleMovement];
+  if (!convertible(first) || !convertible(second)) return 'not_convertible';
+  if (first.type === second.type) return 'types';
+  if (first.amount !== second.amount) return 'amount';
+  if (first.currency !== second.currency) return 'currency';
+  return null;
 }

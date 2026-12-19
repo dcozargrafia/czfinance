@@ -1,28 +1,28 @@
-import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router'
-import { Plus, X } from 'lucide-react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useEffect, useState } from 'react'
-import type { Locale } from '#/shared/i18n'
-import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client'
-import { appGate } from '#/features/settings/session-guard'
-import { useSettings } from '#/features/settings/settings-api'
-import { usePushUpdates } from '#/features/settings/push-api'
-import { ApiError } from '#/shared/api'
-import { setUserTimeZone } from '#/shared/dates'
-import { useGuestSeed } from '#/features/demo/use-guest-seed'
-import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement'
-import { useInboxCount } from '#/features/bank-sync/inbox-api'
-import { NewOperationDialog } from '#/features/transfers/new-operation-dialog'
-import { GoalCelebration } from '#/features/savings-goals/goal-celebration'
-import { currentLocale, m, switchLocale } from '#/shared/i18n'
-import { menuFor, tabs } from '#/shared/navigation'
-import { ErrorState, NotFoundState } from '#/shared/ui/route-state'
-import { Avatar, AvatarFallback } from '#/shared/ui/avatar'
-import { Logo } from '#/shared/ui/logo'
-import { Button } from '#/shared/ui/button'
-import { AppSidebar } from '#/shared/ui/app-sidebar'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '#/shared/ui/sidebar'
-import { ThemeToggle } from '#/shared/ui/theme-switch'
+import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router';
+import { Plus, X } from 'lucide-react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import { useEffect, useState } from 'react';
+import type { Locale } from '#/shared/i18n';
+import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
+import { appGate } from '#/features/settings/session-guard';
+import { useSettings } from '#/features/settings/settings-api';
+import { usePushUpdates } from '#/features/settings/push-api';
+import { ApiError } from '#/shared/api';
+import { setUserTimeZone } from '#/shared/dates';
+import { useGuestSeed } from '#/features/demo/use-guest-seed';
+import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement';
+import { useInboxCount } from '#/features/bank-sync/inbox-api';
+import { NewOperationDialog } from '#/features/transfers/new-operation-dialog';
+import { GoalCelebration } from '#/features/savings-goals/goal-celebration';
+import { currentLocale, m, switchLocale } from '#/shared/i18n';
+import { menuFor, tabs } from '#/shared/navigation';
+import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
+import { Avatar, AvatarFallback } from '#/shared/ui/avatar';
+import { Logo } from '#/shared/ui/logo';
+import { Button } from '#/shared/ui/button';
+import { AppSidebar } from '#/shared/ui/app-sidebar';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '#/shared/ui/sidebar';
+import { ThemeToggle } from '#/shared/ui/theme-switch';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +31,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '#/shared/ui/dropdown-menu'
+} from '#/shared/ui/dropdown-menu';
 
 // Shell for every signed-in page. The session lives on the API origin, so the gate runs in the
 // browser, before anything renders, and every page it lets through may assume both are settled.
@@ -41,36 +41,36 @@ export const Route = createFileRoute('/_app')({
   errorComponent: ErrorState,
   notFoundComponent: NotFoundState,
   component: AppLayout,
-})
+});
 
 function AppLayout() {
-  const { data: session, isPending } = authClient.useSession()
-  const settings = useSettings({ enabled: Boolean(session) })
+  const { data: session, isPending } = authClient.useSession();
+  const settings = useSettings({ enabled: Boolean(session) });
   // The pending review count belongs in the navigation everywhere, so the shell asks for it once.
-  const inbox = useInboxCount(Boolean(session))
-  const inboxCount = inbox.data?.pending ?? 0
-  usePushUpdates(session?.user.id)
+  const inbox = useInboxCount(Boolean(session));
+  const inboxCount = inbox.data?.pending ?? 0;
+  usePushUpdates(session?.user.id);
   // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
-  const isGuest = Boolean(session?.user.isAnonymous)
+  const isGuest = Boolean(session?.user.isAnonymous);
 
   // The user's saved language wins over the browser's, once per change.
   useEffect(() => {
-    if (settings.data && settings.data.locale !== currentLocale()) switchLocale(settings.data.locale as Locale)
-  }, [settings.data])
+    if (settings.data && settings.data.locale !== currentLocale()) switchLocale(settings.data.locale as Locale);
+  }, [settings.data]);
 
   // A guest with no ledger gets the demo, not the wizard.
-  useGuestSeed(isGuest && !settings.isPending && !settings.isFetching && !settings.data)
+  useGuestSeed(isGuest && !settings.isPending && !settings.isFetching && !settings.data);
   // A guest cannot have webhooks, so there is nothing to announce.
-  useDueBillAnnouncement(Boolean(session) && !isGuest && (settings.data?.reminderLeadDays ?? 0) > 0)
+  useDueBillAnnouncement(Boolean(session) && !isGuest && (settings.data?.reminderLeadDays ?? 0) > 0);
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
-  setUserTimeZone(settings.data?.timezone)
+  setUserTimeZone(settings.data?.timezone);
 
   // `beforeLoad` owns the redirects; this covers only the session settling in the client store,
   // and the moment it ends mid-visit (sign-out, or a settings refetch that finds the session expired).
-  if (isPending) return <div className="min-h-dvh" aria-busy="true" />
-  if (!session) return <Navigate to="/sign-in" />
-  if (settings.error instanceof ApiError && settings.error.status === 401) return <Navigate to="/sign-in" />
+  if (isPending) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!session) return <Navigate to="/sign-in" />;
+  if (settings.error instanceof ApiError && settings.error.status === 401) return <Navigate to="/sign-in" />;
 
   return (
     <SidebarProvider>
@@ -82,7 +82,10 @@ function AppLayout() {
         <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-canvas">
           <div className="container-page flex h-16 items-center justify-between gap-6">
             <div className="flex min-w-0 items-center gap-4">
-              <SidebarTrigger label={m.nav_toggle_sidebar()} className="hidden text-muted-foreground hover:text-ink xl:inline-flex" />
+              <SidebarTrigger
+                label={m.nav_toggle_sidebar()}
+                className="hidden text-muted-foreground hover:text-ink xl:inline-flex"
+              />
               <Link to="/overview" className="shrink-0 xl:hidden">
                 <Logo />
               </Link>
@@ -157,14 +160,14 @@ function AppLayout() {
       </SidebarInset>
       <GoalCelebration />
     </SidebarProvider>
-  )
+  );
 }
 
 /** Full-screen menu with every destination as a large numbered link, at every size. */
 function MenuDialog({ name, email, inboxCount }: { name: string; email: string; inboxCount: number }) {
-  const { data: session } = authClient.useSession()
-  const items = menuFor(session?.user.role === SUPER_ADMIN)
-  const [open, setOpen] = useState(false)
+  const { data: session } = authClient.useSession();
+  const items = menuFor(session?.user.role === SUPER_ADMIN);
+  const [open, setOpen] = useState(false);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger className="label-mono link-draw h-9 text-ink">{m.nav_menu()}</DialogPrimitive.Trigger>
@@ -213,7 +216,7 @@ function MenuDialog({ name, email, inboxCount }: { name: string; email: string; 
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
-  )
+  );
 }
 
 /** "Ada Lovelace" to "AL"; the email is the fallback when the provider gave no name. */
@@ -223,7 +226,7 @@ function initials(name: string, email: string) {
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]!.toUpperCase())
-    .join('')
+    .join('');
 }
 
 /** From xl up the account is also the avatar: name, Settings, Sign out. */
@@ -231,10 +234,7 @@ function ProfileMenu({ name, email }: { name: string; email: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="hidden text-muted-foreground transition-colors hover:text-ink xl:block"
-        >
+        <button type="button" className="hidden text-muted-foreground transition-colors hover:text-ink xl:block">
           <Avatar className="size-9">
             <AvatarFallback>{initials(name, email)}</AvatarFallback>
           </Avatar>
@@ -257,5 +257,5 @@ function ProfileMenu({ name, email }: { name: string; email: string }) {
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
+  );
 }

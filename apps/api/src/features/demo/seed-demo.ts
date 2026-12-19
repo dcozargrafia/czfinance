@@ -1,19 +1,19 @@
-import * as m from '@dqfinance/i18n/messages'
-import { eq } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { todayIn } from '../../shared/dates'
-import type { Locale } from '../../shared/locale'
-import { toCents } from '../../shared/money'
-import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema'
-import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema'
-import { category, SYSTEM_CATEGORY_KEYS } from '../categories/category.schema'
-import { defaultCategoryRows } from '../categories/default-categories'
-import { SYSTEM_KINDS } from '../categories/system-categories'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { userCurrency, userSettings } from '../settings/settings.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { transfer } from '../transfers/transfer.schema'
+import * as m from '@dqfinance/i18n/messages';
+import { eq } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { todayIn } from '../../shared/dates';
+import type { Locale } from '../../shared/locale';
+import { toCents } from '../../shared/money';
+import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
+import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema';
+import { category, SYSTEM_CATEGORY_KEYS } from '../categories/category.schema';
+import { defaultCategoryRows } from '../categories/default-categories';
+import { SYSTEM_KINDS } from '../categories/system-categories';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { userCurrency, userSettings } from '../settings/settings.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { transfer } from '../transfers/transfer.schema';
 import {
   contactName,
   CONTACTS,
@@ -30,7 +30,7 @@ import {
   type CategoryKey,
   type ContactKey,
   type DemoSource,
-} from './demo-ledger'
+} from './demo-ledger';
 
 /**
  * Writes the demo ledger a guest finds when it signs in.
@@ -41,7 +41,7 @@ import {
  */
 
 /** A day in the demo's timezone, as a datetime. Noon keeps the date stable everywhere. */
-const at = (date: string) => new Date(`${date}T12:00:00.000Z`)
+const at = (date: string) => new Date(`${date}T12:00:00.000Z`);
 
 /**
  * Writes the demo ledger. It does nothing when the user already has settings, so the web
@@ -49,50 +49,54 @@ const at = (date: string) => new Date(`${date}T12:00:00.000Z`)
  * than none.
  */
 export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<{ seeded: boolean }> {
-  const already = await db.select({ userId: userSettings.userId }).from(userSettings).where(eq(userSettings.userId, userId)).get()
-  if (already) return { seeded: false }
+  const already = await db
+    .select({ userId: userSettings.userId })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .get();
+  if (already) return { seeded: false };
 
-  const today = todayIn(DEMO_TIMEZONE)
+  const today = todayIn(DEMO_TIMEZONE);
 
   // The ids are ours, so every row can be written in one batch.
-  const bankId = crypto.randomUUID()
-  const bankAccountId = crypto.randomUUID()
-  const checkingId = crypto.randomUUID()
-  const savingsId = crypto.randomUUID()
-  const walletId = crypto.randomUUID()
-  const cardId = crypto.randomUUID()
-  const contactIds = new Map<ContactKey, string>(CONTACTS.map((c) => [c.key, crypto.randomUUID()]))
-  const categoryIds = new Map<string, string>()
+  const bankId = crypto.randomUUID();
+  const bankAccountId = crypto.randomUUID();
+  const checkingId = crypto.randomUUID();
+  const savingsId = crypto.randomUUID();
+  const walletId = crypto.randomUUID();
+  const cardId = crypto.randomUUID();
+  const contactIds = new Map<ContactKey, string>(CONTACTS.map((c) => [c.key, crypto.randomUUID()]));
+  const categoryIds = new Map<string, string>();
 
   const categoryRows = defaultCategoryRows(userId, locale).map((row) => {
-    const id = crypto.randomUUID()
-    categoryIds.set(row.name!, id)
-    return { ...row, id }
-  })
+    const id = crypto.randomUUID();
+    categoryIds.set(row.name!, id);
+    return { ...row, id };
+  });
   const systemRows = SYSTEM_CATEGORY_KEYS.map((systemKey) => ({
     id: crypto.randomUUID(),
     userId,
     systemKey,
     kind: SYSTEM_KINDS[systemKey],
-  }))
-  const allCategoryRows = [...categoryRows, ...systemRows]
+  }));
+  const allCategoryRows = [...categoryRows, ...systemRows];
   const categoryId = (key: CategoryKey) => {
-    const name = m[`category_default_${key}`]({}, { locale })
-    const id = categoryIds.get(name)
-    if (!id) throw new Error(`demo category missing: ${key}`)
-    return id
-  }
+    const name = m[`category_default_${key}`]({}, { locale });
+    const id = categoryIds.get(name);
+    if (!id) throw new Error(`demo category missing: ${key}`);
+    return id;
+  };
 
   // The movements of every month of the ledger.
-  const movements: (typeof transaction.$inferInsert)[] = []
-  const transfers: (typeof transfer.$inferInsert)[] = []
+  const movements: (typeof transaction.$inferInsert)[] = [];
+  const transfers: (typeof transfer.$inferInsert)[] = [];
   /** The demo's four sources, as the three nullable foreign keys a movement carries. */
   const sourceColumns = (source: DemoSource) => {
-    if (source === 'checking') return { productId: checkingId, cashWalletId: null, cardId: null }
-    if (source === 'savings') return { productId: savingsId, cashWalletId: null, cardId: null }
-    if (source === 'card') return { productId: null, cashWalletId: null, cardId: cardId }
-    return { productId: null, cashWalletId: walletId, cardId: null }
-  }
+    if (source === 'checking') return { productId: checkingId, cashWalletId: null, cardId: null };
+    if (source === 'savings') return { productId: savingsId, cashWalletId: null, cardId: null };
+    if (source === 'card') return { productId: null, cashWalletId: null, cardId: cardId };
+    return { productId: null, cashWalletId: walletId, cardId: null };
+  };
   for (let monthsBack = DEMO_MONTHS - 1; monthsBack >= 0; monthsBack--) {
     for (const movement of demoMovements(today, monthsBack)) {
       movements.push({
@@ -106,7 +110,7 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
         counterpartyId: contactIds.get(movement.contact) ?? null,
         title: movementTitle(movement.title, locale),
         occurredAt: at(movement.date),
-      })
+      });
     }
     for (const movement of demoTransfers(today, monthsBack)) {
       transfers.push({
@@ -124,7 +128,7 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
         note: null,
         sentAt: at(movement.date),
         receivedAt: at(movement.date),
-      })
+      });
     }
   }
 
@@ -139,12 +143,12 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
     deltaCents: toCents(amount),
     note: m.demo_opening_balance({}, { locale }),
     adjustedAt: at(dayIn(today, DEMO_MONTHS - 1, 1)),
-  })
+  });
   const adjustments: (typeof balanceAdjustment.$inferInsert)[] = [
     opening(checkingId, null, 1850),
     opening(savingsId, null, 9000),
     opening(null, walletId, 400),
-  ]
+  ];
 
   const recurring: (typeof recurringExpense.$inferInsert)[] = RECURRING.map((item) => ({
     id: crypto.randomUUID(),
@@ -159,7 +163,7 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
     startsOn: dayIn(today, DEMO_MONTHS - 1, 1),
     nextDueOn: dayFrom(today, item.inDays),
     active: true,
-  }))
+  }));
 
   // D1 allows 100 bound parameters per statement, so the rows go in chunks; one batch keeps them atomic.
   await db.batch([
@@ -244,14 +248,14 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
     ...chunked(transfers, 4, (rows) => db.insert(transfer).values(rows)),
     ...chunked(adjustments, 8, (rows) => db.insert(balanceAdjustment).values(rows)),
     ...chunked(recurring, 6, (rows) => db.insert(recurringExpense).values(rows)),
-  ])
+  ]);
 
-  return { seeded: true }
+  return { seeded: true };
 }
 
 /** Splits the rows into statements D1 accepts, and keeps one batch around them. */
 const chunked = <T, S>(rows: T[], size: number, insert: (rows: T[]) => S): S[] =>
-  chunks(rows, size).map((chunk) => insert(chunk))
+  chunks(rows, size).map((chunk) => insert(chunk));
 
 const chunks = <T>(rows: T[], size: number) =>
-  Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size))
+  Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));

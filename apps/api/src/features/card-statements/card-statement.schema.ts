@@ -1,7 +1,7 @@
-import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { card } from '../accounts/account.schema'
-import { cents, createdAt, id } from '../../shared/schema-columns'
+import { index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { card } from '../accounts/account.schema';
+import { cents, createdAt, id } from '../../shared/schema-columns';
 
 /**
  * What a credit card's statement asks the user to pay after one cut (design D16). The bank already
@@ -27,4 +27,4 @@ export const cardStatement = sqliteTable(
     index('card_statement_user_idx').on(table.userId),
     uniqueIndex('card_statement_card_cut_idx').on(table.cardId, table.closedOn),
   ],
-)
+);

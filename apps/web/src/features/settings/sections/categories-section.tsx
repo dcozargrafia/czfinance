@@ -1,13 +1,13 @@
-import { CATEGORY_ICONS, type CategoryIcon, type PaletteColor } from '@dqfinance/api/appearance'
-import { useState } from 'react'
-import { GitMerge, Pencil, Trash2 } from 'lucide-react'
+import { CATEGORY_ICONS, type CategoryIcon, type PaletteColor } from '@dqfinance/api/appearance';
+import { useState } from 'react';
+import { GitMerge, Pencil, Trash2 } from 'lucide-react';
 import {
   useCreateCategory,
   useDeleteCategory,
   useMergeCategories,
   useUpdateCategory,
   type Category,
-} from '#/features/categories/categories-api'
+} from '#/features/categories/categories-api';
 import {
   CATEGORY_ICON_COMPONENTS,
   CATEGORY_MARK_COLORS,
@@ -16,8 +16,8 @@ import {
   categoryColors,
   categoryIcon,
   colorLabel,
-} from '#/features/categories/category-mark'
-import { m } from '#/shared/i18n'
+} from '#/features/categories/category-mark';
+import { m } from '#/shared/i18n';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,21 +28,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { Section, rowsClass } from '#/shared/ui/page'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toast } from 'sonner'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { Section, rowsClass } from '#/shared/ui/page';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toast } from 'sonner';
 
 function NewCategoryForm({ close }: { close: () => void }) {
-  const [kind, setKind] = useState<'expense' | 'income'>('expense')
-  const create = useCreateCategory()
+  const [kind, setKind] = useState<'expense' | 'income'>('expense');
+  const create = useCreateCategory();
   return (
     <form
       action={(form) => {
@@ -50,11 +50,11 @@ function NewCategoryForm({ close }: { close: () => void }) {
           { name: String(form.get('name')), kind },
           {
             onSuccess: () => {
-              close()
-              toast.success(m.toast_category_created())
+              close();
+              toast.success(m.toast_category_created());
             },
           },
-        )
+        );
       }}
     >
       <FieldGroup>
@@ -84,19 +84,11 @@ function NewCategoryForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
-function IconChoice({
-  slug,
-  selected,
-  onSelect,
-}: {
-  slug: CategoryIcon
-  selected: boolean
-  onSelect: () => void
-}) {
-  const Icon = CATEGORY_ICON_COMPONENTS[slug]
+function IconChoice({ slug, selected, onSelect }: { slug: CategoryIcon; selected: boolean; onSelect: () => void }) {
+  const Icon = CATEGORY_ICON_COMPONENTS[slug];
   return (
     <Button
       type="button"
@@ -109,18 +101,10 @@ function IconChoice({
       <Icon aria-hidden />
       <span className="sr-only">{slug}</span>
     </Button>
-  )
+  );
 }
 
-function ColorChoice({
-  name,
-  selected,
-  onSelect,
-}: {
-  name: PaletteColor
-  selected: boolean
-  onSelect: () => void
-}) {
+function ColorChoice({ name, selected, onSelect }: { name: PaletteColor; selected: boolean; onSelect: () => void }) {
   return (
     <Button
       type="button"
@@ -133,14 +117,14 @@ function ColorChoice({
       <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: CATEGORY_MARK_COLORS[name] }} />
       {colorLabel(name)}
     </Button>
-  )
+  );
 }
 
 function EditCategoryDialog({ category }: { category: Category }) {
-  const [open, setOpen] = useState(false)
-  const [icon, setIcon] = useState<CategoryIcon | null>(categoryIcon(category.icon))
-  const [color, setColor] = useState<PaletteColor | null>(categoryColor(category.color))
-  const update = useUpdateCategory()
+  const [open, setOpen] = useState(false);
+  const [icon, setIcon] = useState<CategoryIcon | null>(categoryIcon(category.icon));
+  const [color, setColor] = useState<PaletteColor | null>(categoryColor(category.color));
+  const update = useUpdateCategory();
 
   return (
     <DialogPanel
@@ -148,10 +132,10 @@ function EditCategoryDialog({ category }: { category: Category }) {
       onOpenChange={(next) => {
         // Every open starts from the mark the category has now.
         if (next) {
-          setIcon(categoryIcon(category.icon))
-          setColor(categoryColor(category.color))
+          setIcon(categoryIcon(category.icon));
+          setColor(categoryColor(category.color));
         }
-        setOpen(next)
+        setOpen(next);
       }}
       trigger={
         <Button variant="ghost" size="icon-sm">
@@ -164,17 +148,17 @@ function EditCategoryDialog({ category }: { category: Category }) {
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             update.mutate(
               { id: category.id, json: { name: String(form.get('name')), icon, color } },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.toast_category_updated())
+                  close();
+                  toast.success(m.toast_category_updated());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -225,13 +209,13 @@ function EditCategoryDialog({ category }: { category: Category }) {
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 /** Deleting is refused while the category still holds movements. */
 function DeleteCategoryDialog({ category }: { category: Category }) {
-  const [open, setOpen] = useState(false)
-  const remove = useDeleteCategory()
+  const [open, setOpen] = useState(false);
+  const remove = useDeleteCategory();
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -253,16 +237,16 @@ function DeleteCategoryDialog({ category }: { category: Category }) {
             disabled={remove.isPending}
             onClick={(event) => {
               // Keep the dialog open while the request runs, and let its error show inside it.
-              event.preventDefault()
+              event.preventDefault();
               remove.mutate(
                 { id: category.id },
                 {
                   onSuccess: () => {
-                    setOpen(false)
-                    toast.success(m.toast_category_deleted())
+                    setOpen(false);
+                    toast.success(m.toast_category_deleted());
                   },
                 },
-              )
+              );
             }}
           >
             {remove.isPending && <Spinner data-icon="inline-start" />}
@@ -272,23 +256,23 @@ function DeleteCategoryDialog({ category }: { category: Category }) {
         <FieldError>{remove.error?.message}</FieldError>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }
 
 /** Merges a category into another one of the same kind: its movements move over. */
 function MergeCategoryDialog({ category, categories }: { category: Category; categories: Category[] }) {
-  const [open, setOpen] = useState(false)
-  const [target, setTarget] = useState('')
-  const merge = useMergeCategories()
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const merge = useMergeCategories();
   // Only a category of the same kind can take the movements over.
-  const targets = categories.filter((other) => other.kind === category.kind && other.id !== category.id)
+  const targets = categories.filter((other) => other.kind === category.kind && other.id !== category.id);
 
   return (
     <DialogPanel
       open={open}
       onOpenChange={(next) => {
-        if (next) setTarget('')
-        setOpen(next)
+        if (next) setTarget('');
+        setOpen(next);
       }}
       trigger={
         <Button variant="ghost" size="icon-sm" disabled={targets.length === 0}>
@@ -302,19 +286,19 @@ function MergeCategoryDialog({ category, categories }: { category: Category; cat
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            if (!target) return
+            event.preventDefault();
+            if (!target) return;
             merge.mutate(
               { sourceId: category.id, targetId: target },
               {
                 onSuccess: (merged) => {
-                  close()
+                  close();
                   toast.success(m.toast_category_merged(), {
                     description: m.category_moved_count({ count: merged.moved }),
-                  })
+                  });
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -350,7 +334,7 @@ function MergeCategoryDialog({ category, categories }: { category: Category; cat
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 function CategoryRow({ category, categories }: { category: Category; categories: Category[] }) {
@@ -366,7 +350,7 @@ function CategoryRow({ category, categories }: { category: Category; categories:
         <DeleteCategoryDialog category={category} />
       </span>
     </li>
-  )
+  );
 }
 
 /** The two category lists, each row with its mark and its edit, merge and delete dialogs. */
@@ -396,11 +380,7 @@ export function CategoriesSection({ categories }: { categories: { data?: Categor
                 {(categories.data ?? [])
                   .filter((category) => category.kind === kind)
                   .map((category) => (
-                    <CategoryRow
-                      key={category.id}
-                      category={category}
-                      categories={categories.data ?? []}
-                    />
+                    <CategoryRow key={category.id} category={category} categories={categories.data ?? []} />
                   ))}
               </ul>
               {(categories.data ?? []).filter((category) => category.kind === kind).length === 0 && (
@@ -411,5 +391,5 @@ export function CategoriesSection({ categories }: { categories: { data?: Categor
         </div>
       )}
     </Section>
-  )
+  );
 }

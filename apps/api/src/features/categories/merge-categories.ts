@@ -1,17 +1,17 @@
-import { and, eq, inArray } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError, found } from '../../shared/errors'
-import { budget } from '../budgets/budget.schema'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { budgetMerge, mergeBlock, type MergeBlock } from './category-merge-rules'
-import { category } from './category.schema'
+import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError, found } from '../../shared/errors';
+import { budget } from '../budgets/budget.schema';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { budgetMerge, mergeBlock, type MergeBlock } from './category-merge-rules';
+import { category } from './category.schema';
 
 export const mergeCategoriesInput = z.object({
   sourceId: z.string().min(1),
   targetId: z.string().min(1),
-})
+});
 
 /**
  * Merges a category into another one of the same kind: its movements, its recurring expenses and its
@@ -28,7 +28,7 @@ export async function mergeCategories(db: Db, userId: string, input: z.infer<typ
       .where(and(eq(category.id, input.sourceId), eq(category.userId, userId)))
       .get(),
     'category_not_found',
-  )
+  );
   const target = found(
     await db
       .select()
@@ -36,28 +36,28 @@ export async function mergeCategories(db: Db, userId: string, input: z.infer<typ
       .where(and(eq(category.id, input.targetId), eq(category.userId, userId)))
       .get(),
     'category_not_found',
-  )
+  );
   // A system category is booked automatically, so it stays.
-  if (source.systemKey || target.systemKey) throw new AppError('category_system')
+  if (source.systemKey || target.systemKey) throw new AppError('category_system');
   const block: MergeBlock | null = mergeBlock(
     { id: source.id, kind: source.kind },
     { id: target.id, kind: target.kind },
-  )
-  if (block === 'same') throw new AppError('category_merge_same')
-  if (block === 'kind') throw new AppError('category_kind_mismatch')
+  );
+  if (block === 'same') throw new AppError('category_merge_same');
+  if (block === 'kind') throw new AppError('category_kind_mismatch');
   const movements = await db
     .select({ id: transaction.id })
     .from(transaction)
-    .where(and(eq(transaction.categoryId, source.id), eq(transaction.userId, userId)))
+    .where(and(eq(transaction.categoryId, source.id), eq(transaction.userId, userId)));
   const budgets = await db
     .select({ categoryId: budget.categoryId })
     .from(budget)
-    .where(and(eq(budget.userId, userId), inArray(budget.categoryId, [source.id, target.id])))
+    .where(and(eq(budget.userId, userId), inArray(budget.categoryId, [source.id, target.id])));
   const budgetAction = budgetMerge(
     budgets.some((row) => row.categoryId === source.id),
     budgets.some((row) => row.categoryId === target.id),
-  )
-  const sourceBudget = and(eq(budget.categoryId, source.id), eq(budget.userId, userId))
+  );
+  const sourceBudget = and(eq(budget.categoryId, source.id), eq(budget.userId, userId));
   // Every reference moves and the category goes in one batch, so the category never disappears with
   // something still pointing at it. With no source budget the budget update matches no row.
   await db.batch([
@@ -73,6 +73,6 @@ export async function mergeCategories(db: Db, userId: string, input: z.infer<typ
       ? db.delete(budget).where(sourceBudget)
       : db.update(budget).set({ categoryId: target.id }).where(sourceBudget),
     db.delete(category).where(and(eq(category.id, source.id), eq(category.userId, userId))),
-  ])
-  return { id: target.id, name: target.name!, kind: target.kind, moved: movements.length }
+  ]);
+  return { id: target.id, name: target.name!, kind: target.kind, moved: movements.length };
 }

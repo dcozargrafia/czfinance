@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react'
-import { cn } from 'cn'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatSignedAmount } from '#/shared/money'
-import { rowsClass } from '#/shared/ui/page'
-import { useInView, useReducedMotion, useTweened } from './motion'
+import { useEffect, useState } from 'react';
+import { cn } from 'cn';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatSignedAmount } from '#/shared/money';
+import { rowsClass } from '#/shared/ui/page';
+import { useInView, useReducedMotion, useTweened } from './motion';
 
 /** The demo's currency, so the landing and the demo tell the same story. */
-const CURRENCY = 'USD'
-const OPENING_CENTS = 184_250
+const CURRENCY = 'USD';
+const OPENING_CENTS = 184_250;
 
 const MOVES = [
   { description: m.demo_desc_salary, party: m.demo_contact_employer, type: 'income', cents: 320_000 },
@@ -16,30 +16,30 @@ const MOVES = [
   { description: m.demo_desc_coffee, party: m.demo_contact_coffee, type: 'expense', cents: 450 },
   { description: m.demo_desc_freelance, party: m.demo_contact_client, type: 'income', cents: 65_000 },
   { description: m.demo_desc_internet, party: m.demo_contact_utility, type: 'expense', cents: 4_500 },
-] as const
+] as const;
 
-const signed = (move: (typeof MOVES)[number]) => (move.type === 'income' ? move.cents : -move.cents)
+const signed = (move: (typeof MOVES)[number]) => (move.type === 'income' ? move.cents : -move.cents);
 
 /**
  * The hero's ledger: movements arrive one by one and the balance above them recomputes, which is
  * the whole idea of the app (a balance is the sum of its movements, never a typed number).
  */
 export function LiveLedger() {
-  const [ref, inView] = useInView<HTMLDivElement>()
-  const reduced = useReducedMotion()
-  const [count, setCount] = useState(0)
-  const shown = reduced ? MOVES.length : count
+  const [ref, inView] = useInView<HTMLDivElement>();
+  const reduced = useReducedMotion();
+  const [count, setCount] = useState(0);
+  const shown = reduced ? MOVES.length : count;
 
   useEffect(() => {
-    if (!inView || reduced) return
+    if (!inView || reduced) return;
     // After the last movement the book rests a moment, then starts over.
-    const wait = count === 0 ? 900 : count === MOVES.length ? 5200 : 2100
-    const timer = setTimeout(() => setCount((current) => (current === MOVES.length ? 0 : current + 1)), wait)
-    return () => clearTimeout(timer)
-  }, [inView, reduced, count])
+    const wait = count === 0 ? 900 : count === MOVES.length ? 5200 : 2100;
+    const timer = setTimeout(() => setCount((current) => (current === MOVES.length ? 0 : current + 1)), wait);
+    return () => clearTimeout(timer);
+  }, [inView, reduced, count]);
 
-  const totalCents = MOVES.slice(0, shown).reduce((sum, move) => sum + signed(move), OPENING_CENTS)
-  const balance = useTweened(totalCents, 1400)
+  const totalCents = MOVES.slice(0, shown).reduce((sum, move) => sum + signed(move), OPENING_CENTS);
+  const balance = useTweened(totalCents, 1400);
 
   return (
     <div ref={ref} className="grid gap-6 border border-line bg-raised p-6 md:p-8">
@@ -77,14 +77,12 @@ export function LiveLedger() {
               <span className="truncate text-sm text-ink">{move.description()}</span>
               <span className="label-mono truncate text-muted-foreground">{move.party()}</span>
             </span>
-            <span
-              className={cn('shrink-0 text-sm tabular-nums', move.type === 'income' ? 'text-income' : 'text-ink')}
-            >
+            <span className={cn('shrink-0 text-sm tabular-nums', move.type === 'income' ? 'text-income' : 'text-ink')}>
               {formatSignedAmount(move.type, move.cents / 100, CURRENCY)}
             </span>
           </li>
         ))}
       </ul>
     </div>
-  )
+  );
 }

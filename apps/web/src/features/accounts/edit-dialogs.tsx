@@ -1,18 +1,18 @@
-import { useState } from 'react'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toast } from 'sonner'
-import { SubmitRow } from './add-dialogs'
-import { productTypes } from './account-options'
-import { useUpdateCard, useUpdateProduct, type CardRow } from './accounts-api'
-import { CardFace, type CardBrand, type CardColor } from './card-face'
-import { CardDetailsFields } from './card-fields'
-import { percentToBps } from './rates'
+import { useState } from 'react';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toast } from 'sonner';
+import { SubmitRow } from './add-dialogs';
+import { productTypes } from './account-options';
+import { useUpdateCard, useUpdateProduct, type CardRow } from './accounts-api';
+import { CardFace, type CardBrand, type CardColor } from './card-face';
+import { CardDetailsFields } from './card-fields';
+import { percentToBps } from './rates';
 
 /** Renaming a product, changing its type, or setting the annual rate that feeds the yield estimate. */
 export function EditProductDialog({
@@ -23,18 +23,18 @@ export function EditProductDialog({
   yieldPayout,
   currency,
 }: {
-  id: string
-  name: string
-  type: string
-  annualRateBps: number | null
-  yieldPayout?: 'daily' | 'monthly' | null
-  currency?: string
+  id: string;
+  name: string;
+  type: string;
+  annualRateBps: number | null;
+  yieldPayout?: 'daily' | 'monthly' | null;
+  currency?: string;
 }) {
-  const update = useUpdateProduct()
-  const [rate, setRate] = useState(annualRateBps === null ? '' : String(annualRateBps / 100))
-  const [payout, setPayout] = useState<'daily' | 'monthly'>(yieldPayout ?? 'monthly')
+  const update = useUpdateProduct();
+  const [rate, setRate] = useState(annualRateBps === null ? '' : String(annualRateBps / 100));
+  const [payout, setPayout] = useState<'daily' | 'monthly'>(yieldPayout ?? 'monthly');
   // A pocket keeps its type and its currency (design D14): the API rejects any change.
-  const isPocket = type === 'pocket'
+  const isPocket = type === 'pocket';
   return (
     <DialogPanel
       trigger={<Button variant="outline">{m.accounts_edit_product()}</Button>}
@@ -43,8 +43,8 @@ export function EditProductDialog({
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             update.mutate(
               {
                 id,
@@ -57,11 +57,11 @@ export function EditProductDialog({
               },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.toast_product_updated())
+                  close();
+                  toast.success(m.toast_product_updated());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -136,13 +136,13 @@ export function EditProductDialog({
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 /** A card's brand, rate, color and credit details, editable from its source page. */
 export function EditCardDialog({ card }: { card: CardRow }) {
-  const update = useUpdateCard()
-  const isCredit = card.kind === 'credit'
+  const update = useUpdateCard();
+  const isCredit = card.kind === 'credit';
   return (
     <DialogPanel
       trigger={<Button variant="outline">{m.accounts_edit_card()}</Button>}
@@ -151,14 +151,14 @@ export function EditCardDialog({ card }: { card: CardRow }) {
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
-            const last4 = String(form.get('last4'))
-            const limit = String(form.get('limit'))
-            const statementDay = String(form.get('statementDay'))
-            const dueDay = String(form.get('dueDay'))
-            const rate = String(form.get('interestRate')).trim()
-            const brand = String(form.get('brand'))
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const last4 = String(form.get('last4'));
+            const limit = String(form.get('limit'));
+            const statementDay = String(form.get('statementDay'));
+            const dueDay = String(form.get('dueDay'));
+            const rate = String(form.get('interestRate')).trim();
+            const brand = String(form.get('brand'));
             update.mutate(
               {
                 id: card.id,
@@ -177,11 +177,11 @@ export function EditCardDialog({ card }: { card: CardRow }) {
               },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.toast_card_updated())
+                  close();
+                  toast.success(m.toast_card_updated());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -191,16 +191,16 @@ export function EditCardDialog({ card }: { card: CardRow }) {
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 /** Mounted with each open of the dialog, so the live face starts again from the saved card. */
 function EditCardFields({ card }: { card: CardRow }) {
-  const [name, setName] = useState(card.name)
-  const [last4, setLast4] = useState(card.last4 ?? '')
+  const [name, setName] = useState(card.name);
+  const [last4, setLast4] = useState(card.last4 ?? '');
   // Only what the fields report; until then the face is the saved card's.
-  const [picked, setFace] = useState<{ brand: CardBrand | null; color: CardColor } | null>(null)
-  const face = picked ?? { brand: card.brand, color: card.color ?? 'ink' }
+  const [picked, setFace] = useState<{ brand: CardBrand | null; color: CardColor } | null>(null);
+  const face = picked ?? { brand: card.brand, color: card.color ?? 'ink' };
   return (
     <>
       {/* The face is drawn as the fields change, so a new brand or color is seen before it is saved. */}
@@ -237,5 +237,5 @@ function EditCardFields({ card }: { card: CardRow }) {
       </Field>
       <CardDetailsFields idPrefix="edit-card" kind={card.kind} card={card} onPreview={setFace} />
     </>
-  )
+  );
 }

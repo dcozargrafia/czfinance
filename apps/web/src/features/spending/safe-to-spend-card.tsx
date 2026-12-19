@@ -1,38 +1,38 @@
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { CardStatementDialog } from '#/features/card-statements/card-statement-dialog'
-import { useUpdateSettings } from '#/features/settings/settings-api'
-import { formatDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Eyebrow, rowsClass } from '#/shared/ui/page'
-import { Field, FieldError, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Spinner } from '#/shared/ui/spinner'
-import { useSafeToSpend, type SafeToSpend } from './spending-api'
-import { overspendKey } from './overspend-key'
-import { invalidateFor } from '#/shared/invalidation'
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { CardStatementDialog } from '#/features/card-statements/card-statement-dialog';
+import { useUpdateSettings } from '#/features/settings/settings-api';
+import { formatDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Eyebrow, rowsClass } from '#/shared/ui/page';
+import { Field, FieldError, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Spinner } from '#/shared/ui/spinner';
+import { useSafeToSpend, type SafeToSpend } from './spending-api';
+import { overspendKey } from './overspend-key';
+import { invalidateFor } from '#/shared/invalidation';
 
 /** The cap the user set for the month, and the way to change it. */
 function TargetDialog({ target, currency }: { target: number | null; currency: string }) {
-  const [open, setOpen] = useState(false)
-  const update = useUpdateSettings()
-  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false);
+  const update = useUpdateSettings();
+  const queryClient = useQueryClient();
 
   const save = (value: number | null) =>
     update.mutate(
       { spendingTarget: value },
       {
         onSuccess: () => {
-          setOpen(false)
-          void invalidateFor(queryClient, 'spending')
-          toast.success(value === null ? m.spending_target_cleared() : m.spending_target_saved())
+          setOpen(false);
+          void invalidateFor(queryClient, 'spending');
+          toast.success(value === null ? m.spending_target_cleared() : m.spending_target_saved());
         },
       },
-    )
+    );
 
   return (
     <DialogPanel
@@ -50,10 +50,10 @@ function TargetDialog({ target, currency }: { target: number | null; currency: s
         <form
           className="grid gap-4"
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
-            const value = String(form.get('target') ?? '').trim()
-            save(value === '' ? null : Number(value))
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const value = String(form.get('target') ?? '').trim();
+            save(value === '' ? null : Number(value));
           }}
         >
           <Field>
@@ -88,15 +88,15 @@ function TargetDialog({ target, currency }: { target: number | null; currency: s
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 /** One credit card in its cycle: what its last statement still asks for, and when (design D16). */
 function CardCycleRow({ card }: { card: SafeToSpend['cards'][number] }) {
   // The statement of the last cut, once the user recorded it.
-  const current = card.statementMissing ? null : card.statement
-  const closedOn = current?.closedOn ?? card.lastCutOn
-  const dueOn = current?.dueOn ?? card.dueOn
+  const current = card.statementMissing ? null : card.statement;
+  const closedOn = current?.closedOn ?? card.lastCutOn;
+  const dueOn = current?.dueOn ?? card.dueOn;
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <span className="truncate text-ink">{card.name}</span>
@@ -141,7 +141,7 @@ function CardCycleRow({ card }: { card: SafeToSpend['cards'][number] }) {
         </span>
       )}
     </li>
-  )
+  );
 }
 
 /**
@@ -151,18 +151,18 @@ function CardCycleRow({ card }: { card: SafeToSpend['cards'][number] }) {
  * its statement asks for.
  */
 export function SafeToSpendCard() {
-  const safe = useSafeToSpend()
-  if (safe.isPending) return null
+  const safe = useSafeToSpend();
+  if (safe.isPending) return null;
   if (safe.error) {
     return (
       <p role="alert" className="text-sm text-destructive">
         {safe.error.message}
       </p>
-    )
+    );
   }
-  const data = safe.data
-  const over = data.allowed < 0
-  const overKey = overspendKey(data)
+  const data = safe.data;
+  const over = data.allowed < 0;
+  const overKey = overspendKey(data);
   return (
     <div className="grid gap-5">
       <div className="grid gap-2">
@@ -233,5 +233,5 @@ export function SafeToSpendCard() {
         </div>
       )}
     </div>
-  )
+  );
 }

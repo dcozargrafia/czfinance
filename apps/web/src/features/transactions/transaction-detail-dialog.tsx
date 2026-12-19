@@ -1,9 +1,9 @@
-import { Link } from '@tanstack/react-router'
-import type * as React from 'react'
-import { useState } from 'react'
-import { formatDate } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatSignedAmount } from '#/shared/money'
+import { Link } from '@tanstack/react-router';
+import type * as React from 'react';
+import { useState } from 'react';
+import { formatDate } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatSignedAmount } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,34 +14,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#/shared/ui/dialog'
-import { FieldError } from '#/shared/ui/field'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { ConvertToTransferDialog } from './convert-to-transfer-dialog'
-import { convertible } from './convertible'
-import { TransactionForm } from './new-transaction-dialog'
-import { sourceLabel } from '#/shared/source-label'
-import { useDeleteTransaction, type Transaction } from './transactions-api'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#/shared/ui/dialog';
+import { FieldError } from '#/shared/ui/field';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
+import { convertible } from './convertible';
+import { TransactionForm } from './new-transaction-dialog';
+import { sourceLabel } from '#/shared/source-label';
+import { useDeleteTransaction, type Transaction } from './transactions-api';
 
 /**
  * One movement in full, opened from its row. Edit swaps the details for the prefilled form in the
  * same sheet; delete asks first. The fee and FX entries of a transfer only show their details.
  */
-export function TransactionDetailDialog({ transaction, trigger }: { transaction: Transaction; trigger: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const title = transaction.title || transaction.category.name
+export function TransactionDetailDialog({
+  transaction,
+  trigger,
+}: {
+  transaction: Transaction;
+  trigger: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const title = transaction.title || transaction.category.name;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setEditing(false)
+        setOpen(next);
+        if (!next) setEditing(false);
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -53,11 +59,15 @@ export function TransactionDetailDialog({ transaction, trigger }: { transaction:
         {editing ? (
           <TransactionForm transaction={transaction} close={() => setOpen(false)} />
         ) : (
-          <TransactionDetails transaction={transaction} onEdit={() => setEditing(true)} onDeleted={() => setOpen(false)} />
+          <TransactionDetails
+            transaction={transaction}
+            onEdit={() => setEditing(true)}
+            onDeleted={() => setOpen(false)}
+          />
         )}
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function TransactionDetails({
@@ -65,25 +75,25 @@ function TransactionDetails({
   onEdit,
   onDeleted,
 }: {
-  transaction: Transaction
-  onEdit: () => void
-  onDeleted: () => void
+  transaction: Transaction;
+  onEdit: () => void;
+  onDeleted: () => void;
 }) {
   const details: [string, React.ReactNode][] = [
     [m.label_date(), <time dateTime={transaction.occurredAt}>{formatDate(transaction.occurredAt)}</time>],
     [m.label_source(), sourceLabel(transaction.source)],
     [m.label_category(), transaction.category.name],
-  ]
+  ];
   if (transaction.counterparty) {
     details.push([
       m.label_contact(),
       <Link to="/contacts/$id" params={{ id: transaction.counterparty.id }} className="link-draw">
         {transaction.counterparty.name}
       </Link>,
-    ])
+    ]);
   }
-  if (transaction.description) details.push([m.label_description(), transaction.description])
-  const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null
+  if (transaction.description) details.push([m.label_description(), transaction.description]);
+  const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
 
   return (
     <div className="grid gap-6">
@@ -119,7 +129,9 @@ function TransactionDetails({
           </div>
         ))}
       </dl>
-      {transaction.recurringExpenseId && <p className="text-sm text-muted-foreground">{m.transactions_from_recurring()}</p>}
+      {transaction.recurringExpenseId && (
+        <p className="text-sm text-muted-foreground">{m.transactions_from_recurring()}</p>
+      )}
       {transaction.transferId ? (
         <p className="text-sm text-muted-foreground">{m.transactions_from_transfer()}</p>
       ) : (
@@ -137,12 +149,12 @@ function TransactionDetails({
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** Movements are the record: deleting one is for a mistake, so it asks first. */
 function DeleteTransactionButton({ transaction, onDeleted }: { transaction: Transaction; onDeleted: () => void }) {
-  const remove = useDeleteTransaction()
+  const remove = useDeleteTransaction();
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -161,13 +173,13 @@ function DeleteTransactionButton({ transaction, onDeleted }: { transaction: Tran
             disabled={remove.isPending}
             onClick={(event) => {
               // Keep the dialog open while the request runs, and let its error show inside it.
-              event.preventDefault()
+              event.preventDefault();
               remove.mutate(transaction.id, {
                 onSuccess: () => {
-                  onDeleted()
-                  toast.success(m.toast_transaction_deleted())
+                  onDeleted();
+                  toast.success(m.toast_transaction_deleted());
                 },
-              })
+              });
             }}
           >
             {remove.isPending && <Spinner data-icon="inline-start" />}
@@ -176,5 +188,5 @@ function DeleteTransactionButton({ transaction, onDeleted }: { transaction: Tran
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
+  );
 }

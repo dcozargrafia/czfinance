@@ -1,29 +1,29 @@
-import type * as React from 'react'
-import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api'
-import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses'
-import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers'
-import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api'
-import { useSettings } from '#/features/settings/settings-api'
-import { useCategorySpending } from '#/features/spending/spending-api'
-import { TransactionRow } from '#/features/transactions/transaction-row'
-import { useTransactions } from '#/features/transactions/transactions-api'
-import { useInboxCount } from '#/features/bank-sync/inbox-api'
-import { today } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Skeleton } from '#/shared/ui/skeleton'
-import { useBalances } from './balances-api'
-import { OverviewPeriod } from './overview-period'
-import { OverviewSpending } from './overview-spending'
-import { netWorth } from './totals'
-import { ViewAll } from './view-all'
+import type * as React from 'react';
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api';
+import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses';
+import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
+import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
+import { useSettings } from '#/features/settings/settings-api';
+import { useCategorySpending } from '#/features/spending/spending-api';
+import { TransactionRow } from '#/features/transactions/transaction-row';
+import { useTransactions } from '#/features/transactions/transactions-api';
+import { useInboxCount } from '#/features/bank-sync/inbox-api';
+import { today } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Skeleton } from '#/shared/ui/skeleton';
+import { useBalances } from './balances-api';
+import { OverviewPeriod } from './overview-period';
+import { OverviewSpending } from './overview-spending';
+import { netWorth } from './totals';
+import { ViewAll } from './view-all';
 
 /** Recent movements are a glance, not the list: the full history lives on `/transactions`. */
-const RECENT_LIMIT = 5
+const RECENT_LIMIT = 5;
 
 /** A row that opens a source: name and context on the left, the number on the right. */
 export function SourceRow({
@@ -33,11 +33,11 @@ export function SourceRow({
   amount,
   detail,
 }: {
-  to: { type: 'product' | 'cash_wallet' | 'card'; id: string }
-  name: string
-  meta?: string | null
-  amount: string
-  detail?: React.ReactNode
+  to: { type: 'product' | 'cash_wallet' | 'card'; id: string };
+  name: string;
+  meta?: string | null;
+  amount: string;
+  detail?: React.ReactNode;
 }) {
   return (
     <li>
@@ -53,28 +53,31 @@ export function SourceRow({
         <span className="label-mono truncate text-muted-foreground">{meta}</span>
         <span className="label-mono text-right text-muted-foreground">
           {detail ?? (
-            <span aria-hidden className="inline-block text-faint transition-[transform,color] duration-500 group-hover:translate-x-1 group-hover:text-signal">
+            <span
+              aria-hidden
+              className="inline-block text-faint transition-[transform,color] duration-500 group-hover:translate-x-1 group-hover:text-signal"
+            >
               →
             </span>
           )}
         </span>
       </Link>
     </li>
-  )
+  );
 }
 
 export function OverviewPage() {
-  const balances = useBalances()
-  const settings = useSettings()
-  const pending = useRecurringExpenses(true)
-  const transfers = useRecurringTransfers()
-  const inbox = useInboxCount()
-  const recent = useTransactions({ limit: RECENT_LIMIT })
+  const balances = useBalances();
+  const settings = useSettings();
+  const pending = useRecurringExpenses(true);
+  const transfers = useRecurringTransfers();
+  const inbox = useInboxCount();
+  const recent = useTransactions({ limit: RECENT_LIMIT });
   // The overview's one period is the month; the Gastos block reads the same month.
-  const currentMonth = today().slice(0, 7)
-  const [month, setMonth] = useState(currentMonth)
+  const currentMonth = today().slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
   // The block's query lives here so the page re-renders, and the sections renumber, when it settles.
-  const spending = useCategorySpending(month === currentMonth ? undefined : month)
+  const spending = useCategorySpending(month === currentMonth ? undefined : month);
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -82,28 +85,28 @@ export function OverviewPage() {
         <Skeleton className="h-16 w-2/3 md:h-20" />
         <ListSkeleton rows={5} />
       </div>
-    )
+    );
   }
   if (balances.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {balances.error.message}
       </p>
-    )
+    );
   }
 
-  const { accounts, creditCards, inTransit } = balances.data
-  const primary = settings.data?.primaryCurrency ?? accounts[0]?.currency ?? 'USD'
+  const { accounts, creditCards, inTransit } = balances.data;
+  const primary = settings.data?.primaryCurrency ?? accounts[0]?.currency ?? 'USD';
   // A card's debt counts in the card's currency, like its statement (foreign charges at cost).
   const worth = netWorth(
     accounts,
     creditCards.map((card) => ({ currency: card.currency, amount: card.total })),
     primary,
-  )
-  const otherBalances = worth.slice(1).filter((entry) => entry.assets !== 0)
-  const pendingItems = pending.data ?? []
+  );
+  const otherBalances = worth.slice(1).filter((entry) => entry.assets !== 0);
+  const pendingItems = pending.data ?? [];
   // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
-  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today())
+  const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
   // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
   const showPending =
@@ -112,14 +115,14 @@ export function OverviewPage() {
     pendingItems.length > 0 ||
     transfers.isPending ||
     transfers.error !== null ||
-    dueTransfers.length > 0
-  const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0
-  const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT)
-  const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0
-  const hasAccounts = accounts.length > 0
-  const hasCards = creditCards.length > 0
+    dueTransfers.length > 0;
+  const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0;
+  const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
+  const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0;
+  const hasAccounts = accounts.length > 0;
+  const hasCards = creditCards.length > 0;
   // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
-  const split = hasAccounts && hasCards
+  const split = hasAccounts && hasCards;
 
   return (
     <Sections start={2}>
@@ -211,7 +214,11 @@ export function OverviewPage() {
           {/* The 12-column split only exists for two halves: a lone half with no span would take one column. */}
           <div className={split ? 'grid gap-10 lg:grid-cols-12 lg:gap-x-12' : 'grid gap-10'}>
             {hasAccounts && (
-              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-7' : 'grid content-start min-w-0 gap-5'}>
+              <div
+                className={
+                  split ? 'grid content-start min-w-0 gap-5 lg:col-span-7' : 'grid content-start min-w-0 gap-5'
+                }
+              >
                 <ul className={rowsClass}>
                   {accounts.map((account) => (
                     <SourceRow
@@ -226,7 +233,11 @@ export function OverviewPage() {
               </div>
             )}
             {hasCards && (
-              <div className={split ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'}>
+              <div
+                className={
+                  split ? 'grid content-start min-w-0 gap-5 lg:col-span-5' : 'grid content-start min-w-0 gap-5'
+                }
+              >
                 <h3>
                   <Eyebrow>{m.overview_cards()}</Eyebrow>
                 </h3>
@@ -272,5 +283,5 @@ export function OverviewPage() {
         </Section>
       )}
     </Sections>
-  )
+  );
 }

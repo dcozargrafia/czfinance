@@ -1,7 +1,14 @@
-import { m } from '#/shared/i18n'
-import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '#/shared/ui/combobox'
+import { m } from '#/shared/i18n';
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from '#/shared/ui/combobox';
 
-type CodeItem = { code: string; label: string }
+type CodeItem = { code: string; label: string };
 
 /**
  * Searchable pick from a long `{ code, label }` list (countries, currencies). Speaks codes: `value`,
@@ -17,15 +24,15 @@ export function CodeCombobox({
   name,
   required,
 }: {
-  id: string
-  items: CodeItem[]
-  value?: string
-  defaultValue?: string
-  onValueChange?: (code: string) => void
-  name?: string
-  required?: boolean
+  id: string;
+  items: CodeItem[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (code: string) => void;
+  name?: string;
+  required?: boolean;
 }) {
-  const find = (code: string | undefined) => items.find((item) => item.code === code) ?? null
+  const find = (code: string | undefined) => items.find((item) => item.code === code) ?? null;
   return (
     <Combobox
       items={items}
@@ -52,5 +59,5 @@ export function CodeCombobox({
         </ComboboxList>
       </ComboboxContent>
     </Combobox>
-  )
+  );
 }

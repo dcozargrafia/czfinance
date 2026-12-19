@@ -1,8 +1,14 @@
-import type { Ledger } from './compute-balances.ts'
+import type { Ledger } from './compute-balances.ts';
 
 // Source columns plus the date each movement row carries; only computeBalancesAt reads the date.
-export const none = { productId: null, cashWalletId: null, cardId: null, occurredAt: new Date(), adjustedAt: new Date() }
-export const at = (iso: string) => new Date(iso)
+export const none = {
+  productId: null,
+  cashWalletId: null,
+  cardId: null,
+  occurredAt: new Date(),
+  adjustedAt: new Date(),
+};
+export const at = (iso: string) => new Date(iso);
 export const transferBase = {
   fromProductId: null,
   fromCashWalletId: null,
@@ -12,7 +18,7 @@ export const transferBase = {
   costBasisCents: null,
   sentAt: new Date(),
   receivedAt: new Date(),
-}
+};
 
 export const ledger = (overrides: Partial<Ledger>): Ledger => ({
   products: [
@@ -28,4 +34,4 @@ export const ledger = (overrides: Partial<Ledger>): Ledger => ({
   transfers: [],
   adjustments: [],
   ...overrides,
-})
+});

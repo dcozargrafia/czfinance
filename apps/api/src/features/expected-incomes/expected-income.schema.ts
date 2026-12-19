@@ -1,8 +1,8 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { cents, createdAt, id } from '../../shared/schema-columns'
-import { INCOME_FREQUENCIES } from './income-frequency'
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { cents, createdAt, id } from '../../shared/schema-columns';
+import { INCOME_FREQUENCIES } from './income-frequency';
 
 /** An income the user expects: a salary, an invoice, a rent. */
 export const expectedIncome = sqliteTable(
@@ -22,4 +22,4 @@ export const expectedIncome = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('expected_income_user_idx').on(table.userId)],
-)
+);

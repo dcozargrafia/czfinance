@@ -1,9 +1,9 @@
-import { and, eq } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { found } from '../../shared/errors'
-import { bankConnection } from './bank-connection.schema'
-import { enableBanking } from './enable-banking-client'
-import { readCredentials } from './read-credentials'
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { found } from '../../shared/errors';
+import { bankConnection } from './bank-connection.schema';
+import { enableBanking } from './enable-banking-client';
+import { readCredentials } from './read-credentials';
 
 /**
  * The PSU headers the link's bank declares in `GET /aspsps`, read on each attended fetch: the bank
@@ -26,12 +26,12 @@ export async function requiredPsuHeaders(
       .where(and(eq(bankConnection.id, connectionId), eq(bankConnection.userId, userId)))
       .get(),
     'bank_connection_not_found',
-  )
+  );
   try {
-    const aspsps = await enableBanking(await readCredentials(db, userId, secret)).aspsps(connection.country)
-    return aspsps.find((aspsp) => aspsp.name === connection.name)?.requiredPsuHeaders ?? []
+    const aspsps = await enableBanking(await readCredentials(db, userId, secret)).aspsps(connection.country);
+    return aspsps.find((aspsp) => aspsp.name === connection.name)?.requiredPsuHeaders ?? [];
   } catch {
     // The provider already logged the failed call; the fetch that follows is the user's answer.
-    return null
+    return null;
   }
 }

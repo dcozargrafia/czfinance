@@ -1,25 +1,25 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
-import { SourceSelect } from '#/features/accounts/source-select'
-import { useSources } from '#/features/accounts/sources'
-import { formatDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatSignedAmount } from '#/shared/money'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { PageHeader, Section, Sections } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#/shared/ui/table'
-import { Textarea } from '#/shared/ui/textarea'
-import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv'
-import { ImportBulkContacts, ImportContactCell, useImportContacts } from './import-contacts'
-import { useImportPreview, useImportTransactions } from './transactions-api'
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { SourceSelect } from '#/features/accounts/source-select';
+import { useSources } from '#/features/accounts/sources';
+import { formatDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatSignedAmount } from '#/shared/money';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { PageHeader, Section, Sections } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#/shared/ui/table';
+import { Textarea } from '#/shared/ui/textarea';
+import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
+import { ImportBulkContacts, ImportContactCell, useImportContacts } from './import-contacts';
+import { useImportPreview, useImportTransactions } from './transactions-api';
 
 /** One column picker; the type column may be "None", when the sign of the amount decides. */
 function ColumnField({
@@ -30,12 +30,12 @@ function ColumnField({
   optional = false,
   onChange,
 }: {
-  id: string
-  label: string
-  headers: string[]
-  value: number | null
-  optional?: boolean
-  onChange: (value: number | null) => void
+  id: string;
+  label: string;
+  headers: string[];
+  value: number | null;
+  optional?: boolean;
+  onChange: (value: number | null) => void;
 }) {
   return (
     <Field>
@@ -57,74 +57,74 @@ function ColumnField({
         </SelectContent>
       </Select>
     </Field>
-  )
+  );
 }
 
 /** #6: a CSV statement becomes movements, reviewed before anything is written. */
 export function ImportPage() {
-  const navigate = useNavigate()
-  const { sources } = useSources()
-  const [sourceKey, setSourceKey] = useState('')
-  const [text, setText] = useState('')
-  const [map, setMap] = useState<ColumnMap | null>(null)
-  const [fileError, setFileError] = useState<string | null>(null)
+  const navigate = useNavigate();
+  const { sources } = useSources();
+  const [sourceKey, setSourceKey] = useState('');
+  const [text, setText] = useState('');
+  const [map, setMap] = useState<ColumnMap | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
-  const table = useMemo(() => parseCsv(text), [text])
+  const table = useMemo(() => parseCsv(text), [text]);
   // null means untouched: the guessed map, until the user picks a column.
-  const columns = map ?? detectColumns(table.headers)
-  const { rows, skipped, invalidTypeRows } = useMemo(() => mapRows(table, columns), [table, columns])
-  const source = sources.find((item) => item.key === sourceKey)
+  const columns = map ?? detectColumns(table.headers);
+  const { rows, skipped, invalidTypeRows } = useMemo(() => mapRows(table, columns), [table, columns]);
+  const source = sources.find((item) => item.key === sourceKey);
 
   const previewInput = useMemo(
     () => (source && rows.length ? { source: source.ref, rows, dryRun: true } : null),
     [source, rows],
-  )
-  const preview = useImportPreview(previewInput)
-  const importRows = useImportTransactions()
+  );
+  const preview = useImportPreview(previewInput);
+  const importRows = useImportTransactions();
 
-  const previewRows = preview.data?.rows ?? []
+  const previewRows = preview.data?.rows ?? [];
   // Another statement, source or column map is another preview: the picks of the old one do not follow it.
-  const statementKey = `${sourceKey}|${columns.date}|${columns.title}|${columns.amount}|${columns.type ?? ''}|${text}`
-  const contacts = useImportContacts(previewRows, statementKey)
-  const duplicates = previewRows.filter((row) => row.duplicate).length
-  const possible = previewRows.filter((row) => row.possibleDuplicate).length
+  const statementKey = `${sourceKey}|${columns.date}|${columns.title}|${columns.amount}|${columns.type ?? ''}|${text}`;
+  const contacts = useImportContacts(previewRows, statementKey);
+  const duplicates = previewRows.filter((row) => row.duplicate).length;
+  const possible = previewRows.filter((row) => row.possibleDuplicate).length;
   // Duplicates stay visible but out of the import.
-  const fresh = rows.filter((_, index) => !previewRows[index]?.duplicate)
-  const ready = Boolean(preview.data) && !preview.isFetching
+  const fresh = rows.filter((_, index) => !previewRows[index]?.duplicate);
+  const ready = Boolean(preview.data) && !preview.isFetching;
 
   /** A new statement means new columns, so the guessed map comes back. */
   function readStatement(value: string) {
-    setText(value)
-    setMap(null)
+    setText(value);
+    setMap(null);
   }
 
   async function chooseFile(file: File | undefined) {
-    if (!file) return
-    setFileError(null)
+    if (!file) return;
+    setFileError(null);
     try {
-      readStatement(await file.text())
+      readStatement(await file.text());
     } catch {
-      setFileError(m.error_generic())
+      setFileError(m.error_generic());
     }
   }
 
   function submit() {
-    if (!source || !fresh.length) return
+    if (!source || !fresh.length) return;
     // The contact picked in the preview rides with the row it was picked for.
     const picked = rows.flatMap((row, index) => {
-      if (previewRows[index]?.duplicate) return []
-      const counterpartyId = contacts.contactOf(String(index))
-      return [counterpartyId ? { ...row, counterpartyId } : row]
-    })
+      if (previewRows[index]?.duplicate) return [];
+      const counterpartyId = contacts.contactOf(String(index));
+      return [counterpartyId ? { ...row, counterpartyId } : row];
+    });
     importRows.mutate(
       { source: source.ref, rows: picked, dryRun: false },
       {
         onSuccess: (result) => {
-          toast.success(m.import_done({ created: result.created, skipped: result.skipped }))
-          void navigate({ to: '/transactions' })
+          toast.success(m.import_done({ created: result.created, skipped: result.skipped }));
+          void navigate({ to: '/transactions' });
         },
       },
-    )
+    );
   }
 
   return (
@@ -280,7 +280,9 @@ export function ImportPage() {
                         <ImportContactCell index={index} title={row.title || row.categoryName} contacts={contacts} />
                       )}
                     </TableCell>
-                    <TableCell className="hidden label-mono text-muted-foreground sm:table-cell">{row.categoryName}</TableCell>
+                    <TableCell className="hidden label-mono text-muted-foreground sm:table-cell">
+                      {row.categoryName}
+                    </TableCell>
                     <TableCell
                       className={
                         row.type === 'income'
@@ -304,5 +306,5 @@ export function ImportPage() {
         )}
       </Section>
     </Sections>
-  )
+  );
 }

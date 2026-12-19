@@ -1,18 +1,18 @@
-import { and, eq, sql } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { startOfDayIn } from '../../shared/day-range'
-import { AppError, found } from '../../shared/errors'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer'
-import { requireSettings } from '../settings/get-settings'
-import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
-import { transfer } from '../transfers/transfer.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { bankSyncRow } from './bank-sync-row.schema'
-import { pendingRow, alreadyRecorded } from './pending-row'
-import { isPairShape, isSuggestedPair } from './suggest-pairs'
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { startOfDayIn } from '../../shared/day-range';
+import { AppError, found } from '../../shared/errors';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
+import { requireSettings } from '../settings/get-settings';
+import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
+import { transfer } from '../transfers/transfer.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { bankSyncRow } from './bank-sync-row.schema';
+import { pendingRow, alreadyRecorded } from './pending-row';
+import { isPairShape, isSuggestedPair } from './suggest-pairs';
 
 export const acceptPairInput = z
   .object({
@@ -23,9 +23,9 @@ export const acceptPairInput = z
       .optional()
       .describe('The user paired two rows the suggestion missed: only the one-day window is not checked'),
   })
-  .describe('The two halves of one transfer between the user’s own accounts')
+  .describe('The two halves of one transfer between the user’s own accounts');
 
-export type AcceptPairInput = z.infer<typeof acceptPairInput>
+export type AcceptPairInput = z.infer<typeof acceptPairInput>;
 
 /**
  * The transfer, written only while both of its rows wait in the inbox.
@@ -35,7 +35,7 @@ export type AcceptPairInput = z.infer<typeof acceptPairInput>
  * request that loses the race inserts nothing; it then marks nothing and answers not found.
  */
 function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string, incomeRowId: string, userId: string) {
-  const pending = `exists (select 1 from bank_sync_row where id = ? and user_id = ? and status = 'pending')`
+  const pending = `exists (select 1 from bank_sync_row where id = ? and user_id = ? and status = 'pending')`;
   return {
     // A pair has no fee, no card and no FX difference, so only these columns are ever set.
     sql: `insert into transfer (
@@ -60,7 +60,7 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
       incomeRowId,
       userId,
     ],
-  }
+  };
 }
 
 /**
@@ -84,16 +84,16 @@ export async function acceptPair(
   locale: Locale,
   input: AcceptPairInput,
 ): Promise<{ transferId: string }> {
-  const expense = found(await pendingRow(db, userId, input.expenseRowId), 'bank_sync_row_not_found')
-  const income = found(await pendingRow(db, userId, input.incomeRowId), 'bank_sync_row_not_found')
-  const pairable = input.manual ? isPairShape(expense, income) : isSuggestedPair(expense, income)
-  if (!pairable) throw new AppError('bank_pair_not_suggested')
-  if (!expense.productId || !income.productId) throw new AppError('bank_sync_row_unmapped')
+  const expense = found(await pendingRow(db, userId, input.expenseRowId), 'bank_sync_row_not_found');
+  const income = found(await pendingRow(db, userId, input.incomeRowId), 'bank_sync_row_not_found');
+  const pairable = input.manual ? isPairShape(expense, income) : isSuggestedPair(expense, income);
+  if (!pairable) throw new AppError('bank_pair_not_suggested');
+  if (!expense.productId || !income.productId) throw new AppError('bank_sync_row_unmapped');
   // The product's currency can change while the row waits; booking then would use the wrong money.
   if (expense.productCurrency !== expense.currency || income.productCurrency !== income.currency)
-    throw new AppError('bank_product_currency_mismatch')
-  if (await alreadyRecorded(db, userId, locale, expense)) throw new AppError('bank_sync_row_duplicate', 409)
-  if (await alreadyRecorded(db, userId, locale, income)) throw new AppError('bank_sync_row_duplicate', 409)
+    throw new AppError('bank_product_currency_mismatch');
+  if (await alreadyRecorded(db, userId, locale, expense)) throw new AppError('bank_sync_row_duplicate', 409);
+  if (await alreadyRecorded(db, userId, locale, income)) throw new AppError('bank_sync_row_duplicate', 409);
 
   const transferInput: CreateTransferInput = {
     from: { type: 'product', id: expense.productId },
@@ -101,9 +101,9 @@ export async function acceptPair(
     amount: fromCents(expense.amountCents),
     // The day the money left the origin account, in the user's timezone.
     sentAt: startOfDayIn((await requireSettings(db, userId)).timezone, expense.bookedOn).toISOString(),
-  }
-  const id = crypto.randomUUID()
-  const { values, linked } = await transferRows(db, userId, id, transferInput)
+  };
+  const id = crypto.randomUUID();
+  const { values, linked } = await transferRows(db, userId, id, transferInput);
   /**
    * Marks both halves in one statement, and only while both still wait: both are paired, or neither
    * is. Each row keeps the transfer it became, so a leg that arrives later can be absorbed (S3).
@@ -123,7 +123,7 @@ export async function acceptPair(
         sql`2 = (select count(*) from ${bankSyncRow} where ${bankSyncRow.userId} = ${userId} and ${bankSyncRow.status} = 'pending' and ${bankSyncRow.id} in (${expense.id}, ${income.id}))`,
       ),
     )
-    .toSQL()
+    .toSQL();
   // D1's own batch: every statement or none, in order. The guarded insert runs first, while both
   // rows still wait, so the request that wins writes the transfer and the one that loses writes nothing.
   const statements = [
@@ -131,10 +131,12 @@ export async function acceptPair(
     // A pair never carries a fee or an FX difference, so this list is empty; it stays for transferRows' contract.
     ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
     claim,
-  ]
-  const [inserted] = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
+  ];
+  const [inserted] = await db.$client.batch(
+    statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
+  );
   // Nothing was inserted: another request booked the pair first, so nothing is left to accept.
-  if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found')
+  if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found');
   /**
    * The legs may be the ones a recurring transfer was waiting for (S2): the transfer is already
    * written, so the recognition only moves that row and stamps which due date it settled. A pair is
@@ -148,6 +150,6 @@ export async function acceptPair(
     amountCents: expense.amountCents,
     currency: expense.currency,
     bookedOn: expense.bookedOn,
-  })
-  return { transferId: id }
+  });
+  return { transferId: id };
 }

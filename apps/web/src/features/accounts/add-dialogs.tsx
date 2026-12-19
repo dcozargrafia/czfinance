@@ -1,14 +1,14 @@
-import { currenciesByLabel } from '#/shared/currencies'
-import { m } from '#/shared/i18n'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { CodeCombobox } from '#/shared/ui/code-combobox'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useCreateCashWallet } from './accounts-api'
+import { currenciesByLabel } from '#/shared/currencies';
+import { m } from '#/shared/i18n';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { CodeCombobox } from '#/shared/ui/code-combobox';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useCreateCashWallet } from './accounts-api';
 
 function CurrencySelect({ id, defaultValue, label }: { id: string; defaultValue: string; label: string }) {
   return (
@@ -16,7 +16,7 @@ function CurrencySelect({ id, defaultValue, label }: { id: string; defaultValue:
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <CodeCombobox id={id} name="currency" items={currenciesByLabel()} defaultValue={defaultValue} required />
     </Field>
-  )
+  );
 }
 
 export function SubmitRow({
@@ -25,10 +25,10 @@ export function SubmitRow({
   error,
   label = m.action_create(),
 }: {
-  close: () => void
-  pending: boolean
-  error?: string
-  label?: string
+  close: () => void;
+  pending: boolean;
+  error?: string;
+  label?: string;
 }) {
   return (
     <>
@@ -43,27 +43,27 @@ export function SubmitRow({
         </Button>
       </div>
     </>
-  )
+  );
 }
 
 export function AddCashWalletDialog() {
-  const create = useCreateCashWallet()
+  const create = useCreateCashWallet();
   return (
     <DialogPanel trigger={<Button variant="link">{m.accounts_add_cash()}</Button>} title={m.accounts_add_cash()}>
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             create.mutate(
               { name: String(form.get('name')), currency: String(form.get('currency')) as never },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.toast_cash_wallet_created())
+                  close();
+                  toast.success(m.toast_cash_wallet_created());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -78,7 +78,7 @@ export function AddCashWalletDialog() {
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }
 
 export function TypeBadge({ children }: { children: React.ReactNode }) {
@@ -86,5 +86,5 @@ export function TypeBadge({ children }: { children: React.ReactNode }) {
     <Badge variant="secondary" className="font-normal">
       {children}
     </Badge>
-  )
+  );
 }

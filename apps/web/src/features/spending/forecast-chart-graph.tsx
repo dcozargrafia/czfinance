@@ -1,24 +1,24 @@
-import { cn } from 'cn'
-import { useId } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts'
-import { formatDay } from '#/shared/dates'
-import { axisSignificantDigits } from '#/shared/axis-digits'
-import { m } from '#/shared/i18n'
-import { formatCompact, formatMoney } from '#/shared/money'
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart'
-import { Skeleton } from '#/shared/ui/skeleton'
-import type { useForecast } from './spending-api'
+import { cn } from 'cn';
+import { useId } from 'react';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { formatDay } from '#/shared/dates';
+import { axisSignificantDigits } from '#/shared/axis-digits';
+import { m } from '#/shared/i18n';
+import { formatCompact, formatMoney } from '#/shared/money';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { Skeleton } from '#/shared/ui/skeleton';
+import type { useForecast } from './spending-api';
 
 /** One day of the month: what the accounts held, what they are projected to hold, or both (today). */
-type Point = { at: string; label: string; actual?: number; forecast?: number }
+type Point = { at: string; label: string; actual?: number; forecast?: number };
 
-const tick = { fontSize: 11, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' }
-const TICK_COUNT = 4
+const tick = { fontSize: 11, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' };
+const TICK_COUNT = 4;
 
 const config = {
   actual: { label: m.forecast_actual() },
   forecast: { label: m.forecast_projected() },
-} satisfies ChartConfig
+} satisfies ChartConfig;
 
 /**
  * The whole month: the balance at the end of each day so far in `ink`, then the projection from
@@ -30,35 +30,37 @@ export default function ForecastChartGraph({
   className,
   forecast,
 }: {
-  className?: string
-  forecast: ReturnType<typeof useForecast>
+  className?: string;
+  forecast: ReturnType<typeof useForecast>;
 }) {
-  const hatchId = useId()
+  const hatchId = useId();
 
-  if (forecast.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />
+  if (forecast.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
   if (forecast.error) {
     return (
       <p role="alert" className="text-sm text-destructive">
         {forecast.error.message}
       </p>
-    )
+    );
   }
 
-  const data = forecast.data
-  const byDay = new Map<string, Point>()
+  const data = forecast.data;
+  const byDay = new Map<string, Point>();
   const pointOf = (day: string) =>
-    byDay.get(day) ?? byDay.set(day, { at: day, label: String(Number(day.slice(-2))) }).get(day)!
-  for (const day of data.history) pointOf(day.day).actual = day.balance
-  for (const day of data.days) pointOf(day.day).forecast = day.balance
-  const points = [...byDay.values()]
-  if (points.length === 0) return null
+    byDay.get(day) ?? byDay.set(day, { at: day, label: String(Number(day.slice(-2))) }).get(day)!;
+  for (const day of data.history) pointOf(day.day).actual = day.balance;
+  for (const day of data.days) pointOf(day.day).forecast = day.balance;
+  const points = [...byDay.values()];
+  if (points.length === 0) return null;
 
-  const values = points.flatMap((point) => [point.actual, point.forecast].filter((value): value is number => value !== undefined))
-  const digits = axisSignificantDigits(values, TICK_COUNT)
-  const today = points.find((point) => point.at === data.day)
-  const last = points.at(-1)!
+  const values = points.flatMap((point) =>
+    [point.actual, point.forecast].filter((value): value is number => value !== undefined),
+  );
+  const digits = axisSignificantDigits(values, TICK_COUNT);
+  const today = points.find((point) => point.at === data.day);
+  const last = points.at(-1)!;
   // The first day, the 10th, the 20th and the last: the month reads at a glance.
-  const ticks = [points[0]!.label, '10', '20', last.label].filter((label, index, all) => all.indexOf(label) === index)
+  const ticks = [points[0]!.label, '10', '20', last.label].filter((label, index, all) => all.indexOf(label) === index);
 
   return (
     <div className={cn('grid gap-5', className)}>
@@ -66,7 +68,10 @@ export default function ForecastChartGraph({
         <p className="label-mono text-muted-foreground">{m.forecast_title()}</p>
         {data.lowest && (
           <p className="label-mono text-soft">
-            {m.forecast_lowest({ day: formatDay(data.lowest.day), amount: formatMoney(data.lowest.balance, data.currency) })}
+            {m.forecast_lowest({
+              day: formatDay(data.lowest.day),
+              amount: formatMoney(data.lowest.balance, data.currency),
+            })}
           </p>
         )}
       </div>
@@ -145,7 +150,14 @@ export default function ForecastChartGraph({
             isAnimationActive={false}
           />
           {today?.forecast !== undefined && (
-            <ReferenceDot x={today.label} y={today.forecast} r={3} fill="var(--canvas)" stroke="var(--ink)" strokeWidth={1.5} />
+            <ReferenceDot
+              x={today.label}
+              y={today.forecast}
+              r={3}
+              fill="var(--canvas)"
+              stroke="var(--ink)"
+              strokeWidth={1.5}
+            />
           )}
           {last.forecast !== undefined && (
             <ReferenceDot
@@ -200,5 +212,5 @@ export default function ForecastChartGraph({
         </table>
       </div>
     </div>
-  )
+  );
 }

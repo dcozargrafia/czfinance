@@ -1,6 +1,6 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { createdAt, id } from '../../shared/schema-columns'
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { createdAt, id } from '../../shared/schema-columns';
 
 /** A place the user asked the app to talk to: their own automation. */
 export const webhook = sqliteTable(
@@ -17,4 +17,4 @@ export const webhook = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('webhook_user_idx').on(table.userId)],
-)
+);

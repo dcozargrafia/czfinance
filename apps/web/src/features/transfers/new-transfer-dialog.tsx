@@ -1,38 +1,53 @@
-import { useState } from 'react'
-import { cashAndProducts, findSource, sourceKey, transferDestinations, useSources, type SourceRef } from '#/features/accounts/sources'
-import { SourceSelect } from '#/features/accounts/source-select'
-import { useSettings } from '#/features/settings/settings-api'
-import { dayToIso, today } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useCreateTransfer } from './transfers-api'
+import { useState } from 'react';
+import {
+  cashAndProducts,
+  findSource,
+  sourceKey,
+  transferDestinations,
+  useSources,
+  type SourceRef,
+} from '#/features/accounts/sources';
+import { SourceSelect } from '#/features/accounts/source-select';
+import { useSettings } from '#/features/settings/settings-api';
+import { dayToIso, today } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useCreateTransfer } from './transfers-api';
 
-export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () => void; defaultFrom?: SourceRef; defaultTo?: SourceRef }) {
-  const { sources } = useSources()
-  const settings = useSettings()
-  const create = useCreateTransfer()
-  const [fromKey, setFromKey] = useState(defaultFrom ? sourceKey(defaultFrom) : '')
-  const [toKey, setToKey] = useState(defaultTo ? sourceKey(defaultTo) : '')
-  const [debtCurrency, setDebtCurrency] = useState('')
+export function NewTransferForm({
+  close,
+  defaultFrom,
+  defaultTo,
+}: {
+  close: () => void;
+  defaultFrom?: SourceRef;
+  defaultTo?: SourceRef;
+}) {
+  const { sources } = useSources();
+  const settings = useSettings();
+  const create = useCreateTransfer();
+  const [fromKey, setFromKey] = useState(defaultFrom ? sourceKey(defaultFrom) : '');
+  const [toKey, setToKey] = useState(defaultTo ? sourceKey(defaultTo) : '');
+  const [debtCurrency, setDebtCurrency] = useState('');
 
-  const from = findSource(sources, fromKey)
-  const to = findSource(sources, toKey)
-  const sameSource = Boolean(from && to && from.key === to.key)
-  const receivedCurrency = to?.cardKind === 'credit' ? debtCurrency || to.currency : (to?.currency ?? '')
-  const needsReceivedAmount = Boolean(from && to && receivedCurrency && receivedCurrency !== from.currency)
+  const from = findSource(sources, fromKey);
+  const to = findSource(sources, toKey);
+  const sameSource = Boolean(from && to && from.key === to.key);
+  const receivedCurrency = to?.cardKind === 'credit' ? debtCurrency || to.currency : (to?.currency ?? '');
+  const needsReceivedAmount = Boolean(from && to && receivedCurrency && receivedCurrency !== from.currency);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!from || !to || sameSource) return
-    const form = new FormData(event.currentTarget)
-    const received = String(form.get('receivedAmount'))
-    const fee = String(form.get('fee'))
+    event.preventDefault();
+    if (!from || !to || sameSource) return;
+    const form = new FormData(event.currentTarget);
+    const received = String(form.get('receivedAmount'));
+    const fee = String(form.get('fee'));
     create.mutate(
       {
         from: from.ref as { type: 'product' | 'cash_wallet'; id: string },
@@ -47,11 +62,11 @@ export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () =
       },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.toast_transfer_created())
+          close();
+          toast.success(m.toast_transfer_created());
         },
       },
-    )
+    );
   }
 
   if (sources.length < 2) {
@@ -64,7 +79,7 @@ export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () =
           </Button>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -146,7 +161,15 @@ export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () =
 
         <Field>
           <FieldLabel htmlFor="transfer-fee">{`${m.label_fee()} (${m.label_optional()})`}</FieldLabel>
-          <Input id="transfer-fee" name="fee" type="number" step="0.01" min="0" inputMode="decimal" className="tabular-nums" />
+          <Input
+            id="transfer-fee"
+            name="fee"
+            type="number"
+            step="0.01"
+            min="0"
+            inputMode="decimal"
+            className="tabular-nums"
+          />
         </Field>
 
         <Field>
@@ -174,7 +197,7 @@ export function NewTransferForm({ close, defaultFrom, defaultTo }: { close: () =
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 export function NewTransferDialog({
@@ -182,14 +205,14 @@ export function NewTransferDialog({
   defaultFrom,
   defaultTo,
 }: {
-  trigger: React.ReactNode
+  trigger: React.ReactNode;
   /** Prefills the origin and the destination, like a pocket moving money in and out. */
-  defaultFrom?: SourceRef
-  defaultTo?: SourceRef
+  defaultFrom?: SourceRef;
+  defaultTo?: SourceRef;
 }) {
   return (
     <DialogPanel trigger={trigger} title={m.transfers_new()}>
       {(close) => <NewTransferForm close={close} defaultFrom={defaultFrom} defaultTo={defaultTo} />}
     </DialogPanel>
-  )
+  );
 }
