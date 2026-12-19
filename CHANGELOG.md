@@ -8,6 +8,27 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-19
+
+### Changed
+
+- **At most five push devices per account** (PR #107, #76) — **Daniel Cózar** (`@dcozargrafia`):
+  - Turning on notifications in a sixth browser removes the oldest one, so every push and the daily reminders call a bounded number of devices. To get notifications again in a removed browser, turn them off and on in its settings.
+
+### Development
+
+- **Prettier formats the code** (PR #102, #93) — **Daniel Cózar** (`@dcozargrafia`):
+  - `.prettierrc.json` holds the style (single quotes, semicolons, two-space indent, 120 columns) and `.prettierignore` leaves out Markdown, generated files and third-party skills. `pnpm format` writes it and CI's `check` job runs `pnpm format:check`.
+  - The codebase was reformatted in one commit, listed in `.git-blame-ignore-revs` so `git blame` skips it.
+- **The release bump reads who the change is for** (PR #101, #100) — **Daniel Cózar** (`@dcozargrafia`):
+  - Fragments gain a `### Development` section for what only contributors see (skills, tooling, CI, contributor docs). Before 1.0 only `### Added` or `### Removed` proposes a minor; a release made only of `### Development` and fixes is a patch.
+- **Worker sessions report back to their coordinator** (PR #104, #103) — **Daniel Cózar** (`@dcozargrafia`):
+  - `issue-work` tells a session that was handed its issue to send the handing session a few lines (pull request URL, what changed, what is unverified) once the pull request is open or when it stops blocked, when its harness can message other sessions. A coordinator names its own session in the hand-off brief.
+- **Merged branches clean themselves up** (PR #106, #105) — **Daniel Cózar** (`@dcozargrafia`):
+  - GitHub deletes a pull request's head branch when it merges, and `develop` is protected against deletion and force pushes (no pull request required, so merging `main` back stays a direct push). `docs/git-and-deploy.md` describes both.
+- **The sweep frees worktrees held by finished sessions** (PR #110, #109) — **Daniel Cózar** (`@dcozargrafia`):
+  - A finished worker session can keep its agent process alive inside its worktree (T3 Code does until the thread is archived). The `issue-work` sweep now tells such a session from a live one and ends it before removing the worktree.
+
 ## [0.8.1] - 2026-12-19
 
 ### Added
