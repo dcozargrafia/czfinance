@@ -1,0 +1,31 @@
+# Prettier also skips what the root .gitignore lists, but not nested .gitignore files.
+
+# Prose: Prettier pads every Markdown table to its widest cell, which turns a one-cell
+# edit into a whole-table diff.
+*.md
+
+# Generated: change them by rerunning their generator (docs/coding-standards.md › Generated files).
+apps/api/src/features/auth/auth.schema.ts
+apps/api/migrations/
+apps/api/worker-configuration.d.ts
+apps/web/src/routeTree.gen.ts
+packages/i18n/src/paraglide/
+packages/i18n/project.inlang/*
+!packages/i18n/project.inlang/settings.json
+pnpm-lock.yaml
+
+# Build output that only a nested .gitignore hides.
+**/.output/
+**/.tanstack/
+**/.wrangler/
+
+# Third-party skills, kept as installed: skills-lock.json pins their hashes
+# (react-doctor comes from its npm package instead).
+.agents/skills/better-auth-best-practices/
+.agents/skills/diagnosing-bugs/
+.agents/skills/hono/
+.agents/skills/react-doctor/
+.agents/skills/shadcn/
+.agents/skills/turborepo/
+.agents/skills/writing-for-agents/
+skills-lock.json
