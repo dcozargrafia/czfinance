@@ -27,7 +27,7 @@ Always use the skill ponytail
 - Writing an MCP tool, changing the OAuth flow, or creating the auth instance: [docs/mcp.md](./docs/mcp.md).
 - Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
 - Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens (their values are in `@cozardev/tokens`), the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
-- Changing the data model or a design decision (D1–D16): [the domain design](./docs/plans/2026-10-18-finance-domain-design.md).
+- Changing the data model or a design decision (D1–D16): [docs/domain.md](./docs/domain.md).
 - Choosing what to build next: the GitHub issues, as [How work flows](#how-work-flows) says.
 - Taking a fix from upstream or proposing one back: [docs/upstream.md](./docs/upstream.md).
 
@@ -35,7 +35,7 @@ Always use the skill ponytail
 
 - **The backlog is the [GitHub issues](https://github.com/dcozargrafia/czfinance/issues).** The priority label sets the order: `P0 now`, then `P1 next`, then `P3 opportunistic` when touching that area; `P2 after redesign` waits for the overview redesign. Inside a label, the lowest number first. The type label says what it is: `enhancement`, `bug`, `documentation`, `chore`.
 - **Closed `wontfix` issues are decisions against.** Read them before proposing something (`gh issue list --state closed --label wontfix`); reopen one only with a new reason.
-- **No issue, no work.** A new idea or bug becomes an issue first, from the template (What, Why, Notes, Done when), with one priority and one type label. A feature big enough for a spec still gets `odd/tasks/<feature>.md`, linked from its issue.
+- **No issue, no work.** A new idea or bug becomes an issue first, from the template (What, Why, Notes, Done when), with one priority and one type label. A feature big enough for a spec keeps it in its issue.
 - **One issue, one branch, one pull request.** Branch from `develop` as `<type>/<number>-<slug>` (`feat/55-due-bill-push`, `fix/…`, `docs/…`, `chore/…`), and put `Closes #<number>` in the pull request. `main` is the default branch, so merging into `develop` does not close the issue by itself: whoever merges closes it with a comment naming the pull request. A release pull request lists the issues it ships.
 
 ## Parallel work
@@ -71,4 +71,4 @@ duplicate. Never save task steps, diffs, or progress.
 
 On Node 24, `pnpm test` reports one failure that is not a code defect: `apps/api/src/features/push/send-push.test.ts` mocks `console.error` to count logged failures, and Node emits `ExperimentalWarning: SQLite is an experimental feature` through that same channel, so the count is 2 instead of 1. The warning is a property of the runtime, not of the test subject: `send-push.ts`, its test and its helpers match upstream byte for byte. Run `NODE_OPTIONS=--no-warnings pnpm test` to get the real result (806 passing, 0 failing at 0.2.0: 635 api, 123 api vitest, 40 web, 8 scripts); anything else that fails there is a genuine regression.
 
-A layout change is not verified by types and tests alone: render it and read the screenshot with **agent-browser** before claiming it works. When the local Workers runtime cannot start, use the mock harness documented under `## Validation` in [odd/tasks/dashboard-distribution.md](./odd/tasks/dashboard-distribution.md) (gitignored; recreate it in a fresh checkout).
+A layout change is not verified by types and tests alone: run `pnpm dev`, open it in a browser at 390 px and 1440 px, and read the screenshot before claiming it works.

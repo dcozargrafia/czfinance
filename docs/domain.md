@@ -1,6 +1,6 @@
-# Finance domain design
+# Domain
 
-Status: approved 2026-10-18. Terms are defined in [GLOSSARY.md](../../GLOSSARY.md).
+The finance domain: its goals, the decisions D1–D16 and the data model. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Goals
 
@@ -150,41 +150,3 @@ A file attached to a source: contract, terms, or fee table. PDF or a common imag
 - Default categories are created in the user's language during onboarding and are editable data. System categories are translated on every read.
 - MCP tool descriptions stay in English (models handle it best); tool output is user data.
 - Money and dates are formatted with `Intl` in the user's locale.
-
-## MCP tools
-
-The tool set, and the setup that stays web-only, are in [mcp.md](../mcp.md#tools).
-
-## Web screens
-
-| Route | Content |
-| --- | --- |
-| `/onboarding` | Wizard: country, language → currencies → done (seeds categories and a cash wallet) |
-| `/overview` | Balances per source, card debts, in transit, "to confirm" inbox |
-| `/transactions` | List with filters, new transaction form |
-| `/transfers` | List with type labels, new transfer form, mark received |
-| `/accounts` | Banks → accounts → products → cards, cash wallets, "Adjust balance" |
-| `/contacts` | People and businesses |
-| `/recurring` | Recurring expenses |
-| `/savings` | Savings goals: what each holds, what is left and what it asks every month |
-| `/incomes` | The money the user expects: amount, frequency and the next day it arrives |
-| `/budgets` | A monthly limit per category, with what it spent and what is left of it |
-| `/settings` | Language, currencies, categories, the webhooks the app calls when a bill falls due, and how many days before it warns |
-
-## Implementation order
-
-Each step is a full vertical slice (API + MCP + web + tests), working before the next starts.
-
-0. Base: `packages/i18n`, locale resolution, error envelope, fresh initial migration (nothing is deployed).
-1. Onboarding wizard and user settings.
-2. Banks, bank accounts, products, cash wallets, computed balances.
-3. Categories and counterparties.
-4. Cards (debit and credit, debt per currency).
-5. Transactions v2 (source, category, counterparty, foreign-currency charges).
-6. Transfers, card payments, FX difference, fees, in transit.
-7. Balance adjustments.
-8. Recurring expenses and the "to confirm" inbox.
-
-## Later
-
-Receipts/attachments, tags, budget periods, exchange rates (automatic purchase-day values), loans and debts (uses Counterparty), recurring subscription detection, shared expenses, federated contacts and group projects. User requests behind these are in [2026-10-20-user-feedback.md](2026-10-20-user-feedback.md). The proposals still open are in [2026-10-21-feature-proposals.md](2026-10-21-feature-proposals.md); what shipped from that list is tracked in [odd/tasks](../../odd/tasks/).

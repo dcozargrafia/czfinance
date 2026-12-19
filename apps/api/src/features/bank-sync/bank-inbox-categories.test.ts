@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { seedConsent, seedProduct, seedSettings, seedSyncRow } from '../../test/bank-sync-provider.ts'
 import { createTestApp } from '../../test/app.ts'
 
-// Bank inbox categories (odd/tasks/bank-inbox-categories.md): the inbox proposes the category the user
+// Bank inbox categories (#44): the inbox proposes the category the user
 // gave earlier movements of the same counterparty.
 
 type InboxRow = { id: string; suggestedCategoryId: string | null }

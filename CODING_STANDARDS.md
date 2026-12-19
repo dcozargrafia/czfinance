@@ -25,7 +25,7 @@ Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http
 
 ## Internationalization
 
-The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./docs/plans/2026-10-18-finance-domain-design.md#internationalization-d13). In code:
+The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./docs/domain.md#internationalization-d13). In code:
 
 - Every user-facing string, UI and error text alike, is a key in both `packages/i18n/messages/en.json` and `es.json`.
 - The API resolves the request locale in `shared/locale.ts`.
