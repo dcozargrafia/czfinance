@@ -35,14 +35,16 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 - **Closed `wontfix` issues are decisions against.** Read them before proposing something (`gh issue list --state closed --label wontfix`); reopen one only with a new reason.
 - **No issue, no work.** A new idea or bug becomes an issue first, from a template. A feature big enough for a spec keeps it in its issue.
 - **One issue, one branch, one pull request.** Branch from `develop` as `<type>/<number>-<slug>` (`feat/55-due-bill-push`, `fix/…`, `docs/…`, `chore/…`), and put `Closes #<number>` in the pull request. `main` is the default branch, so merging into `develop` does not close the issue by itself: whoever merges closes it with a comment naming the pull request.
+- **The changelog is fragments.** A pull request adds `changelog/unreleased/<number>-<slug>.md` and never edits `CHANGELOG.md`: [changelog/unreleased/README.md](./changelog/unreleased/README.md).
+- **Skills carry the flow:** `issue-write` defines an issue (the problem, never the solution), `issue-work` takes one from claimed to closed, and `release` (started only by the maintainer, as `/release`) ships a release or a hotfix. Their steps follow [docs/git-and-deploy.md](./docs/git-and-deploy.md).
 
 ## Parallel work
 
-One checkout is the default; agents whose files are disjoint can share it. Use a worktree only when the work would collide or must stay apart: the same file, an experiment to throw away, or a long feature that must leave the working tree alone.
+Several sessions may work at once, sometimes one coordinator handing issues to the others. Git and GitHub hold the state, never a session's memory: any session can resume any step by reading `git worktree list`, the branch and its pull request.
 
-- Create it inside the gitignored `.worktrees/`: `git worktree add .worktrees/<number>-<slug> -b <type>/<number>-<slug>`. One branch per worktree.
-- A fresh worktree has no `node_modules`: run `pnpm install --frozen-lockfile --offline`, then `pnpm --filter @dqfinance/i18n build` (the Paraglide output is gitignored, so `tsc` fails without it). Install one worktree at a time; pnpm serializes on its store lock.
-- When its pull request merges, stop any server it started, then `git worktree remove --force .worktrees/<name>`.
+- **One issue, one worktree** in the gitignored `.worktrees/`: `git worktree add .worktrees/<number>-<slug> -b <type>/<number>-<slug> origin/develop`. A branch or worktree that already exists for an issue means another session holds it. Work in the main checkout only when no other session is active, and say so.
+- **A fresh worktree** has no `node_modules` and an empty local D1 (`apps/web/.wrangler/state`): run `pnpm install --frozen-lockfile --offline`, `pnpm --filter @dqfinance/i18n build` (`tsc` fails without the Paraglide output), and `pnpm --filter @dqfinance/web db:migrate:local`. Install one worktree at a time; pnpm serializes on its store lock. Port 3000 may belong to another worktree, so read the port `pnpm dev` prints.
+- **Removing a worktree** happens from the main checkout, never from a session inside it: that session would be left in a deleted directory. Once its pull request is merged and no process runs inside it (`lsof +D .worktrees/<name>`), `git worktree remove --force .worktrees/<name>` and delete the local branch.
 
 ## Memory
 

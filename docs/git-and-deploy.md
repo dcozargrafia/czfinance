@@ -6,7 +6,7 @@ Actions checks every pull request and deploys `main`.
 ```mermaid
 flowchart LR
   F["feat/… fix/…"] -->|PR + check| D[develop]
-  D -->|release PR + check| M[main]
+  D -->|"chore/release-… PR + check"| M[main]
   M -->|push| P["D1 migrations → Worker"]
   H["hotfix/…"] -->|PR + check| M
   M -->|merge back| D
@@ -18,8 +18,9 @@ flowchart LR
 | --- | --- | --- |
 | `main` | Production. Every push migrates and deploys. | Only receives pull requests from `develop` or a `hotfix/*` branch. |
 | `develop` | Integration. Accumulates finished work. | Receives feature branches through a PR with a green `check`. |
-| `feat/<topic>`, `fix/<topic>` | One change. | Branch from `develop`, PR back into `develop`. |
-| `hotfix/<topic>` | Urgent production fix. | Branch from `main`, PR into `main`, then merge `main` back into `develop`. |
+| `<type>/<issue>-<slug>` (`feat/`, `fix/`, `docs/`, `chore/`) | One issue. | Branch from `develop`, PR back into `develop`. |
+| `chore/release-X-Y-Z` | One release. | Branch from `develop`, PR into `main`. |
+| `hotfix/<issue>-<slug>` | Urgent production fix. | Branch from `main`, PR into `main`, then merge `main` back into `develop`. |
 
 Merge style: every pull request lands with a **merge commit**, into `develop`
 and into `main` alike, so `develop` stays an ancestor of `main` and the next
@@ -107,30 +108,38 @@ through one.
 Change the settings in **Settings → Branches**, or read and write the same values
 with `gh api repos/<owner>/<repo>/branches/main/protection`.
 
+## Changelog
+
+User-facing and contributor-facing changes are recorded in [CHANGELOG.md](../CHANGELOG.md) (Keep a Changelog). A pull request never edits it: it adds a fragment to [changelog/unreleased/](../changelog/unreleased/README.md), so parallel branches never conflict there. The release folds the fragments into its dated section.
+
 ## Versioning and releases
 
-The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across
-the root `package.json`, `apps/api`, `apps/web`, and `packages/i18n`, starting at
-`0.1.0`. User-facing changes are recorded in [CHANGELOG.md](../CHANGELOG.md)
-(Keep a Changelog format) under `## [Unreleased]` as work lands on `develop`.
+The monorepo uses [Semantic Versioning](https://semver.org/) in lockstep across the root `package.json`, `apps/api`, `apps/web` and `packages/i18n`. Before 1.0, a release with a new feature bumps the minor, and one with only fixes the patch.
 
-When cutting a release from `develop` to `main`:
+A release (the `release` skill runs these steps):
 
-1. Run `pnpm version:bump <patch|minor|major|X.Y.Z>` on `develop` to bump all
-   workspace manifests and promote `## [Unreleased]` into a dated section in
-   `CHANGELOG.md`.
-2. Commit the version bump (`chore(release): prepare vX.Y.Z`), open the release
-   PR `develop` → `main`, and merge it with a **merge commit**.
-3. Tag the merge commit on `main`: `git tag -a vX.Y.Z -m "vX.Y.Z"` and push the
-   tag.
+1. From an up-to-date `develop` with a green `check`, branch `chore/release-X-Y-Z`.
+2. Run `pnpm version:bump <patch|minor|major|X.Y.Z>`: it bumps every manifest, folds the fragments into a dated `## [X.Y.Z]` section, and deletes them. Review that section, then commit `chore(release): prepare vX.Y.Z`.
+3. Open the PR into `main`, titled `release: vX.Y.Z`. The maintainer merges it with a merge commit, and the push to `main` deploys.
+4. Tag the merge commit on `main` (`git tag -a vX.Y.Z -m "vX.Y.Z"`) and push the tag.
+5. Merge `main` back into `develop` and push, so `develop` carries the bump and the emptied fragment folder.
 
-What `pnpm version:bump` does and does not do, as measured in 0.2.0:
+What `pnpm version:bump` does, as measured:
 
-- It leaves an **empty `## [Unreleased]`** above the dated section, ready for the
-  next release, rather than deleting the heading.
-- It is idempotent on the changelog: if `## [<next version>]` already exists it
-  skips the stamp, so a re-run after a failed commit does not duplicate it.
+- It leaves an **empty `## [Unreleased]`** above the dated section.
+- It is idempotent: if `## [<next version>]` already exists it skips the changelog, so a re-run after a failed commit does not duplicate it.
+- A fragment with a heading outside Keep a Changelog's sections stops it before anything is written.
 - The date defaults to the **UTC** day; `--date YYYY-MM-DD` sets it.
-- It rewrites each manifest with `JSON.stringify(pkg, null, 2)`, so a manifest
-  that is not already in that shape gets reformatted.
-- It makes **no** git operation: the commit, the PR and the tag are yours.
+- It rewrites each manifest with `JSON.stringify(pkg, null, 2)`.
+- It makes **no** git operation.
+
+## Hotfix
+
+For a bug in production that cannot wait for the next release. A bug found on `develop` is a plain `fix/` branch instead.
+
+1. Branch `hotfix/<issue>-<slug>` from an up-to-date `main`, fix it with a test, and add its fragment.
+2. On the same branch, run `pnpm version:bump patch` and commit `chore(release): prepare vX.Y.Z`. The hotfix is its own release.
+3. Open the PR into `main` with `Closes #<issue>`: `main` is the default branch, so this merge closes the issue by itself.
+4. After the maintainer merges: tag, push the tag, merge `main` back into `develop` and push, as in a release.
+
+If `develop` already holds fragments for the next release, they stay where they are: the hotfix only folds its own, because only its own exist on `main`.

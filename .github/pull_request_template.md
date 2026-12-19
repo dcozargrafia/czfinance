@@ -15,3 +15,4 @@ Closes #
 
 - [ ] `pnpm check-types && pnpm test && pnpm build`
 - [ ] A layout change was rendered and read, not only typed
+- [ ] A changelog fragment in `changelog/unreleased/`, or nothing worth telling

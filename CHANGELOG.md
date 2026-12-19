@@ -4,6 +4,8 @@ All notable changes to CZFinance are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+What is not released yet lives as one fragment per pull request in [changelog/unreleased/](./changelog/unreleased/README.md); a release folds them in here.
+
 ## [Unreleased]
 
 ## [0.8.0] - 2026-12-19
