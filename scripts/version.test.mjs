@@ -58,6 +58,13 @@ test('foldFragments merges fragments into Unreleased by section, oldest issue fi
   )
 })
 
+test('foldFragments keeps Development, the contributor-only section, after the Keep a Changelog ones', () => {
+  const after = foldFragments('## [Unreleased]\n', [
+    { name: '1-a.md', text: '### Development\n\n- New skill\n\n### Fixed\n\n- Bug\n' },
+  ])
+  assert.equal(after, '## [Unreleased]\n\n### Fixed\n\n- Bug\n\n### Development\n\n- New skill\n')
+})
+
 test('foldFragments refuses an unknown section and an entry without a section', () => {
   const changelog = '## [Unreleased]\n'
   assert.throws(() => foldFragments(changelog, [{ name: '1-a.md', text: '### Feature\n\n- x\n' }]), /unknown section "Feature"/)
