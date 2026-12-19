@@ -63,7 +63,7 @@ Create the auth instance per request with `createAuth`, never at module scope: B
 
 ## Vertical slices
 
-Folders are named after the business (`transactions/`, `balances/`), never after framework roles (`controllers/`, `services/`). A feature folder owns everything about its feature; only its registration lines live in the composition roots ([Adding a feature](../CODING_STANDARDS.md#adding-a-feature)).
+Folders are named after the business (`transactions/`, `balances/`), never after framework roles (`controllers/`, `services/`). A feature folder owns everything about its feature; only its registration lines live in the composition roots ([Adding a feature](./coding-standards.md#adding-a-feature)).
 
 What each feature folder owns: [features.md](./features.md).
 

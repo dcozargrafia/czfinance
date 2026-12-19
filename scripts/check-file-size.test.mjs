@@ -33,7 +33,7 @@ test('prose and reference get a higher tier of 12,000 tokens at 4 bytes per toke
 
 test('markdown and design/ paths are judged against the doc limit, code against the code limit', () => {
   for (const file of [
-    'DESIGN.md',
+    'README.md',
     'docs/architecture.md',
     'docs/git-and-deploy.md',
     'apps/web/notes/screens.md',
@@ -168,8 +168,8 @@ test('checks authored files, including paths that look like the ignored ones', (
     'apps/api/migrations.routes.ts',
     'apps/web/public/favicon.svg',
     'scripts/check-file-size.mjs',
-    'DESIGN.md',
-    'GLOSSARY.md',
+    'README.md',
+    'docs/glossary.md',
     '.githooks/pre-commit',
     'apps/web/src/skills/thing.ts',
     'packages/i18n/messages/en.json5',

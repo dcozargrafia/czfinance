@@ -145,7 +145,7 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## Older releases
 
-Earlier releases are kept verbatim under [docs/changelog/](./docs/changelog/):
+Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
-- [0.2.0](./docs/changelog/0.2.0.md) — 2026-12-11
-- [0.1.0](./docs/changelog/0.1.0.md) — 2026-12-07
+- [0.2.0](./changelog/archive/0.2.0.md) — 2026-12-11
+- [0.1.0](./changelog/archive/0.1.0.md) — 2026-12-07

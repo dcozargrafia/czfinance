@@ -1,6 +1,6 @@
 # CZFinance — Screens
 
-What each route holds. The design system (tokens, type, layout, motion) is in [DESIGN.md](../DESIGN.md), and the component catalogue in [components.md](./components.md). The code is the full spec; this page is the map and the rules that are easy to break.
+What each route holds. The design system (tokens, type, layout, motion) is in [design.md](./design.md), and the component catalogue in [components.md](./components.md). The code is the full spec; this page is the map and the rules that are easy to break.
 
 ## Rules for every screen
 

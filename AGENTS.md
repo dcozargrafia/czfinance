@@ -15,16 +15,16 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 - **Money** is integer cents (`amount_cents`), always positive; `type` carries the sign. Convert with `toCents`/`fromCents` from `apps/api/src/shared/money.ts`. Cents for every currency, not ISO minor units: ICU reports 0 digits for COP.
 - **Ownership:** every query on user data filters by `userId`, taken only from the session (`requireSession`) or the MCP token's `sub`.
-- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [DESIGN.md](./DESIGN.md). `styles.css` only maps tokens to Tailwind and holds the money colors (`--income`, `--expense`).
+- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [docs/design.md](./docs/design.md). `styles.css` only maps tokens to Tailwind and holds the money colors (`--income`, `--expense`).
 - **Balances** are computed, never stored (design D1); editing one inserts a `balance_adjustment` (D2). Transfers, adjustments and excluded movements are never income or expense (D3).
 
 ## Read before
 
-- Writing code, adding a feature, adding a user-facing string, editing a generated file, or a commit the size hook refused: [CODING_STANDARDS.md](./CODING_STANDARDS.md).
+- Writing code, adding a feature, adding a user-facing string, editing a generated file, or a commit the size hook refused: [docs/coding-standards.md](./docs/coding-standards.md).
 - Placing a file, importing across features, deriving a balance or a source, creating the auth instance, adding work to the cron, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md), and what each feature folder owns: [docs/features.md](./docs/features.md).
 - Writing an MCP tool or changing the OAuth flow: [docs/mcp.md](./docs/mcp.md).
-- Naming a domain noun: [GLOSSARY.md](./GLOSSARY.md).
-- Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens, the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
+- Naming a domain noun: [docs/glossary.md](./docs/glossary.md).
+- Building UI: [docs/design.md](./docs/design.md) for how the app uses the tokens, the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [docs/domain.md](./docs/domain.md).
 - Branching, merging, releasing, deploying or rolling back: [docs/git-and-deploy.md](./docs/git-and-deploy.md).
 - Taking a fix from upstream or proposing one back: [docs/upstream.md](./docs/upstream.md).

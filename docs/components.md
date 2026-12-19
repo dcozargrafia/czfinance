@@ -3,7 +3,7 @@
 `shared/ui` holds shadcn/ui primitives restyled with the tokens. The palette, both themes, the type
 scale, spacing, radius, the cut and motion come from `@cozardev/tokens` (its own `DESIGN.md` has the
 values); how CZFinance uses them, the layout and the shell stay in
-[DESIGN.md](../DESIGN.md). Add a component with
+[design.md](./design.md). Add a component with
 `pnpm dlx shadcn@latest add <name>` from `apps/web`, then run the checklist below.
 
 Checklist for every added component:

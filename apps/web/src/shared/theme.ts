@@ -1,7 +1,7 @@
 /**
  * The reader's theme. It lives in a cookie, not in the settings table, because the document has to be
  * painted in the right scheme on the first pass: signed-in routes are `ssr: false`, so the saved
- * settings are not available until after hydration (DESIGN.md).
+ * settings are not available until after hydration (docs/design.md).
  */
 export type ThemePreference = 'system' | 'light' | 'dark'
 

@@ -52,5 +52,4 @@ yarn-error.log*
 .gentle-graph/*.lock.reap
 
 # Design artboards are throwaway: the chosen direction is implemented and the folder is not kept.
-# design/system.md and design/system.html stay tracked, so only slug folders are ignored.
 design/*/

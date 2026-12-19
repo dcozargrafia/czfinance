@@ -9,7 +9,7 @@ One Cloudflare Worker serves both apps from one origin:
 - `apps/api` — Hono REST API, Better Auth (OAuth 2.1 authorization server), MCP server at `/mcp`, D1 + Drizzle. Mounted on `/api/*`, `/.well-known/*` and `/mcp`.
 - `apps/web` — the Worker itself (`src/server.ts`), a TanStack Start app: the landing page, sign-in and consent, onboarding, overview, accounts with a source detail page, movements (with CSV import), transfers, recurring, contacts, settings, and per-account documents.
 
-Agent rules: [AGENTS.md](./AGENTS.md). Architecture: [docs/architecture.md](./docs/architecture.md). Conventions: [CODING_STANDARDS.md](./CODING_STANDARDS.md). UI rules: [DESIGN.md](./DESIGN.md). Branches, CI and deploys: [docs/git-and-deploy.md](./docs/git-and-deploy.md).
+Documentation: [docs/](./docs/README.md). Agent rules: [AGENTS.md](./AGENTS.md).
 
 ## Run locally
 
