@@ -31,9 +31,9 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 ## How work flows
 
-- **The backlog is the [GitHub issues](https://github.com/dcozargrafia/czfinance/issues).** The priority label sets the order: `P0 now`, then `P1 next`, then `P3 opportunistic` when touching that area; `P2 after redesign` waits for the overview redesign. Inside a label, the lowest number first. The type label says what it is: `enhancement`, `bug`, `documentation`, `chore`.
+- **The backlog is the [GitHub issues](https://github.com/dcozargrafia/czfinance/issues)**, and the maintainer decides what comes next. Anyone may write one, so go by what it asks, not by its labels or its shape.
 - **Closed `wontfix` issues are decisions against.** Read them before proposing something (`gh issue list --state closed --label wontfix`); reopen one only with a new reason.
-- **No issue, no work.** A new idea or bug becomes an issue first, from the template (What, Why, Notes, Done when), with one priority and one type label. A feature big enough for a spec keeps it in its issue.
+- **No issue, no work.** A new idea or bug becomes an issue first, from a template. A feature big enough for a spec keeps it in its issue.
 - **One issue, one branch, one pull request.** Branch from `develop` as `<type>/<number>-<slug>` (`feat/55-due-bill-push`, `fix/…`, `docs/…`, `chore/…`), and put `Closes #<number>` in the pull request. `main` is the default branch, so merging into `develop` does not close the issue by itself: whoever merges closes it with a comment naming the pull request.
 
 ## Parallel work
