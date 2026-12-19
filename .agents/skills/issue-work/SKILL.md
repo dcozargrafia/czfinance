@@ -86,7 +86,9 @@ Done when: the issues are closed and no process of yours runs in the worktree.
 For each worktree under `.worktrees/`:
 
 1. Its branch's pull request is merged: `gh pr view <branch> --json state` says `MERGED`.
-2. Nothing runs inside it: `lsof +D .worktrees/<name>` prints nothing. A process there belongs to a live session or an orphan server: name it and leave the worktree.
+2. Nothing runs inside it: `lsof +D .worktrees/<name>` prints nothing. When something does, find whose it is (`ps -o pid,ppid,etime,command -p <pid>`):
+   - **A finished worker session** (an agent process and its MCP servers, from a session whose pull request is merged and whose last turn has ended): the harness keeps it alive after the work is done. End it, then check again; in T3 Code, archive its thread.
+   - **A session still working, an orphan server, or a process you cannot place:** name it and leave the worktree.
 3. Then `git worktree remove --force .worktrees/<name>` and `git branch -D <branch>`. GitHub already deleted the remote branch on merge.
 
 Finish with `git switch develop && git pull --ff-only` when the main checkout has nothing uncommitted.
