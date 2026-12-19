@@ -15,8 +15,9 @@ const UNRELEASED_HEADING = /^## \[Unreleased\][ \t]*$/m
 /** Where each pull request leaves its changelog entry, so parallel branches never edit the same lines. */
 export const FRAGMENT_DIR = 'changelog/unreleased'
 const FRAGMENT_NAME = /^(\d+)-[a-z0-9-]+\.md$/
-// Keep a Changelog's order; a fragment heading outside it is a typo, not a new section.
-const SECTIONS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
+// Keep a Changelog's order, then Development: what only contributors see, kept apart so it never reads as a
+// feature of the app or bumps the minor. A fragment heading outside this list is a typo, not a new section.
+const SECTIONS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Development']
 
 /** Computes the next SemVer string from `current` and a bump keyword or explicit version. */
 export function nextVersion(current, target) {
