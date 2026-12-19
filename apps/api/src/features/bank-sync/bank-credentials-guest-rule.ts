@@ -6,5 +6,5 @@
  * database.
  */
 export function blocksBankCredentials(row: { isAnonymous?: boolean | null } | undefined): boolean {
-  return row?.isAnonymous === true
+  return row?.isAnonymous === true;
 }

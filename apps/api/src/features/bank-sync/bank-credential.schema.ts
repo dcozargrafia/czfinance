@@ -1,6 +1,6 @@
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { createdAt } from '../../shared/schema-columns'
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { createdAt } from '../../shared/schema-columns';
 
 /**
  * The user's own Enable Banking application credentials: one row per user. Only the sealed key is
@@ -14,4 +14,4 @@ export const bankCredential = sqliteTable('bank_credential', {
   keyCiphertext: text('key_ciphertext').notNull(),
   keyIv: text('key_iv').notNull(),
   createdAt: createdAt(),
-})
+});

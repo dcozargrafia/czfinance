@@ -1,14 +1,14 @@
-import { and, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm'
-import type { Db } from '../../db'
-import type { Locale } from '../../shared/locale'
-import type { PushConfig } from '../push/push-config'
-import { pushSubscription } from '../push/push-subscription.schema'
-import { deliverPush } from '../push/send-push'
-import { userSettings } from '../settings/settings.schema'
-import { bankConnection } from './bank-connection.schema'
+import { and, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import type { Db } from '../../db';
+import type { Locale } from '../../shared/locale';
+import type { PushConfig } from '../push/push-config';
+import { pushSubscription } from '../push/push-subscription.schema';
+import { deliverPush } from '../push/send-push';
+import { userSettings } from '../settings/settings.schema';
+import { bankConnection } from './bank-connection.schema';
 
 /** The design's window: a consent inside its last seven days is announced, once. */
-const REMINDER_WINDOW_MS = 7 * 86_400_000
+const REMINDER_WINDOW_MS = 7 * 86_400_000;
 
 /**
  * The consents whose expiry is close enough to announce and was not announced yet. `reminded_for`
@@ -20,7 +20,7 @@ function expiring(now: Date) {
     gt(bankConnection.validUntil, now),
     lte(bankConnection.validUntil, new Date(now.getTime() + REMINDER_WINDOW_MS)),
     or(isNull(bankConnection.remindedFor), ne(bankConnection.remindedFor, bankConnection.validUntil)),
-  )
+  );
 }
 
 /**
@@ -30,9 +30,9 @@ function expiring(now: Date) {
  * speaks the user's language; a connection is only reachable through onboarding, which writes it.
  */
 export async function expiringConsentCohort(db: Db, { day, size, now }: { day: number; size: number; now: Date }) {
-  if (size < 1) return []
-  const count = sql`count(*) over ()`
-  const position = sql`row_number() over (order by ${bankConnection.userId}) - 1`
+  if (size < 1) return [];
+  const count = sql`count(*) over ()`;
+  const position = sql`row_number() over (order by ${bankConnection.userId}) - 1`;
 
   return db
     .select({ userId: bankConnection.userId, locale: userSettings.locale })
@@ -41,7 +41,7 @@ export async function expiringConsentCohort(db: Db, { day, size, now }: { day: n
     .where(expiring(now))
     .groupBy(bankConnection.userId)
     .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
-    .limit(size)
+    .limit(size);
 }
 
 /**
@@ -56,11 +56,11 @@ export async function remindExpiringConsents(
   push: PushConfig,
   now = new Date(),
 ) {
-  const subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId))
-  if (subscriptions.length === 0) return
+  const subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId));
+  if (subscriptions.length === 0) return;
   await db
     .update(bankConnection)
     .set({ remindedFor: sql`${bankConnection.validUntil}` })
-    .where(and(eq(bankConnection.userId, userId), expiring(now)))
-  await deliverPush(db, userId, subscriptions, locale, push, 'bank_consent_expiring')
+    .where(and(eq(bankConnection.userId, userId), expiring(now)));
+  await deliverPush(db, userId, subscriptions, locale, push, 'bank_consent_expiring');
 }

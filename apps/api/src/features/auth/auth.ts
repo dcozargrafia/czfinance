@@ -1,21 +1,21 @@
-import { mcp } from '@better-auth/mcp'
-import * as m from '@dqfinance/i18n/messages'
-import { betterAuth, type BetterAuthOptions } from 'better-auth'
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
-import { admin, anonymous, jwt } from 'better-auth/plugins'
-import { adminAc, userAc } from 'better-auth/plugins/admin/access'
-import { resolveLocale } from '../../shared/locale.ts'
-import { emailSenderFrom, type EmailEnv } from '../email/email-sender.ts'
-import { passwordResetMessage } from '../email/password-reset-message.ts'
-import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts'
-import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts'
+import { mcp } from '@better-auth/mcp';
+import * as m from '@dqfinance/i18n/messages';
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { admin, anonymous, jwt } from 'better-auth/plugins';
+import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { resolveLocale } from '../../shared/locale.ts';
+import { emailSenderFrom, type EmailEnv } from '../email/email-sender.ts';
+import { passwordResetMessage } from '../email/password-reset-message.ts';
+import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
+import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
 
 // /mcp requires all of them, so per-feature scopes would add nothing yet; split them when tools check scopes individually.
-export const MCP_SCOPES = ['finance:read', 'finance:write'] as const
+export const MCP_SCOPES = ['finance:read', 'finance:write'] as const;
 
-export const mcpResource = (origin: string) => `${origin}/mcp`
+export const mcpResource = (origin: string) => `${origin}/mcp`;
 
-export type RegistrationMode = 'open' | 'invite_only' | 'closed'
+export type RegistrationMode = 'open' | 'invite_only' | 'closed';
 
 /**
  * Instance-level access callbacks wired at the composition root (`index.ts`), keeping `auth/`
@@ -23,66 +23,66 @@ export type RegistrationMode = 'open' | 'invite_only' | 'closed'
  */
 export type AuthAccessControl = {
   /** True when zero non-anonymous users exist in the database. */
-  needsSetup: () => Promise<boolean>
+  needsSetup: () => Promise<boolean>;
   /** Effective registration mode and demo toggle. */
-  getInstancePolicy: () => Promise<{ registrationMode: RegistrationMode; demoEnabled: boolean }>
+  getInstancePolicy: () => Promise<{ registrationMode: RegistrationMode; demoEnabled: boolean }>;
   /** Returns the matching active DB invite ID for a raw token (and email if restricted), or null. */
-  findValidInvite: (rawToken: string, email?: string) => Promise<string | null>
+  findValidInvite: (rawToken: string, email?: string) => Promise<string | null>;
   /** Atomically increments uses_count if still active; returns false if a concurrent sign-up took the last use. */
-  consumeInvite: (inviteId: string) => Promise<boolean>
+  consumeInvite: (inviteId: string) => Promise<boolean>;
   /** Gives a reserved use back when the sign-up it was taken for created no user; never drops below zero. */
-  releaseInvite: (inviteId: string) => Promise<void>
+  releaseInvite: (inviteId: string) => Promise<void>;
   /**
    * Atomically promotes a user to super_admin only if no super_admin exists yet. Used for the first real
    * user and for SUPER_ADMIN_EMAIL; the hook compares the email before calling it.
    */
-  promoteIfFirstSuperAdmin: (userId: string) => Promise<boolean>
+  promoteIfFirstSuperAdmin: (userId: string) => Promise<boolean>;
   /** Counts active (non-anonymous, non-banned) super_admins other than `excludeUserId`. */
-  countOtherSuperAdmins: (excludeUserId: string) => Promise<number>
-}
+  countOtherSuperAdmins: (excludeUserId: string) => Promise<number>;
+};
 
 /** The page the reset link lands on; the web reads the token from its query. */
-const RESET_PASSWORD_PATH = '/reset-password'
+const RESET_PASSWORD_PATH = '/reset-password';
 
 /** The OAuth endpoint that hands an access token to an agent. A guest never gets one. */
-const AUTHORIZE_PATH = '/oauth2/authorize'
+const AUTHORIZE_PATH = '/oauth2/authorize';
 
-const SIGN_UP_PATH = '/sign-up/email'
-const SIGN_IN_PATH = '/sign-in/email'
-const ANONYMOUS_SIGN_IN_PATH = '/sign-in/anonymous'
+const SIGN_UP_PATH = '/sign-up/email';
+const SIGN_IN_PATH = '/sign-in/email';
+const ANONYMOUS_SIGN_IN_PATH = '/sign-in/anonymous';
 const ADMIN_MUTATION_PATHS = new Set([
   '/admin/set-role',
   '/admin/ban-user',
   '/admin/remove-user',
   // It takes `data.role` too, so it can demote without ever calling set-role.
   '/admin/update-user',
-])
+]);
 
 /** The field each route repeats: sign-up repeats the password, the others the new one. */
 const CONFIRMED_PASSWORD_FIELD = {
   '/sign-up/email': 'password',
   '/change-password': 'newPassword',
   '/reset-password': 'newPassword',
-} as const
+} as const;
 
 /** Better Auth error codes, so a client can tell the cases apart. */
 const CONFIRM_PROBLEM_CODE = {
   missing: 'PASSWORD_CONFIRMATION_MISSING',
   mismatch: 'PASSWORD_CONFIRMATION_MISMATCH',
   too_short: 'PASSWORD_TOO_SHORT',
-} as const satisfies Record<PasswordConfirmProblem, string>
+} as const satisfies Record<PasswordConfirmProblem, string>;
 
 /** The translated message for each case. */
 const CONFIRM_PROBLEM_MESSAGE = {
   missing: 'auth_password_confirm_missing',
   mismatch: 'auth_password_confirm_mismatch',
   too_short: 'auth_password_too_short',
-} as const satisfies Record<PasswordConfirmProblem, keyof typeof m>
+} as const satisfies Record<PasswordConfirmProblem, keyof typeof m>;
 
 type PendingSignUp = {
-  bootstrap: boolean
-  inviteId: string | null
-}
+  bootstrap: boolean;
+  inviteId: string | null;
+};
 
 /**
  * Runs before every Better Auth endpoint, on the raw body.
@@ -100,163 +100,163 @@ function createHooks(
   superAdminEmail: string | null,
   access?: AuthAccessControl,
 ) {
-  let pendingSignUp: PendingSignUp | null = null
+  let pendingSignUp: PendingSignUp | null = null;
 
   const before = createAuthMiddleware(async (ctx) => {
     // Held by this sign-up until every check in this hook has passed; see the consume before its end.
-    let reservedInviteId: string | null = null
+    let reservedInviteId: string | null = null;
 
     if (ctx.path === AUTHORIZE_PATH) {
-      const session = await getSessionFromCtx(ctx, { disableRefresh: true })
+      const session = await getSessionFromCtx(ctx, { disableRefresh: true });
       if (session?.user.isAnonymous) {
-        throw APIError.from('FORBIDDEN', { code: 'GUEST_MCP_DENIED', message: m.guest_mcp_denied() })
+        throw APIError.from('FORBIDDEN', { code: 'GUEST_MCP_DENIED', message: m.guest_mcp_denied() });
       }
     }
 
     if (ctx.path === ANONYMOUS_SIGN_IN_PATH && access) {
-      const policy = await access.getInstancePolicy()
+      const policy = await access.getInstancePolicy();
       if (!policy.demoEnabled) {
-        const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
-        throw APIError.from('FORBIDDEN', { code: 'DEMO_DISABLED', message: m.auth_demo_disabled({}, { locale }) })
+        const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
+        throw APIError.from('FORBIDDEN', { code: 'DEMO_DISABLED', message: m.auth_demo_disabled({}, { locale }) });
       }
     }
 
     if (ADMIN_MUTATION_PATHS.has(ctx.path)) {
-      const session = await getSessionFromCtx(ctx, { disableRefresh: true })
-      const targetUserId = typeof ctx.body?.userId === 'string' ? ctx.body.userId : null
-      const updatedRole = ctx.body?.data?.role
+      const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+      const targetUserId = typeof ctx.body?.userId === 'string' ? ctx.body.userId : null;
+      const updatedRole = ctx.body?.data?.role;
       const demotingOrRemoving =
         ctx.path === '/admin/ban-user' ||
         ctx.path === '/admin/remove-user' ||
         (ctx.path === '/admin/set-role' && ctx.body?.role !== 'super_admin') ||
-        (ctx.path === '/admin/update-user' && updatedRole !== undefined && updatedRole !== 'super_admin')
+        (ctx.path === '/admin/update-user' && updatedRole !== undefined && updatedRole !== 'super_admin');
 
       if (session && targetUserId && demotingOrRemoving) {
-        const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
+        const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
         if (targetUserId === session.user.id) {
           throw APIError.from('BAD_REQUEST', {
             code: 'CANNOT_MODIFY_SELF',
             message: m.admin_cannot_modify_self({}, { locale }),
-          })
+          });
         }
         if (access && (await access.countOtherSuperAdmins(targetUserId)) === 0) {
           throw APIError.from('BAD_REQUEST', {
             code: 'LAST_SUPER_ADMIN',
             message: m.admin_last_super_admin({}, { locale }),
-          })
+          });
         }
       }
     }
 
     if (ctx.path === '/request-password-reset') {
-      if (ctx.body?.redirectTo) return
-      return { context: { body: { ...ctx.body, redirectTo: `${origin}${RESET_PASSWORD_PATH}` } } }
+      if (ctx.body?.redirectTo) return;
+      return { context: { body: { ...ctx.body, redirectTo: `${origin}${RESET_PASSWORD_PATH}` } } };
     }
 
     if (ctx.path === SIGN_UP_PATH) {
-      pendingSignUp = null
-      const needsSetup = access ? await access.needsSetup() : false
+      pendingSignUp = null;
+      const needsSetup = access ? await access.needsSetup() : false;
       if (needsSetup) {
-        pendingSignUp = { bootstrap: true, inviteId: null }
+        pendingSignUp = { bootstrap: true, inviteId: null };
       } else {
         const mode: RegistrationMode = access
           ? (await access.getInstancePolicy()).registrationMode
           : envInviteCode
             ? 'invite_only'
-            : 'open'
+            : 'open';
 
         if (mode === 'closed') {
-          const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
+          const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
           throw APIError.from('FORBIDDEN', {
             code: 'REGISTRATION_CLOSED',
             message: m.auth_registration_closed({}, { locale }),
-          })
+          });
         }
 
         if (mode === 'invite_only') {
-          const given = ctx.body?.inviteCode
-          const matchesEnv = envInviteCode !== null && acceptsInviteCode(given, envInviteCode)
+          const given = ctx.body?.inviteCode;
+          const matchesEnv = envInviteCode !== null && acceptsInviteCode(given, envInviteCode);
           if (!matchesEnv) {
-            const signUpEmail = typeof ctx.body?.email === 'string' ? ctx.body.email : undefined
+            const signUpEmail = typeof ctx.body?.email === 'string' ? ctx.body.email : undefined;
             const inviteId =
               typeof given === 'string' && given.trim() !== '' && access
                 ? await access.findValidInvite(given, signUpEmail)
-                : null
+                : null;
             if (!inviteId) {
-              const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
+              const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
               throw APIError.from('FORBIDDEN', {
                 code: 'SIGNUP_INVITE_CODE_INVALID',
                 message: m.auth_signup_invite_code_invalid({}, { locale }),
-              })
+              });
             }
-            reservedInviteId = inviteId
+            reservedInviteId = inviteId;
           }
         }
       }
     }
 
-    const field = CONFIRMED_PASSWORD_FIELD[ctx.path as keyof typeof CONFIRMED_PASSWORD_FIELD]
+    const field = CONFIRMED_PASSWORD_FIELD[ctx.path as keyof typeof CONFIRMED_PASSWORD_FIELD];
     if (field) {
-      const problem = confirmPasswordProblem(ctx.body?.[field], ctx.body?.confirmPassword)
+      const problem = confirmPasswordProblem(ctx.body?.[field], ctx.body?.confirmPassword);
       if (problem) {
-        const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
+        const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
         const message =
           problem === 'too_short'
             ? m.auth_password_too_short({ min: MIN_PASSWORD_LENGTH }, { locale })
-            : m[CONFIRM_PROBLEM_MESSAGE[problem]]({}, { locale })
+            : m[CONFIRM_PROBLEM_MESSAGE[problem]]({}, { locale });
         throw APIError.from('BAD_REQUEST', {
           code: CONFIRM_PROBLEM_CODE[problem],
           message,
-        })
+        });
       }
     }
 
-    if (!reservedInviteId) return
+    if (!reservedInviteId) return;
     // Reserve last, so a refusal above never spends a use. The guarded update is what caps N uses at
     // N accounts; a sign-up the endpoint still refuses is released by the `after` hook below.
     if (!(await access?.consumeInvite(reservedInviteId))) {
-      const locale = resolveLocale(ctx.request?.headers.get('accept-language'))
+      const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
       throw APIError.from('FORBIDDEN', {
         code: 'SIGNUP_INVITE_CODE_INVALID',
         message: m.auth_signup_invite_code_invalid({}, { locale }),
-      })
+      });
     }
-    pendingSignUp = { bootstrap: false, inviteId: reservedInviteId }
-  })
+    pendingSignUp = { bootstrap: false, inviteId: reservedInviteId };
+  });
 
   const after = createAuthMiddleware(async (ctx) => {
-    if (!access) return
+    if (!access) return;
 
     if (ctx.path === SIGN_UP_PATH) {
-      const pending = pendingSignUp
-      pendingSignUp = null
-      const createdUser = ctx.context.newSession?.user
+      const pending = pendingSignUp;
+      pendingSignUp = null;
+      const createdUser = ctx.context.newSession?.user;
       if (!createdUser) {
         // The use was reserved before the endpoint ran, and Better Auth still calls this hook after an
         // endpoint refusal (a duplicate email, for one), so give back a use that created nothing.
-        if (pending?.inviteId) await access.releaseInvite(pending.inviteId)
-        return
+        if (pending?.inviteId) await access.releaseInvite(pending.inviteId);
+        return;
       }
 
       if (pending?.bootstrap) {
-        await access.promoteIfFirstSuperAdmin(createdUser.id)
+        await access.promoteIfFirstSuperAdmin(createdUser.id);
       }
 
       if (superAdminEmail && createdUser.email.toLowerCase() === superAdminEmail) {
-        await access.promoteIfFirstSuperAdmin(createdUser.id)
+        await access.promoteIfFirstSuperAdmin(createdUser.id);
       }
-      return
+      return;
     }
 
     if (ctx.path === SIGN_IN_PATH && superAdminEmail) {
-      const signedInUser = ctx.context.newSession?.user
+      const signedInUser = ctx.context.newSession?.user;
       if (signedInUser && signedInUser.email.toLowerCase() === superAdminEmail) {
-        await access.promoteIfFirstSuperAdmin(signedInUser.id)
+        await access.promoteIfFirstSuperAdmin(signedInUser.id);
       }
     }
-  })
+  });
 
-  return { before, after }
+  return { before, after };
 }
 
 // Built per request: Workers only expose bindings inside the request scope. `origin` is the
@@ -270,8 +270,8 @@ export function createAuth(
   /** Instance-level registration, demo, invite, and super_admin access hooks. */
   access?: AuthAccessControl,
 ) {
-  const sender = emailSenderFrom(env)
-  const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), access)
+  const sender = emailSenderFrom(env);
+  const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), access);
   return betterAuth({
     baseURL: origin,
     basePath: '/api/auth',
@@ -284,18 +284,18 @@ export function createAuth(
       // Without a sender there is no email, so password reset stays off.
       ...(sender && {
         sendResetPassword: async ({ user, url }, request) => {
-          const locale = resolveLocale(request?.headers.get('accept-language'))
-          const message = passwordResetMessage(locale, url)
+          const locale = resolveLocale(request?.headers.get('accept-language'));
+          const message = passwordResetMessage(locale, url);
           try {
             await sender.send({
               to: user.email,
               subject: message.subject,
               text: message.text,
               html: message.html,
-            })
+            });
           } catch (error) {
             // The caller must not learn whether the address exists, so a failed send is only logged.
-            console.error('password reset email failed', error)
+            console.error('password reset email failed', error);
           }
         },
       }),
@@ -337,10 +337,9 @@ export function createAuth(
       // A guest: a real user with no email the person owns, so the app can be explored.
       // The plugin deletes that user when the guest signs up, after moving its ledger over.
       anonymous({
-        generateName: (ctx) =>
-          m.guest_name({}, { locale: resolveLocale(ctx.request?.headers.get('accept-language')) }),
+        generateName: (ctx) => m.guest_name({}, { locale: resolveLocale(ctx.request?.headers.get('accept-language')) }),
         onLinkAccount: async ({ anonymousUser, newUser }) => {
-          await onGuestLink?.(anonymousUser.user.id, newUser.user.id)
+          await onGuestLink?.(anonymousUser.user.id, newUser.user.id);
         },
       }),
       mcp({
@@ -355,7 +354,7 @@ export function createAuth(
         clientRegistrationDefaultApplicationType: 'infer',
       }),
     ],
-  })
+  });
 }
 
-export type Auth = ReturnType<typeof createAuth>
+export type Auth = ReturnType<typeof createAuth>;

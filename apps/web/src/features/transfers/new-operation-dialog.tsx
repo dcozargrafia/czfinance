@@ -1,20 +1,20 @@
-import { useState, type ReactNode } from 'react'
-import { TransactionForm } from '#/features/transactions/new-transaction-dialog'
-import { m } from '#/shared/i18n'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { NewTransferForm } from './new-transfer-dialog'
+import { useState, type ReactNode } from 'react';
+import { TransactionForm } from '#/features/transactions/new-transaction-dialog';
+import { m } from '#/shared/i18n';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { NewTransferForm } from './new-transfer-dialog';
 
 export function NewOperationDialog({ trigger }: { trigger: ReactNode }) {
   return (
     <DialogPanel trigger={trigger} title={m.transactions_new()}>
       {(close) => <QuickOperationForm close={close} />}
     </DialogPanel>
-  )
+  );
 }
 
 function QuickOperationForm({ close }: { close: () => void }) {
-  const [kind, setKind] = useState<'expense' | 'income' | 'transfer'>('expense')
+  const [kind, setKind] = useState<'expense' | 'income' | 'transfer'>('expense');
 
   return (
     <div className="grid gap-5">
@@ -24,18 +24,14 @@ function QuickOperationForm({ close }: { close: () => void }) {
         aria-label={m.label_kind()}
         value={kind}
         onValueChange={(value) => {
-          if (value === 'expense' || value === 'income' || value === 'transfer') setKind(value)
+          if (value === 'expense' || value === 'income' || value === 'transfer') setKind(value);
         }}
       >
         <ToggleGroupItem value="expense">{m.label_expense()}</ToggleGroupItem>
         <ToggleGroupItem value="income">{m.label_income()}</ToggleGroupItem>
         <ToggleGroupItem value="transfer">{m.label_transfer()}</ToggleGroupItem>
       </ToggleGroup>
-      {kind === 'transfer' ? (
-        <NewTransferForm close={close} />
-      ) : (
-        <TransactionForm close={close} fixedType={kind} />
-      )}
+      {kind === 'transfer' ? <NewTransferForm close={close} /> : <TransactionForm close={close} fixedType={kind} />}
     </div>
-  )
+  );
 }

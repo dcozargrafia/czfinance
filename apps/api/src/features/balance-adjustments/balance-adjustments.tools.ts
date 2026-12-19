@@ -1,9 +1,9 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { mcpPushEffects } from '../push/send-push'
-import { adjustBalance, adjustBalanceInput } from './adjust-balance'
-import { listBalanceAdjustments } from './list-balance-adjustments'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { mcpPushEffects } from '../push/send-push';
+import { adjustBalance, adjustBalanceInput } from './adjust-balance';
+import { listBalanceAdjustments } from './list-balance-adjustments';
 
 export const balanceAdjustmentTools = [
   toolDefinition({
@@ -23,4 +23,4 @@ export const balanceAdjustmentTools = [
   }).server<McpContext>((input, ctx) =>
     adjustBalance(ctx.context.db, ctx.context.userId, input, mcpPushEffects(ctx.context)),
   ),
-] as const
+] as const;

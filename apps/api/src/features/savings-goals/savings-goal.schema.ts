@@ -1,6 +1,6 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { cents, createdAt, id, timestamp } from '../../shared/schema-columns'
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { cents, createdAt, id, timestamp } from '../../shared/schema-columns';
 
 /** What the user is saving for. */
 export const savingsGoal = sqliteTable(
@@ -19,7 +19,7 @@ export const savingsGoal = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('savings_goal_user_idx').on(table.userId)],
-)
+);
 
 /** What the user put into a goal. */
 export const savingsContribution = sqliteTable(
@@ -36,4 +36,4 @@ export const savingsContribution = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('savings_contribution_goal_idx').on(table.goalId)],
-)
+);

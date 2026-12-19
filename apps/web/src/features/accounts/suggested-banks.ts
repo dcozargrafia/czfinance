@@ -28,7 +28,7 @@ const banksByCountry: Record<string, string[]> = {
     'Lulo Bank',
     'Rappipay',
   ],
-}
+};
 
 export const suggestedBanks = (country: string | null | undefined): string[] =>
-  country ? (banksByCountry[country.toUpperCase()] ?? []) : []
+  country ? (banksByCountry[country.toUpperCase()] ?? []) : [];

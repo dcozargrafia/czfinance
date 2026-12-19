@@ -1,18 +1,18 @@
-import { useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { toast } from 'sonner'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '#/shared/ui/combobox'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Label } from '#/shared/ui/label'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Section, Sections } from '#/shared/ui/page'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { useSettings } from '../settings/settings-api'
+import { useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '#/shared/ui/combobox';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Label } from '#/shared/ui/label';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Section, Sections } from '#/shared/ui/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { useSettings } from '../settings/settings-api';
 import {
   useAccounts,
   useAdjustBalance,
@@ -20,83 +20,84 @@ import {
   useCreateBankAccount,
   useCreateProduct,
   type ProductInput,
-} from './accounts-api'
-import { productTypes } from './account-options'
-import { planNewAccount, sameName } from './plan-new-account'
-import { percentToBps } from './rates'
-import { suggestedBanks } from './suggested-banks'
+} from './accounts-api';
+import { productTypes } from './account-options';
+import { planNewAccount, sameName } from './plan-new-account';
+import { percentToBps } from './rates';
+import { suggestedBanks } from './suggested-banks';
 
 /** The sentinel of the existing-account select: it reveals the field that creates the row instead. */
-const NEW = 'new'
-const FORM_ID = 'new-account-form'
+const NEW = 'new';
+const FORM_ID = 'new-account-form';
 
 /**
  * #7: a whole account as a page. The opening balance is the first and largest field, and it is
  * recorded as a balance adjustment dated today (design D2), never as a stored balance.
  */
 export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; bankAccountId?: string }) {
-  const accounts = useAccounts()
-  const settings = useSettings()
-  const createBank = useCreateBank()
-  const createBankAccount = useCreateBankAccount()
-  const createProduct = useCreateProduct()
-  const adjust = useAdjustBalance()
-  const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
+  const accounts = useAccounts();
+  const settings = useSettings();
+  const createBank = useCreateBank();
+  const createBankAccount = useCreateBankAccount();
+  const createProduct = useCreateProduct();
+  const adjust = useAdjustBalance();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
   // null means untouched: the first choice that exists wins, so landing before the tree loads is safe.
-  const [bankText, setBankText] = useState<string | null>(null)
+  const [bankText, setBankText] = useState<string | null>(null);
   // The choice belongs to a bank: when the bank changes, the choice starts over.
-  const [choice, setChoice] = useState<{ bank: string; value: string } | null>(null)
-  const [type, setType] = useState<string>('savings')
+  const [choice, setChoice] = useState<{ bank: string; value: string } | null>(null);
+  const [type, setType] = useState<string>('savings');
   // What a previous attempt created, so a retry does not create it twice.
-  const [createdBank, setCreatedBank] = useState<{ id: string; name: string } | null>(null)
-  const [createdAccount, setCreatedAccount] = useState<{ id: string; bankId: string } | null>(null)
+  const [createdBank, setCreatedBank] = useState<{ id: string; name: string } | null>(null);
+  const [createdAccount, setCreatedAccount] = useState<{ id: string; bankId: string } | null>(null);
 
-  if (accounts.isPending || settings.isPending) return <ListSkeleton rows={5} />
+  if (accounts.isPending || settings.isPending) return <ListSkeleton rows={5} />;
   if (accounts.error) {
     return (
       <p role="alert" className="py-10 text-sm text-destructive">
         {accounts.error.message}
       </p>
-    )
+    );
   }
   // The signed-in shell only renders this page once the settings exist.
-  if (!settings.data) return null
+  if (!settings.data) return null;
 
-  const banks = accounts.data?.banks ?? []
+  const banks = accounts.data?.banks ?? [];
   // A preselected bank account (the accounts page links here) fixes its bank too.
   const selectedAccount = bankAccountId
-    ? banks.flatMap((bank) => bank.accounts.map((account) => ({ bank, account }))).find((row) => row.account.id === bankAccountId)
-    : undefined
-  const preselectedBank = selectedAccount?.bank ?? banks.find((bank) => bank.id === bankId)
-  const text = (bankText ?? preselectedBank?.name ?? '').trim()
-  const matchedBank = banks.find((bank) => sameName(bank.name, text))
-  const bankAccounts = matchedBank?.accounts ?? []
+    ? banks
+        .flatMap((bank) => bank.accounts.map((account) => ({ bank, account })))
+        .find((row) => row.account.id === bankAccountId)
+    : undefined;
+  const preselectedBank = selectedAccount?.bank ?? banks.find((bank) => bank.id === bankId);
+  const text = (bankText ?? preselectedBank?.name ?? '').trim();
+  const matchedBank = banks.find((bank) => sameName(bank.name, text));
+  const bankAccounts = matchedBank?.accounts ?? [];
   // NEW, unless the preselected bank account belongs to the bank the name matches.
   const preselectedAccount =
-    selectedAccount && selectedAccount.bank.id === matchedBank?.id ? selectedAccount.account.id : NEW
-  const accountChoice = choice && choice.bank === matchedBank?.id ? choice.value : preselectedAccount
-  const creatingAccount = accountChoice === NEW
-  const typeLabel = productTypes.find((item) => item.value === type)?.label() ?? type
+    selectedAccount && selectedAccount.bank.id === matchedBank?.id ? selectedAccount.account.id : NEW;
+  const accountChoice = choice && choice.bank === matchedBank?.id ? choice.value : preselectedAccount;
+  const creatingAccount = accountChoice === NEW;
+  const typeLabel = productTypes.find((item) => item.value === type)?.label() ?? type;
   // EUR is the default for a new account when the user has it enabled; otherwise the primary currency.
-  const defaultCurrency = settings.data.currencies.includes('EUR') ? 'EUR' : settings.data.primaryCurrency
+  const defaultCurrency = settings.data.currencies.includes('EUR') ? 'EUR' : settings.data.primaryCurrency;
 
-  const country = settings.data.country
+  const country = settings.data.country;
   const suggestions = [
     ...banks.map((bank) => bank.name),
     ...suggestedBanks(country).filter((name) => !banks.some((bank) => sameName(bank.name, name))),
-  ]
-  const pending =
-    createBank.isPending || createBankAccount.isPending || createProduct.isPending || adjust.isPending
+  ];
+  const pending = createBank.isPending || createBankAccount.isPending || createProduct.isPending || adjust.isPending;
 
   /** The chain the API needs: bank, its account, the product, then the opening balance as an adjustment. */
   async function submit(form: FormData) {
-    setError(null)
-    const created: string[] = []
+    setError(null);
+    const created: string[] = [];
     try {
-      const name = text.trim()
-      const productName = String(form.get('productName') ?? '').trim() || typeLabel
-      const opening = Number(form.get('openingBalance') ?? 0)
+      const name = text.trim();
+      const productName = String(form.get('productName') ?? '').trim() || typeLabel;
+      const opening = Number(form.get('openingBalance') ?? 0);
       const plan = planNewAccount({
         name,
         matchedBankId: matchedBank?.id,
@@ -105,48 +106,52 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
         creatingAccount,
         createdAccount: createdAccount ?? undefined,
         openingBalance: opening,
-      })
-      let chosenBank = plan.bankId
+      });
+      let chosenBank = plan.bankId;
       if (!chosenBank) {
         // A retry after a partial failure reuses what the first attempt created.
-        const row = await createBank.mutateAsync({ name })
-        setCreatedBank({ id: row.id, name })
-        chosenBank = row.id
-        created.push(m.toast_bank_created())
+        const row = await createBank.mutateAsync({ name });
+        setCreatedBank({ id: row.id, name });
+        chosenBank = row.id;
+        created.push(m.toast_bank_created());
       }
-      let chosenAccount = plan.accountId
+      let chosenAccount = plan.accountId;
       if (!chosenAccount) {
-        const last4 = String(form.get('last4') ?? '').trim()
+        const last4 = String(form.get('last4') ?? '').trim();
         const row = await createBankAccount.mutateAsync({
           bankId: chosenBank,
           name: productName,
           last4: last4 || undefined,
-        })
-        setCreatedAccount({ id: row.id, bankId: chosenBank })
-        chosenAccount = row.id
-        created.push(m.toast_account_created())
+        });
+        setCreatedAccount({ id: row.id, bankId: chosenBank });
+        chosenAccount = row.id;
+        created.push(m.toast_account_created());
       }
-      const rate = String(form.get('annualRate')).trim()
+      const rate = String(form.get('annualRate')).trim();
       const product = await createProduct.mutateAsync({
         bankAccountId: chosenAccount,
         name: productName,
         type: type as ProductInput['type'],
         currency: String(form.get('currency')) as never,
         annualRateBps: rate ? percentToBps(Number(rate)) : undefined,
-      })
-      created.push(m.toast_product_created())
+      });
+      created.push(m.toast_product_created());
 
       if (plan.adjustBalance) {
-        await adjust.mutateAsync({ source: { type: 'product', id: product.id }, observedBalance: opening, expectedBalance: 0 })
-        created.push(m.toast_balance_adjusted())
+        await adjust.mutateAsync({
+          source: { type: 'product', id: product.id },
+          observedBalance: opening,
+          expectedBalance: 0,
+        });
+        created.push(m.toast_balance_adjusted());
       }
 
-      toast.success(m.toast_product_created())
-      void navigate({ to: '/accounts/$type/$id', params: { type: 'product', id: product.id } })
+      toast.success(m.toast_product_created());
+      void navigate({ to: '/accounts/$type/$id', params: { type: 'product', id: product.id } });
     } catch (failure) {
       // Say what was saved, and keep it selected so a retry does not create it twice.
-      const message = failure instanceof Error ? failure.message : m.error_generic()
-      setError(created.length ? m.accounts_new_partial({ created: created.join(' '), error: message }) : message)
+      const message = failure instanceof Error ? failure.message : m.error_generic();
+      setError(created.length ? m.accounts_new_partial({ created: created.join(' '), error: message }) : message);
     }
   }
 
@@ -178,8 +183,8 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
         id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
-          event.preventDefault()
-          void submit(new FormData(event.currentTarget))
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
         }}
       >
         {/* The amount comes first and large: the opening balance is the number that matters. */}
@@ -253,7 +258,10 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
             {bankAccounts.length > 0 && (
               <Field>
                 <FieldLabel htmlFor="new-existing-account">{m.accounts_new_existing_account()}</FieldLabel>
-                <Select value={accountChoice} onValueChange={(value) => setChoice({ bank: matchedBank?.id ?? '', value })}>
+                <Select
+                  value={accountChoice}
+                  onValueChange={(value) => setChoice({ bank: matchedBank?.id ?? '', value })}
+                >
                   <SelectTrigger id="new-existing-account">
                     <SelectValue />
                   </SelectTrigger>
@@ -328,5 +336,5 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
         </div>
       </form>
     </Sections>
-  )
+  );
 }

@@ -1,15 +1,15 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody, queryParams } from '../../shared/http'
-import { requireSession } from '../auth/require-session'
-import { httpPushEffects } from '../push/send-push'
-import { createTransaction, createTransactionInput } from './create-transaction'
-import { deleteTransaction } from './delete-transaction'
-import { importTransactions, importTransactionsInput } from './import-transactions'
-import { listTransactions, listTransactionsInput } from './list-transactions'
-import { setTransactionsExcluded, setTransactionsExcludedInput } from './set-transactions-excluded'
-import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions'
-import { updateTransaction, updateTransactionInput } from './update-transaction'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody, queryParams } from '../../shared/http';
+import { requireSession } from '../auth/require-session';
+import { httpPushEffects } from '../push/send-push';
+import { createTransaction, createTransactionInput } from './create-transaction';
+import { deleteTransaction } from './delete-transaction';
+import { importTransactions, importTransactionsInput } from './import-transactions';
+import { listTransactions, listTransactionsInput } from './list-transactions';
+import { setTransactionsExcluded, setTransactionsExcludedInput } from './set-transactions-excluded';
+import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
+import { updateTransaction, updateTransactionInput } from './update-transaction';
 
 export const transactionsRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -31,4 +31,4 @@ export const transactionsRoutes = new Hono<AppEnv>()
   .patch('/:id', jsonBody(updateTransactionInput), async (c) =>
     c.json(await updateTransaction(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), httpPushEffects(c))),
   )
-  .delete('/:id', async (c) => c.json(await deleteTransaction(c.var.db, c.var.userId, c.req.param('id'))))
+  .delete('/:id', async (c) => c.json(await deleteTransaction(c.var.db, c.var.userId, c.req.param('id'))));

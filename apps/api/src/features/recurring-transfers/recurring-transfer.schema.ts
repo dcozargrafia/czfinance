@@ -1,12 +1,12 @@
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { cashWallet, product } from '../accounts/account.schema'
-import { recurringExpense } from '../recurring-expenses/recurring-expense.schema'
-import { FREQUENCIES } from '../recurring-expenses/recurring-expense.schema'
-import { cents, createdAt, exactlyOne, id } from '../../shared/schema-columns'
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { cashWallet, product } from '../accounts/account.schema';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { FREQUENCIES } from '../recurring-expenses/recurring-expense.schema';
+import { cents, createdAt, exactlyOne, id } from '../../shared/schema-columns';
 
 /** Same cadence as a recurring expense: one definition of the frequencies for both. */
-export const RECURRING_TRANSFER_FREQUENCIES = FREQUENCIES
+export const RECURRING_TRANSFER_FREQUENCIES = FREQUENCIES;
 
 /**
  * Moving money between two of the user's own sources on a schedule. It writes nothing until the
@@ -44,4 +44,4 @@ export const recurringTransfer = sqliteTable(
     check('recurring_transfer_one_destination', exactlyOne(table.toProductId, table.toCashWalletId)),
     index('recurring_transfer_user_due_idx').on(table.userId, table.nextDueOn),
   ],
-)
+);

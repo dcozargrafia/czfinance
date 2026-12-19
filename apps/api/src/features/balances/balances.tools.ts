@@ -1,9 +1,9 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { computeBalances } from './compute-balances'
-import { balanceHistoryInput, getBalanceHistory, toHistoryView } from './get-balance-history'
-import { getLedger, toBalancesView } from './get-balances'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { computeBalances } from './compute-balances';
+import { balanceHistoryInput, getBalanceHistory, toHistoryView } from './get-balance-history';
+import { getLedger, toBalancesView } from './get-balances';
 
 export const balanceTools = [
   toolDefinition({
@@ -13,25 +13,26 @@ export const balanceTools = [
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => {
-    const ledger = await getLedger(ctx.context.db, ctx.context.userId)
-    const balances = toBalancesView(computeBalances(ledger))
+    const ledger = await getLedger(ctx.context.db, ctx.context.userId);
+    const balances = toBalancesView(computeBalances(ledger));
     const products = ledger.products
       .filter((p) => p.inAccountTree)
-      .sort((a, b) =>
-        a.bankCreatedAt.getTime() - b.bankCreatedAt.getTime() ||
-        a.bankRowId - b.bankRowId ||
-        a.accountCreatedAt.getTime() - b.accountCreatedAt.getTime() ||
-        a.accountRowId - b.accountRowId ||
-        a.createdAt.getTime() - b.createdAt.getTime() ||
-        a.rowId - b.rowId,
-      )
-    const cardsByProduct = new Map<string, (typeof ledger.cards)[number][]>()
+      .sort(
+        (a, b) =>
+          a.bankCreatedAt.getTime() - b.bankCreatedAt.getTime() ||
+          a.bankRowId - b.bankRowId ||
+          a.accountCreatedAt.getTime() - b.accountCreatedAt.getTime() ||
+          a.accountRowId - b.accountRowId ||
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.rowId - b.rowId,
+      );
+    const cardsByProduct = new Map<string, (typeof ledger.cards)[number][]>();
     for (const c of ledger.cards
       .filter((c) => c.kind === 'debit')
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.rowId - b.rowId)) {
-      const list = cardsByProduct.get(c.productId) ?? []
-      list.push(c)
-      cardsByProduct.set(c.productId, list)
+      const list = cardsByProduct.get(c.productId) ?? [];
+      list.push(c);
+      cardsByProduct.set(c.productId, list);
     }
     const debitCards = products.flatMap((p) =>
       (cardsByProduct.get(p.id) ?? []).map((c) => ({
@@ -40,13 +41,13 @@ export const balanceTools = [
         currency: c.currency,
         spendsFrom: p.name,
       })),
-    )
+    );
     return {
       accounts: balances.accounts.map(({ ref, ...a }) => ({ source: ref, ...a })),
       debitCards,
       creditCards: balances.creditCards.map(({ ref, ...c }) => ({ source: ref, ...c })),
       inTransit: balances.inTransit,
-    }
+    };
   }),
 
   toolDefinition({
@@ -58,4 +59,4 @@ export const balanceTools = [
   }).server<McpContext>(async (input, ctx) => ({
     points: toHistoryView(await getBalanceHistory(ctx.context.db, ctx.context.userId, input)),
   })),
-] as const
+] as const;

@@ -1,17 +1,17 @@
-import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { log } from '../../shared/log'
-import { session, user } from '../auth/auth.schema'
-import { expiringConsentCohort, remindExpiringConsents } from '../bank-sync/remind-expiring-consents'
-import { bankSyncSecret } from '../bank-sync/save-credentials'
-import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts'
-import type { PushConfig } from '../push/push-config'
-import { pushSubscription } from '../push/push-subscription.schema'
-import { userSettings } from '../settings/settings.schema'
-import { deleteOwnedRows } from '../user-data/delete-owned-rows'
-import { checkDueBills } from '../webhooks/check-due-bills'
-import { webhook } from '../webhooks/webhook.schema'
-import { guestCutoff } from './guest-retention'
+import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { log } from '../../shared/log';
+import { session, user } from '../auth/auth.schema';
+import { expiringConsentCohort, remindExpiringConsents } from '../bank-sync/remind-expiring-consents';
+import { bankSyncSecret } from '../bank-sync/save-credentials';
+import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts';
+import type { PushConfig } from '../push/push-config';
+import { pushSubscription } from '../push/push-subscription.schema';
+import { userSettings } from '../settings/settings.schema';
+import { deleteOwnedRows } from '../user-data/delete-owned-rows';
+import { checkDueBills } from '../webhooks/check-due-bills';
+import { webhook } from '../webhooks/webhook.schema';
+import { guestCutoff } from './guest-retention';
 
 /**
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
@@ -29,22 +29,24 @@ import { guestCutoff } from './guest-retention'
  * keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor of
  * zero would switch the reminder off instead of shrinking it.
  */
-const QUERY_BUDGET = 50
-const GUEST_CLEANUP_QUERIES = 1
-const COHORT_READ_QUERIES = 3
+const QUERY_BUDGET = 50;
+const GUEST_CLEANUP_QUERIES = 1;
+const COHORT_READ_QUERIES = 3;
 // Four in the worst case: the due scan, one batch reading hooks and push subscriptions, the
 // dead-device delete in deliverPush, and one batch stamping both tables' two columns.
-const BILL_QUERIES_PER_USER = 4
-const BANK_QUERIES_PER_USER = 3
-const EXPIRY_QUERIES_PER_USER = 3
-const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES
+const BILL_QUERIES_PER_USER = 4;
+const BANK_QUERIES_PER_USER = 3;
+const EXPIRY_QUERIES_PER_USER = 3;
+const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES;
 
 // The cohorts are independent of guestOwnedTables: the cleanup batch always costs one query.
-const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER)
-const REST_QUERIES = SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER
+const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER);
+const REST_QUERIES = SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER;
 // At least one slot: a floor of zero would switch the consent reminder off instead of shrinking it.
-const EXPIRY_BATCH_SIZE = Math.max(1, Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER))
-const BANK_BATCH_SIZE = Math.floor((REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER)
+const EXPIRY_BATCH_SIZE = Math.max(1, Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER));
+const BANK_BATCH_SIZE = Math.floor(
+  (REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER,
+);
 
 /**
  * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
@@ -62,24 +64,24 @@ export async function runScheduled(
   options: { bankSecret?: string; push?: PushConfig | null } = {},
 ) {
   try {
-    await deleteAbandonedGuests(db, now)
+    await deleteAbandonedGuests(db, now);
   } catch (error) {
-    log.error('scheduled.guest_delete_failed', { job: 'guest_cleanup', error })
+    log.error('scheduled.guest_delete_failed', { job: 'guest_cleanup', error });
   }
 
-  const day = Math.floor(now.getTime() / 86_400_000)
-  const count = sql`count(*) over ()`
-  const position = sql`row_number() over (order by ${userSettings.userId}) - 1`
+  const day = Math.floor(now.getTime() / 86_400_000);
+  const count = sql`count(*) over ()`;
+  const position = sql`row_number() over (order by ${userSettings.userId}) - 1`;
   const webhookCohort = inArray(
     userSettings.userId,
     db.select({ userId: webhook.userId }).from(webhook).where(eq(webhook.active, true)),
-  )
+  );
   const reachable = options.push
     ? or(
         webhookCohort,
         inArray(userSettings.userId, db.select({ userId: pushSubscription.userId }).from(pushSubscription)),
       )
-    : webhookCohort
+    : webhookCohort;
   const candidates = await db
     .select({
       userId: userSettings.userId,
@@ -90,29 +92,25 @@ export async function runScheduled(
     .from(userSettings)
     .innerJoin(user, eq(user.id, userSettings.userId))
     .where(
-      and(
-        gt(userSettings.reminderLeadDays, 0),
-        or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
-        reachable,
-      ),
+      and(gt(userSettings.reminderLeadDays, 0), or(eq(user.isAnonymous, false), isNull(user.isAnonymous)), reachable),
     )
     // Advance the window daily rather than permanently skipping users beyond the first batch.
     .orderBy(sql`((${position}) - ${day * REMINDER_BATCH_SIZE} % ${count} + ${count}) % ${count}`)
-    .limit(REMINDER_BATCH_SIZE)
+    .limit(REMINDER_BATCH_SIZE);
   for (const { userId, ...settings } of candidates) {
     try {
-      await checkDueBills(db, userId, { ...settings, push: options.push })
+      await checkDueBills(db, userId, { ...settings, push: options.push });
     } catch (error) {
-      log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error })
+      log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error });
     }
   }
 
   if (options.push) {
     for (const { userId, locale } of await expiringConsentCohort(db, { day, size: EXPIRY_BATCH_SIZE, now })) {
       try {
-        await remindExpiringConsents(db, userId, locale, options.push, now)
+        await remindExpiringConsents(db, userId, locale, options.push, now);
       } catch (error) {
-        log.error('scheduled.bank_consent_reminder_failed', { job: 'expiry_reminder', userId, error })
+        log.error('scheduled.bank_consent_reminder_failed', { job: 'expiry_reminder', userId, error });
       }
     }
   }
@@ -120,9 +118,9 @@ export async function runScheduled(
   if (bankSyncSecret(options.bankSecret)) {
     for (const { userId } of await bankSyncCohort(db, { day, size: BANK_BATCH_SIZE, now })) {
       try {
-        await syncBankAccounts(db, userId, options.bankSecret, now)
+        await syncBankAccounts(db, userId, options.bankSecret, now);
       } catch (error) {
-        log.error('scheduled.bank_sync_failed', { job: 'bank_sync', userId, error })
+        log.error('scheduled.bank_sync_failed', { job: 'bank_sync', userId, error });
       }
     }
   }
@@ -144,8 +142,13 @@ async function deleteAbandonedGuests(db: Db, now: Date) {
       and(
         eq(user.isAnonymous, true),
         lt(user.createdAt, guestCutoff(now)),
-        notExists(db.select({ id: session.id }).from(session).where(and(eq(session.userId, user.id), gt(session.expiresAt, now)))),
+        notExists(
+          db
+            .select({ id: session.id })
+            .from(session)
+            .where(and(eq(session.userId, user.id), gt(session.expiresAt, now))),
+        ),
       ),
-    )
-  await db.batch(deleteOwnedRows(db, abandoned))
+    );
+  await db.batch(deleteOwnedRows(db, abandoned));
 }

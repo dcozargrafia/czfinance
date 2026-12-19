@@ -1,27 +1,27 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { InferRequestType, InferResponseType } from 'hono/client'
-import { api, unwrap } from '#/shared/api'
-import { invalidateFor } from '#/shared/invalidation'
-import { queryKeys } from '#/shared/query-keys'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { InferRequestType, InferResponseType } from 'hono/client';
+import { api, unwrap } from '#/shared/api';
+import { invalidateFor } from '#/shared/invalidation';
+import { queryKeys } from '#/shared/query-keys';
 
-export type Transaction = InferResponseType<typeof api.api.transactions.$get, 200>[number]
-export type NewTransaction = InferRequestType<typeof api.api.transactions.$post>['json']
-export type TransactionFilters = InferRequestType<typeof api.api.transactions.$get>['query']
-export type TransactionPatch = InferRequestType<(typeof api.api.transactions)[':id']['$patch']>['json']
-export type ConvertToTransferInput = InferRequestType<typeof api.api.transfers.convert.$post>['json']
-export type SetTransactionsExcludedInput = InferRequestType<typeof api.api.transactions.exclusion.$post>['json']
+export type Transaction = InferResponseType<typeof api.api.transactions.$get, 200>[number];
+export type NewTransaction = InferRequestType<typeof api.api.transactions.$post>['json'];
+export type TransactionFilters = InferRequestType<typeof api.api.transactions.$get>['query'];
+export type TransactionPatch = InferRequestType<(typeof api.api.transactions)[':id']['$patch']>['json'];
+export type ConvertToTransferInput = InferRequestType<typeof api.api.transfers.convert.$post>['json'];
+export type SetTransactionsExcludedInput = InferRequestType<typeof api.api.transactions.exclusion.$post>['json'];
 
 export const transactionsQuery = (filters: TransactionFilters = { limit: 20 }) =>
   queryOptions({
     queryKey: [queryKeys.transactions, filters],
     queryFn: async () => unwrap(api.api.transactions.$get({ query: filters })),
-  })
+  });
 
 export function useTransactions(filters?: TransactionFilters) {
-  return useQuery(transactionsQuery(filters))
+  return useQuery(transactionsQuery(filters));
 }
 
-export type SummaryFilters = InferRequestType<typeof api.api.transactions.summary.$get>['query']
+export type SummaryFilters = InferRequestType<typeof api.api.transactions.summary.$get>['query'];
 
 /** Income and expense totals per currency, summed by the API (no page limit). */
 export function useTransactionSummary(filters: SummaryFilters) {
@@ -29,48 +29,47 @@ export function useTransactionSummary(filters: SummaryFilters) {
     queryKey: [queryKeys.transactions, 'summary', filters],
     queryFn: async () => unwrap(api.api.transactions.summary.$get({ query: filters })),
     placeholderData: (previous) => previous,
-  })
+  });
 }
 
 /** Recording a movement changes balances too. */
 function useInvalidateTransactions() {
-  const queryClient = useQueryClient()
-  return () => void invalidateFor(queryClient, 'money')
+  const queryClient = useQueryClient();
+  return () => void invalidateFor(queryClient, 'money');
 }
 
 export function useCreateTransaction() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async (json: NewTransaction) => unwrap(api.api.transactions.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useUpdateTransaction() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async ({ id, json }: { id: string; json: TransactionPatch }) =>
       unwrap(api.api.transactions[':id'].$patch({ param: { id }, json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 export function useDeleteTransaction() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transactions[':id'].$delete({ param: { id } })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /** Marks or unmarks many movements in one write; refreshes every report like any other write. */
 export function useSetTransactionsExcluded() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
-    mutationFn: async (json: SetTransactionsExcludedInput) =>
-      unwrap(api.api.transactions.exclusion.$post({ json })),
+    mutationFn: async (json: SetTransactionsExcludedInput) => unwrap(api.api.transactions.exclusion.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /**
@@ -79,15 +78,15 @@ export function useSetTransactionsExcluded() {
  * dependency order (`features/boundaries.test.ts`), so this feature cannot import its hooks.
  */
 export function useConvertToTransfer() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async (json: ConvertToTransferInput) => unwrap(api.api.transfers.convert.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
-export type ImportInput = InferRequestType<typeof api.api.transactions.import.$post>['json']
-export type ImportView = InferResponseType<typeof api.api.transactions.import.$post, 200>
+export type ImportInput = InferRequestType<typeof api.api.transactions.import.$post>['json'];
+export type ImportView = InferResponseType<typeof api.api.transactions.import.$post, 200>;
 
 /** The dry run of a statement import: what would be recorded, duplicates included. */
 export function useImportPreview(input: ImportInput | null) {
@@ -95,14 +94,14 @@ export function useImportPreview(input: ImportInput | null) {
     queryKey: [queryKeys.importPreview, input],
     queryFn: async () => unwrap(api.api.transactions.import.$post({ json: input! })),
     enabled: input !== null,
-  })
+  });
 }
 
 /** The real import: the same rows with `dryRun: false`. */
 export function useImportTransactions() {
-  const invalidate = useInvalidateTransactions()
+  const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async (json: ImportInput) => unwrap(api.api.transactions.import.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }

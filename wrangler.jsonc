@@ -14,30 +14,30 @@
       // No database_id: wrangler deploy keeps the database already bound to DB, else uses the
       // database with this name, else creates it. Migrations find it by this name too.
       "database_name": "dqfinance-db",
-      "migrations_dir": "apps/api/migrations"
-    }
+      "migrations_dir": "apps/api/migrations",
+    },
   ],
   // Documents per source. Local dev uses miniflare's local R2.
   "r2_buckets": [
     {
       "binding": "DOCUMENTS",
-      "bucket_name": "dqfinance-documents"
-    }
+      "bucket_name": "dqfinance-documents",
+    },
   ],
   // Cloudflare Email Service binding, unrestricted. It sends only when EMAIL_FROM is set and no
   // other provider is configured, because this file is shared by every deployment. The sender
   // domain must be onboarded in Email Service -> Email Sending.
   "send_email": [{ "name": "EMAIL" }],
   "observability": {
-    "enabled": true
+    "enabled": true,
   },
   // Daily at 13:17 UTC: deletes abandoned guests and checks bill reminders (apps/web/src/server.ts `scheduled`).
   "triggers": { "crons": ["17 13 * * *"] },
   // Declared so `cf-typegen` is deterministic without a local .dev.vars. VAPID keys stay optional
   // (see apps/api/src/app-env.ts): absent means push notifications are off.
   "secrets": {
-    "required": ["BETTER_AUTH_SECRET"]
-  }
+    "required": ["BETTER_AUTH_SECRET"],
+  },
   // Secrets (set with `wrangler secret put`, or in .dev.vars locally): BETTER_AUTH_SECRET.
   // Optional: VAPID_* (push), the email provider's secrets, and BANK_CREDENTIALS_KEY (bank sync:
   // `openssl rand -base64 32`, absent means the feature is off). See apps/api/src/app-env.ts.

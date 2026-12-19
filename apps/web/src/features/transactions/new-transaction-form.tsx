@@ -1,34 +1,34 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
-import { useSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources'
-import { authClient } from '#/features/auth/auth-client'
-import { SourceSelect } from '#/features/accounts/source-select'
-import { useCategories } from '#/features/categories/categories-api'
-import { CategoryMark } from '#/features/categories/category-mark'
-import { useCounterparties } from '#/features/counterparties/counterparties-api'
-import { useSettings } from '#/features/settings/settings-api'
-import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Label } from '#/shared/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { Textarea } from '#/shared/ui/textarea'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { toast } from 'sonner'
-import { initialSourceKey, mostUsedCategoryId, readLastSource, rememberLastSource } from './quick-defaults'
+import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources';
+import { authClient } from '#/features/auth/auth-client';
+import { SourceSelect } from '#/features/accounts/source-select';
+import { useCategories } from '#/features/categories/categories-api';
+import { CategoryMark } from '#/features/categories/category-mark';
+import { useCounterparties } from '#/features/counterparties/counterparties-api';
+import { useSettings } from '#/features/settings/settings-api';
+import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Label } from '#/shared/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { Textarea } from '#/shared/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { toast } from 'sonner';
+import { initialSourceKey, mostUsedCategoryId, readLastSource, rememberLastSource } from './quick-defaults';
 import {
   transactionsQuery,
   useCreateTransaction,
   useUpdateTransaction,
   type NewTransaction,
   type Transaction,
-} from './transactions-api'
+} from './transactions-api';
 
 /** How many recent movements of a source decide the category it proposes. */
-const CATEGORY_HISTORY = 50
+const CATEGORY_HISTORY = 50;
 
 /**
  * Records a movement, or edits one when `transaction` is given (its values prefill the fields).
@@ -42,46 +42,46 @@ export default function TransactionForm({
   transaction,
   fixedType,
 }: {
-  close: () => void
-  defaultCounterpartyId?: string
-  transaction?: Transaction
+  close: () => void;
+  defaultCounterpartyId?: string;
+  transaction?: Transaction;
   /** The quick entry dialog provides its own operation selector. */
-  fixedType?: NewTransaction['type']
+  fixedType?: NewTransaction['type'];
 }) {
-  const [selectedType, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense')
-  const type = fixedType ?? selectedType
-  const userId = authClient.useSession().data?.user.id
+  const [selectedType, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense');
+  const type = fixedType ?? selectedType;
+  const userId = authClient.useSession().data?.user.id;
   // null until the user picks one: until then the source is the proposed one.
-  const [pickedSourceKey, setSourceKey] = useState<string | null>(transaction ? keyOf(transaction.source) : null)
-  const [pickedCategoryId, setCategoryId] = useState<string | null>(transaction ? transaction.category.id : null)
-  const [currency, setCurrency] = useState(transaction?.currency ?? '')
+  const [pickedSourceKey, setSourceKey] = useState<string | null>(transaction ? keyOf(transaction.source) : null);
+  const [pickedCategoryId, setCategoryId] = useState<string | null>(transaction ? transaction.category.id : null);
+  const [currency, setCurrency] = useState(transaction?.currency ?? '');
   // The months the expense is spread over; "none" means it is paid in one go.
   const [installments, setInstallments] = useState(
     transaction?.installmentMonths ? String(transaction.installmentMonths) : 'none',
-  )
-  const [excluded, setExcluded] = useState(transaction?.excluded ?? false)
+  );
+  const [excluded, setExcluded] = useState(transaction?.excluded ?? false);
   // The months to offer: the usual ones, plus the ones this movement already has.
   const installmentOptions = [
     ...new Set([3, 6, 12, transaction?.installmentMonths ?? 0].filter((months) => months > 0)),
-  ].sort((a, b) => a - b)
-  const { sources } = useSources()
-  const settings = useSettings()
-  const categories = useCategories(type)
-  const counterparties = useCounterparties()
-  const create = useCreateTransaction()
-  const update = useUpdateTransaction()
-  const save = transaction ? update : create
+  ].sort((a, b) => a - b);
+  const { sources } = useSources();
+  const settings = useSettings();
+  const categories = useCategories(type);
+  const counterparties = useCounterparties();
+  const create = useCreateTransaction();
+  const update = useUpdateTransaction();
+  const save = transaction ? update : create;
 
   const sourceKey =
     pickedSourceKey ??
     initialSourceKey(
       sources.map((option) => option.key),
       userId ? readLastSource(userId, type) : null,
-    )
-  const source = findSource(sources, sourceKey)
-  const isCreditCard = source?.cardKind === 'credit'
-  const chargeCurrency = currency || source?.currency || ''
-  const isForeign = Boolean(isCreditCard && source && chargeCurrency !== source.currency)
+    );
+  const source = findSource(sources, sourceKey);
+  const isCreditCard = source?.cardKind === 'credit';
+  const chargeCurrency = currency || source?.currency || '';
+  const isForeign = Boolean(isCreditCard && source && chargeCurrency !== source.currency);
   // Only a new movement asks for the source's history: an edit keeps the category it has.
   const history = useQuery({
     ...transactionsQuery({
@@ -91,24 +91,24 @@ export default function TransactionForm({
       limit: CATEGORY_HISTORY,
     }),
     enabled: !transaction && Boolean(source),
-  })
-  const offeredIds = (categories.data ?? []).map((category) => category.id)
+  });
+  const offeredIds = (categories.data ?? []).map((category) => category.id);
   // A category the user picked stays, even when the history answers later; one the list no longer
   // offers (an edit that changed type) gives way to the proposal, or to the first category.
   const categoryId =
     (pickedCategoryId && offeredIds.includes(pickedCategoryId) ? pickedCategoryId : undefined) ??
     mostUsedCategoryId(history.data ?? [], offeredIds) ??
     offeredIds[0] ??
-    ''
+    '';
   // A tap on Save before the history answers would record the fallback instead of the proposal.
-  const awaitingProposal = !pickedCategoryId && history.isLoading
-  const originalDay = transaction && isoToDay(transaction.occurredAt)
+  const awaitingProposal = !pickedCategoryId && history.isLoading;
+  const originalDay = transaction && isoToDay(transaction.occurredAt);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!source) return
-    const form = new FormData(event.currentTarget)
-    const day = String(form.get('date'))
+    event.preventDefault();
+    if (!source) return;
+    const form = new FormData(event.currentTarget);
+    const day = String(form.get('date'));
     const values = {
       type,
       amount: Number(form.get('amount')),
@@ -116,12 +116,12 @@ export default function TransactionForm({
       primaryAmount: isForeign ? Number(form.get('primaryAmount')) : undefined,
       categoryId: String(form.get('categoryId')),
       excluded,
-    }
-    const counterpartyId = String(form.get('counterpartyId'))
-    const title = String(form.get('title'))
-    const description = String(form.get('description'))
+    };
+    const counterpartyId = String(form.get('counterpartyId'));
+    const title = String(form.get('title'));
+    const description = String(form.get('description'));
     // Only an expense can be spread over months; "none" leaves the movement paid in one go.
-    const months = type === 'expense' && installments !== 'none' ? Number(installments) : undefined
+    const months = type === 'expense' && installments !== 'none' ? Number(installments) : undefined;
     if (transaction) {
       update.mutate(
         {
@@ -142,12 +142,12 @@ export default function TransactionForm({
         },
         {
           onSuccess: () => {
-            close()
-            toast.success(m.toast_transaction_updated())
+            close();
+            toast.success(m.toast_transaction_updated());
           },
         },
-      )
-      return
+      );
+      return;
     }
     create.mutate(
       {
@@ -161,12 +161,12 @@ export default function TransactionForm({
       },
       {
         onSuccess: () => {
-          if (userId) rememberLastSource(userId, type, source.key)
-          close()
-          toast.success(m.toast_transaction_created())
+          if (userId) rememberLastSource(userId, type, source.key);
+          close();
+          toast.success(m.toast_transaction_created());
         },
       },
-    )
+    );
   }
 
   if (sources.length === 0) {
@@ -179,7 +179,7 @@ export default function TransactionForm({
           </Button>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -226,8 +226,8 @@ export default function TransactionForm({
           options={sources}
           value={sourceKey}
           onChange={(key) => {
-            setSourceKey(key)
-            setCurrency('')
+            setSourceKey(key);
+            setCurrency('');
           }}
         />
 
@@ -274,7 +274,14 @@ export default function TransactionForm({
         <TransactionDetails compact={!transaction} open={Boolean(defaultCounterpartyId)}>
           <Field>
             <FieldLabel htmlFor="transaction-date">{m.label_date()}</FieldLabel>
-            <Input id="transaction-date" name="date" type="date" defaultValue={originalDay ?? today()} max={today()} required />
+            <Input
+              id="transaction-date"
+              name="date"
+              type="date"
+              defaultValue={originalDay ?? today()}
+              max={today()}
+              required
+            />
           </Field>
 
           {isCreditCard && (
@@ -345,12 +352,7 @@ export default function TransactionForm({
 
           <Field>
             <FieldLabel htmlFor="transaction-title">{`${m.label_title()} (${m.label_optional()})`}</FieldLabel>
-            <Input
-              id="transaction-title"
-              name="title"
-              defaultValue={transaction?.title ?? ''}
-              maxLength={120}
-            />
+            <Input id="transaction-title" name="title" defaultValue={transaction?.title ?? ''} maxLength={120} />
           </Field>
 
           <Field>
@@ -377,17 +379,17 @@ export default function TransactionForm({
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** Folds the optional fields of a new movement; `open` starts them unfolded when one is prefilled. */
 function TransactionDetails({ compact, open, children }: { compact: boolean; open: boolean; children: ReactNode }) {
-  if (!compact) return children
+  if (!compact) return children;
 
   return (
     <details open={open}>
       <summary className="label-mono cursor-pointer text-muted-foreground">{m.transactions_more_details()}</summary>
       <FieldGroup className="mt-4 gap-5">{children}</FieldGroup>
     </details>
-  )
+  );
 }

@@ -1,23 +1,23 @@
-import { findSource, sourceKey, useSources, type SourceOption } from '#/features/accounts/sources'
-import { formatDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { frequencies } from '#/shared/recurring-form'
-import { sourceLabel } from '#/shared/source-label'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { FieldError } from '#/shared/ui/field'
-import { rowsClass } from '#/shared/ui/page'
-import { NewRecurringForm } from './new-recurring-form'
-import { useDismissSubscriptionSuggestion, type SubscriptionSuggestion } from './recurring-expenses-api'
+import { findSource, sourceKey, useSources, type SourceOption } from '#/features/accounts/sources';
+import { formatDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { frequencies } from '#/shared/recurring-form';
+import { sourceLabel } from '#/shared/source-label';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { FieldError } from '#/shared/ui/field';
+import { rowsClass } from '#/shared/ui/page';
+import { NewRecurringForm } from './new-recurring-form';
+import { useDismissSubscriptionSuggestion, type SubscriptionSuggestion } from './recurring-expenses-api';
 
 /**
  * Unlinked charges that repeat on a cadence: nothing is created until the user turns one into a
  * recurring expense, and Dismiss remembers the answer for good.
  */
 export function SubscriptionSuggestions({ items }: { items: SubscriptionSuggestion[] }) {
-  const { sources } = useSources()
+  const { sources } = useSources();
   return (
     <div className="grid content-start gap-5">
       <p className="text-sm text-muted-foreground">{m.recurring_suggestions_note()}</p>
@@ -27,15 +27,15 @@ export function SubscriptionSuggestions({ items }: { items: SubscriptionSuggesti
         ))}
       </ul>
     </div>
-  )
+  );
 }
 
 function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSuggestion; sources: SourceOption[] }) {
-  const dismiss = useDismissSubscriptionSuggestion()
-  const source = findSource(sources, sourceKey(item.source))
+  const dismiss = useDismissSubscriptionSuggestion();
+  const source = findSource(sources, sourceKey(item.source));
   const sourceName = source
     ? sourceLabel({ name: source.label, bankName: source.ref.type === 'cash_wallet' ? null : source.group })
-    : undefined
+    : undefined;
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -76,11 +76,16 @@ function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSugges
             />
           )}
         </DialogPanel>
-        <Button variant="ghost" size="sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate({ key: item.key })}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={dismiss.isPending}
+          onClick={() => dismiss.mutate({ key: item.key })}
+        >
           {m.action_dismiss()}
         </Button>
       </div>
       <FieldError className="w-full">{dismiss.error?.message}</FieldError>
     </li>
-  )
+  );
 }

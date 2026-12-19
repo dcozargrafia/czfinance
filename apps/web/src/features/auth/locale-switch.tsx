@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n'
-import { Field, FieldLabel } from '#/shared/ui/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
+import { useState } from 'react';
+import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n';
+import { Field, FieldLabel } from '#/shared/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
 
 /**
  * Language picker. `persist` saves the preference (the signed-in shell applies the saved value on
@@ -11,10 +11,10 @@ export function LocaleSwitch({
   id = 'locale',
   persist,
 }: {
-  id?: string
-  persist?: (locale: Locale) => Promise<unknown>
+  id?: string;
+  persist?: (locale: Locale) => Promise<unknown>;
 }) {
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState(false);
 
   return (
     <Field>
@@ -23,17 +23,17 @@ export function LocaleSwitch({
         value={currentLocale()}
         disabled={pending}
         onValueChange={async (value) => {
-          const next = value as Locale
-          setPending(true)
+          const next = value as Locale;
+          setPending(true);
           try {
-            await persist?.(next)
+            await persist?.(next);
           } catch {
             // The save failed, so the language stays as it was; keep the select usable.
-            setPending(false)
-            return
+            setPending(false);
+            return;
           }
           // Switching reloads the page, so it happens once the preference is stored.
-          switchLocale(next)
+          switchLocale(next);
         }}
       >
         <SelectTrigger id={id}>
@@ -48,5 +48,5 @@ export function LocaleSwitch({
         </SelectContent>
       </Select>
     </Field>
-  )
+  );
 }

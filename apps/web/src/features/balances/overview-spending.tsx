@@ -1,22 +1,22 @@
-import { useBudgets } from '#/features/budgets/budgets-api'
-import { CategoryMark } from '#/features/categories/category-mark'
-import type { CategorySpending } from '#/features/spending/spending-api'
-import { belowOnePercent, spendingShare } from '#/features/spending/spending-change'
-import { m } from '#/shared/i18n'
-import { formatMoney, formatSignedAmount } from '#/shared/money'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, Section, rowsClass } from '#/shared/ui/page'
-import { ViewAll } from './view-all'
+import { useBudgets } from '#/features/budgets/budgets-api';
+import { CategoryMark } from '#/features/categories/category-mark';
+import type { CategorySpending } from '#/features/spending/spending-api';
+import { belowOnePercent, spendingShare } from '#/features/spending/spending-change';
+import { m } from '#/shared/i18n';
+import { formatMoney, formatSignedAmount } from '#/shared/money';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, Section, rowsClass } from '#/shared/ui/page';
+import { ViewAll } from './view-all';
 
 /** The most categories the overview lists; the full month lives on `/spending` and `/budgets`. */
-const TOP = 5
+const TOP = 5;
 
-type CurrencyBlock = CategorySpending['currencies'][number]
-type CategoryRow = CurrencyBlock['categories'][number]
+type CurrencyBlock = CategorySpending['currencies'][number];
+type CategoryRow = CurrencyBlock['categories'][number];
 
 /** Rounded to one decimal, so the rendered geometry stays clean without losing the comparison. */
-const rounded = (value: number) => Math.round(value * 10) / 10
-const pct = (value: number) => `${rounded(value)}%`
+const rounded = (value: number) => Math.round(value * 10) / 10;
+const pct = (value: number) => `${rounded(value)}%`;
 
 /**
  * One category: its amount, its bar, and the limit as a mark on the same bar. Every bar shares the
@@ -30,19 +30,19 @@ function SpendingRow({
   largest,
   limit,
 }: {
-  row: CategoryRow
-  currency: string
-  total: number
-  largest: number
-  limit?: number
+  row: CategoryRow;
+  currency: string;
+  total: number;
+  largest: number;
+  limit?: number;
 }) {
-  const width = largest > 0 ? (row.amount / largest) * 100 : 0
+  const width = largest > 0 ? (row.amount / largest) * 100 : 0;
   // A limit past the largest spend sits at the end of the track instead of overflowing it.
-  const mark = limit === undefined || largest <= 0 ? undefined : Math.min(100, (limit / largest) * 100)
-  const markRounded = mark === undefined ? undefined : rounded(mark)
-  const share = spendingShare(row.amount, total)
-  const difference = limit === undefined ? 0 : limit - row.amount
-  const over = limit !== undefined && difference < 0
+  const mark = limit === undefined || largest <= 0 ? undefined : Math.min(100, (limit / largest) * 100);
+  const markRounded = mark === undefined ? undefined : rounded(mark);
+  const share = spendingShare(row.amount, total);
+  const difference = limit === undefined ? 0 : limit - row.amount;
+  const over = limit !== undefined && difference < 0;
 
   return (
     <li className="grid gap-2.5 py-3.5">
@@ -83,7 +83,7 @@ function SpendingRow({
         </span>
       </div>
     </li>
-  )
+  );
 }
 
 /** One currency's top categories: its own scale, never summed or converted with another currency. */
@@ -92,13 +92,13 @@ function CurrencySpending({
   limits,
   labelled,
 }: {
-  block: CurrencyBlock
-  limits: Map<string, number>
-  labelled: boolean
+  block: CurrencyBlock;
+  limits: Map<string, number>;
+  labelled: boolean;
 }) {
   // The API sorts the categories largest first; the cap keeps the five biggest of the month.
-  const rows = block.categories.slice(0, TOP)
-  const largest = rows.reduce((max, row) => Math.max(max, row.amount), 0)
+  const rows = block.categories.slice(0, TOP);
+  const largest = rows.reduce((max, row) => Math.max(max, row.amount), 0);
 
   return (
     <div className="grid content-start gap-4">
@@ -120,11 +120,11 @@ function CurrencySpending({
         ))}
       </ul>
     </div>
-  )
+  );
 }
 
 /** What the block reads from the month's spending query; the page owns the query so it renumbers. */
-export type SpendingQuery = { isPending: boolean; error: Error | null; data?: CategorySpending }
+export type SpendingQuery = { isPending: boolean; error: Error | null; data?: CategorySpending };
 
 /**
  * The month's top 5 categories by spending, per currency (the API sends the primary one first),
@@ -133,12 +133,14 @@ export type SpendingQuery = { isPending: boolean; error: Error | null; data?: Ca
  * figures match `/spending`. The page only renders it when the month has spending (S12).
  */
 export function OverviewSpending({ spending }: { spending: SpendingQuery }) {
-  const budgets = useBudgets()
+  const budgets = useBudgets();
 
-  const blocks = spending.data?.currencies ?? []
-  const pending = spending.isPending || budgets.isPending
-  const error = spending.error ?? budgets.error
-  const limits = new Map((budgets.data ?? []).map((budget) => [`${budget.categoryId}|${budget.currency}`, budget.limit]))
+  const blocks = spending.data?.currencies ?? [];
+  const pending = spending.isPending || budgets.isPending;
+  const error = spending.error ?? budgets.error;
+  const limits = new Map(
+    (budgets.data ?? []).map((budget) => [`${budget.categoryId}|${budget.currency}`, budget.limit]),
+  );
 
   return (
     <Section label={m.overview_spending()} action={<ViewAll to="/budgets" label={m.budgets_title()} />}>
@@ -156,5 +158,5 @@ export function OverviewSpending({ spending }: { spending: SpendingQuery }) {
         </div>
       )}
     </Section>
-  )
+  );
 }

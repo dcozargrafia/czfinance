@@ -1,26 +1,22 @@
-import { sql, type SQL } from 'drizzle-orm'
-import type { SourceRef } from '../accounts/source'
+import { sql, type SQL } from 'drizzle-orm';
+import type { SourceRef } from '../accounts/source';
 
 export type AdjustmentClaim = {
-  id: string
-  userId: string
-  ref: SourceRef
-  currency: string
-  observedCents: number
-  deltaCents: number
-  note: string | null
+  id: string;
+  userId: string;
+  ref: SourceRef;
+  currency: string;
+  observedCents: number;
+  deltaCents: number;
+  note: string | null;
   /** Instant of the adjustment, in milliseconds. */
-  adjustedAt: number
+  adjustedAt: number;
   /** Instant the row is written, in milliseconds. */
-  createdAt: number
-}
+  createdAt: number;
+};
 
 const sourceColumn = (ref: SourceRef) =>
-  ref.type === 'product'
-    ? sql.raw('product_id')
-    : ref.type === 'card'
-      ? sql.raw('card_id')
-      : sql.raw('cash_wallet_id')
+  ref.type === 'product' ? sql.raw('product_id') : ref.type === 'card' ? sql.raw('card_id') : sql.raw('cash_wallet_id');
 
 /**
  * The adjustment, written only when no adjustment for the same balance landed after it was read.
@@ -54,4 +50,4 @@ export const claimAdjustment = (claim: AdjustmentClaim, readAt: number): SQL => 
       and ${sourceColumn(claim.ref)} = ${claim.ref.id}
       and created_at >= ${readAt}
   )
-`
+`;

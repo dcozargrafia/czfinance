@@ -1,7 +1,7 @@
-import { m } from '#/shared/i18n'
-import { formatDay } from '#/shared/dates'
-import { formatMoney } from '#/shared/money'
-import { frequencies } from '#/shared/recurring-form'
+import { m } from '#/shared/i18n';
+import { formatDay } from '#/shared/dates';
+import { formatMoney } from '#/shared/money';
+import { frequencies } from '#/shared/recurring-form';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,15 +12,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Badge } from '#/shared/ui/badge'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { Eyebrow, rowsClass } from '#/shared/ui/page'
-import { NewRecurringTransferForm } from './new-recurring-transfer-form'
-import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api'
+} from '#/shared/ui/alert-dialog';
+import { Badge } from '#/shared/ui/badge';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { Eyebrow, rowsClass } from '#/shared/ui/page';
+import { NewRecurringTransferForm } from './new-recurring-transfer-form';
+import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api';
 
 /** The schedule of the recurring transfers: what repeats, where the money goes, and when it is next due. */
 export function RecurringTransfersList({
@@ -28,11 +28,11 @@ export function RecurringTransfersList({
   isPending,
   error,
 }: {
-  items: RecurringTransfer[]
-  isPending: boolean
-  error: Error | null
+  items: RecurringTransfer[];
+  isPending: boolean;
+  error: Error | null;
 }) {
-  const remove = useDeleteRecurringTransfer()
+  const remove = useDeleteRecurringTransfer();
 
   return (
     <div className="grid content-start min-w-0 gap-5">
@@ -41,7 +41,11 @@ export function RecurringTransfersList({
           <Eyebrow>{m.recurring_transfers()}</Eyebrow>
         </h3>
         <DialogPanel
-          trigger={<Button variant="outline" size="sm">{m.recurring_transfer_new()}</Button>}
+          trigger={
+            <Button variant="outline" size="sm">
+              {m.recurring_transfer_new()}
+            </Button>
+          }
           title={m.recurring_transfer_new()}
         >
           {(close) => <NewRecurringTransferForm close={close} />}
@@ -104,5 +108,5 @@ export function RecurringTransfersList({
         </ul>
       )}
     </div>
-  )
+  );
 }

@@ -1,13 +1,13 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { isoDate, todayIn } from '../../shared/dates'
-import { found } from '../../shared/errors'
-import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money'
-import { counterparty } from '../counterparties/counterparty.schema'
-import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings'
-import { expectedIncome } from './expected-income.schema'
-import { INCOME_FREQUENCIES } from './income-frequency'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { isoDate, todayIn } from '../../shared/dates';
+import { found } from '../../shared/errors';
+import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money';
+import { counterparty } from '../counterparties/counterparty.schema';
+import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings';
+import { expectedIncome } from './expected-income.schema';
+import { INCOME_FREQUENCIES } from './income-frequency';
 
 export const createExpectedIncomeInput = z.object({
   name: z.string().trim().min(1).max(60),
@@ -16,12 +16,12 @@ export const createExpectedIncomeInput = z.object({
   counterpartyId: z.string().min(1).optional().describe('Who pays it (list_contacts)'),
   frequency: z.enum(INCOME_FREQUENCIES).describe('How often it arrives'),
   nextOn: isoDate.optional().describe('When the next one arrives (YYYY-MM-DD); defaults to today'),
-})
+});
 
 export async function createExpectedIncome(db: Db, userId: string, input: z.infer<typeof createExpectedIncomeInput>) {
-  const settings = await requireSettings(db, userId)
-  const currency = input.currency ?? settings.primaryCurrency
-  await assertCurrencyEnabled(db, userId, currency)
+  const settings = await requireSettings(db, userId);
+  const currency = input.currency ?? settings.primaryCurrency;
+  await assertCurrencyEnabled(db, userId, currency);
   if (input.counterpartyId) {
     found(
       await db
@@ -30,7 +30,7 @@ export async function createExpectedIncome(db: Db, userId: string, input: z.infe
         .where(and(eq(counterparty.id, input.counterpartyId), eq(counterparty.userId, userId)))
         .get(),
       'counterparty_not_found',
-    )
+    );
   }
   const [row] = await db
     .insert(expectedIncome)
@@ -43,7 +43,7 @@ export async function createExpectedIncome(db: Db, userId: string, input: z.infe
       frequency: input.frequency,
       nextOn: input.nextOn ?? todayIn(settings.timezone),
     })
-    .returning()
+    .returning();
   return {
     id: row!.id,
     name: row!.name,
@@ -52,5 +52,5 @@ export async function createExpectedIncome(db: Db, userId: string, input: z.infe
     frequency: row!.frequency,
     nextOn: row!.nextOn,
     amount: fromCents(row!.amountCents),
-  }
+  };
 }

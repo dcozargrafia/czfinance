@@ -1,20 +1,20 @@
-import { useState } from 'react'
-import { findSource, useSources } from '#/features/accounts/sources'
-import { SourceSelect } from '#/features/accounts/source-select'
-import { useCategories } from '#/features/categories/categories-api'
-import { ContactField, useContactId } from '#/features/counterparties/contact-field'
-import { useCounterparties } from '#/features/counterparties/counterparties-api'
-import { useSettings } from '#/features/settings/settings-api'
-import { today } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { amountInput, frequencies } from '#/shared/recurring-form'
-import { Button } from '#/shared/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useCreateRecurringExpense, type NewRecurringExpense } from './recurring-expenses-api'
+import { useState } from 'react';
+import { findSource, useSources } from '#/features/accounts/sources';
+import { SourceSelect } from '#/features/accounts/source-select';
+import { useCategories } from '#/features/categories/categories-api';
+import { ContactField, useContactId } from '#/features/counterparties/contact-field';
+import { useCounterparties } from '#/features/counterparties/counterparties-api';
+import { useSettings } from '#/features/settings/settings-api';
+import { today } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { amountInput, frequencies } from '#/shared/recurring-form';
+import { Button } from '#/shared/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useCreateRecurringExpense, type NewRecurringExpense } from './recurring-expenses-api';
 
 export function NewRecurringForm({
   close,
@@ -28,56 +28,56 @@ export function NewRecurringForm({
   defaultCurrency,
   linkMovements,
 }: {
-  close: () => void
-  defaultSourceKey?: string
-  defaultCategoryId?: string
+  close: () => void;
+  defaultSourceKey?: string;
+  defaultCategoryId?: string;
   /** The values a detected subscription prefills; absent, the form starts empty as before. */
-  name?: string
-  amount?: number
-  frequency?: NewRecurringExpense['frequency']
-  counterpartyId?: string
-  startsOn?: string
-  defaultCurrency?: string
-  linkMovements?: string[]
+  name?: string;
+  amount?: number;
+  frequency?: NewRecurringExpense['frequency'];
+  counterpartyId?: string;
+  startsOn?: string;
+  defaultCurrency?: string;
+  linkMovements?: string[];
 }) {
-  const { sources } = useSources()
-  const settings = useSettings()
+  const { sources } = useSources();
+  const settings = useSettings();
   // A prefilled cost needs its system category, which the picker hides by default.
-  const categories = useCategories('expense', Boolean(defaultCategoryId))
-  const contacts = useCounterparties({})
-  const contactId = useContactId()
-  const create = useCreateRecurringExpense()
-  const [sourceKey, setSourceKey] = useState(defaultSourceKey)
-  const [currency, setCurrency] = useState(defaultCurrency ?? '')
-  const [failed, setFailed] = useState<string>()
+  const categories = useCategories('expense', Boolean(defaultCategoryId));
+  const contacts = useCounterparties({});
+  const contactId = useContactId();
+  const create = useCreateRecurringExpense();
+  const [sourceKey, setSourceKey] = useState(defaultSourceKey);
+  const [currency, setCurrency] = useState(defaultCurrency ?? '');
+  const [failed, setFailed] = useState<string>();
   const prefilledContact = counterpartyId
     ? (contacts.data ?? []).find((contact) => contact.id === counterpartyId)
-    : undefined
+    : undefined;
 
-  const source = findSource(sources, sourceKey)
-  const isCreditCard = source?.cardKind === 'credit'
-  const chargeCurrency = currency || source?.currency || ''
+  const source = findSource(sources, sourceKey);
+  const isCreditCard = source?.cardKind === 'credit';
+  const chargeCurrency = currency || source?.currency || '';
   const pickableCategories = (categories.data ?? []).filter(
     (category) => !category.systemKey || category.id === defaultCategoryId,
-  )
-  const initialCategoryId = defaultCategoryId ?? pickableCategories[0]?.id
+  );
+  const initialCategoryId = defaultCategoryId ?? pickableCategories[0]?.id;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!source) return
-    const form = new FormData(event.currentTarget)
+    event.preventDefault();
+    if (!source) return;
+    const form = new FormData(event.currentTarget);
     // A prefilled contact is the one the recurring expense keeps; otherwise the typed name is resolved.
-    let resolvedCounterpartyId = counterpartyId
+    let resolvedCounterpartyId = counterpartyId;
     if (!resolvedCounterpartyId) {
       try {
-        resolvedCounterpartyId = await contactId(String(form.get('counterparty') ?? ''))
+        resolvedCounterpartyId = await contactId(String(form.get('counterparty') ?? ''));
       } catch (thrown) {
         // Show contact lookup failures inline too.
-        setFailed(thrown instanceof Error ? thrown.message : String(thrown))
-        return
+        setFailed(thrown instanceof Error ? thrown.message : String(thrown));
+        return;
       }
     }
-    setFailed(undefined)
+    setFailed(undefined);
     create.mutate(
       {
         name: String(form.get('name')),
@@ -92,11 +92,11 @@ export function NewRecurringForm({
       },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.toast_recurring_created())
+          close();
+          toast.success(m.toast_recurring_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -133,8 +133,8 @@ export function NewRecurringForm({
           options={sources}
           value={sourceKey}
           onChange={(key) => {
-            setSourceKey(key)
-            setCurrency('')
+            setSourceKey(key);
+            setCurrency('');
           }}
         />
         {isCreditCard && (
@@ -195,5 +195,5 @@ export function NewRecurringForm({
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }

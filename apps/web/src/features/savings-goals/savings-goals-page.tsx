@@ -1,6 +1,6 @@
-import { formatDay } from '#/shared/dates'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
+import { formatDay } from '#/shared/dates';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,33 +11,33 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { ListSkeleton } from '#/shared/ui/list-skeleton'
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { reachesGoal } from './goal-reached'
+} from '#/shared/ui/alert-dialog';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { ListSkeleton } from '#/shared/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { reachesGoal } from './goal-reached';
 import {
   useAddSavingsContribution,
   useCreateSavingsGoal,
   useDeleteSavingsGoal,
   useSavingsGoals,
   type SavingsGoal,
-} from './savings-goals-api'
+} from './savings-goals-api';
 
 /** What the goal is for, how much it aims at, and by when. */
 function NewGoalForm({ close }: { close: () => void }) {
-  const create = useCreateSavingsGoal()
+  const create = useCreateSavingsGoal();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const targetDate = String(form.get('targetDate') ?? '')
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const targetDate = String(form.get('targetDate') ?? '');
     create.mutate(
       {
         name: String(form.get('name')),
@@ -46,11 +46,11 @@ function NewGoalForm({ close }: { close: () => void }) {
       },
       {
         onSuccess: () => {
-          close()
-          toast.success(m.savings_created())
+          close();
+          toast.success(m.savings_created());
         },
       },
-    )
+    );
   }
 
   return (
@@ -89,28 +89,28 @@ function NewGoalForm({ close }: { close: () => void }) {
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** What the user puts into the goal today. */
 function AddContributionForm({ goal, close }: { goal: SavingsGoal; close: () => void }) {
-  const add = useAddSavingsContribution()
+  const add = useAddSavingsContribution();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const amount = Number(form.get('amount'))
-    const reached = reachesGoal(goal, amount)
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const amount = Number(form.get('amount'));
+    const reached = reachesGoal(goal, amount);
     add.mutate(
       { goalId: goal.id, amount },
       {
         onSuccess: () => {
-          close()
+          close();
           // A payment that reaches the goal is celebrated by the signed-in shell, with its own toast.
-          if (!reached) toast.success(m.savings_contributed())
+          if (!reached) toast.success(m.savings_contributed());
         },
       },
-    )
+    );
   }
 
   return (
@@ -142,14 +142,14 @@ function AddContributionForm({ goal, close }: { goal: SavingsGoal; close: () => 
         </div>
       </FieldGroup>
     </form>
-  )
+  );
 }
 
 /** One goal: what it holds, what is left, and what it asks for every month. */
 function GoalRow({ goal }: { goal: SavingsGoal }) {
-  const remove = useDeleteSavingsGoal()
-  const percent = Math.round(goal.ratio * 100)
-  const filled = Math.min(100, Math.max(0, percent))
+  const remove = useDeleteSavingsGoal();
+  const percent = Math.round(goal.ratio * 100);
+  const filled = Math.min(100, Math.max(0, percent));
 
   return (
     <li className="grid gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-6">
@@ -183,15 +183,18 @@ function GoalRow({ goal }: { goal: SavingsGoal }) {
           )}
           {goal.targetDate && (
             <p className="label-mono text-muted-foreground">
-              {m.savings_by_when()}{' '}
-              <span className="text-ink">{formatDay(goal.targetDate)}</span>
+              {m.savings_by_when()} <span className="text-ink">{formatDay(goal.targetDate)}</span>
             </p>
           )}
         </div>
       </div>
       <div className="flex items-center gap-2">
         <DialogPanel
-          trigger={<Button variant="outline" size="sm">{m.savings_add()}</Button>}
+          trigger={
+            <Button variant="outline" size="sm">
+              {m.savings_add()}
+            </Button>
+          }
           title={m.savings_contribution()}
         >
           {(close) => <AddContributionForm goal={goal} close={close} />}
@@ -220,11 +223,11 @@ function GoalRow({ goal }: { goal: SavingsGoal }) {
         </AlertDialog>
       </div>
     </li>
-  )
+  );
 }
 
 export function SavingsGoalsPage() {
-  const goals = useSavingsGoals()
+  const goals = useSavingsGoals();
 
   return (
     <Sections>
@@ -260,5 +263,5 @@ export function SavingsGoalsPage() {
         )}
       </Section>
     </Sections>
-  )
+  );
 }

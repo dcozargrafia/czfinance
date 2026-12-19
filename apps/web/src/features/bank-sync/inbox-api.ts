@@ -1,100 +1,98 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { InferRequestType, InferResponseType } from 'hono/client'
-import { api, unwrap } from '#/shared/api'
-import { invalidateFor } from '#/shared/invalidation'
-import { queryKeys } from '#/shared/query-keys'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { InferRequestType, InferResponseType } from 'hono/client';
+import { api, unwrap } from '#/shared/api';
+import { invalidateFor } from '#/shared/invalidation';
+import { queryKeys } from '#/shared/query-keys';
 
-export type Inbox = InferResponseType<(typeof api.api)['bank-sync']['inbox']['$get'], 200>
-export type InboxGroup = Inbox['groups'][number]
-export type InboxRow = InboxGroup['rows'][number]
-export type InboxPair = Inbox['pairs'][number]
-export type AcceptInput = InferRequestType<(typeof api.api)['bank-sync']['inbox']['accept']['$post']>['json']
-export type AcceptResult = InferResponseType<(typeof api.api)['bank-sync']['inbox']['accept']['$post'], 200>
-export type SkipReason = AcceptResult['skipped'][number]['reason']
-export type AcceptPairInput = InferRequestType<
-  (typeof api.api)['bank-sync']['inbox']['accept-pair']['$post']
->['json']
+export type Inbox = InferResponseType<(typeof api.api)['bank-sync']['inbox']['$get'], 200>;
+export type InboxGroup = Inbox['groups'][number];
+export type InboxRow = InboxGroup['rows'][number];
+export type InboxPair = Inbox['pairs'][number];
+export type AcceptInput = InferRequestType<(typeof api.api)['bank-sync']['inbox']['accept']['$post']>['json'];
+export type AcceptResult = InferResponseType<(typeof api.api)['bank-sync']['inbox']['accept']['$post'], 200>;
+export type SkipReason = AcceptResult['skipped'][number]['reason'];
+export type AcceptPairInput = InferRequestType<(typeof api.api)['bank-sync']['inbox']['accept-pair']['$post']>['json'];
 export type AcceptTransferInput = InferRequestType<
   (typeof api.api)['bank-sync']['inbox']['accept-transfer']['$post']
->['json']
+>['json'];
 export type AcceptIntoTransferInput = InferRequestType<
   (typeof api.api)['bank-sync']['inbox']['accept-into-transfer']['$post']
->['json']
+>['json'];
 
-const inboxKey = queryKeys.bankSync
+const inboxKey = queryKeys.bankSync;
 
 /** What waits for review: the pending rows of each account, with the transfer suggestions. */
 export const inboxQuery = queryOptions({
   queryKey: [inboxKey, 'inbox'],
   queryFn: async () => unwrap(api.api['bank-sync'].inbox.$get()),
-})
+});
 
 export function useInbox() {
-  return useQuery(inboxQuery)
+  return useQuery(inboxQuery);
 }
 
 /** How many rows wait: the number the navigation shows on every page. */
 export const inboxCountQuery = queryOptions({
   queryKey: [inboxKey, 'inbox-count'],
   queryFn: async () => unwrap(api.api['bank-sync'].inbox.count.$get()),
-})
+});
 
 export function useInboxCount(enabled = true) {
-  return useQuery({ ...inboxCountQuery, enabled })
+  return useQuery({ ...inboxCountQuery, enabled });
 }
 
 /** Booking rows writes movements, so both the ledger and the inbox are stale. */
 function useInboxChanged() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
   return () => {
-    void invalidateFor(queryClient, 'money')
-    void invalidateFor(queryClient, 'bankSync')
-  }
+    void invalidateFor(queryClient, 'money');
+    void invalidateFor(queryClient, 'bankSync');
+  };
 }
 
 /** Books the chosen rows through the statement import. */
 export function useAcceptRows() {
-  const invalidate = useInboxChanged()
+  const invalidate = useInboxChanged();
   return useMutation({
     mutationFn: async (json: AcceptInput) => unwrap(api.api['bank-sync'].inbox.accept.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /** Leaves the chosen rows out for good. */
 export function useDismissRows() {
-  const invalidate = useInboxChanged()
+  const invalidate = useInboxChanged();
   return useMutation({
     mutationFn: async (json: AcceptInput) => unwrap(api.api['bank-sync'].inbox.dismiss.$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /** Books the two halves of a transfer between own accounts as one transfer (D3). */
 export function useAcceptPair() {
-  const invalidate = useInboxChanged()
+  const invalidate = useInboxChanged();
   return useMutation({
     mutationFn: async (json: AcceptPairInput) => unwrap(api.api['bank-sync'].inbox['accept-pair'].$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /** Books one waiting row as one side of a transfer, with the other side picked by hand (S1a). */
 export function useAcceptTransfer() {
-  const invalidate = useInboxChanged()
+  const invalidate = useInboxChanged();
   return useMutation({
     mutationFn: async (json: AcceptTransferInput) =>
       unwrap(api.api['bank-sync'].inbox['accept-transfer'].$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }
 
 /** Carries the leg a later sync brought into the transfer that already holds its other one (S3). */
 export function useAcceptIntoTransfer() {
-  const invalidate = useInboxChanged()
+  const invalidate = useInboxChanged();
   return useMutation({
     mutationFn: async (json: AcceptIntoTransferInput) =>
       unwrap(api.api['bank-sync'].inbox['accept-into-transfer'].$post({ json })),
     onSuccess: invalidate,
-  })
+  });
 }

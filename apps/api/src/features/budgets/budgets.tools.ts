@@ -1,9 +1,9 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { deleteBudget } from './delete-budget'
-import { listBudgets } from './list-budgets'
-import { setBudget, setBudgetInput } from './set-budget'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { deleteBudget } from './delete-budget';
+import { listBudgets } from './list-budgets';
+import { setBudget, setBudgetInput } from './set-budget';
 
 export const budgetTools = [
   toolDefinition({
@@ -26,4 +26,4 @@ export const budgetTools = [
     description: 'Remove the limit of a category. The movements it counted stay.',
     inputSchema: z.object({ id: z.string().min(1) }),
   }).server<McpContext>((input, ctx) => deleteBudget(ctx.context.db, ctx.context.userId, input.id)),
-] as const
+] as const;

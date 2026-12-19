@@ -1,31 +1,31 @@
-import { useState } from 'react'
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { currentLocale, m } from '#/shared/i18n'
-import { formatCompact, formatMoney } from '#/shared/money'
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { comparePoints, type CompareContact, type CompareMode } from './compare-points'
+import { useState } from 'react';
+import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { currentLocale, m } from '#/shared/i18n';
+import { formatCompact, formatMoney } from '#/shared/money';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { comparePoints, type CompareContact, type CompareMode } from './compare-points';
 
 /**
  * One tone per contact, so the lines read apart. Pastels are the one place this app leaves its
  * ink / muted palette: telling five contacts apart by tone needs hues, and the total stays `ink`.
  */
-const PASTELS = ['#c9b8f0', '#a8d5c8', '#f2c6a0', '#b9d0f2', '#e8b8d0', '#d8e0a8', '#c0c0f0', '#f0d8a8']
-const TOTAL = 'var(--ink)'
-const pastel = (index: number) => PASTELS[index % PASTELS.length]
+const PASTELS = ['#c9b8f0', '#a8d5c8', '#f2c6a0', '#b9d0f2', '#e8b8d0', '#d8e0a8', '#c0c0f0', '#f0d8a8'];
+const TOTAL = 'var(--ink)';
+const pastel = (index: number) => PASTELS[index % PASTELS.length];
 
-const tick = { fontSize: 11, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' }
+const tick = { fontSize: 11, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' };
 
 // Intl formatters are expensive to build and one tick renders per point.
-const monthFormats = new Map<string, Intl.DateTimeFormat>()
+const monthFormats = new Map<string, Intl.DateTimeFormat>();
 const monthLabel = (month: string, locale: string) => {
-  let format = monthFormats.get(locale)
+  let format = monthFormats.get(locale);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
-    monthFormats.set(locale, format)
+    format = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+    monthFormats.set(locale, format);
   }
-  return format.format(new Date(`${month}-01T00:00:00Z`))
-}
+  return format.format(new Date(`${month}-01T00:00:00Z`));
+};
 
 /**
  * The chosen contacts month by month, one line each in a pastel tone, and the total with them in
@@ -36,19 +36,19 @@ export default function ContactCompareChartGraph({
   currency,
   className,
 }: {
-  contacts: CompareContact[]
-  currency: string
-  className?: string
+  contacts: CompareContact[];
+  currency: string;
+  className?: string;
 }) {
-  const [mode, setMode] = useState<CompareMode>('spent')
-  const locale = currentLocale()
-  const points = comparePoints(contacts, currency, mode, (month) => monthLabel(month, locale))
-  if (points.length === 0) return null
+  const [mode, setMode] = useState<CompareMode>('spent');
+  const locale = currentLocale();
+  const points = comparePoints(contacts, currency, mode, (month) => monthLabel(month, locale));
+  if (points.length === 0) return null;
 
   const config = {
     total: { label: m.contacts_compare_total() },
     ...Object.fromEntries(contacts.map((contact) => [contact.id, { label: contact.name }])),
-  } satisfies ChartConfig
+  } satisfies ChartConfig;
 
   return (
     <div className={className ?? 'grid gap-5'}>
@@ -172,5 +172,5 @@ export default function ContactCompareChartGraph({
         </table>
       </div>
     </div>
-  )
+  );
 }

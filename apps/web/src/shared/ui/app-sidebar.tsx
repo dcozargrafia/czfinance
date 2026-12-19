@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { railFor } from '#/shared/navigation'
-import { Logo, LogoMark } from '#/shared/ui/logo'
+import { Link } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { railFor } from '#/shared/navigation';
+import { Logo, LogoMark } from '#/shared/ui/logo';
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +13,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarTrigger,
-} from '#/shared/ui/sidebar'
+} from '#/shared/ui/sidebar';
 
 /**
  * The desktop rail: every destination with its mono label, collapsible to icons.
@@ -21,7 +21,7 @@ import {
  * `inboxCount` is the pending review count the shell fetched; this file imports no feature.
  */
 export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean; inboxCount?: number }) {
-  const items = railFor(admin)
+  const items = railFor(admin);
   return (
     <nav aria-label={m.nav_main()}>
       <Sidebar collapsible="icon" className="border-r border-line">
@@ -45,7 +45,9 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
                       <Icon aria-hidden strokeWidth={1.5} />
                       <span className="label-mono group-data-[collapsible=icon]:sr-only">{label()}</span>
                       {to === '/inbox' && inboxCount > 0 && (
-                        <span className="label-mono text-signal group-data-[collapsible=icon]:sr-only">{inboxCount}</span>
+                        <span className="label-mono text-signal group-data-[collapsible=icon]:sr-only">
+                          {inboxCount}
+                        </span>
                       )}
                     </Link>
                   </SidebarMenuButton>
@@ -61,5 +63,5 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
         <SidebarRail label={m.nav_toggle_sidebar()} />
       </Sidebar>
     </nav>
-  )
+  );
 }

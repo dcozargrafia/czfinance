@@ -1,7 +1,7 @@
-import { cn } from 'cn'
+import { cn } from 'cn';
 
 function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="skeleton" className={cn('animate-pulse bg-surface', className)} {...props} />
+  return <div data-slot="skeleton" className={cn('animate-pulse bg-surface', className)} {...props} />;
 }
 
-export { Skeleton }
+export { Skeleton };

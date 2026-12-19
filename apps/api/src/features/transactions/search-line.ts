@@ -1,20 +1,20 @@
-import { todayIn } from '../../shared/dates.ts'
+import { todayIn } from '../../shared/dates.ts';
 
 /** What a search returns per movement: enough to recognize it, and the id to ask about it. */
 export type SearchRow = {
-  id: string
-  type: 'income' | 'expense'
-  amount: number
-  currency: string
-  category: { name: string }
-  title: string | null
-  description: string | null
-  occurredAt: string
-  excluded: boolean
-}
+  id: string;
+  type: 'income' | 'expense';
+  amount: number;
+  currency: string;
+  category: { name: string };
+  title: string | null;
+  description: string | null;
+  occurredAt: string;
+  excluded: boolean;
+};
 
 // Free user text must not break the line: a newline or a `|` would forge a record for the agent.
-const flat = (text: string) => text.replace(/[\r\n|]/g, ' ')
+const flat = (text: string) => text.replace(/[\r\n|]/g, ' ');
 
 /**
  * The line an agent scans: the day, the kind, the amount, the category, the name and the id, plus
@@ -31,4 +31,4 @@ export const searchLine = (row: SearchRow, timeZone: string) =>
     flat(row.title ?? row.description ?? '-'),
     row.id,
     ...(row.excluded ? ['excluded'] : []),
-  ].join(' | ')
+  ].join(' | ');

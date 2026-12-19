@@ -1,18 +1,18 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody, queryParams } from '../../shared/http'
-import { requireSession } from '../auth/require-session'
-import { httpPushEffects } from '../push/send-push'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody, queryParams } from '../../shared/http';
+import { requireSession } from '../auth/require-session';
+import { httpPushEffects } from '../push/send-push';
 import {
   confirmRecurringExpense,
   confirmRecurringExpenseInput,
   deleteRecurringExpense,
   skipRecurringExpense,
-} from './confirm-recurring-expense'
-import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense'
-import { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } from './dismiss-subscription-suggestion'
-import { listSubscriptionSuggestions } from './list-subscription-suggestions'
-import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses'
+} from './confirm-recurring-expense';
+import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
+import { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } from './dismiss-subscription-suggestion';
+import { listSubscriptionSuggestions } from './list-subscription-suggestions';
+import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
 
 export const recurringExpensesRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -37,4 +37,4 @@ export const recurringExpensesRoutes = new Hono<AppEnv>()
     ),
   )
   .post('/:id/skip', async (c) => c.json(await skipRecurringExpense(c.var.db, c.var.userId, { id: c.req.param('id') })))
-  .delete('/:id', async (c) => c.json(await deleteRecurringExpense(c.var.db, c.var.userId, c.req.param('id'))))
+  .delete('/:id', async (c) => c.json(await deleteRecurringExpense(c.var.db, c.var.userId, c.req.param('id'))));

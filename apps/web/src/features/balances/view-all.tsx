@@ -1,5 +1,5 @@
-import { Link } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
+import { Link } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
 
 /** "Ver todo →" beside a section label. */
 export function ViewAll({
@@ -7,10 +7,10 @@ export function ViewAll({
   search,
   label,
 }: {
-  to: '/accounts' | '/transactions' | '/recurring' | '/budgets'
-  search?: { source?: string }
+  to: '/accounts' | '/transactions' | '/recurring' | '/budgets';
+  search?: { source?: string };
   /** The destination's own name when "View all" would not say where the link goes. */
-  label?: string
+  label?: string;
 }) {
   return (
     <Link to={to} search={search} className="label-mono group text-ink">
@@ -19,5 +19,5 @@ export function ViewAll({
         →
       </span>
     </Link>
-  )
+  );
 }

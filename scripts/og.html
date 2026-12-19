@@ -115,10 +115,10 @@
     <script>
       fetch('/logo.svg')
         .then((response) => {
-          if (!response.ok) throw new Error(`/logo.svg answered ${response.status}`)
-          return response.text()
+          if (!response.ok) throw new Error(`/logo.svg answered ${response.status}`);
+          return response.text();
         })
-        .then((svg) => (document.getElementById('lockup').innerHTML = svg))
+        .then((svg) => (document.getElementById('lockup').innerHTML = svg));
     </script>
   </body>
 </html>

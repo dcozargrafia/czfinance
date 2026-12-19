@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { FocusLayout } from '#/shared/ui/page'
-import { ForgotPasswordForm } from '#/features/auth/forgot-password-form'
+import { createFileRoute } from '@tanstack/react-router';
+import { FocusLayout } from '#/shared/ui/page';
+import { ForgotPasswordForm } from '#/features/auth/forgot-password-form';
 
 export const Route = createFileRoute('/forgot-password')({
   ssr: false,
@@ -9,4 +9,4 @@ export const Route = createFileRoute('/forgot-password')({
       <ForgotPasswordForm />
     </FocusLayout>
   ),
-})
+});

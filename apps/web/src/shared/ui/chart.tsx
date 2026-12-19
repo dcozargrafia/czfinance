@@ -1,20 +1,20 @@
-import * as React from 'react'
-import { cn } from 'cn'
-import type { TooltipValueType } from 'recharts'
-import * as RechartsPrimitive from 'recharts'
+import * as React from 'react';
+import { cn } from 'cn';
+import type { TooltipValueType } from 'recharts';
+import * as RechartsPrimitive from 'recharts';
 
-const INITIAL_DIMENSION = { width: 320, height: 200 } as const
-type TooltipNameType = number | string
+const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
+type TooltipNameType = number | string;
 
 /** One entry per series: its legend/tooltip label and the token its line or swatch paints with. */
-export type ChartConfig = Record<string, { label?: React.ReactNode }>
+export type ChartConfig = Record<string, { label?: React.ReactNode }>;
 
-const ChartContext = React.createContext<{ config: ChartConfig } | null>(null)
+const ChartContext = React.createContext<{ config: ChartConfig } | null>(null);
 
 function useChart() {
-  const context = React.useContext(ChartContext)
-  if (!context) throw new Error('useChart must be used within a <ChartContainer />')
-  return context
+  const context = React.useContext(ChartContext);
+  if (!context) throw new Error('useChart must be used within a <ChartContainer />');
+  return context;
 }
 
 /** The frame Recharts draws in: square, token colors, mono ticks. Callers set the height. */
@@ -26,12 +26,12 @@ function ChartContainer({
   initialDimension = INITIAL_DIMENSION,
   ...props
 }: React.ComponentProps<'div'> & {
-  config: ChartConfig
-  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children']
-  initialDimension?: { width: number; height: number }
+  config: ChartConfig;
+  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
+  initialDimension?: { width: number; height: number };
 }) {
-  const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`
+  const uniqueId = React.useId();
+  const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -49,7 +49,7 @@ function ChartContainer({
         </RechartsPrimitive.ResponsiveContainer>
       </div>
     </ChartContext.Provider>
-  )
+  );
 }
 
 /** Square hairline tooltip: the series label, then the value the caller formats. */
@@ -69,29 +69,29 @@ function ChartTooltipContent({
   labelKey,
 }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
   React.ComponentProps<'div'> & {
-    hideLabel?: boolean
-    hideIndicator?: boolean
-    indicator?: 'line' | 'dot' | 'dashed'
-    nameKey?: string
-    labelKey?: string
+    hideLabel?: boolean;
+    hideIndicator?: boolean;
+    indicator?: 'line' | 'dot' | 'dashed';
+    nameKey?: string;
+    labelKey?: string;
   } & Omit<RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>, 'accessibilityLayer'>) {
-  const { config } = useChart()
+  const { config } = useChart();
 
   const tooltipLabel = React.useMemo(() => {
-    if (hideLabel || !payload?.length) return null
-    const [item] = payload
-    const key = `${labelKey ?? item?.dataKey ?? item?.name ?? 'value'}`
-    const itemConfig = getPayloadConfigFromPayload(config, item, key)
-    const value =
-      !labelKey && typeof label === 'string' ? (config[label]?.label ?? label) : itemConfig?.label
-    if (labelFormatter) return <div className={cn('font-medium', labelClassName)}>{labelFormatter(value, payload)}</div>
-    if (!value) return null
-    return <div className={cn('font-medium', labelClassName)}>{value}</div>
-  }, [label, labelFormatter, payload, hideLabel, labelClassName, config, labelKey])
+    if (hideLabel || !payload?.length) return null;
+    const [item] = payload;
+    const key = `${labelKey ?? item?.dataKey ?? item?.name ?? 'value'}`;
+    const itemConfig = getPayloadConfigFromPayload(config, item, key);
+    const value = !labelKey && typeof label === 'string' ? (config[label]?.label ?? label) : itemConfig?.label;
+    if (labelFormatter)
+      return <div className={cn('font-medium', labelClassName)}>{labelFormatter(value, payload)}</div>;
+    if (!value) return null;
+    return <div className={cn('font-medium', labelClassName)}>{value}</div>;
+  }, [label, labelFormatter, payload, hideLabel, labelClassName, config, labelKey]);
 
-  if (!active || !payload?.length) return null
+  if (!active || !payload?.length) return null;
 
-  const nestLabel = payload.length === 1 && indicator !== 'dot'
+  const nestLabel = payload.length === 1 && indicator !== 'dot';
 
   return (
     <div
@@ -105,9 +105,9 @@ function ChartTooltipContent({
         {payload
           .filter((item) => item.type !== 'none')
           .map((item, index) => {
-            const key = `${nameKey ?? item.name ?? item.dataKey ?? 'value'}`
-            const itemConfig = getPayloadConfigFromPayload(config, item, key)
-            const indicatorColor = color ?? item.payload?.fill ?? item.color
+            const key = `${nameKey ?? item.name ?? item.dataKey ?? 'value'}`;
+            const itemConfig = getPayloadConfigFromPayload(config, item, key);
+            const indicatorColor = color ?? item.payload?.fill ?? item.color;
             return (
               <div key={index} className="flex w-full items-center gap-2">
                 {!hideIndicator && (
@@ -130,33 +130,33 @@ function ChartTooltipContent({
                   )}
                 </div>
               </div>
-            )
+            );
           })}
       </div>
     </div>
-  )
+  );
 }
 
 /** Helper to extract item config from a payload. */
 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
-  if (typeof payload !== 'object' || payload === null) return undefined
+  if (typeof payload !== 'object' || payload === null) return undefined;
   const payloadPayload =
     'payload' in payload && typeof payload.payload === 'object' && payload.payload !== null
       ? payload.payload
-      : undefined
-  let configLabelKey: string = key
+      : undefined;
+  let configLabelKey: string = key;
   if (key in payload && typeof payload[key as keyof typeof payload] === 'string') {
-    configLabelKey = payload[key as keyof typeof payload] as string
+    configLabelKey = payload[key as keyof typeof payload] as string;
   } else if (
     payloadPayload &&
     key in payloadPayload &&
     typeof payloadPayload[key as keyof typeof payloadPayload] === 'string'
   ) {
-    configLabelKey = payloadPayload[key as keyof typeof payloadPayload] as string
+    configLabelKey = payloadPayload[key as keyof typeof payloadPayload] as string;
   }
-  return configLabelKey in config ? config[configLabelKey] : config[key]
+  return configLabelKey in config ? config[configLabelKey] : config[key];
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
+const ChartTooltip = RechartsPrimitive.Tooltip;
 
-export { ChartContainer, ChartTooltip, ChartTooltipContent }
+export { ChartContainer, ChartTooltip, ChartTooltipContent };

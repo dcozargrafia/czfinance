@@ -1,13 +1,13 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError, found } from '../../shared/errors'
-import { fromCents } from '../../shared/money'
-import { resolveSource, sourceRef, type ResolvedSource, type SourceRef } from '../accounts/source'
-import { transaction } from '../transactions/transaction.schema'
-import { serialiseConvertedFrom } from './converted-movements'
-import { transferRows, type CreateTransferInput } from './create-transfer'
-import { transfer } from './transfer.schema'
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError, found } from '../../shared/errors';
+import { fromCents } from '../../shared/money';
+import { resolveSource, sourceRef, type ResolvedSource, type SourceRef } from '../accounts/source';
+import { transaction } from '../transactions/transaction.schema';
+import { serialiseConvertedFrom } from './converted-movements';
+import { transferRows, type CreateTransferInput } from './create-transfer';
+import { transfer } from './transfer.schema';
 
 export const convertToTransferInput = z
   .object({
@@ -23,14 +23,14 @@ export const convertToTransferInput = z
   })
   .refine((input) => Boolean(input.counterpartTransactionId) !== Boolean(input.otherSide), {
     message: 'Give either counterpartTransactionId or otherSide, not both',
-  })
+  });
 
-export type ConvertToTransferInput = z.infer<typeof convertToTransferInput>
+export type ConvertToTransferInput = z.infer<typeof convertToTransferInput>;
 
-type Movement = typeof transaction.$inferSelect
+type Movement = typeof transaction.$inferSelect;
 
 /** One statement as D1 binds it: a conversion adds several of them to the single batch that writes it. */
-export type ConversionStatement = { sql: string; params: unknown[] }
+export type ConversionStatement = { sql: string; params: unknown[] };
 
 /** One of the user's own movements, whatever state it is in; convertibility is a separate question. */
 async function movementOf(db: Db, userId: string, id: string): Promise<Movement> {
@@ -38,8 +38,8 @@ async function movementOf(db: Db, userId: string, id: string): Promise<Movement>
     .select()
     .from(transaction)
     .where(and(eq(transaction.id, id), eq(transaction.userId, userId)))
-    .get()
-  return found(row, 'transaction_not_found')
+    .get();
+  return found(row, 'transaction_not_found');
 }
 
 /**
@@ -52,25 +52,25 @@ async function movementOf(db: Db, userId: string, id: string): Promise<Movement>
  */
 function assertConvertible(movement: Movement, lifted?: string) {
   // A fee or an FX difference already hangs off a transfer: it is part of that transfer, not a movement.
-  if (movement.transferId) throw new AppError('transaction_from_transfer', 409)
-  if (movement.installmentMonths) throw new AppError('transaction_installment_not_convertible', 409)
+  if (movement.transferId) throw new AppError('transaction_from_transfer', 409);
+  if (movement.installmentMonths) throw new AppError('transaction_installment_not_convertible', 409);
   if (movement.recurringExpenseId && movement.recurringExpenseId !== lifted)
-    throw new AppError('transaction_recurring_not_convertible', 409)
+    throw new AppError('transaction_recurring_not_convertible', 409);
   // A card charge is debt taken on, not money leaving an account, so it has no other side to send to.
-  if (movement.cardId) throw new AppError('transaction_card_charge_not_convertible', 409)
+  if (movement.cardId) throw new AppError('transaction_card_charge_not_convertible', 409);
 }
 
 /** Where the money sat: a product or a cash wallet (a card charge is already refused). */
 function movementSource(movement: Movement): { type: 'product' | 'cash_wallet'; id: string } {
-  if (movement.productId) return { type: 'product', id: movement.productId }
-  if (movement.cashWalletId) return { type: 'cash_wallet', id: movement.cashWalletId }
-  throw new AppError('transaction_card_charge_not_convertible', 409)
+  if (movement.productId) return { type: 'product', id: movement.productId };
+  if (movement.cashWalletId) return { type: 'cash_wallet', id: movement.cashWalletId };
+  throw new AppError('transaction_card_charge_not_convertible', 409);
 }
 
 /** A transfer carries a short label; the movement's own title becomes it, and undo restores the rest. */
 function noteFrom(movement: Movement): string | undefined {
-  const title = movement.title?.trim()
-  return title ? title.slice(0, 200) : undefined
+  const title = movement.title?.trim();
+  return title ? title.slice(0, 200) : undefined;
 }
 
 /**
@@ -80,7 +80,7 @@ function noteFrom(movement: Movement): string | undefined {
  * as bank-sync/accept-pair.ts).
  */
 function guardedTransferInsert(values: typeof transfer.$inferInsert, movementIds: string[], userId: string) {
-  const stillFree = `exists (select 1 from "transaction" where id = ? and user_id = ? and transfer_id is null)`
+  const stillFree = `exists (select 1 from "transaction" where id = ? and user_id = ? and transfer_id is null)`;
   return {
     sql: `insert into transfer (
       id, user_id, from_product_id, from_cash_wallet_id, to_product_id, to_cash_wallet_id, to_card_id,
@@ -109,7 +109,7 @@ function guardedTransferInsert(values: typeof transfer.$inferInsert, movementIds
       values.receivedAt ? values.receivedAt.getTime() : null,
       ...movementIds.flatMap((id) => [id, userId]),
     ],
-  }
+  };
 }
 
 /**
@@ -126,7 +126,7 @@ function conversionStatements(
   movements: Movement[],
   linked: (typeof transaction.$inferInsert)[],
 ): ConversionStatement[] {
-  const movementIds = movements.map((movement) => movement.id)
+  const movementIds = movements.map((movement) => movement.id);
   const remove = db
     .delete(transaction)
     .where(
@@ -137,12 +137,12 @@ function conversionStatements(
         sql`exists (select 1 from transfer where id = ${values.id} and user_id = ${userId})`,
       ),
     )
-    .toSQL()
+    .toSQL();
   return [
     guardedTransferInsert(values, movementIds, userId),
     ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
     remove,
-  ]
+  ];
 }
 
 /**
@@ -159,37 +159,38 @@ export async function planMovementConversion(
   other: ResolvedSource,
   lifted?: string,
 ): Promise<{ transferId: string; statements: ConversionStatement[] }> {
-  assertConvertible(movement, lifted)
-  let from: { type: 'product' | 'cash_wallet'; id: string }
-  let to: SourceRef
-  let outgoing: Movement | null
+  assertConvertible(movement, lifted);
+  let from: { type: 'product' | 'cash_wallet'; id: string };
+  let to: SourceRef;
+  let outgoing: Movement | null;
   if (movement.type === 'expense') {
     // An expense left an account, so the user's picked side is where the money arrived.
-    outgoing = movement
-    from = movementSource(movement)
-    to = other.ref
+    outgoing = movement;
+    from = movementSource(movement);
+    to = other.ref;
   } else {
     // An income arrived at one, so the picked side is where it came from; a card is never an origin.
-    if (other.ref.type === 'card') throw new AppError('transfer_conversion_card_origin', 400)
-    outgoing = null
-    from = other.ref.type === 'product' ? { type: 'product', id: other.ref.id } : { type: 'cash_wallet', id: other.ref.id }
-    to = movementSource(movement)
+    if (other.ref.type === 'card') throw new AppError('transfer_conversion_card_origin', 400);
+    outgoing = null;
+    from =
+      other.ref.type === 'product' ? { type: 'product', id: other.ref.id } : { type: 'cash_wallet', id: other.ref.id };
+    to = movementSource(movement);
   }
   // v1 converts only a transfer where the same amount leaves and arrives (S4).
-  if (other.currency !== movement.currency) throw new AppError('transfer_conversion_currency_mismatch')
+  if (other.currency !== movement.currency) throw new AppError('transfer_conversion_currency_mismatch');
 
-  const id = crypto.randomUUID()
-  const sentAt = (outgoing ?? movement).occurredAt
+  const id = crypto.randomUUID();
+  const sentAt = (outgoing ?? movement).occurredAt;
   const transferInput: CreateTransferInput = {
     from,
     to,
     amount: fromCents(movement.amountCents),
     sentAt: sentAt.toISOString(),
     note: noteFrom(outgoing ?? movement),
-  }
-  const { values, linked } = await transferRows(db, userId, id, transferInput)
-  values.convertedFrom = JSON.stringify(serialiseConvertedFrom([movement]))
-  return { transferId: id, statements: conversionStatements(db, userId, values, [movement], linked) }
+  };
+  const { values, linked } = await transferRows(db, userId, id, transferInput);
+  values.convertedFrom = JSON.stringify(serialiseConvertedFrom([movement]));
+  return { transferId: id, statements: conversionStatements(db, userId, values, [movement], linked) };
 }
 /**
  * Turns movements the user already registered into ONE transfer between their own sources (S1c, S1d):
@@ -204,39 +205,39 @@ export async function convertToTransfer(
   userId: string,
   input: ConvertToTransferInput,
 ): Promise<{ transferId: string }> {
-  const first = await movementOf(db, userId, input.transactionId)
-  const second = input.counterpartTransactionId ? await movementOf(db, userId, input.counterpartTransactionId) : null
-  if (second) assertConvertible(second)
-  assertConvertible(first)
+  const first = await movementOf(db, userId, input.transactionId);
+  const second = input.counterpartTransactionId ? await movementOf(db, userId, input.counterpartTransactionId) : null;
+  if (second) assertConvertible(second);
+  assertConvertible(first);
 
-  let transferId: string
-  let statements: ConversionStatement[]
+  let transferId: string;
+  let statements: ConversionStatement[];
   if (second) {
-    if (first.type === second.type) throw new AppError('transfer_conversion_types_mismatch')
-    if (first.amountCents !== second.amountCents) throw new AppError('transfer_conversion_amount_mismatch')
-    if (first.currency !== second.currency) throw new AppError('transfer_conversion_currency_mismatch')
-    const outgoing = first.type === 'expense' ? first : second
-    const incoming = first.type === 'expense' ? second : first
-    transferId = crypto.randomUUID()
+    if (first.type === second.type) throw new AppError('transfer_conversion_types_mismatch');
+    if (first.amountCents !== second.amountCents) throw new AppError('transfer_conversion_amount_mismatch');
+    if (first.currency !== second.currency) throw new AppError('transfer_conversion_currency_mismatch');
+    const outgoing = first.type === 'expense' ? first : second;
+    const incoming = first.type === 'expense' ? second : first;
+    transferId = crypto.randomUUID();
     const { values, linked } = await transferRows(db, userId, transferId, {
       from: movementSource(outgoing),
       to: movementSource(incoming),
       amount: fromCents(first.amountCents),
       sentAt: outgoing.occurredAt.toISOString(),
       note: noteFrom(outgoing),
-    })
-    values.convertedFrom = JSON.stringify(serialiseConvertedFrom([first, second]))
-    statements = conversionStatements(db, userId, values, [first, second], linked)
+    });
+    values.convertedFrom = JSON.stringify(serialiseConvertedFrom([first, second]));
+    statements = conversionStatements(db, userId, values, [first, second], linked);
   } else {
-    const planned = await planMovementConversion(db, userId, first, await resolveSource(db, userId, input.otherSide!))
-    transferId = planned.transferId
-    statements = planned.statements
+    const planned = await planMovementConversion(db, userId, first, await resolveSource(db, userId, input.otherSide!));
+    transferId = planned.transferId;
+    statements = planned.statements;
   }
 
   const [inserted] = await db.$client.batch(
     statements.map(({ sql: text, params }) => db.$client.prepare(text).bind(...params)),
-  )
+  );
   // Nothing was inserted: another request converted or deleted the movement first, so none is left to convert.
-  if (!inserted?.meta.changes) throw new AppError('transaction_not_found', 404)
-  return { transferId }
+  if (!inserted?.meta.changes) throw new AppError('transaction_not_found', 404);
+  return { transferId };
 }

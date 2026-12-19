@@ -1,7 +1,7 @@
-import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { cents, createdAt, id } from '../../shared/schema-columns'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { cents, createdAt, id } from '../../shared/schema-columns';
 import {
   CARD_BRANDS,
   CARD_COLORS,
@@ -9,9 +9,9 @@ import {
   INTEREST_RATE_PERIODS,
   PRODUCT_TYPES,
   YIELD_PAYOUTS,
-} from './account-constants'
+} from './account-constants';
 
-export { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, PRODUCT_TYPES, YIELD_PAYOUTS }
+export { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, PRODUCT_TYPES, YIELD_PAYOUTS };
 
 export const bank = sqliteTable(
   'bank',
@@ -22,7 +22,7 @@ export const bank = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('bank_user_created_idx').on(table.userId, table.createdAt)],
-)
+);
 
 export const bankAccount = sqliteTable(
   'bank_account',
@@ -40,7 +40,7 @@ export const bankAccount = sqliteTable(
     index('bank_account_bank_idx').on(table.bankId),
     index('bank_account_user_created_idx').on(table.userId, table.createdAt),
   ],
-)
+);
 
 export const product = sqliteTable(
   'product',
@@ -65,7 +65,7 @@ export const product = sqliteTable(
     index('product_bank_account_idx').on(table.bankAccountId),
     index('product_user_created_idx').on(table.userId, table.createdAt),
   ],
-)
+);
 
 export const cashWallet = sqliteTable(
   'cash_wallet',
@@ -77,7 +77,7 @@ export const cashWallet = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [index('cash_wallet_user_created_idx').on(table.userId, table.createdAt)],
-)
+);
 
 export const card = sqliteTable(
   'card',
@@ -105,4 +105,4 @@ export const card = sqliteTable(
     index('card_product_idx').on(table.productId),
     index('card_user_created_idx').on(table.userId, table.createdAt),
   ],
-)
+);

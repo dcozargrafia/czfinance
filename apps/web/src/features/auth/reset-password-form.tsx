@@ -1,48 +1,48 @@
-import { useState, type FormEvent } from 'react'
-import { useSearch } from '@tanstack/react-router'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '#/shared/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Separator } from '#/shared/ui/separator'
-import { Spinner } from '#/shared/ui/spinner'
-import { authClient } from './auth-client'
-import { AuthLink } from './auth-link'
-import { LocaleSwitch } from './locale-switch'
-import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule'
+import { useState, type FormEvent } from 'react';
+import { useSearch } from '@tanstack/react-router';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '#/shared/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Separator } from '#/shared/ui/separator';
+import { Spinner } from '#/shared/ui/spinner';
+import { authClient } from './auth-client';
+import { AuthLink } from './auth-link';
+import { LocaleSwitch } from './locale-switch';
+import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule';
 
 export function ResetPasswordForm() {
-  const { token, error: linkError } = useSearch({ from: '/reset-password' })
+  const { token, error: linkError } = useSearch({ from: '/reset-password' });
   // Better Auth sends the user back with `?error=INVALID_TOKEN` when the link is no longer good.
-  const expired = !token || linkError !== undefined
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [error, setError] = useState<string>()
-  const [done, setDone] = useState(false)
-  const [pending, setPending] = useState(false)
+  const expired = !token || linkError !== undefined;
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState<string>();
+  const [done, setDone] = useState(false);
+  const [pending, setPending] = useState(false);
 
-  const problem = passwordProblem(password, confirmPassword)
-  const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined
-  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword
+  const problem = passwordProblem(password, confirmPassword);
+  const repeatError = confirmPassword && problem ? passwordProblemMessage(problem) : undefined;
+  const ready = password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!ready || !token) return
-    setPending(true)
-    setError(undefined)
-    let result
+    event.preventDefault();
+    if (!ready || !token) return;
+    setPending(true);
+    setError(undefined);
+    let result;
     try {
       // `confirmPassword` is not part of Better Auth's type, but the server checks it before the route runs.
-      const body = { newPassword: password, confirmPassword, token }
-      result = await authClient.resetPassword(body)
+      const body = { newPassword: password, confirmPassword, token };
+      result = await authClient.resetPassword(body);
     } catch {
-      setPending(false)
-      return setError(m.error_network({ url: location.origin }))
+      setPending(false);
+      return setError(m.error_network({ url: location.origin }));
     }
-    setPending(false)
-    if (result.error) return setError(result.error.message ?? m.error_generic())
-    setDone(true)
+    setPending(false);
+    if (result.error) return setError(result.error.message ?? m.error_generic());
+    setDone(true);
   }
 
   return (
@@ -110,5 +110,5 @@ export function ResetPasswordForm() {
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

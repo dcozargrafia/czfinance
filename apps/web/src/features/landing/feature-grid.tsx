@@ -1,13 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { cn } from 'cn'
-import { m } from '#/shared/i18n'
-import { Reveal } from './motion'
+import type { CSSProperties, ReactNode } from 'react';
+import { cn } from 'cn';
+import { m } from '#/shared/i18n';
+import { Reveal } from './motion';
 
-const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` })
+const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 /** A bar standing in for a line of text in the drawings. */
 function Bar({ width, className, style }: { width: string; className?: string; style?: CSSProperties }) {
-  return <span className={cn('block h-1.5 bg-line-strong', className)} style={{ width, ...style }} />
+  return <span className={cn('block h-1.5 bg-line-strong', className)} style={{ width, ...style }} />;
 }
 
 /** Three movements land, a rule is drawn under them, and their sum appears. */
@@ -25,7 +25,7 @@ function LedgerArt() {
         <Bar width="30%" className="h-2 bg-ink" />
       </div>
     </div>
-  )
+  );
 }
 
 /** A message, the tool the assistant calls, and the movement it records. */
@@ -46,30 +46,33 @@ function AgentArt() {
         <Bar width="20%" className="bg-soft" />
       </span>
     </div>
-  )
+  );
 }
 
 /** A statement read top to bottom: the lilac scan passes and the duplicates get struck out. */
 function ImportArt() {
-  const rows = ['80%', '55%', '70%', '62%', '75%']
+  const rows = ['80%', '55%', '70%', '62%', '75%'];
   return (
     <div className="relative grid w-40 gap-2.5 py-1">
       {rows.map((width, index) => {
-        const duplicate = index === 1 || index === 3
+        const duplicate = index === 1 || index === 3;
         return (
           <span key={index} className={cn('relative flex items-center', duplicate && 'opacity-40')}>
             <Bar width={width} />
             {duplicate && (
-              <span className="animate-hold-draw absolute top-1/2 left-0 h-px w-full bg-ink" style={delay(index * 180)} />
+              <span
+                className="animate-hold-draw absolute top-1/2 left-0 h-px w-full bg-ink"
+                style={delay(index * 180)}
+              />
             )}
           </span>
-        )
+        );
       })}
       <span className="pointer-events-none absolute inset-0 animate-[travel-y_2.6s_ease-in-out_infinite_alternate]">
         <span className="absolute inset-x-0 top-0 h-px bg-signal" />
       </span>
     </div>
-  )
+  );
 }
 
 /** Money leaves one of your accounts and lands in another, never counted as spent. */
@@ -84,7 +87,7 @@ function TransferArt() {
       </span>
       <span className="label-mono grid size-10 place-items-center border border-line-strong text-income">+</span>
     </div>
-  )
+  );
 }
 
 /** A year of months filling in, with the one that is due pulsing. */
@@ -103,13 +106,13 @@ function RecurringArt() {
         ),
       )}
     </div>
-  )
+  );
 }
 
 /** A month of days, each lit by how much moved on it; today is outlined in lilac. */
 function CalendarArt() {
   // Fixed, so the server and the browser draw the same month.
-  const levels = [0, 2, 1, 0, 3, 1, 0, 1, 0, 2, 0, 1, 3, 0, 2, 1, 0, 0, 1, 2, 0, 3, 1, 0, 2, 0, 1, 0]
+  const levels = [0, 2, 1, 0, 3, 1, 0, 1, 0, 2, 0, 1, 3, 0, 2, 1, 0, 0, 1, 2, 0, 3, 1, 0, 2, 0, 1, 0];
   return (
     <div className="grid w-40 grid-cols-7 gap-1">
       {levels.map((level, index) => (
@@ -120,7 +123,7 @@ function CalendarArt() {
         />
       ))}
     </div>
-  )
+  );
 }
 
 const FEATURES: { title: () => string; body: () => string; art: ReactNode }[] = [
@@ -130,7 +133,7 @@ const FEATURES: { title: () => string; body: () => string; art: ReactNode }[] = 
   { title: m.landing_feature_transfers_title, body: m.landing_feature_transfers_body, art: <TransferArt /> },
   { title: m.landing_feature_recurring_title, body: m.landing_feature_recurring_body, art: <RecurringArt /> },
   { title: m.landing_feature_calendar_title, body: m.landing_feature_calendar_body, art: <CalendarArt /> },
-]
+];
 
 /**
  * What the app does, as a ruled grid (lines between cells, never boxes): each feature is a small
@@ -158,5 +161,5 @@ export function FeatureGrid() {
         </li>
       ))}
     </ul>
-  )
+  );
 }

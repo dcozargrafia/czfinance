@@ -1,12 +1,12 @@
-import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
-import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
-import { ownerId } from '../auth/owner'
-import { transaction, TRANSACTION_TYPES } from '../transactions/transaction.schema'
-import { transfer } from '../transfers/transfer.schema'
-import { bankAccountLink } from './bank-account-link.schema'
-import { cents, createdAt, id } from '../../shared/schema-columns'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { ownerId } from '../auth/owner';
+import { transaction, TRANSACTION_TYPES } from '../transactions/transaction.schema';
+import { transfer } from '../transfers/transfer.schema';
+import { bankAccountLink } from './bank-account-link.schema';
+import { cents, createdAt, id } from '../../shared/schema-columns';
 
-export const SYNC_ROW_STATUSES = ['pending', 'accepted', 'dismissed'] as const
+export const SYNC_ROW_STATUSES = ['pending', 'accepted', 'dismissed'] as const;
 
 /**
  * One movement a fetch found, waiting in the review inbox: nothing is booked until the user accepts
@@ -45,4 +45,4 @@ export const bankSyncRow = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [uniqueIndex('bank_sync_row_movement_idx').on(table.userId, table.linkId, table.externalId)],
-)
+);

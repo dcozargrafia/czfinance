@@ -1,37 +1,37 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { startOfDayIn } from '../../shared/day-range'
-import { AppError, found } from '../../shared/errors'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { resolveSource, sourceRef, type SourceRef } from '../accounts/source'
-import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer'
-import { requireSettings } from '../settings/get-settings'
-import { transferRows, type CreateTransferInput } from '../transfers/create-transfer'
-import { transfer } from '../transfers/transfer.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { bankSyncRow } from './bank-sync-row.schema'
-import { pendingRow, alreadyRecorded, type PendingRow } from './pending-row'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { startOfDayIn } from '../../shared/day-range';
+import { AppError, found } from '../../shared/errors';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { resolveSource, sourceRef, type SourceRef } from '../accounts/source';
+import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
+import { requireSettings } from '../settings/get-settings';
+import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
+import { transfer } from '../transfers/transfer.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { bankSyncRow } from './bank-sync-row.schema';
+import { pendingRow, alreadyRecorded, type PendingRow } from './pending-row';
 
 export const acceptTransferInput = z
   .object({
     rowId: z.string().min(1).describe('The row waiting in the inbox that becomes one side of the transfer'),
     otherSide: sourceRef.describe('The other side: a product, cash wallet, or the credit card it paid'),
   })
-  .describe('One waiting movement and the account on its other side')
+  .describe('One waiting movement and the account on its other side');
 
-export type AcceptTransferInput = z.infer<typeof acceptTransferInput>
+export type AcceptTransferInput = z.infer<typeof acceptTransferInput>;
 
 /** The row's own account holds one side, so its link must be mapped to a product. */
 function productSide(row: PendingRow): { type: 'product'; id: string } {
-  if (!row.productId) throw new AppError('bank_sync_row_unmapped')
-  return { type: 'product', id: row.productId }
+  if (!row.productId) throw new AppError('bank_sync_row_unmapped');
+  return { type: 'product', id: row.productId };
 }
 
 /** The other side as the transfer stores it: only a product or a cash wallet can start one. */
 const originSide = (ref: SourceRef): { type: 'product' | 'cash_wallet'; id: string } =>
-  ref.type === 'product' ? { type: 'product', id: ref.id } : { type: 'cash_wallet', id: ref.id }
+  ref.type === 'product' ? { type: 'product', id: ref.id } : { type: 'cash_wallet', id: ref.id };
 
 /** The transfer's own columns, in the order the guarded insert below binds them. */
 const TRANSFER_COLUMNS = [
@@ -51,10 +51,10 @@ const TRANSFER_COLUMNS = [
   'note',
   'sent_at',
   'received_at',
-]
+];
 
 /** One bind per column of the insert, written from the list so the two can never drift apart. */
-const PLACEHOLDERS = TRANSFER_COLUMNS.map(() => '?').join(', ')
+const PLACEHOLDERS = TRANSFER_COLUMNS.map(() => '?').join(', ');
 
 /**
  * The transfer, written only while its row still waits in the inbox.
@@ -64,7 +64,7 @@ const PLACEHOLDERS = TRANSFER_COLUMNS.map(() => '?').join(', ')
  * request that loses the race inserts nothing, then marks nothing, and answers not found.
  */
 function rowTransferInsert(values: typeof transfer.$inferInsert, rowId: string, userId: string) {
-  const pending = `exists (select 1 from bank_sync_row where id = ? and user_id = ? and status = 'pending')`
+  const pending = `exists (select 1 from bank_sync_row where id = ? and user_id = ? and status = 'pending')`;
   return {
     sql: `insert into transfer (${TRANSFER_COLUMNS.join(', ')})
     select ${PLACEHOLDERS}
@@ -89,7 +89,7 @@ function rowTransferInsert(values: typeof transfer.$inferInsert, rowId: string, 
       rowId,
       userId,
     ],
-  }
+  };
 }
 
 /**
@@ -109,16 +109,16 @@ export async function acceptTransfer(
   locale: Locale,
   input: AcceptTransferInput,
 ): Promise<{ transferId: string }> {
-  const row = found(await pendingRow(db, userId, input.rowId), 'bank_sync_row_not_found')
-  const own = productSide(row)
+  const row = found(await pendingRow(db, userId, input.rowId), 'bank_sync_row_not_found');
+  const own = productSide(row);
   // The product's currency can change while the row waits; booking then would use the wrong money.
-  if (row.productCurrency !== row.currency) throw new AppError('bank_product_currency_mismatch')
-  if (await alreadyRecorded(db, userId, locale, row)) throw new AppError('bank_sync_row_duplicate', 409)
-  const other = await resolveSource(db, userId, input.otherSide)
-  if (other.currency !== row.currency) throw new AppError('transfer_conversion_currency_mismatch')
-  const leaving = row.type === 'expense'
+  if (row.productCurrency !== row.currency) throw new AppError('bank_product_currency_mismatch');
+  if (await alreadyRecorded(db, userId, locale, row)) throw new AppError('bank_sync_row_duplicate', 409);
+  const other = await resolveSource(db, userId, input.otherSide);
+  if (other.currency !== row.currency) throw new AppError('transfer_conversion_currency_mismatch');
+  const leaving = row.type === 'expense';
   // A card charge is debt taken on, never money leaving an account, so a transfer cannot start at one.
-  if (!leaving && other.ref.type === 'card') throw new AppError('transfer_conversion_card_origin', 400)
+  if (!leaving && other.ref.type === 'card') throw new AppError('transfer_conversion_card_origin', 400);
 
   const transferInput: CreateTransferInput = {
     from: leaving ? own : originSide(other.ref),
@@ -126,14 +126,14 @@ export async function acceptTransfer(
     amount: fromCents(row.amountCents),
     // The day the bank booked it, in the user's timezone.
     sentAt: startOfDayIn((await requireSettings(db, userId)).timezone, row.bookedOn).toISOString(),
-  }
-  const id = crypto.randomUUID()
-  const { values, linked } = await transferRows(db, userId, id, transferInput)
+  };
+  const id = crypto.randomUUID();
+  const { values, linked } = await transferRows(db, userId, id, transferInput);
   const claim = db
     .update(bankSyncRow)
     .set({ status: 'accepted', transferId: id })
     .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'pending'), eq(bankSyncRow.id, row.id)))
-    .toSQL()
+    .toSQL();
   // D1's own batch: every statement or none, in order, with the guarded insert first while the row
   // still waits. A same-currency transfer carries no fee and no FX difference, so `linked` is empty;
   // the branch stays for the row contract `transferRows` keeps for every caller.
@@ -141,10 +141,12 @@ export async function acceptTransfer(
     rowTransferInsert(values, row.id, userId),
     ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
     claim,
-  ]
-  const [inserted] = await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)))
+  ];
+  const [inserted] = await db.$client.batch(
+    statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
+  );
   // Nothing was inserted: another request booked the row first, so nothing is left to accept.
-  if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found')
+  if (!inserted?.meta.changes) throw new AppError('bank_sync_row_not_found');
   /**
    * The row may be the leg a recurring transfer was waiting for (S2). The sides are the ones this
    * transfer was written with, and the day the bank booked it is the day the money moved.
@@ -152,9 +154,9 @@ export async function acceptTransfer(
   const side = (ref: SourceRef) => ({
     productId: ref.type === 'product' ? ref.id : null,
     cashWalletId: ref.type === 'cash_wallet' ? ref.id : null,
-  })
-  const origin = side(transferInput.from)
-  const destination = side(transferInput.to)
+  });
+  const origin = side(transferInput.from);
+  const destination = side(transferInput.to);
   await recognizeRecurringTransfer(db, userId, id, {
     fromProductId: origin.productId,
     fromCashWalletId: origin.cashWalletId,
@@ -163,6 +165,6 @@ export async function acceptTransfer(
     amountCents: row.amountCents,
     currency: row.currency,
     bookedOn: row.bookedOn,
-  })
-  return { transferId: id }
+  });
+  return { transferId: id };
 }

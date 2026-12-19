@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { cn } from 'cn'
-import { m } from '#/shared/i18n'
+import { useEffect, useRef, useState } from 'react';
+import { cn } from 'cn';
+import { m } from '#/shared/i18n';
 
 const SCREENS = [
   { src: '/screens/overview.png', title: m.nav_overview, body: m.landing_screen_overview_body },
   { src: '/screens/movements.png', title: m.nav_transactions, body: m.landing_screen_movements_body },
   { src: '/screens/accounts.png', title: m.nav_accounts, body: m.landing_screen_accounts_body },
-] as const
+] as const;
 
 /**
  * The real screens, driven by the scroll: the block pins to the viewport inside a taller track,
@@ -14,41 +14,41 @@ const SCREENS = [
  * the scroll inside its own stretch, then hands over to the next. A tab click scrolls to its stretch.
  */
 export function ScreensShowcase() {
-  const [active, setActive] = useState(0)
-  const track = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const element = track.current
-    if (!element) return
-    let frame = 0
+    const element = track.current;
+    if (!element) return;
+    let frame = 0;
     const update = () => {
-      const box = element.getBoundingClientRect()
-      const progress = Math.min(1, Math.max(0, -box.top / (box.height - window.innerHeight))) * SCREENS.length
-      const index = Math.min(SCREENS.length - 1, Math.floor(progress))
+      const box = element.getBoundingClientRect();
+      const progress = Math.min(1, Math.max(0, -box.top / (box.height - window.innerHeight))) * SCREENS.length;
+      const index = Math.min(SCREENS.length - 1, Math.floor(progress));
       // The fill is a CSS variable, so scrolling repaints a line without re-rendering React.
-      element.style.setProperty('--fill', String(Math.min(1, progress - index)))
-      setActive(index)
-    }
+      element.style.setProperty('--fill', String(Math.min(1, progress - index)));
+      setActive(index);
+    };
     const onScroll = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
     return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [])
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
 
   function show(index: number) {
-    const element = track.current
-    if (!element) return
-    const distance = element.offsetHeight - window.innerHeight
-    const top = element.getBoundingClientRect().top + window.scrollY
-    window.scrollTo({ top: top + ((index + 0.5) / SCREENS.length) * distance, behavior: 'smooth' })
+    const element = track.current;
+    if (!element) return;
+    const distance = element.offsetHeight - window.innerHeight;
+    const top = element.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top + ((index + 0.5) / SCREENS.length) * distance, behavior: 'smooth' });
   }
 
   return (
@@ -111,5 +111,5 @@ export function ScreensShowcase() {
         </div>
       </div>
     </div>
-  )
+  );
 }

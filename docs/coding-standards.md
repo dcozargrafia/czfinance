@@ -10,7 +10,7 @@
 
 ## Code style
 
-Single quotes, no semicolons, two-space indent, lines up to about 120 columns: match the code around you. There is no formatter configuration yet, so do not run `pnpm format`: Prettier's defaults would rewrite hundreds of files.
+Prettier formats the code: [`.prettierrc.json`](../.prettierrc.json) holds the style and [`.prettierignore`](../.prettierignore) what it leaves alone (Markdown, generated files, third-party skills). Run `pnpm format` before committing; CI fails the `check` job on any file `pnpm format:check` reports. The one-time reformat is listed in [`.git-blame-ignore-revs`](../.git-blame-ignore-revs); run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so local `git blame` skips it.
 
 ## Types and input validation
 

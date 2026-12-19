@@ -1,15 +1,15 @@
-import { useState } from 'react'
-import { m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import { Spinner } from '#/shared/ui/spinner'
-import { toast } from 'sonner'
-import { useAdjustBalance } from './accounts-api'
-import type { SourceRef } from './sources'
+import { useState } from 'react';
+import { m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Spinner } from '#/shared/ui/spinner';
+import { toast } from 'sonner';
+import { useAdjustBalance } from './accounts-api';
+import type { SourceRef } from './sources';
 
 /**
  * "Edit balance": the user types the real balance and we record the difference.
@@ -22,16 +22,16 @@ export function AdjustBalanceDialog({
   currentBalance,
   debtCurrencies,
 }: {
-  ref: SourceRef
-  name: string
-  currency: string
-  currentBalance: number
+  ref: SourceRef;
+  name: string;
+  currency: string;
+  currentBalance: number;
   /** Credit cards only: the debt currencies that can be adjusted. */
-  debtCurrencies?: string[]
+  debtCurrencies?: string[];
 }) {
-  const adjust = useAdjustBalance()
-  const currencies = debtCurrencies?.length ? debtCurrencies : [currency]
-  const [selected, setSelected] = useState(currencies[0]!)
+  const adjust = useAdjustBalance();
+  const currencies = debtCurrencies?.length ? debtCurrencies : [currency];
+  const [selected, setSelected] = useState(currencies[0]!);
 
   return (
     <DialogPanel
@@ -42,26 +42,25 @@ export function AdjustBalanceDialog({
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             adjust.mutate(
               {
                 source,
                 observedBalance: Number(form.get('observedBalance')),
                 // The balance this dialog showed. A card's debt in another currency is not the one
                 // on screen, so the guard only applies to the currency the user actually sees.
-                expectedBalance:
-                  source.type === 'card' && selected !== currency ? undefined : currentBalance,
+                expectedBalance: source.type === 'card' && selected !== currency ? undefined : currentBalance,
                 currency: currencies.length > 1 ? selected : undefined,
                 note: String(form.get('note')) || undefined,
               },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.toast_balance_adjusted())
+                  close();
+                  toast.success(m.toast_balance_adjusted());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -115,5 +114,5 @@ export function AdjustBalanceDialog({
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }

@@ -12,19 +12,19 @@
  *
  * Wired up by .githooks/pre-commit (see scripts/install-hooks.mjs).
  */
-import { execFileSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
-export const TOKEN_LIMIT = 5_000
-export const BYTES_PER_TOKEN = 4
-export const BYTE_LIMIT = TOKEN_LIMIT * BYTES_PER_TOKEN
+export const TOKEN_LIMIT = 5_000;
+export const BYTES_PER_TOKEN = 4;
+export const BYTE_LIMIT = TOKEN_LIMIT * BYTES_PER_TOKEN;
 
 // Prose and reference are read, not maintained as code: they get room to explain
 // without a split that hurts the document.
-export const DOC_TOKEN_LIMIT = 12_000
-export const DOC_BYTE_LIMIT = DOC_TOKEN_LIMIT * BYTES_PER_TOKEN
+export const DOC_TOKEN_LIMIT = 12_000;
+export const DOC_BYTE_LIMIT = DOC_TOKEN_LIMIT * BYTES_PER_TOKEN;
 
-export const tokens = (bytes) => bytes / BYTES_PER_TOKEN
+export const tokens = (bytes) => bytes / BYTES_PER_TOKEN;
 
 /** Paths no agent authors. Rules: `*.ext` matches the basename suffix, `dir/` any folder, `dir/*.ext` that folder's files, otherwise the basename. */
 const IGNORED = [
@@ -83,57 +83,57 @@ const IGNORED = [
   '*.webm',
   '*.db',
   '*.sqlite',
-]
+];
 
 export function isIgnored(file) {
-  const path = file.replaceAll('\\', '/').toLowerCase()
-  const base = path.slice(path.lastIndexOf('/') + 1)
+  const path = file.replaceAll('\\', '/').toLowerCase();
+  const base = path.slice(path.lastIndexOf('/') + 1);
   return IGNORED.some((rule) => {
-    if (rule.startsWith('*.')) return base.endsWith(rule.slice(1))
-    if (rule.endsWith('/')) return path.includes(`/${rule}`) || path.startsWith(rule)
+    if (rule.startsWith('*.')) return base.endsWith(rule.slice(1));
+    if (rule.endsWith('/')) return path.includes(`/${rule}`) || path.startsWith(rule);
     if (rule.includes('/*.')) {
-      const dir = rule.slice(0, rule.indexOf('/*'))
-      return path.startsWith(`${dir}/`) && base.endsWith(rule.slice(rule.indexOf('*') + 1))
+      const dir = rule.slice(0, rule.indexOf('/*'));
+      return path.startsWith(`${dir}/`) && base.endsWith(rule.slice(rule.indexOf('*') + 1));
     }
-    return base === rule
-  })
+    return base === rule;
+  });
 }
 
-const CODE_TIER = { name: 'code', tokenLimit: TOKEN_LIMIT, byteLimit: BYTE_LIMIT }
-const DOC_TIER = { name: 'docs', tokenLimit: DOC_TOKEN_LIMIT, byteLimit: DOC_BYTE_LIMIT }
+const CODE_TIER = { name: 'code', tokenLimit: TOKEN_LIMIT, byteLimit: BYTE_LIMIT };
+const DOC_TIER = { name: 'docs', tokenLimit: DOC_TOKEN_LIMIT, byteLimit: DOC_BYTE_LIMIT };
 
 /** The tier descriptor a file belongs to, chosen once by path: docs (*.md, root design/) or code. */
 export function tierFor(file) {
-  const path = file.replaceAll('\\', '/').toLowerCase()
+  const path = file.replaceAll('\\', '/').toLowerCase();
   // Only the repository-root design/ folder gets the doc tier: a nested src/design/ holds code.
-  const isDoc = path.endsWith('.md') || path.startsWith('design/')
-  return isDoc ? DOC_TIER : CODE_TIER
+  const isDoc = path.endsWith('.md') || path.startsWith('design/');
+  return isDoc ? DOC_TIER : CODE_TIER;
 }
 
 /** The byte limit of the tier a file belongs to, read from its descriptor. */
 export function limitFor(file) {
-  return tierFor(file).byteLimit
+  return tierFor(file).byteLimit;
 }
 
 /** Whether a file of this size breaks the limit of the tier its path belongs to. */
 export function overLimit(file, bytes) {
-  return bytes > limitFor(file)
+  return bytes > limitFor(file);
 }
 
-const group = (value) => new Intl.NumberFormat('en-US').format(value)
+const group = (value) => new Intl.NumberFormat('en-US').format(value);
 
 /** The failure message, including how to split a file in this repository. */
 export function buildReport(over) {
-  const many = over.length > 1
+  const many = over.length > 1;
   return [
     `ERROR: ${over.length} staged file${many ? 's' : ''} exceed${many ? '' : 's'} ${many ? 'their' : 'its'} size limit (${CODE_TIER.name}: ${group(CODE_TIER.tokenLimit)} tokens = ${group(CODE_TIER.byteLimit)} bytes, ${DOC_TIER.name}: ${group(DOC_TIER.tokenLimit)} tokens = ${group(DOC_TIER.byteLimit)} bytes, 1 token = ${BYTES_PER_TOKEN} bytes):`,
     '',
     ...over.flatMap(({ file, bytes }) => {
-      const { name, byteLimit } = tierFor(file)
+      const { name, byteLimit } = tierFor(file);
       return [
         `  ${file}`,
         `    ${group(Math.round(tokens(bytes)))} tokens, ${group(bytes)} bytes, ${group(bytes - byteLimit)} over the ${name} limit (${group(byteLimit)} bytes)`,
-      ]
+      ];
     }),
     '',
     'Split before committing. Split at a concept seam, never mid-function and never by line count:',
@@ -150,20 +150,20 @@ export function buildReport(over) {
     '',
     'Exempt: lockfiles, codegen, the i18n catalogs and binaries (listed in scripts/check-file-size.mjs).',
     'Justified one-off? Bypass once with: git commit --no-verify',
-  ].join('\n')
+  ].join('\n');
 }
 
 function stagedFiles(root) {
   const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], {
     cwd: root,
     encoding: 'utf8',
-  })
-  return out.split('\0').filter(Boolean)
+  });
+  return out.split('\0').filter(Boolean);
 }
 
 function stagedSize(root, file) {
-  const size = execFileSync('git', ['cat-file', '-s', `:${file}`], { cwd: root, encoding: 'utf8' })
-  return Number(size.trim())
+  const size = execFileSync('git', ['cat-file', '-s', `:${file}`], { cwd: root, encoding: 'utf8' });
+  return Number(size.trim());
 }
 
 /** Staged, authored files above the limit, with their staged byte size. */
@@ -171,15 +171,15 @@ export function checkStagedFiles(root) {
   return stagedFiles(root)
     .filter((file) => !isIgnored(file))
     .map((file) => ({ file, bytes: stagedSize(root, file) }))
-    .filter(({ file, bytes }) => overLimit(file, bytes))
+    .filter(({ file, bytes }) => overLimit(file, bytes));
 }
 
 function main() {
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
-  const over = checkStagedFiles(root)
-  if (over.length === 0) return
-  console.error(buildReport(over))
-  process.exit(1)
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const over = checkStagedFiles(root);
+  if (over.length === 0) return;
+  console.error(buildReport(over));
+  process.exit(1);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

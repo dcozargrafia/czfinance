@@ -1,5 +1,5 @@
-import * as m from '@dqfinance/i18n/messages'
-import type { Locale } from '../../shared/locale'
+import * as m from '@dqfinance/i18n/messages';
+import type { Locale } from '../../shared/locale';
 
 /** What a push announces. The web refetches its queries on any push, so the copy only says what changed. */
 export type PushKind =
@@ -11,17 +11,17 @@ export type PushKind =
   | 'import'
   | 'bank_consent_expiring'
   | 'bill_due'
-  | 'recurring_transfer_due'
+  | 'recurring_transfer_due';
 
 /** A budget whose category crossed 80% (close) or 100% (over) of its monthly limit; `category` is its display name. */
-export type BudgetAlert = { budget: 'close' | 'over'; category: string }
+export type BudgetAlert = { budget: 'close' | 'over'; category: string };
 
 export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
   if (typeof kind === 'object') {
-    const params = { category: kind.category }
+    const params = { category: kind.category };
     return kind.budget === 'close'
       ? { title: m.push_budget_close_title(params, { locale }), body: m.push_budget_close_body({}, { locale }) }
-      : { title: m.push_budget_over_title(params, { locale }), body: m.push_budget_over_body({}, { locale }) }
+      : { title: m.push_budget_over_title(params, { locale }), body: m.push_budget_over_body({}, { locale }) };
   }
   const title = {
     income: m.push_income_title,
@@ -33,7 +33,7 @@ export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
     bank_consent_expiring: m.push_bank_consent_expiring_title,
     bill_due: m.push_bill_due_title,
     recurring_transfer_due: m.push_recurring_transfer_due_title,
-  }[kind]({}, { locale })
+  }[kind]({}, { locale });
   // Some kinds announce no movement: they say what to do instead of reusing the balances-changed body.
   const body =
     kind === 'bank_consent_expiring'
@@ -42,6 +42,6 @@ export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
         ? m.push_bill_due_body({}, { locale })
         : kind === 'recurring_transfer_due'
           ? m.push_recurring_transfer_due_body({}, { locale })
-          : m.push_body({}, { locale })
-  return { title, body }
+          : m.push_body({}, { locale });
+  return { title, body };
 }

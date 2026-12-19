@@ -1,12 +1,12 @@
-import type * as React from 'react'
-import { toast } from 'sonner'
-import { m } from '#/shared/i18n'
-import { Button } from '#/shared/ui/button'
-import { DialogPanel } from '#/shared/ui/dialog-panel'
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field'
-import { Input } from '#/shared/ui/input'
-import { Spinner } from '#/shared/ui/spinner'
-import { useRecordCardStatement } from './card-statements-api'
+import type * as React from 'react';
+import { toast } from 'sonner';
+import { m } from '#/shared/i18n';
+import { Button } from '#/shared/ui/button';
+import { DialogPanel } from '#/shared/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Input } from '#/shared/ui/input';
+import { Spinner } from '#/shared/ui/spinner';
+import { useRecordCardStatement } from './card-statements-api';
 
 /**
  * What a credit card's statement asks for after a cut (design D16). The dates start at the card's
@@ -20,22 +20,22 @@ export function CardStatementDialog({
   dueOn,
   payment,
 }: {
-  trigger: React.ReactNode
-  cardId: string
-  cardName: string
-  closedOn: string | null
-  dueOn: string | null
-  payment?: number
+  trigger: React.ReactNode;
+  cardId: string;
+  cardName: string;
+  closedOn: string | null;
+  dueOn: string | null;
+  payment?: number;
 }) {
-  const record = useRecordCardStatement()
+  const record = useRecordCardStatement();
 
   return (
     <DialogPanel trigger={trigger} title={cardName} description={m.statement_hint()}>
       {(close) => (
         <form
           onSubmit={(event) => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
             record.mutate(
               {
                 cardId,
@@ -45,11 +45,11 @@ export function CardStatementDialog({
               },
               {
                 onSuccess: () => {
-                  close()
-                  toast.success(m.statement_saved())
+                  close();
+                  toast.success(m.statement_saved());
                 },
               },
-            )
+            );
           }}
         >
           <FieldGroup>
@@ -92,5 +92,5 @@ export function CardStatementDialog({
         </form>
       )}
     </DialogPanel>
-  )
+  );
 }

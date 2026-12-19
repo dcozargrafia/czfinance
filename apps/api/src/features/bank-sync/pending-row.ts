@@ -1,12 +1,12 @@
-import { and, eq } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { AppError } from '../../shared/errors'
-import type { Locale } from '../../shared/locale'
-import { fromCents } from '../../shared/money'
-import { product } from '../accounts/account.schema'
-import { importTransactions } from '../transactions/import-transactions'
-import { bankAccountLink } from './bank-account-link.schema'
-import { bankSyncRow } from './bank-sync-row.schema'
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { AppError } from '../../shared/errors';
+import type { Locale } from '../../shared/locale';
+import { fromCents } from '../../shared/money';
+import { product } from '../accounts/account.schema';
+import { importTransactions } from '../transactions/import-transactions';
+import { bankAccountLink } from './bank-account-link.schema';
+import { bankSyncRow } from './bank-sync-row.schema';
 
 /**
  * One row waiting in the inbox, with the account it came from: what booking it as a movement or as
@@ -34,10 +34,10 @@ export function pendingRow(db: Db, userId: string, id: string) {
     )
     .leftJoin(product, and(eq(product.id, bankAccountLink.productId), eq(product.userId, userId)))
     .where(and(eq(bankSyncRow.id, id), eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'pending')))
-    .get()
+    .get();
 }
 
-export type PendingRow = NonNullable<Awaited<ReturnType<typeof pendingRow>>>
+export type PendingRow = NonNullable<Awaited<ReturnType<typeof pendingRow>>>;
 
 /**
  * Whether the inbox reads this row as a movement the user already has — the `duplicate` it shows.
@@ -48,7 +48,7 @@ export type PendingRow = NonNullable<Awaited<ReturnType<typeof pendingRow>>>
  */
 export async function alreadyRecorded(db: Db, userId: string, locale: Locale, row: PendingRow): Promise<boolean> {
   // Without a product the row has nowhere on the ledger to be compared with.
-  if (!row.productId) throw new AppError('bank_sync_row_unmapped')
+  if (!row.productId) throw new AppError('bank_sync_row_unmapped');
   const preview = await importTransactions(db, userId, locale, {
     source: { type: 'product', id: row.productId },
     dryRun: true,
@@ -62,6 +62,6 @@ export async function alreadyRecorded(db: Db, userId: string, locale: Locale, ro
         externalId: row.externalId,
       },
     ],
-  })
-  return preview.rows[0]?.duplicate ?? false
+  });
+  return preview.rows[0]?.duplicate ?? false;
 }

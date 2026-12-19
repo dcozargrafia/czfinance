@@ -1,27 +1,27 @@
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
-import { currentLocale, m } from '#/shared/i18n'
-import { formatCompact, formatMoney } from '#/shared/money'
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart'
-import type { CounterpartyDetail } from './counterparties-api'
+import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { currentLocale, m } from '#/shared/i18n';
+import { formatCompact, formatMoney } from '#/shared/money';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import type { CounterpartyDetail } from './counterparties-api';
 
-type Point = { month: string; label: string; spent: number; received: number }
+type Point = { month: string; label: string; spent: number; received: number };
 
 // The months are already in the user's locale: "2026-08" is August.
-const monthFormats = new Map<string, Intl.DateTimeFormat>()
+const monthFormats = new Map<string, Intl.DateTimeFormat>();
 const monthLabel = (month: string, locale: string) => {
-  let format = monthFormats.get(locale)
+  let format = monthFormats.get(locale);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
-    monthFormats.set(locale, format)
+    format = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+    monthFormats.set(locale, format);
   }
-  return format.format(new Date(`${month}-01T00:00:00Z`))
-}
+  return format.format(new Date(`${month}-01T00:00:00Z`));
+};
 
 /** Spending per month: solid in ink, income dashed in muted, so the two read apart without a legend. */
 const series = {
   spent: { stroke: 'var(--ink)', dash: undefined },
   received: { stroke: 'var(--muted-ink)', dash: '4 4' },
-} as const
+} as const;
 
 /**
  * The monthly series of one contact, one currency. The chart is the labeled image; the amounts
@@ -33,12 +33,12 @@ export default function ContactSpendingChartGraph({
   currency,
   className,
 }: {
-  name: string
-  monthly: CounterpartyDetail['monthly']
-  currency: string
-  className?: string
+  name: string;
+  monthly: CounterpartyDetail['monthly'];
+  currency: string;
+  className?: string;
 }) {
-  const locale = currentLocale()
+  const locale = currentLocale();
   const points: Point[] = monthly
     .filter((row) => row.currency === currency)
     .map((row) => ({
@@ -46,13 +46,13 @@ export default function ContactSpendingChartGraph({
       label: monthLabel(row.month, locale),
       spent: row.spent,
       received: row.received,
-    }))
-  if (points.length === 0) return null
+    }));
+  if (points.length === 0) return null;
 
   const config = {
     spent: { label: m.label_expense() },
     received: { label: m.label_income() },
-  } satisfies ChartConfig
+  } satisfies ChartConfig;
 
   return (
     <ChartContainer
@@ -106,5 +106,5 @@ export default function ContactSpendingChartGraph({
         />
       </LineChart>
     </ChartContainer>
-  )
+  );
 }

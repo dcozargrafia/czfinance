@@ -1,7 +1,7 @@
-import { toolDefinition } from '@tanstack/ai'
-import { z } from 'zod'
-import type { McpContext } from '../../shared/mcp-context'
-import { getSettings } from './get-settings'
+import { toolDefinition } from '@tanstack/ai';
+import { z } from 'zod';
+import type { McpContext } from '../../shared/mcp-context';
+import { getSettings } from './get-settings';
 
 // Read-only: language, currencies and timezone are changed in the web app.
 export const settingTools = [
@@ -12,4 +12,4 @@ export const settingTools = [
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => ({ settings: await getSettings(ctx.context.db, ctx.context.userId) })),
-] as const
+] as const;

@@ -1,12 +1,12 @@
-import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
-import type { Db } from '../../db'
-import { AppError, found } from '../../shared/errors'
-import { bankSyncRow } from '../bank-sync/bank-sync-row.schema'
-import { transaction } from '../transactions/transaction.schema'
-import { transfer } from './transfer.schema'
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../../db';
+import { AppError, found } from '../../shared/errors';
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
+import { transaction } from '../transactions/transaction.schema';
+import { transfer } from './transfer.schema';
 
-export const deleteTransferInput = z.object({ id: z.string().min(1) })
+export const deleteTransferInput = z.object({ id: z.string().min(1) });
 
 /**
  * Deletes a transfer recorded by mistake. Its fee and FX entries go with it, so both balances go
@@ -24,17 +24,17 @@ export async function deleteTransfer(db: Db, userId: string, id: string) {
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .get(),
     'transfer_not_found',
-  )
+  );
   // Read as a data reference, the way balances/get-balances.ts reads the transfer table.
   const inboxRow = await db
     .select({ id: bankSyncRow.id })
     .from(bankSyncRow)
     .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id)))
-    .get()
-  if (inboxRow) throw new AppError('transfer_from_inbox_use_undo', 409)
+    .get();
+  if (inboxRow) throw new AppError('transfer_from_inbox_use_undo', 409);
   await db.batch([
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
     db.delete(transfer).where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
-  ])
-  return { id, deleted: true }
+  ]);
+  return { id, deleted: true };
 }

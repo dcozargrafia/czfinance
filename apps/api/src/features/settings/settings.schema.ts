@@ -1,9 +1,9 @@
-import { primaryKey, sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
-import { user } from '../auth/auth.schema'
-import { ownerId } from '../auth/owner'
-import { cents, createdAt, timestamp } from '../../shared/schema-columns'
+import { primaryKey, sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { user } from '../auth/auth.schema';
+import { ownerId } from '../auth/owner';
+import { cents, createdAt, timestamp } from '../../shared/schema-columns';
 
-export const LOCALES = ['en', 'es'] as const
+export const LOCALES = ['en', 'es'] as const;
 
 export const userSettings = sqliteTable('user_settings', {
   userId: text('user_id')
@@ -20,7 +20,7 @@ export const userSettings = sqliteTable('user_settings', {
   // How many days before a bill falls due the app warns; null when it does not warn.
   reminderLeadDays: integer('reminder_lead_days'),
   onboardedAt: timestamp('onboarded_at').notNull(),
-})
+});
 
 export const userCurrency = sqliteTable(
   'user_currency',
@@ -30,4 +30,4 @@ export const userCurrency = sqliteTable(
     createdAt: createdAt(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.code] })],
-)
+);

@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from 'cn'
-import { Label } from '#/shared/ui/label'
-import { Separator } from '#/shared/ui/separator'
+import { useMemo } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from 'cn';
+import { Label } from '#/shared/ui/label';
+import { Separator } from '#/shared/ui/separator';
 
 // Form layout: label above, control, description or error below. Square, no rings: focus draws the global 1px signal outline.
 
@@ -13,10 +13,14 @@ function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
       className={cn('flex flex-col gap-6 has-[>[data-slot=checkbox-group]]:gap-3', className)}
       {...props}
     />
-  )
+  );
 }
 
-function FieldLegend({ className, variant = 'legend', ...props }: React.ComponentProps<'legend'> & { variant?: 'legend' | 'label' }) {
+function FieldLegend({
+  className,
+  variant = 'legend',
+  ...props
+}: React.ComponentProps<'legend'> & { variant?: 'legend' | 'label' }) {
   return (
     <legend
       data-slot="field-legend"
@@ -27,7 +31,7 @@ function FieldLegend({ className, variant = 'legend', ...props }: React.Componen
       )}
       {...props}
     />
-  )
+  );
 }
 
 function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
@@ -37,7 +41,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
       className={cn('group/field-group @container/field-group flex w-full flex-col gap-4', className)}
       {...props}
     />
-  )
+  );
 }
 
 const fieldVariants = cva('group/field flex w-full gap-2 data-[invalid=true]:text-destructive', {
@@ -59,9 +63,13 @@ const fieldVariants = cva('group/field flex w-full gap-2 data-[invalid=true]:tex
   defaultVariants: {
     orientation: 'vertical',
   },
-})
+});
 
-function Field({ className, orientation = 'vertical', ...props }: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+function Field({
+  className,
+  orientation = 'vertical',
+  ...props
+}: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
   return (
     <div
       role="group"
@@ -70,13 +78,17 @@ function Field({ className, orientation = 'vertical', ...props }: React.Componen
       className={cn(fieldVariants({ orientation }), className)}
       {...props}
     />
-  )
+  );
 }
 
 function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <div data-slot="field-content" className={cn('group/field-content flex flex-1 flex-col gap-1.5 leading-snug', className)} {...props} />
-  )
+    <div
+      data-slot="field-content"
+      className={cn('group/field-content flex flex-1 flex-col gap-1.5 leading-snug', className)}
+      {...props}
+    />
+  );
 }
 
 function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
@@ -90,17 +102,20 @@ function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>)
       )}
       {...props}
     />
-  )
+  );
 }
 
 function FieldTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="field-label"
-      className={cn('flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-[disabled=true]/field:opacity-50', className)}
+      className={cn(
+        'flex w-fit items-center gap-2 text-sm leading-snug font-medium group-data-[disabled=true]/field:opacity-50',
+        className,
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
@@ -115,20 +130,32 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
       )}
       {...props}
     />
-  )
+  );
 }
 
-function FieldSeparator({ children, className, ...props }: React.ComponentProps<'div'> & { children?: React.ReactNode }) {
+function FieldSeparator({
+  children,
+  className,
+  ...props
+}: React.ComponentProps<'div'> & { children?: React.ReactNode }) {
   return (
-    <div data-slot="field-separator" data-content={!!children} className={cn('relative -my-2 h-5 text-sm', className)} {...props}>
+    <div
+      data-slot="field-separator"
+      data-content={!!children}
+      className={cn('relative -my-2 h-5 text-sm', className)}
+      {...props}
+    >
       <Separator className="absolute inset-0 top-1/2" />
       {children && (
-        <span className="relative mx-auto block w-fit bg-canvas px-2 text-muted-foreground" data-slot="field-separator-content">
+        <span
+          className="relative mx-auto block w-fit bg-canvas px-2 text-muted-foreground"
+          data-slot="field-separator-content"
+        >
           {children}
         </span>
       )}
     </div>
-  )
+  );
 }
 
 function FieldError({
@@ -137,26 +164,42 @@ function FieldError({
   errors,
   ...props
 }: React.ComponentProps<'div'> & {
-  errors?: Array<{ message?: string } | undefined>
+  errors?: Array<{ message?: string } | undefined>;
 }) {
   const content = useMemo(() => {
-    if (children) return children
-    if (!errors?.length) return null
-    const unique = [...new Map(errors.map((error) => [error?.message, error])).values()]
-    if (unique.length === 1) return unique[0]?.message
+    if (children) return children;
+    if (!errors?.length) return null;
+    const unique = [...new Map(errors.map((error) => [error?.message, error])).values()];
+    if (unique.length === 1) return unique[0]?.message;
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
         {unique.map((error) => error?.message && <li key={error.message}>{error.message}</li>)}
       </ul>
-    )
-  }, [children, errors])
+    );
+  }, [children, errors]);
 
-  if (!content) return null
+  if (!content) return null;
   return (
-    <div role="alert" data-slot="field-error" className={cn('text-sm font-normal text-destructive', className)} {...props}>
+    <div
+      role="alert"
+      data-slot="field-error"
+      className={cn('text-sm font-normal text-destructive', className)}
+      {...props}
+    >
       {content}
     </div>
-  )
+  );
 }
 
-export { Field, FieldLabel, FieldDescription, FieldError, FieldGroup, FieldLegend, FieldSeparator, FieldSet, FieldContent, FieldTitle }
+export {
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+  FieldContent,
+  FieldTitle,
+};

@@ -1,7 +1,7 @@
-import { cn } from 'cn'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select'
-import type { Category } from './categories-api'
-import { CategoryMark } from './category-mark'
+import { cn } from 'cn';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import type { Category } from './categories-api';
+import { CategoryMark } from './category-mark';
 
 /** A category picker with the category mark; the empty choice is "Other". */
 export function CategorySelect({
@@ -13,14 +13,14 @@ export function CategorySelect({
   emptyLabel,
   className,
 }: {
-  id: string
+  id: string;
   /** The accessible name of the control, since the row already names the movement it belongs to. */
-  label: string
-  categories: Category[]
-  value: string
-  onChange: (categoryId: string) => void
-  emptyLabel: string
-  className?: string
+  label: string;
+  categories: Category[];
+  value: string;
+  onChange: (categoryId: string) => void;
+  emptyLabel: string;
+  className?: string;
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
@@ -39,5 +39,5 @@ export function CategorySelect({
         ))}
       </SelectContent>
     </Select>
-  )
+  );
 }

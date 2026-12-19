@@ -4,7 +4,7 @@
  */
 
 /** The palette the app draws with: card faces and category marks use these names. */
-export const PALETTE_COLORS = ['ink', 'signal', 'sand', 'moss', 'clay', 'ocean'] as const
+export const PALETTE_COLORS = ['ink', 'signal', 'sand', 'moss', 'clay', 'ocean'] as const;
 
 /** The icons a category can carry, by lucide name. */
 export const CATEGORY_ICONS = [
@@ -20,7 +20,7 @@ export const CATEGORY_ICONS = [
   'gift',
   'book',
   'wallet',
-] as const
+] as const;
 
-export type PaletteColor = (typeof PALETTE_COLORS)[number]
-export type CategoryIcon = (typeof CATEGORY_ICONS)[number]
+export type PaletteColor = (typeof PALETTE_COLORS)[number];
+export type CategoryIcon = (typeof CATEGORY_ICONS)[number];

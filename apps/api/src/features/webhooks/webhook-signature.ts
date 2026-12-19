@@ -9,10 +9,10 @@ export const signBody = async (secret: string, body: string): Promise<string> =>
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
-  )
-  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body))
-  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-}
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+};
 
 /**
  * The header the app sends: the time of the call, and the signature over that time and the body.
@@ -23,4 +23,4 @@ export const signatureHeader = async (
   secret: string,
   body: string,
   time = Math.floor(Date.now() / 1000),
-): Promise<string> => `t=${time},v1=${await signBody(secret, `${time}.${body}`)}`
+): Promise<string> => `t=${time},v1=${await signBody(secret, `${time}.${body}`)}`;

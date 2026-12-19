@@ -1,15 +1,15 @@
-import { and, eq, sql } from 'drizzle-orm'
-import type { Db } from '../../db'
-import { fromCents } from '../../shared/money'
-import type { Locale } from '../../shared/locale'
-import { card } from '../accounts/account.schema'
-import { cardProduct, movementAmount, movementCurrency } from './card-currency'
-import { category } from '../categories/category.schema'
-import { requireSettings } from '../settings/get-settings'
-import { listTransactionsInput, transactionFilters } from './list-transactions'
-import { transaction } from './transaction.schema'
+import { and, eq, sql } from 'drizzle-orm';
+import type { Db } from '../../db';
+import { fromCents } from '../../shared/money';
+import type { Locale } from '../../shared/locale';
+import { card } from '../accounts/account.schema';
+import { cardProduct, movementAmount, movementCurrency } from './card-currency';
+import { category } from '../categories/category.schema';
+import { requireSettings } from '../settings/get-settings';
+import { listTransactionsInput, transactionFilters } from './list-transactions';
+import { transaction } from './transaction.schema';
 
-export const summarizeTransactionsInput = listTransactionsInput.omit({ limit: true })
+export const summarizeTransactionsInput = listTransactionsInput.omit({ limit: true });
 
 /**
  * Income and expense totals per currency for the same filters as the list, summed in SQL so no
@@ -21,8 +21,8 @@ export async function summarizeTransactions(
   locale: Locale,
   input: typeof summarizeTransactionsInput._output,
 ) {
-  const currency = movementCurrency
-  const { timezone } = await requireSettings(db, userId)
+  const currency = movementCurrency;
+  const { timezone } = await requireSettings(db, userId);
   const rows = await db
     .select({
       type: transaction.type,
@@ -35,7 +35,7 @@ export async function summarizeTransactions(
     // The search matches the category name, so the summary needs it too.
     .leftJoin(category, eq(category.id, transaction.categoryId))
     .where(and(transactionFilters(userId, input, timezone, locale), eq(transaction.excluded, false)))
-    .groupBy(transaction.type, currency)
+    .groupBy(transaction.type, currency);
 
-  return rows.map((row) => ({ type: row.type, currency: row.currency, amount: fromCents(Number(row.cents)) }))
+  return rows.map((row) => ({ type: row.type, currency: row.currency, amount: fromCents(Number(row.cents)) }));
 }

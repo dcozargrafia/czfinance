@@ -1,26 +1,26 @@
-import { Hono } from 'hono'
-import type { AppEnv } from '../../app-env'
-import { jsonBody, queryParams } from '../../shared/http'
-import { requireSession } from '../auth/require-session'
-import { getWaitUntil, httpPushEffects } from '../push/send-push'
-import { acceptIntoTransfer, acceptIntoTransferInput } from './accept-into-transfer'
-import { acceptPair, acceptPairInput } from './accept-pair'
-import { acceptRows, acceptRowsInput } from './accept-rows'
-import { acceptTransfer, acceptTransferInput } from './accept-transfer'
-import { bankCallbackQuery, completeConnection } from './bank-callback'
-import { deleteConnection } from './delete-connection'
-import { deleteCredentials } from './delete-credentials'
-import { dismissRows, dismissRowsInput } from './dismiss-rows'
-import { countInbox, getInbox, getInboxPairs } from './get-inbox'
-import { getCredentials } from './get-credentials'
-import { aspspsQuery, listAspsps } from './list-aspsps'
-import { listConnections } from './list-connections'
-import { bankSyncSecret, saveCredentials, saveCredentialsInput } from './save-credentials'
-import { psuHeadersFromRequest } from './psu-headers'
-import { startConnection, startConnectionInput } from './start-connection'
-import { syncLinkNow } from './sync-link-now'
-import { undoInboxTransfer } from './undo-inbox-transfer'
-import { updateLink, updateLinkInput } from './update-link'
+import { Hono } from 'hono';
+import type { AppEnv } from '../../app-env';
+import { jsonBody, queryParams } from '../../shared/http';
+import { requireSession } from '../auth/require-session';
+import { getWaitUntil, httpPushEffects } from '../push/send-push';
+import { acceptIntoTransfer, acceptIntoTransferInput } from './accept-into-transfer';
+import { acceptPair, acceptPairInput } from './accept-pair';
+import { acceptRows, acceptRowsInput } from './accept-rows';
+import { acceptTransfer, acceptTransferInput } from './accept-transfer';
+import { bankCallbackQuery, completeConnection } from './bank-callback';
+import { deleteConnection } from './delete-connection';
+import { deleteCredentials } from './delete-credentials';
+import { dismissRows, dismissRowsInput } from './dismiss-rows';
+import { countInbox, getInbox, getInboxPairs } from './get-inbox';
+import { getCredentials } from './get-credentials';
+import { aspspsQuery, listAspsps } from './list-aspsps';
+import { listConnections } from './list-connections';
+import { bankSyncSecret, saveCredentials, saveCredentialsInput } from './save-credentials';
+import { psuHeadersFromRequest } from './psu-headers';
+import { startConnection, startConnectionInput } from './start-connection';
+import { syncLinkNow } from './sync-link-now';
+import { undoInboxTransfer } from './undo-inbox-transfer';
+import { updateLink, updateLinkInput } from './update-link';
 
 // The user's own Enable Banking application: its credentials, its bank consents, and the accounts
 // each consent shares. The key and the session id go in and never come back out.
@@ -32,7 +32,9 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   .put('/credentials', jsonBody(saveCredentialsInput), async (c) =>
     c.json(await saveCredentials(c.var.db, c.var.userId, c.req.valid('json'), c.env.BANK_CREDENTIALS_KEY)),
   )
-  .delete('/credentials', async (c) => c.json(await deleteCredentials(c.var.db, c.var.userId, c.env.BANK_CREDENTIALS_KEY)))
+  .delete('/credentials', async (c) =>
+    c.json(await deleteCredentials(c.var.db, c.var.userId, c.env.BANK_CREDENTIALS_KEY)),
+  )
   .get('/aspsps', queryParams(aspspsQuery), async (c) =>
     c.json(await listAspsps(c.var.db, c.var.userId, c.req.valid('query').country, c.env.BANK_CREDENTIALS_KEY)),
   )
@@ -46,8 +48,8 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   )
   // The bank redirects the browser here, so the session cookie arrives with the top-level request.
   .get('/callback', queryParams(bankCallbackQuery), async (c) => {
-    const result = await completeConnection(c.var.db, c.var.userId, c.req.valid('query'), c.env.BANK_CREDENTIALS_KEY)
-    return c.redirect(`${new URL(c.req.url).origin}/accounts?bankSync=${result}`, 302)
+    const result = await completeConnection(c.var.db, c.var.userId, c.req.valid('query'), c.env.BANK_CREDENTIALS_KEY);
+    return c.redirect(`${new URL(c.req.url).origin}/accounts?bankSync=${result}`, 302);
   })
   .get('/connections', async (c) => c.json(await listConnections(c.var.db, c.var.userId)))
   .patch('/links/:id', jsonBody(updateLinkInput), async (c) =>
@@ -104,4 +106,6 @@ export const bankSyncRoutes = new Hono<AppEnv>()
     c.json(await acceptIntoTransfer(c.var.db, c.var.userId, c.req.valid('json'))),
   )
   // Undo of a transfer booked from the inbox: its rows wait again instead of disappearing with it.
-  .post('/inbox/transfer/:id/undo', async (c) => c.json(await undoInboxTransfer(c.var.db, c.var.userId, c.req.param('id'))))
+  .post('/inbox/transfer/:id/undo', async (c) =>
+    c.json(await undoInboxTransfer(c.var.db, c.var.userId, c.req.param('id'))),
+  );

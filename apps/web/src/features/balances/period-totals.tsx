@@ -1,15 +1,15 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
-import { useTransactionSummary, type SummaryFilters } from '#/features/transactions/transactions-api'
-import { currentLocale, m } from '#/shared/i18n'
-import { formatMoney } from '#/shared/money'
-import { todayDate } from '#/shared/dates'
-import { periodRange, type Period } from '#/shared/periods'
-import { Button } from '#/shared/ui/button'
-import { rowsClass } from '#/shared/ui/page'
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group'
-import { partial, reached } from './partial'
-import { totalsIn } from './totals'
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { useTransactionSummary, type SummaryFilters } from '#/features/transactions/transactions-api';
+import { currentLocale, m } from '#/shared/i18n';
+import { formatMoney } from '#/shared/money';
+import { todayDate } from '#/shared/dates';
+import { periodRange, type Period } from '#/shared/periods';
+import { Button } from '#/shared/ui/button';
+import { rowsClass } from '#/shared/ui/page';
+import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { partial, reached } from './partial';
+import { totalsIn } from './totals';
 
 /** Spent and received (and net) in one currency for the given filters. Totals come from the API.
  * `stacked` keeps one figure per row: three side by side need more width than a section's 5 columns.
@@ -21,18 +21,18 @@ export function PeriodTotals({
   showNet = false,
   stacked = false,
 }: {
-  currency: string
-  filters: SummaryFilters
-  previous?: { filters: SummaryFilters; label: string }
-  showNet?: boolean
-  stacked?: boolean
+  currency: string;
+  filters: SummaryFilters;
+  previous?: { filters: SummaryFilters; label: string };
+  showNet?: boolean;
+  stacked?: boolean;
 }) {
-  const summary = useTransactionSummary(filters)
+  const summary = useTransactionSummary(filters);
   // With no period to compare against the key is the current one, so react-query shares that query
   // instead of asking the API twice.
-  const before = useTransactionSummary(previous?.filters ?? filters)
-  const totals = totalsIn(summary.data ?? [], currency)
-  const previousTotals = totalsIn(before.data ?? [], currency)
+  const before = useTransactionSummary(previous?.filters ?? filters);
+  const totals = totalsIn(summary.data ?? [], currency);
+  const previousTotals = totalsIn(before.data ?? [], currency);
   // A partial needs both periods real: each query settled with its own data (not the previous key's
   // placeholder), and the currency still reached now (a currency only the previous period reached has
   // no line today).
@@ -47,7 +47,7 @@ export function PeriodTotals({
     !before.error &&
     reached(summary.data ?? [], currency)
       ? previous
-      : undefined
+      : undefined;
   const items = [
     {
       field: 'expense' as const,
@@ -66,14 +66,14 @@ export function PeriodTotals({
     ...(showNet
       ? [{ field: 'net' as const, label: m.label_net(), amount: totals.net, marker: '=', income: false }]
       : []),
-  ]
+  ];
 
   if (summary.error) {
     return (
       <p role="alert" className="text-sm text-destructive">
         {summary.error.message}
       </p>
-    )
+    );
   }
 
   return (
@@ -86,7 +86,7 @@ export function PeriodTotals({
       }
     >
       {items.map((item) => {
-        const change = compared ? partial(item.amount, previousTotals[item.field]) : undefined
+        const change = compared ? partial(item.amount, previousTotals[item.field]) : undefined;
         return (
           <div
             key={item.label}
@@ -115,53 +115,53 @@ export function PeriodTotals({
               )}
             </dd>
           </div>
-        )
+        );
       })}
     </dl>
-  )
+  );
 }
 
-const dayDate = (day: string) => new Date(`${day}T12:00`)
+const dayDate = (day: string) => new Date(`${day}T12:00`);
 
 // Intl formatters are expensive to build and the period label renders on every offset change.
-const formatters = new Map<string, Intl.DateTimeFormat>()
+const formatters = new Map<string, Intl.DateTimeFormat>();
 const format = (locale: string, options: Intl.DateTimeFormatOptions, date: Date) => {
-  const key = `${locale}/${options.month}/${options.day ?? ''}`
-  const cached = formatters.get(key)
-  if (cached) return cached.format(date)
-  const formatter = new Intl.DateTimeFormat(locale, options)
-  formatters.set(key, formatter)
-  return formatter.format(date)
-}
+  const key = `${locale}/${options.month}/${options.day ?? ''}`;
+  const cached = formatters.get(key);
+  if (cached) return cached.format(date);
+  const formatter = new Intl.DateTimeFormat(locale, options);
+  formatters.set(key, formatter);
+  return formatter.format(date);
+};
 
 function periodLabel(period: Period, offset: number, range: { from: string; to: string }) {
   if (offset === 0) {
-    return { week: m.period_this_week, month: m.period_this_month, year: m.period_this_year }[period]()
+    return { week: m.period_this_week, month: m.period_this_month, year: m.period_this_year }[period]();
   }
-  const locale = currentLocale()
-  const from = dayDate(range.from)
-  if (period === 'year') return String(from.getFullYear())
-  if (period === 'month') return format(locale, { month: 'long', year: 'numeric' }, from)
-  const last = dayDate(range.to)
-  last.setDate(last.getDate() - 1)
-  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  return `${format(locale, options, from)} - ${format(locale, options, last)}`
+  const locale = currentLocale();
+  const from = dayDate(range.from);
+  if (period === 'year') return String(from.getFullYear());
+  if (period === 'month') return format(locale, { month: 'long', year: 'numeric' }, from);
+  const last = dayDate(range.to);
+  last.setDate(last.getDate() - 1);
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+  return `${format(locale, options, from)} - ${format(locale, options, last)}`;
 }
 
 /** The previous period as a partial names it: a month is its short name ("vs nov"), being always the one
  * right before, so the long form with its year would only wrap the line. */
 function comparedLabel(period: Period, offset: number, range: { from: string; to: string }) {
-  if (period !== 'month') return periodLabel(period, offset, range)
-  return format(currentLocale(), { month: 'short' }, dayDate(range.from))
+  if (period !== 'month') return periodLabel(period, offset, range);
+  return format(currentLocale(), { month: 'short' }, dayDate(range.from));
 }
 
 /** Week / month / year with previous and next, then what was spent and received in it. */
 export function CalendarPeriod({ currency, showNet = false }: { currency: string; showNet?: boolean }) {
-  const [period, setPeriod] = useState<Period>('month')
-  const [offset, setOffset] = useState(0)
-  const today = todayDate()
-  const range = periodRange(period, offset, today)
-  const previousRange = periodRange(period, offset - 1, today)
+  const [period, setPeriod] = useState<Period>('month');
+  const [offset, setOffset] = useState(0);
+  const today = todayDate();
+  const range = periodRange(period, offset, today);
+  const previousRange = periodRange(period, offset - 1, today);
 
   return (
     <div className="grid gap-5">
@@ -171,8 +171,8 @@ export function CalendarPeriod({ currency, showNet = false }: { currency: string
           aria-label={m.period_label()}
           value={period}
           onValueChange={(value) => {
-            setPeriod(value as Period)
-            setOffset(0)
+            setPeriod(value as Period);
+            setOffset(0);
           }}
         >
           <ToggleGroupItem value="week">{m.period_week()}</ToggleGroupItem>
@@ -204,5 +204,5 @@ export function CalendarPeriod({ currency, showNet = false }: { currency: string
         showNet={showNet}
       />
     </div>
-  )
+  );
 }
