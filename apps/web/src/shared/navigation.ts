@@ -17,7 +17,7 @@ import {
 import { m } from '#/shared/i18n'
 
 /**
- * Every destination of the shell, in the order `DESIGN.md` lists them. Each one says which
+ * Every destination of the shell, in the order `docs/design.md` lists them. Each one says which
  * surfaces it appears on: the desktop rail, the mobile bottom bar and the menu. Adding or
  * reordering a destination happens here and nowhere else.
  */

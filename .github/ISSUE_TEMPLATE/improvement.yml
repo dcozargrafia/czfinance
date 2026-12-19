@@ -6,7 +6,6 @@ body:
     attributes:
       value: |
         One improvement per issue. Check the closed `wontfix` issues first: they are decisions against.
-        After creating it, add one priority label (`P0 now`, `P1 next`, `P2 after redesign`, `P3 opportunistic`) and one type (`enhancement`, `documentation`, `chore`).
   - type: textarea
     id: what
     attributes:

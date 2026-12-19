@@ -1,6 +1,6 @@
 {
   "name": "dqfinance",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -15,7 +15,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "prepare": "node scripts/install-hooks.mjs",
     "version:bump": "node scripts/version.mjs",
-    "doctor": "npx react-doctor@latest"
+    "lint:react": "react-doctor apps/web --no-supply-chain -y"
   },
   "devDependencies": {
     "prettier": "3.9.6",

@@ -4,7 +4,24 @@ All notable changes to CZFinance are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+What is not released yet lives as one fragment per pull request in [changelog/unreleased/](./changelog/unreleased/README.md); a release folds them in here.
+
 ## [Unreleased]
+
+## [0.8.1] - 2026-12-19
+
+### Added
+
+- **Workflow skills and changelog fragments** (PR #96, #95) — **Daniel Cózar** (`@dcozargrafia`):
+  - Three project skills carry an issue from idea to production: `issue-write` defines the problem, `issue-work` takes one issue from claimed to closed in its own worktree, resumable from any session, and `release` runs a full deploy or a hotfix, started only by hand. Each pull request now leaves a fragment in `changelog/unreleased/`, which `pnpm version:bump` folds into `CHANGELOG.md`.
+
+### Changed
+
+- **Docs restructured for any agent** (PR #94, #92) — **Daniel Cózar** (`@dcozargrafia`):
+  - `AGENTS.md` is the one entry point (`CLAUDE.md` imports it, `.claude/skills` links `.agents/skills`). Shipped plans, `odd/` task logs and the divergence register are gone; `docs/domain.md` keeps the design decisions and `docs/upstream.md` the fixes worth proposing back. `architecture.md` gains code and deployment diagrams; `features.md`, `screens.md` and the README are slimmed; `mcp.md` lists all 67 tools.
+  - React Doctor leaves the pre-commit hook and runs on demand with `pnpm lint:react`.
+- **One home for the docs** (PR #98, #97) — **Daniel Cózar** (`@dcozargrafia`):
+  - The root keeps only `README`, `LICENSE`, `TRADEMARKS`, `CHANGELOG`, `AGENTS` and `CLAUDE`. The coding standards, the glossary and the design guide move to `docs/` (`coding-standards.md`, `glossary.md`, `design.md`), indexed by `docs/README.md`; the archived releases move to `changelog/archive/`. The unlinked design-system snapshot `design/system.*` is gone.
 
 ## [0.8.0] - 2026-12-19
 
@@ -143,7 +160,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Older releases
 
-Earlier releases are kept verbatim under [docs/changelog/](./docs/changelog/):
+Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
-- [0.2.0](./docs/changelog/0.2.0.md) — 2026-12-11
-- [0.1.0](./docs/changelog/0.1.0.md) — 2026-12-07
+- [0.2.0](./changelog/archive/0.2.0.md) — 2026-12-11
+- [0.1.0](./changelog/archive/0.1.0.md) — 2026-12-07

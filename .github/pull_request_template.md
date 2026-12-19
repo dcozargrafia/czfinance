@@ -15,10 +15,4 @@ Closes #
 
 - [ ] `pnpm check-types && pnpm test && pnpm build`
 - [ ] A layout change was rendered and read, not only typed
-
-## Upstream
-
-<!-- This fork tracks diegoquinfa/dqfinance. Run `git diff --stat upstream/develop develop`: anything that differs is a divergence. -->
-
-- [ ] Anything this pull request adds or changes that upstream does not have has its row in [docs/fork.md](../docs/fork.md) and its entry under `docs/divergences/`
-- [ ] Nothing here: the diff against `upstream/develop` is unchanged by this pull request
+- [ ] A changelog fragment in `changelog/unreleased/`, or nothing worth telling

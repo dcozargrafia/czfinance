@@ -40,15 +40,9 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
-# Local Pi runtime state
-.atl/
 
 # Parallel agent worktrees (git worktree add .worktrees/<feature>)
 /.worktrees/
-
-# Local harness: renders the overview against stubbed API payloads (no Workers runtime needed).
-/apps/web/mock/
-/apps/web/mock.vite.config.ts
 
 # Gentle Graph: index and profile are regenerable; guide.json is shared on purpose.
 .gentle-graph/index.json
@@ -58,5 +52,4 @@ yarn-error.log*
 .gentle-graph/*.lock.reap
 
 # Design artboards are throwaway: the chosen direction is implemented and the folder is not kept.
-# design/system.md and design/system.html stay tracked, so only slug folders are ignored.
 design/*/

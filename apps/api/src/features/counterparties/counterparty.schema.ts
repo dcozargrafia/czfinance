@@ -4,7 +4,7 @@ import { createdAt, id } from '../../shared/schema-columns'
 
 export const COUNTERPARTY_KINDS = ['person', 'business'] as const
 
-/** Who money went to or came from (GLOSSARY.md → Counterparty). Shown as "Contacts" and "Businesses". */
+/** Who money went to or came from (docs/glossary.md → Counterparty). Shown as "Contacts" and "Businesses". */
 export const counterparty = sqliteTable(
   'counterparty',
   {
