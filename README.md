@@ -9,7 +9,7 @@ One Cloudflare Worker serves both apps from one origin:
 - `apps/api` — Hono REST API, Better Auth (OAuth 2.1 authorization server), MCP server at `/mcp`, D1 + Drizzle. Mounted on `/api/*`, `/.well-known/*` and `/mcp`.
 - `apps/web` — the Worker itself (`src/server.ts`), a TanStack Start app: the landing page, sign-in and consent, onboarding, overview, accounts with a source detail page, movements (with CSV import), transfers, recurring, contacts, settings, and per-account documents.
 
-Agent rules: [AGENTS.md](./AGENTS.md). Architecture: [docs/architecture.md](./docs/architecture.md). Conventions: [CODING_STANDARDS.md](./CODING_STANDARDS.md). UI rules: [DESIGN.md](./DESIGN.md). Branches, CI and deploys: [docs/branching.md](./docs/branching.md).
+Agent rules: [AGENTS.md](./AGENTS.md). Architecture: [docs/architecture.md](./docs/architecture.md). Conventions: [CODING_STANDARDS.md](./CODING_STANDARDS.md). UI rules: [DESIGN.md](./DESIGN.md). Branches, CI and deploys: [docs/git-and-deploy.md](./docs/git-and-deploy.md).
 
 ## Run locally
 
@@ -19,6 +19,8 @@ cp .dev.vars.example .dev.vars   # then set BETTER_AUTH_SECRET (openssl rand -ba
 pnpm db:migrate:local            # creates the local D1 database
 pnpm dev                         # http://localhost:3000
 ```
+
+`pnpm install` points git at `.githooks/` (the size and React Doctor checks); if you cloned without installing, run `git config core.hooksPath .githooks`. Do not skip the migrations: the dev server starts without them, but every API route answers `500` against an empty D1.
 
 Open http://localhost:3000, create an account, and follow the setup wizard: country, language, and the currencies you use. It creates your categories and a cash wallet ("Wallet"), then you add your banks, accounts, products and cards under **Accounts**.
 
@@ -57,7 +59,7 @@ Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading
 
 ## Deploying this instance
 
-This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/branching.md](./docs/branching.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
+This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/git-and-deploy.md](./docs/git-and-deploy.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
 
 **Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
 

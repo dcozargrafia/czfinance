@@ -6,6 +6,8 @@
 - `apps/web`: the web app, plus the OAuth sign-in and consent pages (TanStack Start). It is the one Cloudflare Worker: `src/server.ts` hands `/api/*`, `/.well-known/*` and `/mcp` to `apps/api` and the rest to TanStack Start, so both share one origin and the session cookie is first-party.
 
 The Worker's `wrangler.jsonc` sits at the repo root, where the Deploy to Cloudflare button reads it; the Vite plugin points at it with `configPath`. Run `wrangler` from `apps/web` with an explicit `-c`: Wrangler ignores the build's redirected config when the user config lives in another directory.
+
+`wrangler dev` cannot run this Worker: TanStack Start resolves its `#tanstack-*` entry specifiers through Vite only, and one of them is a virtual module, so esbuild stops with `Could not resolve "#tanstack-router-entry"`. Develop with `pnpm dev` (Vite with the Cloudflare plugin, in `workerd`, with HMR), and do not add esbuild aliases for those specifiers. Production bundles with `vite build` into `dist/server/`, whose generated `wrangler.json` is `no_bundle: true`; `wrangler dev -c dist/server/wrangler.json` reproduces a production build against its own empty D1.
 - `packages/i18n`: the one message catalog both apps use (Paraglide).
 
 ## Vertical slices
