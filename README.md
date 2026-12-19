@@ -2,7 +2,7 @@
 
 Personal finance tracker with an OAuth-protected MCP server, so AI agents can read and record your transactions.
 
-CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. What differs from upstream, and why, is listed in [docs/fork.md](./docs/fork.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
+CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by Diego Quintana, carrying the [cozar](https://www.npmjs.com/package/@cozardev/tokens) identity. How it relates to upstream now: [docs/upstream.md](./docs/upstream.md); the upstream MIT license is kept in [LICENSE](./LICENSE).
 
 One Cloudflare Worker serves both apps from one origin:
 

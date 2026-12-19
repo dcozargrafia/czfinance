@@ -29,8 +29,7 @@ Always use the skill ponytail
 - Building UI: [DESIGN.md](./DESIGN.md) for how the app uses the tokens (their values are in `@cozardev/tokens`), the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [the domain design](./docs/plans/2026-10-18-finance-domain-design.md).
 - Choosing what to build next: the GitHub issues, as [How work flows](#how-work-flows) says.
-- Changing something upstream does not have, or syncing from upstream: [docs/fork.md](./docs/fork.md), which lists every divergence and its upstream status.
-- **Keeping [docs/fork.md](./docs/fork.md) true is part of the change, not a later chore:** a pull request that adds, changes or drops something upstream does not have adds, changes or drops its row in the index and its entry under `docs/divergences/` in the same pull request. `git diff upstream/develop develop` decides what is a divergence; `git log` alone does not.
+- Taking a fix from upstream or proposing one back: [docs/upstream.md](./docs/upstream.md).
 
 ## How work flows
 
