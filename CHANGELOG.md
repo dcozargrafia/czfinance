@@ -8,6 +8,26 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
+### Added
+
+- **Pending count on the Movements tab** (PR #116, #61) — **Daniel Cózar** (`@dcozargrafia`):
+  - On mobile, the Movements tab carries how many bank movements wait in the inbox, so the daily review shows without opening the menu.
+
+### Changed
+
+- **Grouped navigation** (PR #116, #61) — **Daniel Cózar** (`@dcozargrafia`):
+  - The desktop rail and the menu group their destinations under *Money* and *Plan*, with Contacts, Admin and Settings at the bottom. Collapsed to icons, a dot on To review says something waits.
+  - Import leaves the navigation: it stays as the button on Movements.
+
+### Fixed
+
+- **"Sync now" tells what it brought, and what the bank has not confirmed yet** (PR #114, #113) — **Daniel Cózar** (`@dcozargrafia`):
+  - The toast counts only the movements new to the inbox, not every one the bank sent again.
+  - A booked movement the bank sends without an id yet (Santander does this for the current day's movements until it assigns them one, usually by the next day) is not stored, and the toast now says it arrives in a later sync.
+  - A sync that found no live consent shows an error instead of "nothing new".
+
 ## [0.8.2] - 2026-12-19
 
 ### Changed
