@@ -1101,6 +1101,17 @@
   "bank_connections_sync_now": "Sincronizar ahora",
   "bank_connections_synced": "Sincronizado. Los movimientos nuevos te esperan en la bandeja.",
   "bank_connections_synced_none": "Sincronizado. No había nada nuevo.",
+  "bank_connections_sync_failed": "No se pudo sincronizar: la conexión con este banco no está activa. Vuelve a conectarla.",
+  "bank_connections_synced_unconfirmed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "El banco aún no ha confirmado {count} movimiento: llegará en la próxima sincronización.",
+        "countPlural=other": "El banco aún no ha confirmado {count} movimientos: llegarán en la próxima sincronización."
+      }
+    }
+  ],
   "settings_data": "Datos y cuenta",
   "data_export_title": "Exportar mis datos",
   "data_export_hint": "Descarga una copia de todo lo que hay en tu cuenta: un respaldo JSON para portabilidad, o un CSV de tus movimientos para una hoja de cálculo.",

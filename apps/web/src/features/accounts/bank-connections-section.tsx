@@ -94,11 +94,19 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
       },
     );
   // What came back is what the user wants to know: nothing new is an answer too, and a refusal (the
-  // bank's daily limit, or a PSU header it needs) arrives already translated by the API.
+  // bank's daily limit, or a PSU header it needs) arrives already translated by the API. A `failed`
+  // sync found no live consent to fetch with, so it is not "nothing new". A booked movement the bank
+  // sent without an id yet is not stored, so the user hears it is on its way rather than missing.
   const syncNow = () =>
     sync.mutate(link.id, {
-      onSuccess: ({ movements }) =>
-        toast.success(movements > 0 ? m.bank_connections_synced() : m.bank_connections_synced_none()),
+      onSuccess: ({ firstSync, movements, unconfirmed }) => {
+        if (firstSync === 'failed') {
+          toast.error(m.bank_connections_sync_failed());
+          return;
+        }
+        toast.success(movements > 0 ? m.bank_connections_synced() : m.bank_connections_synced_none());
+        if (unconfirmed > 0) toast.info(m.bank_connections_synced_unconfirmed({ count: unconfirmed }));
+      },
       onError: (error) => toast.error(error.message),
     });
 

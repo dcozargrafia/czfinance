@@ -12,8 +12,10 @@ export type SyncNowResult = {
   id: string;
   /** `failed` is a sync that ran and brought nothing: the link has no live consent or no readable key. */
   firstSync: 'done' | 'failed';
-  /** What the fetch brought; they wait in the inbox until the user accepts them. */
+  /** The movements new to the inbox; they wait there until the user accepts them. */
   movements: number;
+  /** Booked movements the bank sent without an id yet: not stored, and on their way in a later sync. */
+  unconfirmed: number;
 };
 
 /**
@@ -56,6 +58,6 @@ export async function syncLinkNow(
       () => undefined,
     ),
   );
-  const { outcome, movements } = await started;
-  return { id: linkId, firstSync: outcome, movements };
+  const { outcome, stored, unconfirmed } = await started;
+  return { id: linkId, firstSync: outcome, movements: stored, unconfirmed };
 }
