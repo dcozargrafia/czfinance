@@ -1074,6 +1074,17 @@
   "bank_connections_sync_now": "Sync now",
   "bank_connections_synced": "Synced. The new movements wait for you in the inbox.",
   "bank_connections_synced_none": "Synced. There was nothing new.",
+  "bank_connections_sync_failed": "Could not sync: the connection to this bank is not active. Reconnect it.",
+  "bank_connections_synced_unconfirmed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The bank has not confirmed {count} movement yet: it arrives in the next sync.",
+        "countPlural=other": "The bank has not confirmed {count} movements yet: they arrive in the next sync."
+      }
+    }
+  ],
   "settings_data": "Data and account",
   "data_export_title": "Export my data",
   "data_export_hint": "Download a copy of everything in your account: a JSON backup for portability, or a CSV of your movements for a spreadsheet.",

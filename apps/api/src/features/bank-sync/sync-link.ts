@@ -77,15 +77,19 @@ export async function fetchLinkMovements(
  * dismissed movement is never offered again), and the update moves each link's window. Both bind one
  * JSON array, the shape `check-due-bills.ts` uses, because D1 allows 100 bound parameters per
  * statement and a 90-day fetch has hundreds of rows.
+ *
+ * Returns how many rows the insert added: the movements that are new to the inbox, which is what a
+ * user who pressed the button wants to hear, not what the bank sent again.
  */
-export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[]) {
+export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[]): Promise<number> {
   const rows = fetches.flatMap((fetch) =>
     fetch.movements.map((movement) => ({ id: crypto.randomUUID(), linkId: fetch.linkId, ...movement })),
   );
   const windows = fetches.flatMap((fetch) => (fetch.bookedThrough ? [[fetch.linkId, fetch.bookedThrough]] : []));
+  let stored = 0;
 
   if (rows.length) {
-    await db.run(sql`
+    const inserted = await db.run(sql`
       insert or ignore into ${bankSyncRow}
         (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status)
       select
@@ -101,6 +105,7 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
         'pending'
       from json_each(${JSON.stringify(rows)}) as entry
     `);
+    stored = inserted.meta.changes ?? 0;
   }
   if (windows.length) {
     await db.run(sql`
@@ -110,4 +115,5 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
       where ${bankAccountLink.id} = (entry.value ->> 0) and ${bankAccountLink.userId} = ${userId}
     `);
   }
+  return stored;
 }
