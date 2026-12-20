@@ -15,7 +15,7 @@ import { useInboxCount } from '#/features/bank-sync/inbox-api';
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog';
 import { GoalCelebration } from '#/features/savings-goals/goal-celebration';
 import { currentLocale, m, switchLocale } from '#/shared/i18n';
-import { menuFor, tabs } from '#/shared/navigation';
+import { navGroupsFor, tabs } from '#/shared/navigation';
 import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
 import { Avatar, AvatarFallback } from '#/shared/ui/avatar';
 import { Logo } from '#/shared/ui/logo';
@@ -137,8 +137,22 @@ function AppLayout() {
                   to={to}
                   className="relative flex h-full items-center justify-center text-muted-foreground transition-colors before:absolute before:top-0 before:h-px before:w-8 before:bg-signal before:opacity-0 hover:text-ink data-[status=active]:text-ink data-[status=active]:before:opacity-100"
                 >
-                  <Icon aria-hidden className="size-5" strokeWidth={1.5} />
-                  <span className="sr-only">{label()}</span>
+                  <span className="relative">
+                    <Icon aria-hidden className="size-5" strokeWidth={1.5} />
+                    {/* The inbox has no tab, so its pending count rides on the movements it becomes. */}
+                    {to === '/transactions' && inboxCount > 0 && (
+                      <span
+                        aria-hidden
+                        className="label-mono absolute -top-2 left-3 min-w-4 bg-signal px-1 text-center text-canvas tabular-nums"
+                      >
+                        {inboxCount > 99 ? '99+' : inboxCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="sr-only">
+                    {label()}
+                    {to === '/transactions' && inboxCount > 0 && `, ${m.inbox_count({ count: inboxCount })}`}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -166,7 +180,9 @@ function AppLayout() {
 /** Full-screen menu with every destination as a large numbered link, at every size. */
 function MenuDialog({ name, email, inboxCount }: { name: string; email: string; inboxCount: number }) {
   const { data: session } = authClient.useSession();
-  const items = menuFor(session?.user.role === SUPER_ADMIN);
+  const groups = navGroupsFor(session?.user.role === SUPER_ADMIN);
+  // The links count 01, 02... across the blocks, so a title never restarts the sequence.
+  const numbers = new Map(groups.flatMap(({ items }) => items).map((link, index) => [link.to, index + 1]));
   const [open, setOpen] = useState(false);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -182,27 +198,38 @@ function MenuDialog({ name, email, inboxCount }: { name: string; email: string; 
             </DialogPrimitive.Close>
           </div>
           <nav aria-label={m.nav_main()} className="container-page flex-1 overflow-y-auto py-6">
-            <ul className="divide-y divide-line border-y border-line">
-              {items.map((link, index) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    onClick={() => setOpen(false)}
-                    className="group flex items-baseline gap-5 py-4 text-muted-foreground transition-colors hover:text-ink data-[status=active]:text-ink"
-                  >
-                    <span aria-hidden className="label-mono text-faint group-data-[status=active]:text-signal">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className="type-heading transition-transform duration-500 group-hover:translate-x-2">
-                      {link.label()}
-                    </span>
-                    {link.to === '/inbox' && inboxCount > 0 && (
-                      <span className="label-mono text-signal tabular-nums">{inboxCount}</span>
-                    )}
-                  </Link>
-                </li>
+            <div className="grid gap-6">
+              {groups.map(({ id, label, items }) => (
+                <section key={id} aria-labelledby={label && `menu-${id}`}>
+                  {label && (
+                    <h2 id={`menu-${id}`} className="label-mono pb-2 text-faint">
+                      {label()}
+                    </h2>
+                  )}
+                  <ul className="divide-y divide-line border-y border-line">
+                    {items.map((link) => (
+                      <li key={link.to}>
+                        <Link
+                          to={link.to}
+                          onClick={() => setOpen(false)}
+                          className="group flex items-baseline gap-5 py-4 text-muted-foreground transition-colors hover:text-ink data-[status=active]:text-ink"
+                        >
+                          <span aria-hidden className="label-mono text-faint group-data-[status=active]:text-signal">
+                            {String(numbers.get(link.to)).padStart(2, '0')}
+                          </span>
+                          <span className="type-heading transition-transform duration-500 group-hover:translate-x-2">
+                            {link.label()}
+                          </span>
+                          {link.to === '/inbox' && inboxCount > 0 && (
+                            <span className="label-mono text-signal tabular-nums">{inboxCount}</span>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           </nav>
           <div className="container-page flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-line py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="grid gap-1">
