@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 // The flows under test are the list, the mapping and the removal, so the panel opens inline.
 vi.mock('#/shared/ui/dialog-panel', async () => {
   const { useState } = await import('react');
@@ -295,7 +295,7 @@ describe('bank connections', () => {
 
   it('syncs a mapped account on demand, and only a mapped one offers it (S1)', async () => {
     renderSection();
-    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 3 });
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 3, unconfirmed: 0 });
 
     const sync = await screen.findByRole('button', { name: m.bank_connections_sync_now() });
     fireEvent.click(sync);
@@ -310,11 +310,32 @@ describe('bank connections', () => {
 
   it('says a sync brought nothing new (S1)', async () => {
     renderSection();
-    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 0 });
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 0, unconfirmed: 0 });
 
     fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_sync_now() }));
 
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.bank_connections_synced_none()));
+  });
+
+  it('says a booked movement the bank has not confirmed yet will come in a later sync (#113)', async () => {
+    renderSection();
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'done', movements: 0, unconfirmed: 1 });
+
+    fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_sync_now() }));
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.info)).toHaveBeenCalledWith(m.bank_connections_synced_unconfirmed({ count: 1 })),
+    );
+  });
+
+  it('says a sync that found no live consent did not happen, instead of nothing new (#113)', async () => {
+    renderSection();
+    respond('bank-sync.links.:id.sync.$post', { id: 'link-mapped', firstSync: 'failed', movements: 0, unconfirmed: 0 });
+
+    fireEvent.click(await screen.findByRole('button', { name: m.bank_connections_sync_now() }));
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledWith(m.bank_connections_sync_failed()));
+    expect(vi.mocked(toast.success)).not.toHaveBeenCalledWith(m.bank_connections_synced_none());
   });
 
   it('says why a sync did not happen, in the words the API already translated (S3)', async () => {

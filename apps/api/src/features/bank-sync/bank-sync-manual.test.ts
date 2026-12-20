@@ -73,7 +73,7 @@ test('a sync the user asks for sends every PSU header the browser carries (S2)',
   try {
     const res = await request('/api/bank-sync/links/uid-a/sync', asked(cookie));
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 1 });
+    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 1, unconfirmed: 0 });
 
     const [fetch] = provider.of('/accounts/uid-a/transactions');
     assert.ok(fetch, 'the account is fetched');
@@ -214,7 +214,7 @@ test('a sync stores the movements of its own account only (S1)', async () => {
   try {
     const res = await request('/api/bank-sync/links/uid-a/sync', asked(cookie));
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 1 });
+    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 1, unconfirmed: 0 });
 
     assert.deepEqual(
       syncRows(sqlite).map((row) => [row.link_id, row.external_id]),
@@ -250,4 +250,33 @@ test('a sync the user asks for logs its start and its outcome with its trigger (
       ['bank_sync.first_fetch_finished', 'manual'],
     ],
   );
+});
+
+test('a sync counts as new only what it stored, not what the bank sent again (#113)', async () => {
+  const { request, cookie } = await mappedUser();
+  const provider = providerOf(SAN_A, () => transactionsPage([movementOf()]));
+  try {
+    await request('/api/bank-sync/links/uid-a/sync', asked(cookie));
+    const res = await request('/api/bank-sync/links/uid-a/sync', asked(cookie));
+
+    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 0, unconfirmed: 0 });
+  } finally {
+    provider.restore();
+  }
+});
+
+test('a sync says how many booked movements the bank sent without an id yet (#113)', async () => {
+  const { request, sqlite, cookie } = await mappedUser();
+  // Santander books today's movement before it gives it an id: the next sync brings it.
+  const provider = providerOf(SAN_A, () =>
+    transactionsPage([movementOf(), movementOf({ entry_reference: null, transaction_id: null })]),
+  );
+  try {
+    const res = await request('/api/bank-sync/links/uid-a/sync', asked(cookie));
+
+    assert.deepEqual(await res.json(), { id: 'uid-a', firstSync: 'done', movements: 1, unconfirmed: 1 });
+    assert.equal(syncRows(sqlite).length, 1, 'the movement without an id is still not stored');
+  } finally {
+    provider.restore();
+  }
 });

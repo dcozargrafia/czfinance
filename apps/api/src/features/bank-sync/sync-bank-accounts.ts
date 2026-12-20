@@ -17,7 +17,7 @@ export type SyncSummary = {
   movements: number;
 };
 
-const empty = { links: 0, movements: 0, failures: 0 };
+const empty = { links: 0, movements: 0, stored: 0, unconfirmed: 0, failures: 0 };
 
 /**
  * The accounts of the user a sync may fetch (S4, S9): mapped to a product, on a live consent, and on
@@ -128,10 +128,14 @@ async function run(
   if (Object.values(skipped).some((count) => count > 0))
     log.error('bank_sync.rows_skipped', { job: 'bank_sync', userId, ...skipped });
 
-  await storeMovements(db, userId, fetches);
+  const stored = await storeMovements(db, userId, fetches);
   return {
     links: fetches.length,
     movements: fetches.reduce((total, fetch) => total + fetch.movements.length, 0),
+    stored,
+    // A booked movement with no id yet is one the bank has not finished: Santander gives today's its
+    // id overnight, and the next sync's overlap brings it. The user is told it is on its way.
+    unconfirmed: skipped.withoutId,
     failures,
   };
 }
@@ -162,19 +166,23 @@ export async function syncOneLink(
   now: Date,
   trigger: SyncTrigger,
   psuHeaders?: Record<string, string>,
-): Promise<{ outcome: 'done' | 'failed'; movements: number }> {
+): Promise<{ outcome: 'done' | 'failed'; stored: number; unconfirmed: number }> {
   const startedAt = Date.now();
   let outcome: 'done' | 'failed' = 'failed';
   let links = 0;
   let movements = 0;
+  let stored = 0;
+  let unconfirmed = 0;
   log.info('bank_sync.first_fetch_started', { job: 'bank_sync', linkId, trigger });
   try {
     const result = await run(db, userId, secret, now, linkId, psuHeaders);
     links = result.links;
     movements = result.movements;
+    stored = result.stored;
+    unconfirmed = result.unconfirmed;
     // A link with no target left (no consent, no readable key) is as unfinished as a failed fetch.
     outcome = links === 1 && result.failures === 0 ? 'done' : 'failed';
-    return { outcome, movements };
+    return { outcome, stored, unconfirmed };
   } finally {
     // Also on the way out of a failure: the event pair stays closed whatever the caller reports.
     log.info('bank_sync.first_fetch_finished', {
@@ -184,6 +192,8 @@ export async function syncOneLink(
       outcome,
       links,
       movements,
+      stored,
+      unconfirmed,
       elapsedMs: Date.now() - startedAt,
     });
   }

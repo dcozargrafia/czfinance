@@ -29,7 +29,7 @@ Checklist for every added component:
 | `Dialog`, `DialogPanel`, `AlertDialog` | Bottom sheet on mobile, centered square panel from `sm`. Overlay `canvas` at 90 %, no blur. `AlertDialog` confirms what runs immediately, like deleting a recurring expense. |
 | `Empty` | Empty states, left aligned, hairlines above and below, with an optional action. |
 | `Avatar`, `DropdownMenu` | The account: a square avatar with initials (mono), its dropdown names the user and offers Settings and Sign out. |
-| `Sidebar` | The desktop rail (from `xl`): shadcn `Sidebar` primitives, square, shadowless and token-only, `canvas` with a hairline on its right edge. Mono labels, the current row in `ink` with a 1px `signal` mark at its left edge; collapsed to the 3rem icon rail, each row shows its label in a tooltip. |
+| `Sidebar` | The desktop rail (from `xl`): shadcn `Sidebar` primitives, square, shadowless and token-only, `canvas` with a hairline on its right edge. Destinations in titled `SidebarGroup` blocks (`role="group"`, the title in `label-mono` `faint`), the last one pushed to the bottom. Mono labels, the current row in `ink` with a 1px `signal` mark at its left edge; collapsed to the 3rem icon rail, each row shows its label in a tooltip. |
 | `Tooltip` | The label of a collapsed rail row, on its right. A square `raised` panel with a `line` hairline and `label-mono` text, no arrow and no shadow. |
 | `Skeleton`, `ListSkeleton` | Loading states shaped like what they replace: `Skeleton` is a bare `surface` block, `ListSkeleton` is hairline rows. |
 | `Spinner` | Only inside a pending button, next to its text; the button also gets `disabled`. |
