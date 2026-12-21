@@ -114,6 +114,8 @@ A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in 
 
 Every user runs in its own try/catch, so one dead bank or push endpoint costs nobody else their day.
 
+**The summary:** each job logs one `scheduled.job_summary` line (`info`) when it ends, failed or not: the users it handled against its cohort `cap`, what it processed, `failed`, and `elapsedMs` (wall time; the Workers clock only moves on I/O). A job that is off says `enabled: false`. The line holds counts and flags only, never an id, name, amount or endpoint, and every count comes from what the job already returns: a summary never costs a query. A new job logs its own line through the same `job` wrapper.
+
 **The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. These sizes fit the Workers Free plan, so the app still runs there; Workers Paid allows 1,000 queries per invocation.
 
 External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; three caps bound what one user adds to it: `WEBHOOK_LIMIT` hooks (`webhooks/webhooks.ts`), `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).

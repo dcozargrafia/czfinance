@@ -6,7 +6,7 @@ import { shiftDay } from '../calendar/calendar-days';
 import type { PushConfig } from '../push/push-config';
 import type { PushKind } from '../push/push-copy';
 import { pushSubscription } from '../push/push-subscription.schema';
-import { deliverPush } from '../push/send-push';
+import { deliverPush, type PushOutcome } from '../push/send-push';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { requireSettings, type Settings } from '../settings/get-settings';
@@ -25,6 +25,20 @@ export type DueCheck = {
   /** The calls that did not, and why. */
   failures: string[];
 };
+
+/**
+ * What the cron reads back from one check: the public answer plus the push deliveries, which only
+ * the cron makes. `POST /api/webhooks/check` answers with the `DueCheck` fields alone.
+ */
+export type CronDueCheck = DueCheck & { push: PushOutcome };
+
+const nothingDue = (): CronDueCheck => ({
+  bills: 0,
+  transfers: 0,
+  delivered: 0,
+  failures: [],
+  push: { sent: 0, failed: 0, gone: 0 },
+});
 
 /** The settings the cron already read, plus the push config when notifications are on. */
 export type CronDueSettings = Pick<Settings, 'timezone' | 'reminderLeadDays' | 'locale'> & {
@@ -138,12 +152,12 @@ const dueRows = (db: Db, userId: string, until: string) => {
  *   `recurringTransferDeliveryId(transfer.id, transfer.nextDueOn)` stay stable for receiver-side
  *   dedup.
  */
-export async function checkDueBills(db: Db, userId: string, cronSettings?: CronDueSettings): Promise<DueCheck> {
+export async function checkDueBills(db: Db, userId: string, cronSettings?: CronDueSettings): Promise<CronDueCheck> {
   // Cron already joined the user and loaded settings; HTTP callers still check both here.
   if (!cronSettings) await refuseGuest(db, userId);
   const settings = cronSettings ?? (await requireSettings(db, userId));
   const leadDays = settings.reminderLeadDays;
-  if (leadDays === null || leadDays <= 0) return { bills: 0, transfers: 0, delivered: 0, failures: [] };
+  if (leadDays === null || leadDays <= 0) return nothingDue();
 
   const pushConfig = cronSettings?.push ?? null;
   const today = todayIn(settings.timezone);
@@ -153,7 +167,7 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
   const due = (await dueRows(db, userId, until)).filter(
     (row) => row.webhookOpen === 1 || (pushConfig !== null && row.pushOpen === 1),
   );
-  if (due.length === 0) return { bills: 0, transfers: 0, delivered: 0, failures: [] };
+  if (due.length === 0) return nothingDue();
 
   const hooksQuery = db
     .select()
@@ -216,6 +230,7 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
   }
 
   const pushKinds: PushKind[] = [];
+  let push = nothingDue().push;
   if (pushConfig && cronSettings && subscriptions.length > 0) {
     const anyPushOpen = (kind: DueRow['kind']) => due.some((row) => row.kind === kind && row.pushOpen === 1);
     if (anyPushOpen('bill')) pushKinds.push('bill_due');
@@ -223,7 +238,7 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
     if (pushKinds.length > 0) {
       // One push per kind covers every due row of that kind; deliverPush removes every gone device
       // in one statement. The stamp is written whatever the send outcome, once a device existed.
-      await deliverPush(db, userId, subscriptions, cronSettings.locale, pushConfig, pushKinds);
+      push = await deliverPush(db, userId, subscriptions, cronSettings.locale, pushConfig, pushKinds);
       for (const row of due) {
         if (row.pushOpen !== 1) continue;
         if (pushKinds.includes(row.kind === 'bill' ? 'bill_due' : 'recurring_transfer_due')) stampOf(row).push = true;
@@ -234,7 +249,7 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
   await writeStamps(db, userId, stamps);
 
   const bills = due.filter((row) => row.kind === 'bill').length;
-  return { bills, transfers: due.length - bills, delivered, failures };
+  return { bills, transfers: due.length - bills, delivered, failures, push };
 }
 
 /**

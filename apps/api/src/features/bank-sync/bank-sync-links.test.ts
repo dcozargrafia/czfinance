@@ -112,7 +112,7 @@ test('an account with no product and an expired consent are never fetched (S4, S
   const provider = stubProvider(() => json({ error: 'UNEXPECTED' }, 418));
   try {
     const result = await syncBankAccounts(app.db, userId, BANK_KEY, NOW);
-    assert.deepEqual(result, { links: 0, movements: 0 });
+    assert.deepEqual(result, { links: 0, movements: 0, stored: 0, failures: 0, pages: 0 });
     assert.deepEqual(provider.calls, []);
   } finally {
     provider.restore();
