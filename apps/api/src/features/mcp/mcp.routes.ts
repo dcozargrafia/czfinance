@@ -73,11 +73,8 @@ export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>
     {
       resource: mcpResource(new URL(c.req.url).origin),
       requiredScopes: MCP_SCOPES,
-      // A Worker cannot fetch its own hostname, so the default `${baseURL}/jwks` never answers
-      // ("Jwks failed: <none>"); read the keys in-process instead.
-      // shortcut: typed as a string, but Better Auth hands it to jwksFetch, which also takes a loader;
-      // switch once @better-auth/mcp types a loader option.
-      jwksUrl: (() => c.var.auth.api.getJwks()) as unknown as string,
+      // No `jwksUrl`: without one, Better Auth reads the signing keys in-process. With one, it
+      // fetches them over HTTP, and a Worker cannot fetch its own hostname ("Jwks failed: <none>").
     },
   )(c.req.raw),
 );
