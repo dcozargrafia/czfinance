@@ -12,9 +12,15 @@ const { mcpRoutes } = await import('./mcp.routes.ts');
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const origin = 'https://app.example.com';
 const issuer = `${origin}/api/auth`;
+const jwks = { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', alg: 'EdDSA' }] };
+// requireMcpAuth reads the keys in-process through the JWT plugin's own endpoint.
+const jwtPlugin = { options: {}, endpoints: { getJwks: async () => jwks } };
 const auth = {
-  $context: Promise.resolve({ baseURL: issuer }),
-  api: { getJwks: async () => ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', alg: 'EdDSA' }] }) },
+  $context: Promise.resolve({
+    baseURL: issuer,
+    adapter: {},
+    getPlugin: (id: string) => (id === 'jwt' ? jwtPlugin : undefined),
+  }),
 } as unknown as AppEnv['Variables']['auth'];
 
 function bearer(sub: string) {
@@ -24,6 +30,7 @@ function bearer(sub: string) {
     sub,
     iss: issuer,
     aud: `${origin}/mcp`,
+    azp: 'test-client',
     scope: 'finance:read finance:write',
     exp: Math.floor(Date.now() / 1_000) + 60,
   });

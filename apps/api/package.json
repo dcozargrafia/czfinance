@@ -17,14 +17,14 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@better-auth/mcp": "^1.7.10",
+    "@better-auth/mcp": "^1.7.31",
     "@block65/webcrypto-web-push": "^2.0.0",
     "@dqfinance/i18n": "workspace:*",
     "@tanstack/ai": "0.69.0",
     "@tanstack/ai-mcp": "^0.9.0",
-    "better-auth": "^1.7.10",
+    "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.13",
+    "hono": "^4.13.27",
     "zod": "^4.6.7"
   },
   "devDependencies": {
