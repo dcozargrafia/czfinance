@@ -232,6 +232,13 @@
       "when": 1797623459783,
       "tag": "0032_red_morph",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797837584800,
+      "tag": "0033_hard_rockslide",
+      "breakpoints": true
     }
   ]
 }

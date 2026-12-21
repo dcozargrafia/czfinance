@@ -28,6 +28,8 @@ export type LinkFetch = {
   skipped: SkippedMovements;
   /** The newest booked day this fetch saw, skipped rows included. */
   bookedThrough: string | null;
+  /** The pages the provider answered with, at most `MAX_PAGES`. */
+  pages: number;
 };
 
 /** The first day to ask for: the last booked day minus the overlap, or the first 90 days. */
@@ -62,13 +64,13 @@ export async function fetchLinkMovements(
     if (mapped.bookedThrough && (!bookedThrough || mapped.bookedThrough > bookedThrough))
       bookedThrough = mapped.bookedThrough;
     continuationKey = answer.continuation_key ?? undefined;
-    if (!continuationKey) return { linkId: link.linkId, movements, skipped, bookedThrough };
+    if (!continuationKey) return { linkId: link.linkId, movements, skipped, bookedThrough, pages: page };
   }
   // The pages after the cap are not fetched, and the window still moves to the newest day seen: the
   // inbox gets the newest rows and the event is the trace of the older ones this fetch cut. The cap
   // only bites on a first 90-day fetch (12 pages was the busiest account); a daily window is 1 or 2.
   log.error('bank_sync.page_cap', { job: 'bank_sync', linkId: link.linkId, pages: MAX_PAGES });
-  return { linkId: link.linkId, movements, skipped, bookedThrough };
+  return { linkId: link.linkId, movements, skipped, bookedThrough, pages: MAX_PAGES };
 }
 
 /**

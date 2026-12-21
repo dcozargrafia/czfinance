@@ -1,4 +1,6 @@
-# Prettier also skips what the root .gitignore lists, but not nested .gitignore files.
+# pnpm format and format:check pass Prettier only the files git would commit
+# (scripts/prettier-git-files.mjs), so every git ignore applies there; a bare `prettier .`
+# or an editor reads only this file and the root .gitignore.
 
 # Prose: Prettier pads every Markdown table to its widest cell, which turns a one-cell
 # edit into a whole-table diff.

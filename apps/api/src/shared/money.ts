@@ -16,3 +16,25 @@ export const currencyCode = z
   .length(3)
   .toUpperCase()
   .refine((code) => Intl.supportedValuesOf('currency').includes(code), 'Unknown ISO 4217 currency');
+
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+
+/**
+ * "1234,56 €" in the user's language, for text the API writes itself (a push). Always 2 decimals
+ * unless the amount is whole, as the web formats it: the currency default would hide COP cents.
+ */
+export function formatMoney(cents: number, currency: string, locale: string) {
+  const key = `${locale}:${currency}`;
+  let format = moneyFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      trailingZeroDisplay: 'stripIfInteger',
+    });
+    moneyFormats.set(key, format);
+  }
+  return format.format(fromCents(cents));
+}

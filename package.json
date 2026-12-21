@@ -1,6 +1,6 @@
 {
   "name": "dqfinance",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -12,8 +12,8 @@
     "test": "pnpm --filter @dqfinance/api test && pnpm --filter @dqfinance/web test && node --test 'scripts/*.test.mjs'",
     "check-types": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/api check-types && pnpm --filter @dqfinance/web check-types",
     "db:migrate:local": "pnpm --filter @dqfinance/web db:migrate:local",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "node scripts/prettier-git-files.mjs --write",
+    "format:check": "node scripts/prettier-git-files.mjs --check",
     "prepare": "node scripts/install-hooks.mjs",
     "version:bump": "node scripts/version.mjs",
     "lint:react": "react-doctor apps/web --no-supply-chain -y"

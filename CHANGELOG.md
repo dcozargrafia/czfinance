@@ -8,6 +8,39 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+### Added
+
+- **Monthly summary push** (PR #121, #60) — **Daniel Cózar** (`@dcozargrafia`):
+  - On day 1 of each month, on the user's own clock, one push sums up the month before: what it spent, the change against the month before and the category that rose the most (or the largest when none rose). Tapping it opens `/spending` on that month. A month with no spending sends nothing.
+  - It goes to every signed-up user with notifications on, once per month; the daily run makes room for it only on the first days of a month.
+
+### Changed
+
+- **Charts animate again, and stay still under reduced motion** (PR #120, #62) — **Daniel Cózar** (`@dcozargrafia`):
+  - The balance, forecast and contact charts draw their lines in when they appear and move to their new shape when the range or the comparison changes, with the motion tokens' reveal timing.
+  - With `prefers-reduced-motion` on, they paint their final state at once, and dashed lines keep their dash.
+
+### Security
+
+- **Dependencies past their security advisories** (PR #123, #122) — **Daniel Cózar** (`@dcozargrafia`):
+  - The server runs on Hono 4.13.27 and Seroval 1.6.12, past their advisories on route middleware, form validation, CSRF and page serialization. None of the Hono middleware bypasses was reachable in this app: every protected route kept asking for a session.
+  - Better Auth moves to 1.7.31, with 21 releases of fixes to sessions and OAuth tokens, among them a refresh token granted without `offline_access` that kept working after the user's session ended.
+  - MCP clients may need to authorize again once after the update: access tokens issued before it lack a claim Better Auth now requires.
+
+### Development
+
+- **A summary line per cron job** (PR #119, #108) — **Daniel Cózar** (`@dcozargrafia`):
+  - Each job of the daily run logs one `scheduled.job_summary` line to Workers Logs: the users it handled against its cohort cap, what it processed (guests and rows deleted, bills, transfers, webhook calls, pushes, bank accounts, pages, movements), whether it failed or is off, and how long it took.
+  - Counts and durations only: no amount, name, endpoint or id. The summary is built from what the jobs already return, so the run spends no extra D1 query.
+- **`pnpm format:check` ignores what git ignores** (PR #118, #112) — **Daniel Cózar** (`@dcozargrafia`):
+  - `pnpm format` and `pnpm format:check` now run Prettier on the files git would commit, so local tool state hidden by a nested or global git ignore (`.atl/`, `.claude/settings.local.json`) no longer fails the check on one machine while CI passes.
+- **Vite 8.3.8 and a route guard test** (PR #123, #122) — **Daniel Cózar** (`@dcozargrafia`):
+  - Vite moves past the advisory that let a dev server exposed on the network run remote code.
+  - A test sends every protected API route, with an encoded line break in each part of its path, without a session, and fails if any answers past its guard.
+  - The MCP route no longer passes a key loader through `jwksUrl`: Better Auth now reads the signing keys in-process by default.
+
 ## [0.9.0] - 2026-12-20
 
 ### Added

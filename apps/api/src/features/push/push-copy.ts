@@ -1,5 +1,7 @@
 import * as m from '@dqfinance/i18n/messages';
 import type { Locale } from '../../shared/locale';
+import { formatMoney } from '../../shared/money.ts';
+import { previousMonthOf } from '../spending/category-spending.ts';
 
 /** What a push announces. The web refetches its queries on any push, so the copy only says what changed. */
 export type PushKind =
@@ -16,7 +18,25 @@ export type PushKind =
 /** A budget whose category crossed 80% (close) or 100% (over) of its monthly limit; `category` is its display name. */
 export type BudgetAlert = { budget: 'close' | 'over'; category: string };
 
-export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
+/**
+ * The summary of a month's spending (#60), already worked out; `category` is the highlight's display
+ * name and `changePercent` is null when the month before spent nothing.
+ */
+export type MonthlySummaryPush = {
+  summary: {
+    month: string;
+    currency: string;
+    totalCents: number;
+    changePercent: number | null;
+    highlight: { kind: 'riser' | 'top'; category: string };
+  };
+};
+
+/** What a notification shows, and the page a tap on it opens when that is not the app's home. */
+export type PushCopy = { title: string; body: string; url?: string };
+
+export function pushCopy(kind: PushKind | BudgetAlert | MonthlySummaryPush, locale: Locale): PushCopy {
+  if (typeof kind === 'object' && 'summary' in kind) return monthlySummaryCopy(kind.summary, locale);
   if (typeof kind === 'object') {
     const params = { category: kind.category };
     return kind.budget === 'close'
@@ -44,4 +64,44 @@ export function pushCopy(kind: PushKind | BudgetAlert, locale: Locale) {
           ? m.push_recurring_transfer_due_body({}, { locale })
           : m.push_body({}, { locale });
   return { title, body };
+}
+
+const monthName = (month: string, locale: Locale) =>
+  new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
+
+/** "+12 %", "−8 %" (U+2212, as the app writes a negative), "0 %", in the user's language. */
+function signedPercent(percent: number, locale: Locale) {
+  const sign = percent > 0 ? '+' : percent < 0 ? '−' : '';
+  return sign + new Intl.NumberFormat(locale, { style: 'percent' }).format(Math.abs(percent) / 100);
+}
+
+function monthlySummaryCopy(summary: MonthlySummaryPush['summary'], locale: Locale): PushCopy {
+  const month = monthName(summary.month, locale);
+  const title = m.push_monthly_summary_title(
+    {
+      month: month.charAt(0).toLocaleUpperCase(locale) + month.slice(1),
+      total: formatMoney(summary.totalCents, summary.currency, locale),
+    },
+    { locale },
+  );
+  const change =
+    summary.changePercent === null
+      ? null
+      : m.push_monthly_summary_change(
+          {
+            change: signedPercent(summary.changePercent, locale),
+            previousMonth: monthName(previousMonthOf(summary.month), locale),
+          },
+          { locale },
+        );
+  const params = { category: summary.highlight.category };
+  const highlight =
+    summary.highlight.kind === 'riser'
+      ? m.push_monthly_summary_riser(params, { locale })
+      : m.push_monthly_summary_top(params, { locale });
+  return {
+    title,
+    body: change ? `${change} ${highlight}` : highlight,
+    url: `/spending?month=${summary.month}`,
+  };
 }

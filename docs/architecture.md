@@ -105,16 +105,19 @@ Anything two features need that is not a domain noun moves to `shared/`, and `sh
 
 ## Scheduled work
 
-A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in `apps/api/src/features/scheduled/run-scheduled.ts`. It does four jobs, in order:
+A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in `apps/api/src/features/scheduled/run-scheduled.ts`. It does five jobs, in order:
 
 1. **Guest cleanup.** Deletes the guests created more than seven days ago with no live session, and every row they own. Their R2 documents stay.
 2. **Bill reminders.** Announces the bills due to each user who set a reminder and can be reached: an active webhook, or a push device when the VAPID keys are set. The web shell runs the same check on load, webhooks only. How a due date is announced once per channel is in `webhooks/check-due-bills.ts`.
 3. **Consent reminders.** One push to each user whose bank consent ends inside its last week.
 4. **Bank sync.** Brings new movements into the review inbox. Off without `BANK_CREDENTIALS_KEY`.
+5. **Monthly summary.** One push per user with a push device, from day 1 to day 7 of the user's own month, on the month before: what it spent and against the month before, and the category that rose the most (or spent the most). A month that spent nothing sends nothing. `user_settings.monthly_summary_for` claims the month before the push goes out, so it is sent once. Off without the VAPID keys, and on the days no timezone is inside its first week. D1 knows no timezone, so the cohort read takes every user still owed a summary and the clock check runs in `send-monthly-summary.ts`, before the cap.
 
 Every user runs in its own try/catch, so one dead bank or push endpoint costs nobody else their day.
 
-**The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. These sizes fit the Workers Free plan, so the app still runs there; Workers Paid allows 1,000 queries per invocation.
+**The summary:** each job logs one `scheduled.job_summary` line (`info`) when it ends, failed or not: the users it handled against its cohort `cap`, what it processed, `failed`, and `elapsedMs` (wall time; the Workers clock only moves on I/O). A job that is off says `enabled: false`. The line holds counts and flags only, never an id, name, amount or endpoint, and every count comes from what the job already returns: a summary never costs a query. A new job logs its own line through the same `job` wrapper.
+
+**The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The monthly summary takes 3 users a run (7 queries) only on the days it can be due, about eight a month, and those days the bill and consent reminders shrink to 6 and 1 (`cohortSizes` in `run-scheduled.ts`). Its cohort needs no rotation: a claimed user leaves it, so the week reaches about twenty users on Free. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. These sizes fit the Workers Free plan, so the app still runs there; Workers Paid allows 1,000 queries per invocation.
 
 External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; three caps bound what one user adds to it: `WEBHOOK_LIMIT` hooks (`webhooks/webhooks.ts`), `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
 

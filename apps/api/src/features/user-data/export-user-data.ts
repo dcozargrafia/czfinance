@@ -43,6 +43,7 @@ const projections: Record<string, Projection> = {
         primaryCurrency: userSettings.primaryCurrency,
         spendingTargetCents: userSettings.spendingTargetCents,
         reminderLeadDays: userSettings.reminderLeadDays,
+        monthlySummaryFor: userSettings.monthlySummaryFor,
         onboardedAt: userSettings.onboardedAt,
       })
       .from(userSettings)

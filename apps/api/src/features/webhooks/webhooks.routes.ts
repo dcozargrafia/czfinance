@@ -11,5 +11,8 @@ export const webhooksRoutes = new Hono<AppEnv>()
   .post('/', jsonBody(createWebhookInput), async (c) =>
     c.json(await createWebhook(c.var.db, c.var.userId, c.req.valid('json')), 201),
   )
-  .post('/check', async (c) => c.json(await checkDueBills(c.var.db, c.var.userId)))
+  .post('/check', async (c) => {
+    const { bills, transfers, delivered, failures } = await checkDueBills(c.var.db, c.var.userId);
+    return c.json({ bills, transfers, delivered, failures });
+  })
   .delete('/:id', async (c) => c.json(await deleteWebhook(c.var.db, c.var.userId, c.req.param('id'))));
