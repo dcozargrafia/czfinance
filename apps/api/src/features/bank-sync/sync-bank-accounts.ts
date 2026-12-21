@@ -15,9 +15,15 @@ export type SyncSummary = {
   links: number;
   /** The movements those fetches returned, before the unique key drops the ones already stored. */
   movements: number;
+  /** The movements new to the inbox. */
+  stored: number;
+  /** The accounts whose fetch failed, each logged on its own. */
+  failures: number;
+  /** The provider pages every fetch took. */
+  pages: number;
 };
 
-const empty = { links: 0, movements: 0, stored: 0, unconfirmed: 0, failures: 0 };
+const empty = { links: 0, movements: 0, stored: 0, unconfirmed: 0, failures: 0, pages: 0 };
 
 /**
  * The accounts of the user a sync may fetch (S4, S9): mapped to a product, on a live consent, and on
@@ -137,6 +143,7 @@ async function run(
     // id overnight, and the next sync's overlap brings it. The user is told it is on its way.
     unconfirmed: skipped.withoutId,
     failures,
+    pages: fetches.reduce((total, fetch) => total + fetch.pages, 0),
   };
 }
 
@@ -147,8 +154,8 @@ export async function syncBankAccounts(
   secret: string | undefined,
   now = new Date(),
 ): Promise<SyncSummary> {
-  const { links, movements } = await run(db, userId, secret, now);
-  return { links, movements };
+  const { links, movements, stored, failures, pages } = await run(db, userId, secret, now);
+  return { links, movements, stored, failures, pages };
 }
 
 /**

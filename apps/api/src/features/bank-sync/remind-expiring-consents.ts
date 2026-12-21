@@ -3,7 +3,7 @@ import type { Db } from '../../db';
 import type { Locale } from '../../shared/locale';
 import type { PushConfig } from '../push/push-config';
 import { pushSubscription } from '../push/push-subscription.schema';
-import { deliverPush } from '../push/send-push';
+import { deliverPush, type PushOutcome } from '../push/send-push';
 import { userSettings } from '../settings/settings.schema';
 import { bankConnection } from './bank-connection.schema';
 
@@ -48,6 +48,7 @@ export async function expiringConsentCohort(db: Db, { day, size, now }: { day: n
  * Announces the user's expiring consents, so they reconnect before the consent dies. `reminded_for`
  * is written before the push, so one expiry is announced once; a user with no push subscription is
  * skipped before anything is marked, so the reminder is still owed the day they turn push on.
+ * Returns what the push did, or null when the user had no device and was not reminded.
  */
 export async function remindExpiringConsents(
   db: Db,
@@ -55,12 +56,12 @@ export async function remindExpiringConsents(
   locale: Locale,
   push: PushConfig,
   now = new Date(),
-) {
+): Promise<PushOutcome | null> {
   const subscriptions = await db.select().from(pushSubscription).where(eq(pushSubscription.userId, userId));
-  if (subscriptions.length === 0) return;
+  if (subscriptions.length === 0) return null;
   await db
     .update(bankConnection)
     .set({ remindedFor: sql`${bankConnection.validUntil}` })
     .where(and(eq(bankConnection.userId, userId), expiring(now)));
-  await deliverPush(db, userId, subscriptions, locale, push, 'bank_consent_expiring');
+  return deliverPush(db, userId, subscriptions, locale, push, 'bank_consent_expiring');
 }

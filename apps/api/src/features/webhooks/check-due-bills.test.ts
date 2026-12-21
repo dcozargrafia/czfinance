@@ -133,6 +133,9 @@ const transferNotifiedOn = (sqlite: DatabaseSync, transferId: string) =>
 
 const deliveryHeaders = (call: Call) => call.init.headers as Record<string, string>;
 
+// The HTTP check never pushes: only the cron path carries a push config.
+const NO_PUSH = { sent: 0, failed: 0, gone: 0 };
+
 test('a bill due inside the lead days is announced once, and the next check calls nothing', async () => {
   pinClock();
   const { sqlite, d1 } = openTestDb();
@@ -141,7 +144,13 @@ test('a bill due inside the lead days is announced once, and the next check call
   addBill(sqlite, 'bill-1', USER, '2026-10-17'); // two days out, inside the three-day lead
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 1);
   const call = calls[0]!;
   assert.equal(call.url, HOOK_A);
@@ -163,7 +172,13 @@ test('a bill due inside the lead days is announced once, and the next check call
   assert.equal(notifiedOn(sqlite, 'bill-1'), '2026-10-17');
 
   calls.length = 0;
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 0, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 0,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
 });
 
@@ -176,7 +191,13 @@ test('an overdue bill is announced, and a bill past the lead days waits for its 
   addBill(sqlite, 'later', USER, '2026-10-19'); // four days out, one past the three-day lead
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 1);
   assert.equal(deliveryHeaders(calls[0]!)['X-DQFinance-Delivery'], 'overdue:2026-10-10');
   assert.equal(notifiedOn(sqlite, 'overdue'), '2026-10-10');
@@ -197,12 +218,19 @@ test('a bill whose hook answered 500 stays unannounced, and the next check annou
     transfers: 0,
     delivered: 0,
     failures: [`${HOOK_A}: the endpoint answered 500`],
+    push: NO_PUSH,
   });
   assert.equal(notifiedOn(sqlite, 'bill-1'), null);
 
   status = 200;
   calls.length = 0;
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 1);
   assert.equal(notifiedOn(sqlite, 'bill-1'), '2026-10-17');
 });
@@ -228,6 +256,7 @@ test('successful deliveries for different due dates are marked together, after d
     transfers: 0,
     delivered: 2,
     failures: [`${HOOK_A}: the endpoint answered 500`],
+    push: NO_PUSH,
   });
   assert.deepEqual(seenDuringDelivery, [
     [null, null, null],
@@ -256,12 +285,19 @@ test('a bill is not marked while one of two hooks failed, and the retry calls bo
     transfers: 0,
     delivered: 1,
     failures: [`${HOOK_B}: the endpoint answered 500`],
+    push: NO_PUSH,
   });
   assert.equal(notifiedOn(sqlite, 'bill-1'), null);
 
   statusB = 200;
   calls.length = 0;
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 2, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 2,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.deepEqual(calls.map((call) => call.url).sort(), [HOOK_A, HOOK_B]);
   assert.deepEqual(
     calls.map((call) => deliveryHeaders(call)['X-DQFinance-Delivery']),
@@ -278,12 +314,24 @@ test('with no active hook the bill stays open, so a hook added later receives it
   addBill(sqlite, 'bill-1', USER, '2026-10-17');
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
   assert.equal(notifiedOn(sqlite, 'bill-1'), null);
 
   sqlite.prepare('UPDATE webhook SET active = 1').run();
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 0, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(notifiedOn(sqlite, 'bill-1'), '2026-10-17');
 });
 
@@ -297,12 +345,24 @@ test("another user's bill is never announced to this user's hook, and another us
   addBill(sqlite, 'bill-other', OTHER, '2026-10-17');
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 0, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 0,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
   assert.equal(notifiedOn(sqlite, 'bill-other'), null);
 
   // The owner's own check announces the same bill, so the case above does not pass for want of a due bill.
-  assert.deepEqual(await checkDueBills(createDb(d1), OTHER), { bills: 1, transfers: 0, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), OTHER), {
+    bills: 1,
+    transfers: 0,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.deepEqual(
     calls.map((call) => call.url),
     [HOOK_B],
@@ -334,7 +394,7 @@ test('with no reminder, or a reminder of zero days, no hook is called', async ()
     sqlite.prepare('UPDATE user_settings SET reminder_lead_days = ? WHERE user_id = ?').run(leadDays, USER);
     assert.deepEqual(
       await checkDueBills(createDb(d1), USER),
-      { bills: 0, transfers: 0, delivered: 0, failures: [] },
+      { bills: 0, transfers: 0, delivered: 0, failures: [], push: NO_PUSH },
       `lead days ${leadDays}`,
     );
   }
@@ -350,7 +410,13 @@ test('a recurring transfer due inside the lead days is announced once, and the n
   addTransfer(sqlite, 'transfer-1', USER, '2026-10-15'); // due today
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 1, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 1,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 1);
   const call = calls[0]!;
   assert.equal(call.url, HOOK_A);
@@ -370,7 +436,13 @@ test('a recurring transfer due inside the lead days is announced once, and the n
   assert.equal(transferNotifiedOn(sqlite, 'transfer-1'), '2026-10-15');
 
   calls.length = 0;
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 0, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 0,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
 });
 
@@ -383,7 +455,13 @@ test('a transfer past the lead days, or an inactive one, is not announced', asyn
   addTransfer(sqlite, 'paused', USER, '2026-10-15', { active: 0 });
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 0, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 0,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
   assert.equal(transferNotifiedOn(sqlite, 'later'), null);
   assert.equal(transferNotifiedOn(sqlite, 'paused'), null);
@@ -397,12 +475,24 @@ test('with no active hook the transfer stays open, so a hook added later receive
   addTransfer(sqlite, 'transfer-1', USER, '2026-10-15');
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 1, delivered: 0, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 1,
+    delivered: 0,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(calls.length, 0);
   assert.equal(transferNotifiedOn(sqlite, 'transfer-1'), null);
 
   sqlite.prepare('UPDATE webhook SET active = 1').run();
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 0, transfers: 1, delivered: 1, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 0,
+    transfers: 1,
+    delivered: 1,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.equal(transferNotifiedOn(sqlite, 'transfer-1'), '2026-10-15');
 });
 
@@ -415,7 +505,13 @@ test('a bill and a transfer due in the same pass are two events with two deliver
   addTransfer(sqlite, 'due-1', USER, '2026-10-15'); // the same id text as the bill, on purpose
   const calls = stubFetch(() => 200);
 
-  assert.deepEqual(await checkDueBills(createDb(d1), USER), { bills: 1, transfers: 1, delivered: 2, failures: [] });
+  assert.deepEqual(await checkDueBills(createDb(d1), USER), {
+    bills: 1,
+    transfers: 1,
+    delivered: 2,
+    failures: [],
+    push: NO_PUSH,
+  });
   assert.deepEqual(calls.map((call) => deliveryHeaders(call)['X-DQFinance-Delivery']).sort(), [
     'due-1:2026-10-15',
     'recurring-transfer:due-1:2026-10-15',

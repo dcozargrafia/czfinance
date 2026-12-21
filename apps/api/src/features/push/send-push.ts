@@ -66,10 +66,20 @@ export function schedulePush(waitUntil: WaitUntil | undefined, ...args: Paramete
 
 const PUSH_BATCH_SIZE = 5;
 
+/** What one delivery did, counted per device and kind: the daily run's summary reads it (#108). */
+export type PushOutcome = {
+  /** The deliveries the push service accepted. */
+  sent: number;
+  /** The ones it refused, or that never reached it. */
+  failed: number;
+  /** The ones whose device answered gone, and was removed. */
+  gone: number;
+};
+
 /**
  * Delivers one notification, or one notification per kind, to the subscriptions a caller already
  * read, five at a time. It never throws: the write already landed, so a failed push is logged and
- * the remaining subscriptions are still tried.
+ * the remaining subscriptions are still tried. It returns what each delivery did, as counts only.
  */
 export async function deliverPush(
   db: Db,
@@ -78,8 +88,9 @@ export async function deliverPush(
   locale: Locale,
   config: PushConfig,
   kind: PushKind | BudgetAlert | (PushKind | BudgetAlert)[],
-) {
+): Promise<PushOutcome> {
   const kinds = Array.isArray(kind) ? kind : [kind];
+  const outcome: PushOutcome = { sent: 0, failed: 0, gone: 0 };
   // Collected across every kind and deleted together: the daily run budgets one delete per user,
   // however many kinds it sends and however many devices answered gone.
   const gone = new Set<string>();
@@ -93,6 +104,7 @@ export async function deliverPush(
       try {
         // Recheck stored endpoints before fetching them.
         if (!publicUrl(row.endpoint)) {
+          outcome.failed += 1;
           log.error('push.invalid_endpoint', { userId, subscriptionId: row.id });
           return;
         }
@@ -103,11 +115,16 @@ export async function deliverPush(
         );
         const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) });
         if (expiredPushStatus(response.status)) {
+          outcome.gone += 1;
           gone.add(row.id);
         } else if (!response.ok) {
+          outcome.failed += 1;
           log.error('push.delivery_failed', { userId, subscriptionId: row.id, status: response.status });
+        } else {
+          outcome.sent += 1;
         }
       } catch (error) {
+        outcome.failed += 1;
         log.error('push.delivery_error', { userId, subscriptionId: row.id, error });
       }
     };
@@ -115,12 +132,13 @@ export async function deliverPush(
       await Promise.all(live.slice(i, i + PUSH_BATCH_SIZE).map(deliver));
     }
   }
-  if (gone.size === 0) return;
+  if (gone.size === 0) return outcome;
   try {
     await db.delete(pushSubscription).where(inArray(pushSubscription.id, [...gone]));
   } catch (error) {
     log.error('push.expired_delete_failed', { userId, error });
   }
+  return outcome;
 }
 
 /**
