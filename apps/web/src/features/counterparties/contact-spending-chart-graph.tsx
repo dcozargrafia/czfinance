@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
 import type { CounterpartyDetail } from './counterparties-api';
 
 type Point = { month: string; label: string; spent: number; received: number };
@@ -38,6 +38,7 @@ export default function ContactSpendingChartGraph({
   currency: string;
   className?: string;
 }) {
+  const motion = useChartMotion();
   const locale = currentLocale();
   const points: Point[] = monthly
     .filter((row) => row.currency === currency)
@@ -92,7 +93,7 @@ export default function ContactSpendingChartGraph({
           strokeWidth={1.5}
           dot={false}
           activeDot={{ r: 3, fill: series.spent.stroke, strokeWidth: 0 }}
-          isAnimationActive={false}
+          {...motion}
         />
         <Line
           dataKey="received"
@@ -102,7 +103,7 @@ export default function ContactSpendingChartGraph({
           strokeWidth={1.5}
           dot={false}
           activeDot={{ r: 3, fill: series.received.stroke, strokeWidth: 0 }}
-          isAnimationActive={false}
+          {...motion}
         />
       </LineChart>
     </ChartContainer>

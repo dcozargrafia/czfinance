@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
 import { comparePoints, type CompareContact, type CompareMode } from './compare-points';
 
@@ -41,6 +41,7 @@ export default function ContactCompareChartGraph({
   className?: string;
 }) {
   const [mode, setMode] = useState<CompareMode>('spent');
+  const motion = useChartMotion();
   const locale = currentLocale();
   const points = comparePoints(contacts, currency, mode, (month) => monthLabel(month, locale));
   if (points.length === 0) return null;
@@ -128,7 +129,7 @@ export default function ContactCompareChartGraph({
               strokeWidth={1.5}
               dot={false}
               activeDot={{ r: 3, fill: pastel(index), strokeWidth: 0 }}
-              isAnimationActive={false}
+              {...motion}
             />
           ))}
           <Line
@@ -138,7 +139,7 @@ export default function ContactCompareChartGraph({
             strokeWidth={2.5}
             dot={false}
             activeDot={{ r: 3, fill: TOTAL, strokeWidth: 0 }}
-            isAnimationActive={false}
+            {...motion}
           />
         </LineChart>
       </ChartContainer>

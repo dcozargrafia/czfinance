@@ -142,6 +142,8 @@ No dependency: CSS keyframes in `styles.css`, `IntersectionObserver` and one can
 
 The one other exception is the confetti on reaching a savings goal: one burst of token-colored squares over the goals page, about 2.5 seconds, skipped under reduced motion.
 
+The charts are the last one. Each line draws from left to right when it mounts, and moves to its new shape when the data changes (the 3 or 12 months switch, a contact added to the comparison), so a change reads as a change and not a jump. Recharts draws by stepping `stroke-dasharray` in JavaScript, not by `transform` or `opacity`, and it cannot read a CSS variable: `useChartMotion` (`shared/ui/chart.tsx`) reads `--duration-reveal` and `--ease-out-expo` from the computed style once and every series spreads it. The hook also listens to `prefers-reduced-motion` and turns the animation off, so the chart paints its final state at once; it does not pass Recharts' own `'auto'`, because in 3.8 that left a dashed line solid. Without the tokens, or where the media query cannot be asked, the charts stay still.
+
 ## Language
 
 The app is bilingual (English and Spanish) from the first screen. The catalog is `packages/i18n`, and every visible string comes from it, so a new string missing from `messages/en.json` or `messages/es.json` breaks the type check. Use a hyphen `-` in visible text; no em or en dashes.
