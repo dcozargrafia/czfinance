@@ -5,7 +5,7 @@ import { formatDay } from '#/shared/dates';
 import { axisSignificantDigits } from '#/shared/axis-digits';
 import { m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
 import { Skeleton } from '#/shared/ui/skeleton';
 import type { useForecast } from './spending-api';
 
@@ -34,6 +34,7 @@ export default function ForecastChartGraph({
   forecast: ReturnType<typeof useForecast>;
 }) {
   const hatchId = useId();
+  const motion = useChartMotion();
 
   if (forecast.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
   if (forecast.error) {
@@ -126,7 +127,7 @@ export default function ForecastChartGraph({
             type="monotone"
             stroke="none"
             fill={`url(#${hatchId})`}
-            isAnimationActive={false}
+            {...motion}
             activeDot={false}
             tooltipType="none"
           />
@@ -137,7 +138,7 @@ export default function ForecastChartGraph({
             strokeWidth={1.5}
             dot={false}
             activeDot={{ r: 3, fill: 'var(--ink)', strokeWidth: 0 }}
-            isAnimationActive={false}
+            {...motion}
           />
           <Line
             dataKey="forecast"
@@ -147,7 +148,7 @@ export default function ForecastChartGraph({
             strokeDasharray="4 4"
             dot={false}
             activeDot={{ r: 3, fill: 'var(--signal)', strokeWidth: 0 }}
-            isAnimationActive={false}
+            {...motion}
           />
           {today?.forecast !== undefined && (
             <ReferenceDot

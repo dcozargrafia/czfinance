@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import type { SourceRef } from '#/features/accounts/sources';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '#/shared/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
 import { Skeleton } from '#/shared/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
 import { useBalanceHistory } from './balances-api';
@@ -50,6 +50,7 @@ const series = {
  */
 export default function BalanceChartGraph({ currency, source, className }: BalanceChartProps) {
   const [range, setRange] = useState<Range>('3');
+  const motion = useChartMotion();
   const history = useBalanceHistory({
     months: Number(range),
     ...(source && { sourceType: source.type, sourceId: source.id }),
@@ -160,7 +161,7 @@ export default function BalanceChartGraph({ currency, source, className }: Balan
               strokeWidth={1.5}
               dot={false}
               activeDot={{ r: 3, fill: series[key].stroke, strokeWidth: 0 }}
-              isAnimationActive={false}
+              {...motion}
             />
           ))}
         </LineChart>

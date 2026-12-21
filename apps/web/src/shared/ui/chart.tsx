@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cn } from 'cn';
 import type { TooltipValueType } from 'recharts';
 import * as RechartsPrimitive from 'recharts';
+import { type ChartMotion, chartMotionFrom, STILL_CHART } from './chart-motion';
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
 type TooltipNameType = number | string;
@@ -159,4 +160,32 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
 
-export { ChartContainer, ChartTooltip, ChartTooltipContent };
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeToReducedMotion(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+// Where the media query cannot be asked (the server, jsdom), the chart stays still.
+function prefersReducedMotion() {
+  return typeof window.matchMedia !== 'function' || window.matchMedia(REDUCED_MOTION).matches;
+}
+
+/**
+ * The motion every series spreads on: the tokens' reveal timing, still under reduced motion.
+ * It decides reduced motion itself instead of passing Recharts `'auto'`: in 3.8 a `Line` treats
+ * `'auto'` as on even when the media query turned the animation off, and paints its dash as
+ * `0px, 0px`, so a dashed line came out solid.
+ */
+function useChartMotion(): ChartMotion {
+  const reducedMotion = React.useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => true);
+  return React.useMemo(
+    () => (reducedMotion ? STILL_CHART : chartMotionFrom(getComputedStyle(document.documentElement))),
+    [reducedMotion],
+  );
+}
+
+export { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion };
