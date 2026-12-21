@@ -19,6 +19,8 @@ export const userSettings = sqliteTable('user_settings', {
   spendingTargetCents: cents('spending_target_cents'),
   // How many days before a bill falls due the app warns; null when it does not warn.
   reminderLeadDays: integer('reminder_lead_days'),
+  // The last month, YYYY-MM, whose summary push was claimed (#60); null until the first one.
+  monthlySummaryFor: text('monthly_summary_for'),
   onboardedAt: timestamp('onboarded_at').notNull(),
 });
 

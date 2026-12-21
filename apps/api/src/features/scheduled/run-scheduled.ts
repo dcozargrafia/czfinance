@@ -5,6 +5,8 @@ import { session, user } from '../auth/auth.schema';
 import { expiringConsentCohort, remindExpiringConsents } from '../bank-sync/remind-expiring-consents';
 import { bankSyncSecret } from '../bank-sync/save-credentials';
 import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts';
+import { inSummaryWindow } from '../spending/monthly-summary';
+import { monthlySummaryCohort, sendMonthlySummary } from '../spending/send-monthly-summary';
 import type { PushConfig } from '../push/push-config';
 import type { PushOutcome } from '../push/send-push';
 import { pushSubscription } from '../push/push-subscription.schema';
@@ -18,7 +20,7 @@ import { guestCutoff } from './guest-retention';
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
  * `db.batch()` call, which D1 counts as one query against the per-invocation limit however many
  * statements it carries (https://developers.cloudflare.com/d1/platform/limits/#batch-limits), each
- * of the three jobs reads its cohort with one query, a due check costs up to four: the scan of both
+ * of the three daily jobs reads its cohort with one query, a due check costs up to four: the scan of both
  * due tables, one `db.batch()` that reads the hooks and the push subscriptions, the dead-device
  * delete inside `deliverPush` (one statement however many endpoints answered gone), and one
  * `db.batch()` that writes both tables' `notified_on` and `push_notified_on` stamps. A bank sync
@@ -29,6 +31,11 @@ import { guestCutoff } from './guest-retention';
  * every user who asked for one, and the rest goes to the daily sync and the expiry reminder, which
  * keeps at least one slot: a reminder only reaches a consent inside its last week, and a floor of
  * zero would switch the reminder off instead of shrinking it.
+ *
+ * The monthly summary (#60) borrows its share only on the days it can be due, with push on: its
+ * cohort read, then two queries a user (one `db.batch()` that claims the month and reads the
+ * expenses, the devices and the category names, and the dead-device delete). Those days the bill
+ * reminders and the expiry reminder give up one slot each; the bank sync keeps its four.
  */
 const QUERY_BUDGET = 50;
 const GUEST_CLEANUP_QUERIES = 1;
@@ -38,23 +45,31 @@ const COHORT_READ_QUERIES = 3;
 const BILL_QUERIES_PER_USER = 4;
 const BANK_QUERIES_PER_USER = 3;
 const EXPIRY_QUERIES_PER_USER = 3;
-const SHARED_QUERIES = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES;
+const SUMMARY_BATCH_SIZE = 3;
+const SUMMARY_QUERIES = 1 + SUMMARY_BATCH_SIZE * 2;
 
-// The cohorts are independent of guestOwnedTables: the cleanup batch always costs one query.
-const REMINDER_BATCH_SIZE = Math.floor((SHARED_QUERIES * 2) / 3 / BILL_QUERIES_PER_USER);
-const REST_QUERIES = SHARED_QUERIES - REMINDER_BATCH_SIZE * BILL_QUERIES_PER_USER;
-// At least one slot: a floor of zero would switch the consent reminder off instead of shrinking it.
-const EXPIRY_BATCH_SIZE = Math.max(1, Math.floor(REST_QUERIES / 3 / EXPIRY_QUERIES_PER_USER));
-const BANK_BATCH_SIZE = Math.floor(
-  (REST_QUERIES - EXPIRY_BATCH_SIZE * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER,
-);
+/**
+ * Each daily cohort's size. The cohorts are independent of guestOwnedTables: the cleanup batch always
+ * costs one query. Today 7 bill reminders, 2 consent reminders and 4 bank syncs; 6, 1 and 4 on a
+ * summary day.
+ */
+export function cohortSizes(summaryDay: boolean) {
+  const shared = QUERY_BUDGET - GUEST_CLEANUP_QUERIES - COHORT_READ_QUERIES - (summaryDay ? SUMMARY_QUERIES : 0);
+  const reminders = Math.floor((shared * 2) / 3 / BILL_QUERIES_PER_USER);
+  const rest = shared - reminders * BILL_QUERIES_PER_USER;
+  // At least one slot: a floor of zero would switch the consent reminder off instead of shrinking it.
+  const expiry = Math.max(1, Math.floor(rest / 3 / EXPIRY_QUERIES_PER_USER));
+  const bank = Math.floor((rest - expiry * EXPIRY_QUERIES_PER_USER) / BANK_QUERIES_PER_USER);
+  return { reminders, expiry, bank };
+}
 
 /**
  * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
  * bills of each user who asked for a reminder and has an active hook or, when push is configured, a push
  * device, so a reminder does not wait for the user to open the app. It then reminds the users whose bank
  * consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
- * movements reach the review inbox without the user doing anything. A guest, a bill check, a reminder or
+ * movements reach the review inbox without the user doing anything. In the first week of a month it
+ * last sends each user with a push device the summary of the month before (#60). A guest, a bill check, a reminder or
  * a bank account that fails is logged, and the rest still run. Without the instance secret bank sync is
  * off (S2), and without the push keys no reminder leaves the Worker; so a user who never configured a
  * bank sees no behavior change (S1).
@@ -73,9 +88,11 @@ export async function runScheduled(
   }
 
   const day = Math.floor(now.getTime() / 86_400_000);
+  const summaryDay = Boolean(options.push) && inSummaryWindow(now);
+  const sizes = cohortSizes(summaryDay);
 
-  await job('due_bills', { cap: REMINDER_BATCH_SIZE, users: 0, failedUsers: 0, ...dueCounts() }, async (summary) => {
-    const candidates = await reminderCohort(db, day, options.push);
+  await job('due_bills', { cap: sizes.reminders, users: 0, failedUsers: 0, ...dueCounts() }, async (summary) => {
+    const candidates = await reminderCohort(db, day, sizes.reminders, options.push);
     summary.users = candidates.length;
     for (const { userId, ...settings } of candidates) {
       try {
@@ -93,10 +110,10 @@ export async function runScheduled(
   });
 
   const pushOn = Boolean(options.push);
-  const expiry = { enabled: pushOn, cap: EXPIRY_BATCH_SIZE, users: 0, failedUsers: 0, reminded: 0, ...pushCounts() };
+  const expiry = { enabled: pushOn, cap: sizes.expiry, users: 0, failedUsers: 0, reminded: 0, ...pushCounts() };
   await job('expiry_reminder', expiry, async (summary) => {
     if (!options.push) return;
-    const cohort = await expiringConsentCohort(db, { day, size: EXPIRY_BATCH_SIZE, now });
+    const cohort = await expiringConsentCohort(db, { day, size: sizes.expiry, now });
     summary.users = cohort.length;
     for (const { userId, locale } of cohort) {
       try {
@@ -114,7 +131,7 @@ export async function runScheduled(
   const bankOn = Boolean(bankSyncSecret(options.bankSecret));
   const bank = {
     enabled: bankOn,
-    cap: BANK_BATCH_SIZE,
+    cap: sizes.bank,
     users: 0,
     failedUsers: 0,
     accounts: 0,
@@ -125,7 +142,7 @@ export async function runScheduled(
   };
   await job('bank_sync', bank, async (summary) => {
     if (!bankOn) return;
-    const cohort = await bankSyncCohort(db, { day, size: BANK_BATCH_SIZE, now });
+    const cohort = await bankSyncCohort(db, { day, size: sizes.bank, now });
     summary.users = cohort.length;
     for (const { userId } of cohort) {
       try {
@@ -138,6 +155,35 @@ export async function runScheduled(
       } catch (error) {
         summary.failedUsers += 1;
         log.error('scheduled.bank_sync_failed', { job: 'bank_sync', userId, error });
+      }
+    }
+  });
+
+  const monthly = {
+    enabled: summaryDay,
+    cap: SUMMARY_BATCH_SIZE,
+    users: 0,
+    failedUsers: 0,
+    summarized: 0,
+    empty: 0,
+    ...pushCounts(),
+  };
+  await job('monthly_summary', monthly, async (summary) => {
+    if (!summaryDay || !options.push) return;
+    const cohort = await monthlySummaryCohort(db, { size: SUMMARY_BATCH_SIZE, now });
+    summary.users = cohort.length;
+    for (const candidate of cohort) {
+      try {
+        const push = await sendMonthlySummary(db, candidate, options.push);
+        if (!push) {
+          summary.empty += 1;
+          continue;
+        }
+        summary.summarized += 1;
+        addPush(summary, push);
+      } catch (error) {
+        summary.failedUsers += 1;
+        log.error('scheduled.monthly_summary_failed', { job: 'monthly_summary', userId: candidate.userId, error });
       }
     }
   });
@@ -183,7 +229,7 @@ function addPush(summary: ReturnType<typeof pushCounts>, push: PushOutcome) {
  * Today's bill reminders: the users who asked for one and can be reached by an active hook or, when
  * push is configured, a push device, rotated daily so a cohort smaller than the list reaches everyone.
  */
-function reminderCohort(db: Db, day: number, push: PushConfig | null | undefined) {
+function reminderCohort(db: Db, day: number, size: number, push: PushConfig | null | undefined) {
   const count = sql`count(*) over ()`;
   const position = sql`row_number() over (order by ${userSettings.userId}) - 1`;
   const webhookCohort = inArray(
@@ -210,8 +256,8 @@ function reminderCohort(db: Db, day: number, push: PushConfig | null | undefined
         and(gt(userSettings.reminderLeadDays, 0), or(eq(user.isAnonymous, false), isNull(user.isAnonymous)), reachable),
       )
       // Advance the window daily rather than permanently skipping users beyond the first batch.
-      .orderBy(sql`((${position}) - ${day * REMINDER_BATCH_SIZE} % ${count} + ${count}) % ${count}`)
-      .limit(REMINDER_BATCH_SIZE)
+      .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
+      .limit(size)
   );
 }
 

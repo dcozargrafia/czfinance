@@ -183,7 +183,7 @@ test('a run logs one summary per job, with counts and durations only (#108)', as
 
     assert.deepEqual(
       parsed.map((entry) => entry.job),
-      ['guest_cleanup', 'due_bills', 'expiry_reminder', 'bank_sync'],
+      ['guest_cleanup', 'due_bills', 'expiry_reminder', 'bank_sync', 'monthly_summary'],
     );
     for (const line of lines) {
       for (const secret of secrets) assert.ok(!line.includes(secret), `a summary leaked ${secret}: ${line}`);
@@ -197,7 +197,9 @@ test('a run logs one summary per job, with counts and durations only (#108)', as
       assert.equal(fields.failed, false);
     }
 
-    const [cleanup, bills, expiry, bank] = parsed.map(({ level, event, timestamp, job, elapsedMs, ...rest }) => rest);
+    const [cleanup, bills, expiry, bank, monthly] = parsed.map(
+      ({ level, event, timestamp, job, elapsedMs, ...rest }) => rest,
+    );
     assert.equal(cleanup!.guests, 1);
     assert.ok((cleanup!.rows as number) >= 1);
     assert.deepEqual(bills, {
@@ -236,6 +238,19 @@ test('a run logs one summary per job, with counts and durations only (#108)', as
       stored: 2,
       failed: false,
     });
+    // November 29 is no summary day anywhere on Earth: the job reads nothing and says it is off.
+    assert.deepEqual(monthly, {
+      enabled: false,
+      cap: 3,
+      users: 0,
+      failedUsers: 0,
+      summarized: 0,
+      empty: 0,
+      pushes: 0,
+      pushFailures: 0,
+      devicesGone: 0,
+      failed: false,
+    });
   } finally {
     restore();
   }
@@ -246,7 +261,7 @@ test('a job that is off still logs its line, so off reads apart from an empty co
   try {
     const { parsed } = await summariesOf(() => runScheduled(app.db, new Date(NOW)));
     const off = parsed.filter((entry) => entry.enabled === false).map((entry) => entry.job);
-    assert.deepEqual(off, ['expiry_reminder', 'bank_sync']);
+    assert.deepEqual(off, ['expiry_reminder', 'bank_sync', 'monthly_summary']);
   } finally {
     restore();
   }
