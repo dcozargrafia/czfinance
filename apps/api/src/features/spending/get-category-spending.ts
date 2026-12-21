@@ -12,7 +12,7 @@ import { requireSettings } from '../settings/get-settings';
 import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
 import { monthOf } from '../transactions/installments';
 import { transaction } from '../transactions/transaction.schema';
-import { categorySpending, previousMonthOf } from './category-spending';
+import { categorySpending, previousMonthOf, type CategoryExpense } from './category-spending';
 
 export const getCategorySpendingInput = z.object({
   month: z
@@ -23,25 +23,16 @@ export const getCategorySpendingInput = z.object({
 });
 
 /**
- * What the expenses of a calendar month went to, per currency and category, with the month before
- * beside each figure. Every account counts, savings ones included: an expense paid from savings is
- * still money spent. Transfers and balance adjustments are never expenses (D3).
+ * The expenses that weigh on a month and the month before, on the user's clock, plus every spread
+ * expense that may still owe either of them a share. Installments are capped at 24 months, so two
+ * years before the month before. The query is returned unawaited, so the daily run can batch it.
  */
-export async function getCategorySpending(
-  db: Db,
-  userId: string,
-  locale: Locale,
-  input: z.infer<typeof getCategorySpendingInput>,
-) {
-  const settings = await requireSettings(db, userId);
-  const month = input.month ?? todayIn(settings.timezone).slice(0, 7);
+export function monthExpenseRows(db: Db, userId: string, timeZone: string, month: string) {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number];
   const firstDay = (monthIndex: number, yearOffset = 0) =>
-    startOfDayIn(settings.timezone, new Date(Date.UTC(year + yearOffset, monthIndex, 1)).toISOString().slice(0, 10));
+    startOfDayIn(timeZone, new Date(Date.UTC(year + yearOffset, monthIndex, 1)).toISOString().slice(0, 10));
 
-  // The two months read, on the user's clock, plus every spread expense that may still owe either
-  // of them a share. Installments are capped at 24 months, so two years before the month before.
-  const rows = await db
+  return db
     .select({
       categoryId: transaction.categoryId,
       currency: movementCurrency,
@@ -64,16 +55,30 @@ export async function getCategorySpending(
         ),
       ),
     );
+}
 
-  const blocks = categorySpending(
-    rows.map((row) => ({
-      ...row,
-      amountCents: Number(row.amountCents),
-      month: monthOf(row.occurredAt, settings.timezone),
-    })),
-    month,
-    settings.primaryCurrency,
-  );
+/** The rows of `monthExpenseRows` as the pure rule reads them. */
+export const categoryExpenses = (
+  rows: Awaited<ReturnType<typeof monthExpenseRows>>,
+  timeZone: string,
+): CategoryExpense[] =>
+  rows.map((row) => ({ ...row, amountCents: Number(row.amountCents), month: monthOf(row.occurredAt, timeZone) }));
+
+/**
+ * What the expenses of a calendar month went to, per currency and category, with the month before
+ * beside each figure. Every account counts, savings ones included: an expense paid from savings is
+ * still money spent. Transfers and balance adjustments are never expenses (D3).
+ */
+export async function getCategorySpending(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  input: z.infer<typeof getCategorySpendingInput>,
+) {
+  const settings = await requireSettings(db, userId);
+  const month = input.month ?? todayIn(settings.timezone).slice(0, 7);
+  const rows = await monthExpenseRows(db, userId, settings.timezone, month);
+  const blocks = categorySpending(categoryExpenses(rows, settings.timezone), month, settings.primaryCurrency);
   const ids = [...new Set(blocks.flatMap((block) => block.categories.map((row) => row.categoryId)))];
   const categories =
     ids.length === 0

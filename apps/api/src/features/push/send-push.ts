@@ -11,7 +11,7 @@ import { expiredPushStatus } from './expired-push-status';
 import { pushConfigFrom, type PushConfig } from './push-config';
 import { pushSubscription } from './push-subscription.schema';
 import { claimBudgetAlerts } from '../budgets/budget-alerts';
-import { pushCopy, type BudgetAlert, type PushKind } from './push-copy';
+import { pushCopy, type BudgetAlert, type MonthlySummaryPush, type PushKind } from './push-copy';
 
 export type WaitUntil = (task: Promise<void>) => void;
 
@@ -87,7 +87,7 @@ export async function deliverPush(
   subscriptions: (typeof pushSubscription.$inferSelect)[],
   locale: Locale,
   config: PushConfig,
-  kind: PushKind | BudgetAlert | (PushKind | BudgetAlert)[],
+  kind: PushKind | BudgetAlert | MonthlySummaryPush | (PushKind | BudgetAlert)[],
 ): Promise<PushOutcome> {
   const kinds = Array.isArray(kind) ? kind : [kind];
   const outcome: PushOutcome = { sent: 0, failed: 0, gone: 0 };

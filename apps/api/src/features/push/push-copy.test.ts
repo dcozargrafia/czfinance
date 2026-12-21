@@ -72,3 +72,41 @@ test('budget alerts name the budget and its category, and tell 80% from over', (
   });
   assert.equal(pushCopy({ budget: 'over', category: 'Food' }, 'en').title, 'Food budget used up');
 });
+
+test('the monthly summary names the month, the total, the change and the highlight, and opens its month (#60)', () => {
+  const summary = {
+    month: '2026-11',
+    currency: 'EUR',
+    totalCents: 123_456,
+    changePercent: -8,
+    highlight: { kind: 'riser' as const, category: 'Restaurantes' },
+  };
+  const es = pushCopy({ summary }, 'es');
+  assert.equal(es.title, 'Noviembre: gastaste 1234,56\u00a0€');
+  assert.equal(es.body, '−8\u00a0% frente a octubre. Lo que más subió: Restaurantes');
+  assert.equal(es.url, '/spending?month=2026-11');
+
+  const en = pushCopy(
+    { summary: { ...summary, currency: 'USD', changePercent: 12, highlight: { kind: 'top', category: 'Rent' } } },
+    'en',
+  );
+  assert.equal(en.title, 'November: you spent $1,234.56');
+  assert.equal(en.body, '+12% vs October. Biggest spend: Rent');
+});
+
+test('a monthly summary with no month before to compare says only its highlight (#60)', () => {
+  const copy = pushCopy(
+    {
+      summary: {
+        month: '2027-01',
+        currency: 'COP',
+        totalCents: 5_000_000,
+        changePercent: null,
+        highlight: { kind: 'top', category: 'Mercado' },
+      },
+    },
+    'es',
+  );
+  assert.match(copy.title, /^Enero: gastaste /);
+  assert.equal(copy.body, 'Lo que más gastaste: Mercado');
+});
