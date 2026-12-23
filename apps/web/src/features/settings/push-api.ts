@@ -44,10 +44,31 @@ async function subscribe() {
   });
 }
 
+const isOwnedElsewhere = (caught: unknown) => caught instanceof ApiError && caught.code === 'push_subscription_owned';
+
+/**
+ * Stores this browser's subscription and returns the payload stored. One the server refuses as
+ * another account's was left by a session that ended without the sign-out button (it expired):
+ * the browser drops it and subscribes again. A new subscription brings a new endpoint, so no
+ * account takes over another's row, and the old one goes at its next push (410) (#126).
+ */
+async function saveSubscription(subscription: PushSubscription) {
+  const json = subscriptionPayload(subscription);
+  try {
+    await unwrap(api.api['push-subscriptions'].$put({ json }));
+    return json;
+  } catch (caught) {
+    if (!isOwnedElsewhere(caught)) throw caught;
+  }
+  await subscription.unsubscribe();
+  const renewed = subscriptionPayload(await subscribe());
+  await unwrap(api.api['push-subscriptions'].$put({ json: renewed }));
+  return renewed;
+}
+
 /** Registers the worker, subscribes with the server's VAPID key, and stores the subscription. */
 export async function enablePush() {
-  const json = subscriptionPayload(await subscribe());
-  await unwrap(api.api['push-subscriptions'].$put({ json }));
+  await saveSubscription(await subscribe());
 }
 
 /** Turns push off in this browser and forgets the endpoint server-wide. */
@@ -62,6 +83,16 @@ export async function disablePush() {
   }
   await subscription.unsubscribe();
   await unwrap(api.api['push-subscriptions'].$delete({ json: { endpoint } }));
+}
+
+/**
+ * Sign-out: this browser stops receiving the account's pushes (#126). Best effort, because nothing
+ * may keep someone from signing out: the browser's unsubscribe alone stops delivery, and a row the
+ * server still holds goes at its next push (410).
+ */
+export async function dropPushOnSignOut() {
+  if (!pushSupported()) return;
+  await disablePush().catch(() => {});
 }
 
 function currentSubscription() {
@@ -103,22 +134,26 @@ export function usePushUpdates(userId: string | undefined) {
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
 
+    // Store a fingerprint, not the endpoint or Web Push auth secret.
+    async function fingerprintOf(json: ReturnType<typeof subscriptionPayload>) {
+      const input = new TextEncoder().encode(JSON.stringify([userId, json]));
+      const digest = await crypto.subtle.digest('SHA-256', input);
+      return toBase64Url(new Uint8Array(digest));
+    }
+
     async function sync() {
       const current = await currentSubscription();
       if (!active) return;
-      const json = subscriptionPayload(current ?? (await subscribe()));
-      // Store a fingerprint, not the endpoint or Web Push auth secret.
-      const input = new TextEncoder().encode(JSON.stringify([userId, json]));
-      const digest = await crypto.subtle.digest('SHA-256', input);
-      const fingerprint = toBase64Url(new Uint8Array(digest));
+      const subscription = current ?? (await subscribe());
+      const fingerprint = await fingerprintOf(subscriptionPayload(subscription));
       try {
         if (localStorage.getItem(SYNCED_SUBSCRIPTION_KEY) === fingerprint) return;
       } catch {
         // Sync normally if storage is blocked.
       }
       if (!active) return;
-      await unwrap(api.api['push-subscriptions'].$put({ json }));
-      if (active) localStorage.setItem(SYNCED_SUBSCRIPTION_KEY, fingerprint);
+      const saved = await saveSubscription(subscription);
+      if (active) localStorage.setItem(SYNCED_SUBSCRIPTION_KEY, await fingerprintOf(saved));
     }
 
     // Only successful saves are remembered; the next page load retries a failure.

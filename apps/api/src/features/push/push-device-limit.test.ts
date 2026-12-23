@@ -69,3 +69,21 @@ test('a user under the limit keeps every device', async (t) => {
 
   assert.equal(endpoints(USER_ID).length, PUSH_DEVICE_LIMIT);
 });
+
+test('an endpoint another account registered is refused and keeps its owner and keys', async (t) => {
+  const { sqlite, db, insert, endpoints } = setup();
+  t.after(() => sqlite.close());
+  insert.run('other-sub', OTHER_USER, endpoint(0), 'other-key', 'other-auth', 1);
+
+  await assert.rejects(savePushSubscription(db, USER_ID, { endpoint: endpoint(0), ...keys }), {
+    code: 'push_subscription_owned',
+    status: 409,
+  });
+
+  assert.deepEqual(endpoints(OTHER_USER), [endpoint(0)]);
+  assert.deepEqual(endpoints(USER_ID), []);
+  const row = sqlite.prepare('SELECT p256dh FROM push_subscription WHERE endpoint = ?').get(endpoint(0)) as {
+    p256dh: string;
+  };
+  assert.equal(row.p256dh, 'other-key');
+});

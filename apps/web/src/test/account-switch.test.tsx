@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSignOut } from '#/features/auth/sign-out';
+import { useSignOut } from '#/features/settings/sign-out';
 import { appGate } from '#/features/settings/session-guard';
 import { resetApi, respond } from '#/test/fake-api';
 

@@ -4,7 +4,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { Locale } from '#/shared/i18n';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
-import { useSignOut } from '#/features/auth/sign-out';
+import { useSignOut } from '#/features/settings/sign-out';
 import { appGate } from '#/features/settings/session-guard';
 import { useSettings } from '#/features/settings/settings-api';
 import { usePushUpdates } from '#/features/settings/push-api';
