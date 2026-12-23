@@ -8,6 +8,15 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-23
+
+### Fixed
+
+- **No trace of the previous account after switching accounts** (PR #127, #125) — **Daniel Cózar** (`@dcozargrafia`):
+  - Signing out and then in with another account in the same tab no longer shows the first account's balances, movements or settings for a moment. Signing out empties what the app had loaded, and a session that ended another way (it expired, or changed in another tab) is caught before the next screen opens.
+- **A browser stops receiving the previous account's notifications** (PR #128, #126) — **Daniel Cózar** (`@dcozargrafia`):
+  - Signing out turns off that browser's notifications for the account, so the next person on the device sees none of its bills, reminders or monthly summary. Whoever signs in next can turn notifications on there instead of being told the browser belongs to another account, also when the previous session expired without signing out.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added
