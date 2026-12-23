@@ -1,4 +1,4 @@
-import { useSignOut } from '#/features/auth/sign-out';
+import { useSignOut } from '#/features/settings/sign-out';
 import { m } from '#/shared/i18n';
 import { Button } from '#/shared/ui/button';
 import { Section } from '#/shared/ui/page';

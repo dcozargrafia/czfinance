@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { authClient } from './auth-client';
+import { authClient } from '#/features/auth/auth-client';
 
 /**
  * Sign out of this browser and drop everything the account fetched, so the next person on the
