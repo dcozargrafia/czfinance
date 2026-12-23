@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { Locale } from '#/shared/i18n';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
+import { useSignOut } from '#/features/auth/sign-out';
 import { appGate } from '#/features/settings/session-guard';
 import { useSettings } from '#/features/settings/settings-api';
 import { usePushUpdates } from '#/features/settings/push-api';
@@ -180,6 +181,7 @@ function AppLayout() {
 /** Full-screen menu with every destination as a large numbered link, at every size. */
 function MenuDialog({ name, email, inboxCount }: { name: string; email: string; inboxCount: number }) {
   const { data: session } = authClient.useSession();
+  const signOut = useSignOut();
   const groups = navGroupsFor(session?.user.role === SUPER_ADMIN);
   // The links count 01, 02... across the blocks, so a title never restarts the sequence.
   const numbers = new Map(groups.flatMap(({ items }) => items).map((link, index) => [link.to, index + 1]));
@@ -236,7 +238,7 @@ function MenuDialog({ name, email, inboxCount }: { name: string; email: string; 
               <p className="label-mono truncate text-ink">{name}</p>
               <p className="label-mono truncate text-muted-foreground">{email}</p>
             </div>
-            <button type="button" className="label-mono link-draw text-ink" onClick={() => void authClient.signOut()}>
+            <button type="button" className="label-mono link-draw text-ink" onClick={() => void signOut()}>
               {m.action_sign_out()}
             </button>
           </div>
@@ -258,6 +260,7 @@ function initials(name: string, email: string) {
 
 /** From xl up the account is also the avatar: name, Settings, Sign out. */
 function ProfileMenu({ name, email }: { name: string; email: string }) {
+  const signOut = useSignOut();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -278,7 +281,7 @@ function ProfileMenu({ name, email }: { name: string; email: string }) {
           <DropdownMenuItem asChild>
             <Link to="/settings">{m.nav_settings()}</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => void authClient.signOut()}>
+          <DropdownMenuItem variant="destructive" onSelect={() => void signOut()}>
             {m.action_sign_out()}
           </DropdownMenuItem>
         </DropdownMenuGroup>

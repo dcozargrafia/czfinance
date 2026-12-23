@@ -37,7 +37,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 
 ## Web (`apps/web/src/features/`)
 
-- `auth/`: also the OAuth consent card, and the anonymous client that signs a guest in. `session-gate.ts` (pure) is the one redirect decision for both `/_app` and `/onboarding`, and `settings/session-guard.ts` is its `beforeLoad` wiring (in `settings/` because it reads the settings query, and `auth/` imports no feature): the gates run before a page renders, so the shell only composes layout.
+- `auth/`: also the OAuth consent card, and the anonymous client that signs a guest in. `session-gate.ts` (pure) is the one redirect decision for both `/_app` and `/onboarding`, and `settings/session-guard.ts` is its `beforeLoad` wiring (in `settings/` because it reads the settings query, and `auth/` imports no feature): the gates run before a page renders, so the shell only composes layout. `sign-out.ts` (`useSignOut`) is the one way out: it ends the session and empties the query cache, and the app gate also empties it whenever the session belongs to another user than the cached data (#125).
 - `admin/`: the super-admin console at `/admin` (registration mode, demo toggle, invites, and users).
 - `landing/`: the signed-out home at `/`, the only feature that imports `demo/`.
 - `legal/`: the public privacy and terms pages (`/privacy`, `/terms`), a signed-out leaf that imports no other feature.

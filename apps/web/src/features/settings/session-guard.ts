@@ -38,7 +38,25 @@ async function readSession() {
   }
   // Fill the client's session store, so the shell renders without a second request.
   if (data) authClient.hydrateSession(data);
-  return { state: data ? ('signed-in' as const) : ('signed-out' as const), guest: Boolean(data?.user.isAnonymous) };
+  return {
+    state: data ? ('signed-in' as const) : ('signed-out' as const),
+    userId: data?.user.id,
+    guest: Boolean(data?.user.isAnonymous),
+  };
+}
+
+/** The user whose data each tab's cache holds; a WeakMap, so the gate keeps no cache alive. */
+const cacheOwners = new WeakMap<QueryClient, string | undefined>();
+
+/**
+ * Empty the cache when the session belongs to someone else than the data in it. The sign-out
+ * button empties it too, but a session also ends by expiring, in another tab, or by a guest
+ * signing up, and the next person on the device must never see the previous one's data (#125).
+ */
+function claimCache(queryClient: QueryClient, userId: string | undefined) {
+  if (cacheOwners.has(queryClient) && cacheOwners.get(queryClient) === userId) return;
+  queryClient.clear();
+  cacheOwners.set(queryClient, userId);
 }
 
 function apply(decision: GateDecision) {
@@ -48,6 +66,8 @@ function apply(decision: GateDecision) {
 /** `/_app` beforeLoad: the one place the shell admits or redirects a visitor. */
 export async function appGate({ context }: GateArgs) {
   const session = await readSession();
+  // Before settings are read: a fresh answer in the cache could still be the previous account's.
+  claimCache(context.queryClient, session.userId);
   // No session means no settings to read: one request less for every signed-out visitor.
   const settings = session.state === 'signed-out' ? 'pending' : await readSettings(context.queryClient);
   apply(appGateDecision({ session: session.state, settings, guest: session.guest }));
