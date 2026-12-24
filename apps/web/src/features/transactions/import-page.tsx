@@ -280,7 +280,7 @@ export function ImportPage() {
                     <TableCell className="label-mono whitespace-nowrap tabular-nums">
                       <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
                     </TableCell>
-                    <TableCell className="text-ink">
+                    <TableCell className="text-ink md:min-w-48">
                       <span className="flex flex-wrap items-center gap-2">
                         {row.duplicate ? (
                           row.title || row.categoryName

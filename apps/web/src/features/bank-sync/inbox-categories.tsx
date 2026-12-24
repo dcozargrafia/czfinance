@@ -95,7 +95,8 @@ export function InboxMovement({
         onChange={onToggle}
         aria-label={m.inbox_select_row({ title })}
       />
-      <div className="grid min-w-0 gap-1">
+      {/* One shrinkable column, so a long bank text truncates instead of widening the row. */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {categorizable(row) ? (
           <TitleField
             id={`inbox-title-${row.id}`}

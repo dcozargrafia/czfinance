@@ -59,7 +59,8 @@ export function TitleField({
 }) {
   const title = titles.titleOf(rowKey, row);
   return (
-    <div className="grid min-w-0 gap-1">
+    // One shrinkable column: an <input> is wide by default and would push the row past a phone's width.
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <div className="flex min-w-0 items-center gap-2">
         <Input
           id={id}
@@ -71,7 +72,7 @@ export function TitleField({
           onBlur={() => {
             if (!title.trim()) titles.setTitle(rowKey, row.statement ?? '');
           }}
-          className="max-w-96"
+          className="max-w-96 flex-1"
         />
         {titles.isSuggested(rowKey, row) && <Badge variant="outline">{m.title_suggested()}</Badge>}
       </div>
