@@ -324,7 +324,7 @@
   "statement_title": "Extracto",
   "statement_remaining": "Falta por pagar",
   "statement_cycle": "Corte {cut} · paga el {due}",
-  "statement_no_days": "A esta tarjeta le falta el día de corte o el de pago. Ponlos en Editar tarjeta, o escribe las fechas al anotar el extracto.",
+  "statement_no_days": "A esta tarjeta le falta el día de corte o el de pago. Añádelo en Editar tarjeta, o escribe las fechas al anotar el extracto.",
   "statement_missing": "Falta anotar este extracto. Hasta entonces, el pronóstico no cuenta su pago.",
   "statement_previous": "El anterior, del {cut}, aún pide {amount}.",
   "statement_charges": "En este ciclo vas",

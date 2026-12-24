@@ -324,7 +324,7 @@
   "statement_title": "Statement",
   "statement_remaining": "Left to pay",
   "statement_cycle": "Cut {cut} · pay by {due}",
-  "statement_no_days": "This card is missing its cut day or its payment day. Set them in Edit card, or enter the dates when you add the statement.",
+  "statement_no_days": "This card is missing its cut day or its payment day. Set it in Edit card, or enter the dates when you add the statement.",
   "statement_missing": "This statement is not recorded yet. Until then, the forecast does not count its payment.",
   "statement_previous": "The previous one, from {cut}, still asks for {amount}.",
   "statement_charges": "This cycle so far",
