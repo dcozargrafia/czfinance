@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
 import { getCategorySpending, getCategorySpendingInput } from './get-category-spending';
 import { getForecast } from './get-forecast';
+import { getSpendingHistory, getSpendingHistoryInput } from './get-spending-history';
 
 export const spendingTools = [
   toolDefinition({
@@ -21,5 +22,15 @@ export const spendingTools = [
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (input, ctx) =>
     getCategorySpending(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
+  ),
+
+  toolDefinition({
+    name: 'spending_history',
+    description:
+      "Whether the user spends more than usual: per currency and category, the current month so far (`amount`, unfinished), the `average` of the complete months before it, and each of those months (`earlierAmounts`, in the order of `earlierMonths`, newest first). A month that spent nothing counts as zero in the average; months before the user's first expense are left out, and `average` is null with no complete month. Only expenses count, and a purchase spread over months weighs each month's share. Currencies are never converted or added together. For one past month use spending_by_category.",
+    inputSchema: getSpendingHistoryInput,
+    metadata: { annotations: { readOnlyHint: true } },
+  }).server<McpContext>(async (input, ctx) =>
+    getSpendingHistory(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
   ),
 ] as const;
