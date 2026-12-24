@@ -76,7 +76,7 @@ Every query key starts with a root from `shared/query-keys.ts`. A mutation refre
 A feature imports only from features earlier in this order:
 
 ```
-admin → categories → settings → accounts → onboarding → documents → counterparties → expected-incomes
+admin → categories → settings → accounts → onboarding → documents → expected-incomes
            → transactions → recurring-expenses → recurring-transfers → balances → balance-adjustments → transfers → calendar
            → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → user-data → landing → legal → scheduled → mcp
 ```
@@ -90,12 +90,10 @@ The API's dependency order and explicit cross-order exceptions are enforced in C
 - **Table definitions point both ways.** A `*.schema.ts` declares foreign keys into another feature's tables, and the queries that read those tables import them the same way: `transactions/transaction.schema.ts` references `recurring-expenses`, `recurring-transfers` and `transfers`, and `balances/get-balances.ts` reads the `transfer` and `balance_adjustment` tables. Read these as data references; the order governs each feature's logic.
 - **The API's `accounts/update-product.ts` checks currency-lock references.** Changing a product's currency is refused when movements exist on it, so `update-product.ts` reads `transaction`, `transfer`, and `balance_adjustment` schemas.
 - **The API's `categories/` reads tables that reference a category.** `delete-category` and `merge-categories` check or reassign rows in `transaction`, `recurring_expense`, and `budget` schemas.
-- **The API's `counterparties/` aggregates movements per contact.** `list-counterparties` and `get-counterparty` read `transactions/transaction.schema` and `transactions/card-currency` to compute contact totals.
 - **The API's `transfers/` reads `bank_sync_row` as a data reference.** A transfer cannot tell whether an inbox row booked it, so `list-transfers.ts` reads it to expose which Undo it needs, and `delete-transfer.ts` to refuse a delete that would orphan those rows (undoing is the way out). Writing them stays bank-sync's alone.
 - **The API's `recurring-transfers/` books due dates through `transfers/`.** `confirm-recurring-transfer.ts` calls `transferRows` and stamps `recurring_transfer_id`.
 - **The web `accounts/` and `balances/` slices reference each other.** `balances/` renders the account rows and the source detail page, and `accounts/sources.ts` reads balances through `balances-api`. Unwinding it means moving the source list and the balance query into `shared/`.
 - **The web `balances/`, `transfers/` and `accounts/` slices reference each other.** `balances/source-page.tsx` opens `transfers/new-transfer-dialog`, which pulls `accounts/sources`, and `accounts/new-pocket-page.tsx` creates a transfer through `transfers/transfers-api` to move money into a pocket, so `balances → transfers → accounts → balances` is a cycle the order cannot express. It is safe because no module runs anything at import time. Nothing else may add edges across the order.
-- **The web `counterparties/` and `transactions/` slices reference each other.** `counterparties/contact-page.tsx` renders the shared movement row and reads the contact list, and `transactions/new-transaction-dialog.tsx` reads the contact list to offer it, so `transactions → counterparties → transactions` is a cycle the order cannot express. It is safe because no module runs anything at import time. Unwinding it means moving `TransactionRow` into `shared/`.
 - **The web `balances/` reads `spending/` for the overview's Gastos block.** The overview (`balances/overview-spending.tsx`) renders the month's top categories with `useCategorySpending` and the share text from `spending-change`, so `balances → spending` is one way: nothing in `spending/` reads the balances slice.
 - **The web `balances/` reads `budgets/` for the same block's category limits.** `balances/overview-spending.tsx` takes only each budget's limit through `useBudgets`; the amounts come from `spending/`. Nothing in `budgets/` reads the balances slice.
 - **The web `calendar/` slice reads `spending/` one way.** The calendar screen presents the month forecast, so `calendar → spending`. The forecast only reads the spending API, and nothing in `spending/` reads the calendar slice.
