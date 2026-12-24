@@ -20,6 +20,10 @@ const row = (over: Record<string, unknown>) => ({
   duplicate: false,
   possibleDuplicate: false,
   pairRowId: null,
+  absorbedInto: null,
+  suggestedCategoryId: null,
+  suggestedTitle: null,
+  suggestedCounterpartyId: null,
   ...over,
 });
 
@@ -166,6 +170,56 @@ describe('review inbox', () => {
     await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
     expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({ json: { rowIds: ['row-a'] } });
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_accepted({ count: 1 })));
+  });
+
+  it('proposes the learned title, lets the user change any, and books each row with its title (#131)', async () => {
+    renderPage({
+      pending: 2,
+      pairs: [],
+      groups: [
+        {
+          linkId: 'link-openbank',
+          bank: 'Openbank',
+          displayName: null,
+          ibanLast4: '1332',
+          productId: 'product-openbank',
+          currency: 'EUR',
+          rows: [
+            row({ id: 'row-a', title: 'PAGO MOVIL EN MERCADONA 802518', suggestedTitle: 'Mercadona' }),
+            row({ id: 'row-b', title: 'RECIBO LUZ', amountCents: 6000 }),
+          ],
+        },
+      ],
+    });
+
+    const learned = (await screen.findByLabelText(
+      m.title_row({ title: 'PAGO MOVIL EN MERCADONA 802518' }),
+    )) as HTMLInputElement;
+    expect(learned.value).toBe('Mercadona');
+    expect(screen.getByText(m.title_suggested())).toBeTruthy();
+    // What the bank said stays in sight once the title differs from it.
+    expect(screen.getByText(m.title_statement({ text: 'PAGO MOVIL EN MERCADONA 802518' }))).toBeTruthy();
+    const plain = screen.getByLabelText(m.title_row({ title: 'RECIBO LUZ' })) as HTMLInputElement;
+    expect(plain.value).toBe('RECIBO LUZ');
+
+    fireEvent.change(plain, { target: { value: 'Iberdrola' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: m.inbox_select_all({ account: 'Openbank •••• 1332' }) }));
+    respond('bank-sync.inbox.accept.$post', { accepted: 2, skipped: [] });
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 2 }) }));
+
+    await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
+    expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({
+      json: { rowIds: ['row-a', 'row-b'], titles: { 'row-a': 'Mercadona', 'row-b': 'Iberdrola' } },
+    });
+  });
+
+  it('puts the bank text back when the title is left empty (#131)', async () => {
+    renderPage();
+
+    const field = (await screen.findByLabelText(m.title_row({ title: 'Compra' }))) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '  ' } });
+    fireEvent.blur(field);
+    expect(field.value).toBe('Compra');
   });
 
   it('says why a movement it sent booked nothing', async () => {

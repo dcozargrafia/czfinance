@@ -4,6 +4,7 @@ import { todayIn } from '../../shared/dates';
 import { fromCents } from '../../shared/money';
 import { sourceRefOf } from '../accounts/source';
 import { requireSettings } from '../settings/get-settings';
+import { statementText } from '../transactions/suggest-key';
 import { transaction } from '../transactions/transaction.schema';
 import { detectSubscriptions } from './detect-subscriptions';
 import { nextDueDate } from './next-due-date';
@@ -27,6 +28,7 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
       id: transaction.id,
       description: transaction.description,
       title: transaction.title,
+      statementTitle: transaction.statementTitle,
       amountCents: transaction.amountCents,
       currency: transaction.currency,
       occurredAt: transaction.occurredAt,
@@ -57,8 +59,10 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
 
   const today = todayIn(settings.timezone, now);
   const suggestions = detectSubscriptions({
-    charges: charges.map(({ productId, cashWalletId, cardId, occurredAt, ...charge }) => ({
+    // Keyed and named by the statement text, so a renamed title moves no suggestion or dismissal (#131).
+    charges: charges.map(({ productId, cashWalletId, cardId, occurredAt, title, statementTitle, ...charge }) => ({
       ...charge,
+      title: statementText({ type: 'expense', title, statementTitle, description: charge.description }).title,
       occurredAt: occurredAt.toISOString(),
       source: sourceRefOf({ productId, cashWalletId, cardId }),
     })),

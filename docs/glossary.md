@@ -23,6 +23,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Transaction** (Movimiento) | An income or an expense on one source. Changes the user's net worth. |
 | **Excluded transaction** (No cuenta) | A transaction the user marked so no income or expense figure counts it: a refund, an expense paid for someone else, or money between the user's own accounts that could not become a transfer. It still moves its source's balance or debt, and still shows in every list and search. |
 | **Title** (Título) | The short label that names a transaction in every list, at most 120 characters. Empty falls back to the category name. |
+| **Statement text** (Texto del banco) | What the bank or the imported statement called a movement, kept in `statement_title` beside the title the user gave it. The duplicate check, subscription suggestions and learning read it, so renaming a title changes none of them. Empty when the statement sent none; null for a movement recorded by hand. |
 | **Description** (Descripción) | The long free text of a transaction, with the details its title has no room for. Shown only in the transaction's detail sheet. |
 | **Transfer** (Transferencia) | Moving the user's own money between two of their sources. Not income or expense. |
 | **Transfer type** | Derived from origin and destination: own same bank, own other bank, withdrawal, deposit, cash exchange, card payment. |

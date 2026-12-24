@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../db';
-import { learnedPicks, type RowText } from './suggest-key';
+import { learnedPicks, statementText, type RowText } from './suggest-key';
 import { transaction } from './transaction.schema';
 
 /** A recorded movement that carries a contact: what the contact suggestion learns from. */
@@ -17,13 +17,14 @@ export function suggestContacts(history: LearnedContact[]): (row: RowText) => st
 
 /**
  * The contact suggestion of the user's history: every movement that carries a contact, with the
- * text its counterparty came with, in one statement.
+ * statement text its counterparty came with (renamed or not), in one statement.
  */
 export async function contactSuggestion(db: Db, userId: string): Promise<(row: RowText) => string | undefined> {
   const movements = await db
     .select({
       type: transaction.type,
       title: transaction.title,
+      statementTitle: transaction.statementTitle,
       description: transaction.description,
       occurredAt: transaction.occurredAt,
       counterpartyId: transaction.counterpartyId,
@@ -35,9 +36,7 @@ export async function contactSuggestion(db: Db, userId: string): Promise<(row: R
       movement.counterpartyId
         ? [
             {
-              type: movement.type,
-              title: movement.title,
-              description: movement.description,
+              ...statementText(movement),
               bookedOn: movement.occurredAt.toISOString(),
               counterpartyId: movement.counterpartyId,
             },

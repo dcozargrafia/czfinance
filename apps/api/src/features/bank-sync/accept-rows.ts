@@ -8,6 +8,7 @@ import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import { counterparty } from '../counterparties/counterparty.schema';
 import type { PushEffects } from '../push/send-push';
+import { TITLE_MAX } from '../transactions/create-transaction';
 import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
 import { bankAccountLink } from './bank-account-link.schema';
@@ -22,6 +23,10 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().min(1))
     .optional()
     .describe('The category to book a row in, by row id; a row without one goes to "Other"'),
+  titles: z
+    .record(z.string().min(1), z.string().trim().min(1).max(TITLE_MAX))
+    .optional()
+    .describe('The title to book a row with, by row id; a row without one keeps the bank text'),
   counterpartyIds: z
     .record(z.string().min(1), z.string().min(1))
     .optional()
@@ -218,7 +223,9 @@ export async function acceptRows(
         type: row.type,
         amount: fromCents(row.amountCents),
         occurredAt: row.bookedOn,
-        title: row.title ?? undefined,
+        title: input.titles?.[row.id] ?? row.title ?? undefined,
+        // The bank's text stays the movement's statement text, renamed or not (#131).
+        statementTitle: row.title ?? '',
         description: row.description ?? undefined,
         externalId: row.externalId,
         categoryId: categoryOf.get(row.id),

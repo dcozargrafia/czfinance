@@ -18,6 +18,7 @@ import { Spinner } from '#/shared/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#/shared/ui/table';
 import { Textarea } from '#/shared/ui/textarea';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
+import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
 import { ImportBulkContacts, ImportContactCell, useImportContacts } from './import-contacts';
 import { useImportPreview, useImportTransactions } from './transactions-api';
 
@@ -86,6 +87,11 @@ export function ImportPage() {
   // Another statement, source or column map is another preview: the picks of the old one do not follow it.
   const statementKey = `${sourceKey}|${columns.date}|${columns.title}|${columns.amount}|${columns.type ?? ''}|${text}`;
   const contacts = useImportContacts(previewRows, statementKey);
+  const titles = useTitlePick(statementKey);
+  const titleCandidate = (index: number): TitleCandidate => ({
+    statement: previewRows[index]?.title ?? null,
+    suggested: previewRows[index]?.suggestedTitle ?? null,
+  });
   const duplicates = previewRows.filter((row) => row.duplicate).length;
   const possible = previewRows.filter((row) => row.possibleDuplicate).length;
   // Duplicates stay visible but out of the import.
@@ -114,7 +120,15 @@ export function ImportPage() {
     const picked = rows.flatMap((row, index) => {
       if (previewRows[index]?.duplicate) return [];
       const counterpartyId = contacts.contactOf(String(index));
-      return [counterpartyId ? { ...row, counterpartyId } : row];
+      // A renamed row keeps the statement's text beside its title, so it is still recognised (#131).
+      const title = titles.chosenTitle(String(index), titleCandidate(index));
+      return [
+        {
+          ...row,
+          ...(title ? { title, statementTitle: row.title ?? '' } : {}),
+          ...(counterpartyId ? { counterpartyId } : {}),
+        },
+      ];
     });
     importRows.mutate(
       { source: source.ref, rows: picked, dryRun: false },
@@ -266,9 +280,20 @@ export function ImportPage() {
                     <TableCell className="label-mono whitespace-nowrap tabular-nums">
                       <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
                     </TableCell>
-                    <TableCell className="text-ink">
+                    <TableCell className="text-ink md:min-w-48">
                       <span className="flex flex-wrap items-center gap-2">
-                        {row.title || row.categoryName}
+                        {row.duplicate ? (
+                          row.title || row.categoryName
+                        ) : (
+                          <TitleField
+                            id={`import-title-${index}`}
+                            rowKey={String(index)}
+                            row={titleCandidate(index)}
+                            label={m.title_row({ title: row.title || row.categoryName })}
+                            placeholder={row.categoryName}
+                            titles={titles}
+                          />
+                        )}
                         {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
                         {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
                         {/* The category column drops below sm so four columns fit a phone. */}

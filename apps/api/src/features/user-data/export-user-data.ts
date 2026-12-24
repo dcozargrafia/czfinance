@@ -182,6 +182,7 @@ const projections: Record<string, Projection> = {
         recurringTransferId: transaction.recurringTransferId,
         transferId: transaction.transferId,
         title: transaction.title,
+        statementTitle: transaction.statementTitle,
         description: transaction.description,
         installmentMonths: transaction.installmentMonths,
         excluded: transaction.excluded,

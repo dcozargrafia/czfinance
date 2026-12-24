@@ -239,6 +239,13 @@
       "when": 1797837584800,
       "tag": "0033_hard_rockslide",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798095662349,
+      "tag": "0034_damp_robin_chapel",
+      "breakpoints": true
     }
   ]
 }
