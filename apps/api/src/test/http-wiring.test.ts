@@ -21,7 +21,7 @@ const PROTECTED_ROUTES: Array<[method: string, path: string]> = [
   ['GET', '/api/calendar'],
   ['GET', '/api/incomes'],
   ['GET', '/api/savings'],
-  ['GET', '/api/spending/safe-to-spend'],
+  ['GET', '/api/spending/forecast'],
   ['GET', '/api/webhooks'],
   ['GET', '/api/bank-sync/credentials'],
   ['GET', '/api/budgets'],

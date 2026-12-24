@@ -8,8 +8,7 @@ import { listExpectedIncomes } from './list-expected-incomes';
 export const expectedIncomeTools = [
   toolDefinition({
     name: 'list_expected_incomes',
-    description:
-      'List the incomes the user expects, with the day each one next arrives. They are what safe-to-spend counts on.',
+    description: 'List the incomes the user expects, with the day each one next arrives. The forecast counts on them.',
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => ({

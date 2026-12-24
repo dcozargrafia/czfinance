@@ -63,7 +63,7 @@ export function projectDueDates(
 ): string[] {
   const days: string[] = [];
   // Overdue, seen from a range that holds today: one entry today stands for every missed cycle, so
-  // none repeats, as safe to spend and the forecast count it.
+  // none repeats, as the forecast counts it.
   const owedToday = item.nextDueOn < today && from <= today && today < to;
   if (owedToday) days.push(today);
   for (let day = item.nextDueOn; day < to; day = nextDueDate(item.startsOn, day, item.frequency)) {

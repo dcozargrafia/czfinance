@@ -11,12 +11,12 @@ const { updateSettings, updateSettingsInput } = await import('./update-settings.
 const setup = (t: TestContext) => {
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
-  seedCardUser(sqlite, 1250);
+  seedCardUser(sqlite);
   sqlite.prepare("INSERT INTO user_currency (user_id, code) VALUES (?, 'COP'), (?, 'EUR')").run(USER_ID, USER_ID);
   return { sqlite, db: createDb(d1) };
 };
 
-const scalars = { locale: 'es', timezone: 'UTC', spendingTarget: 45.67, reminderLeadDays: 5 } as const;
+const scalars = { locale: 'es', timezone: 'UTC', reminderLeadDays: 5 } as const;
 
 test('settings accept 20 currencies and reject 21', () => {
   const codes = [
@@ -51,17 +51,15 @@ test('a currency insert failure rolls back scalar changes and currency deletions
   assert.deepEqual(await requireSettings(db, USER_ID), before);
 });
 
-test('scalar and currency changes persist together, and nullable fields can be cleared on their own', async (t) => {
+test('scalar and currency changes persist together, and the reminder can be cleared on its own', async (t) => {
   const { db } = setup(t);
   const result = await updateSettings(db, USER_ID, { ...scalars, currencies: ['COP', 'USD'] });
 
   assert.equal(result.locale, 'es');
   assert.equal(result.timezone, 'UTC');
-  assert.equal(result.spendingTargetCents, 4567);
   assert.equal(result.reminderLeadDays, 5);
   assert.deepEqual([...result.currencies].sort(), ['COP', 'USD']);
 
-  const cleared = await updateSettings(db, USER_ID, { spendingTarget: null, reminderLeadDays: null });
-  assert.equal(cleared.spendingTargetCents, null);
+  const cleared = await updateSettings(db, USER_ID, { reminderLeadDays: null });
   assert.equal(cleared.reminderLeadDays, null);
 });

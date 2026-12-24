@@ -1,7 +1,7 @@
 import { primaryKey, sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
 import { user } from '../auth/auth.schema';
 import { ownerId } from '../auth/owner';
-import { cents, createdAt, timestamp } from '../../shared/schema-columns';
+import { createdAt, timestamp } from '../../shared/schema-columns';
 
 export const LOCALES = ['en', 'es'] as const;
 
@@ -15,8 +15,6 @@ export const userSettings = sqliteTable('user_settings', {
   // IANA timezone; "today" for recurring expenses is computed in it.
   timezone: text('timezone').notNull(),
   primaryCurrency: text('primary_currency').notNull(),
-  // What the user wants to spend in a month; null when they set no cap.
-  spendingTargetCents: cents('spending_target_cents'),
   // How many days before a bill falls due the app warns; null when it does not warn.
   reminderLeadDays: integer('reminder_lead_days'),
   // The last month, YYYY-MM, whose summary push was claimed (#60); null until the first one.

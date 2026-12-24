@@ -4,20 +4,19 @@ export const USER_ID = 'user-1';
 export const TIMEZONE = 'America/Bogota';
 
 /**
- * One user in Bogotá with a COP credit card and an expense category: the world both money queries
- * read. `spendingTargetCents` is the monthly cap safe-to-spend starts from.
+ * One user in Bogotá with a COP credit card and an expense category: the world the money queries
+ * read.
  */
-export const seedCardUser = (sqlite: DatabaseSync, spendingTargetCents: number | null = null) => {
+export const seedCardUser = (sqlite: DatabaseSync) => {
   const run = (sql: string, ...params: SQLInputValue[]) => sqlite.prepare(sql).run(...params);
   run(
     `INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Ana', 'ana@example.com', 1, 1, 1)`,
     USER_ID,
   );
   run(
-    `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, spending_target_cents, onboarded_at) VALUES (?, 'CO', 'en', ?, 'COP', ?, 1)`,
+    `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at) VALUES (?, 'CO', 'en', ?, 'COP', 1)`,
     USER_ID,
     TIMEZONE,
-    spendingTargetCents,
   );
   run(`INSERT INTO bank (id, user_id, name, created_at) VALUES ('bank-1', ?, 'Bank', 1)`, USER_ID);
   run(

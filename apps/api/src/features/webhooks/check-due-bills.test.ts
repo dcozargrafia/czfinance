@@ -53,7 +53,7 @@ const seedUser = (
     anonymous ? 1 : 0,
   );
   run(
-    `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, spending_target_cents, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', NULL, 1, ?)`,
+    `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', 1, ?)`,
     userId,
     TIMEZONE,
     leadDays,

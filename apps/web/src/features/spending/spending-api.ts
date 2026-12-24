@@ -7,19 +7,6 @@ import { queryKeys } from '#/shared/query-keys';
 /** Derived from every movement; a write refreshes them through `invalidateFor`. */
 const SPENDING_STALE_MS = INVALIDATION_DRIVEN_STALE_MS;
 
-export type SafeToSpend = InferResponseType<(typeof api.api.spending)['safe-to-spend']['$get'], 200>;
-
-export const safeToSpendQuery = queryOptions({
-  queryKey: [queryKeys.safeToSpend],
-  queryFn: async () => unwrap(api.api.spending['safe-to-spend'].$get()),
-  staleTime: SPENDING_STALE_MS,
-});
-
-/** What the user may spend today, in their primary currency. */
-export function useSafeToSpend(options?: { enabled?: boolean }) {
-  return useQuery({ ...safeToSpendQuery, enabled: options?.enabled ?? true });
-}
-
 export type Forecast = InferResponseType<typeof api.api.spending.forecast.$get, 200>;
 
 export const forecastQuery = queryOptions({

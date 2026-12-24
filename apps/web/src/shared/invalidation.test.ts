@@ -19,14 +19,9 @@ test('the graph only names registered roots', () => {
 });
 
 test('a movement refreshes every derived money view', () => {
-  for (const root of ['balances', 'transfers', 'budgets', 'categories', 'forecast', 'safe-to-spend']) {
+  for (const root of ['balances', 'transfers', 'budgets', 'categories', 'forecast', 'category-spending']) {
     assert.ok((invalidationGraph.money as readonly string[]).includes(root), root);
   }
-});
-
-test('a goal refreshes both spending views', () => {
-  assert.ok(invalidationGraph.savingsGoals.includes('forecast'));
-  assert.ok(invalidationGraph.savingsGoals.includes('safe-to-spend'));
 });
 
 test('a time zone change refreshes all user data', () => {

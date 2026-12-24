@@ -26,7 +26,6 @@ const expectedKeys = [
   'budgets',
   'savings-goals',
   'expected-incomes',
-  'safe-to-spend',
   'forecast',
 ];
 

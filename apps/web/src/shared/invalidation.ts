@@ -11,7 +11,7 @@ export const INVALIDATION_DRIVEN_STALE_MS = 5 * 60 * 1000;
 export const NOT_INVALIDATED: readonly QueryRoot[] = [queryKeys.authConfig];
 
 const k = queryKeys;
-const spending = [k.forecast, k.safeToSpend, k.categorySpending] as const;
+const spending = [k.forecast, k.categorySpending] as const;
 /** Everything computed from movements: a movement, a transfer, a paid bill or a merge moves all of it. */
 const money = [
   k.transactions,
@@ -33,7 +33,7 @@ export const invalidationGraph = {
   budgets: [k.budgets],
   documents: [k.documents],
   expectedIncomes: [k.expectedIncomes, ...spending],
-  savingsGoals: [k.savingsGoals, ...spending],
+  savingsGoals: [k.savingsGoals],
   settings: [k.settings],
   webhooks: [k.webhooks],
   bankSync: [k.bankSync],
