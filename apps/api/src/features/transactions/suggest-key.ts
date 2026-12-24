@@ -43,7 +43,7 @@ export function keyOf(row: RowText): string | undefined {
   return undefined;
 }
 
-/** A movement whose choice of category or contact the user already made. */
+/** A movement whose choice of category or title the user already made. */
 export type LearnedPick = RowText & { bookedOn: string; pickId: string };
 
 /**

@@ -31,7 +31,6 @@ test('the snapshot keeps every column of a movement, so Undo never loses one', (
     cardId: null,
     primaryAmountCents: null,
     categoryId: 'category-1',
-    counterpartyId: null,
     recurringExpenseId: null,
     title: null,
     description: null,

@@ -6,7 +6,6 @@ import { AppError, found } from '../../shared/errors';
 import { currencyCode, moneyAmount, toCents } from '../../shared/money';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings';
 import { chargeCurrency } from '../transactions/create-transaction';
 import { transaction } from '../transactions/transaction.schema';
@@ -18,7 +17,6 @@ export const createRecurringExpenseInput = z.object({
   source: sourceRef,
   currency: currencyCode.optional().describe('Credit cards only, as in create_transaction'),
   categoryId: z.string().min(1),
-  counterpartyId: z.string().min(1).optional(),
   frequency: z.enum(FREQUENCIES),
   startsOn: isoDate.optional().describe('First due date, YYYY-MM-DD; defaults to today (user timezone)'),
   linkMovements: z
@@ -46,16 +44,6 @@ export async function createRecurringExpense(
     'category_not_found',
   );
   if (categoryRow.kind !== 'expense') throw new AppError('category_kind_mismatch');
-  if (input.counterpartyId) {
-    found(
-      await db
-        .select({ id: counterparty.id })
-        .from(counterparty)
-        .where(and(eq(counterparty.id, input.counterpartyId), eq(counterparty.userId, userId)))
-        .get(),
-      'counterparty_not_found',
-    );
-  }
 
   const startsOn = input.startsOn ?? todayIn(settings.timezone);
   const insertedId = crypto.randomUUID();
@@ -67,7 +55,6 @@ export async function createRecurringExpense(
     currency,
     ...sourceColumns(source.ref),
     categoryId: input.categoryId,
-    counterpartyId: input.counterpartyId,
     frequency: input.frequency,
     startsOn,
     nextDueOn: startsOn,

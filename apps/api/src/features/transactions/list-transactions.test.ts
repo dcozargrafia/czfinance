@@ -36,7 +36,6 @@ test('list and summary execute a six-term search with a 50-byte pattern and all 
     sourceType: 'product',
     sourceId: 'product-1',
     categoryId: 'category-1',
-    counterpartyId: 'counterparty-1',
     from: '2026-10-21',
     to: '2026-10-22',
   };

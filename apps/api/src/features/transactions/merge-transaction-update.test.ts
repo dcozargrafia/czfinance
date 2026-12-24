@@ -10,7 +10,6 @@ const current: CreateTransactionInput = {
   currency: 'USD',
   primaryAmount: 80000,
   categoryId: 'food',
-  counterpartyId: 'jose',
   title: 'Lunch',
   description: 'Lunch with the team',
   installmentMonths: undefined,
@@ -30,12 +29,10 @@ test('a field in the patch replaces only that field', () => {
   });
 });
 
-test('null removes the contact, the title and the description; undefined keeps them', () => {
-  const merged = mergeTransactionUpdate(current, { counterpartyId: null, title: null, description: null });
-  assert.equal(merged.counterpartyId, undefined);
+test('null removes the title and the description; undefined keeps them', () => {
+  const merged = mergeTransactionUpdate(current, { title: null, description: null });
   assert.equal(merged.title, undefined);
   assert.equal(merged.description, undefined);
-  assert.equal(mergeTransactionUpdate(current, { counterpartyId: undefined }).counterpartyId, 'jose');
   assert.equal(mergeTransactionUpdate(current, { title: undefined }).title, 'Lunch');
   assert.equal(mergeTransactionUpdate(current, { description: undefined }).description, 'Lunch with the team');
 });

@@ -14,22 +14,6 @@ export const DEMO_TIMEZONE = 'America/New_York';
 /** How many months of history the ledger carries. */
 export const DEMO_MONTHS = 6;
 
-export const CONTACTS = [
-  { key: 'employer', kind: 'business' },
-  { key: 'landlord', kind: 'business' },
-  { key: 'market', kind: 'business' },
-  { key: 'coffee', kind: 'business' },
-  { key: 'transit', kind: 'business' },
-  { key: 'utility', kind: 'business' },
-  { key: 'streaming', kind: 'business' },
-  { key: 'store', kind: 'business' },
-  { key: 'cinema', kind: 'business' },
-  { key: 'gym', kind: 'business' },
-  { key: 'client', kind: 'person' },
-] as const;
-
-export type ContactKey = (typeof CONTACTS)[number]['key'];
-
 /** The sources a movement can come from. */
 export type DemoSource = 'checking' | 'savings' | 'card' | 'cash';
 
@@ -41,7 +25,6 @@ const MONTHLY = [
     amount: 3200,
     category: 'salary',
     source: 'checking',
-    contact: 'employer',
     title: 'salary',
   },
   {
@@ -50,19 +33,17 @@ const MONTHLY = [
     amount: 1450,
     category: 'housing',
     source: 'checking',
-    contact: 'landlord',
     title: 'rent',
   },
-  { day: 5, type: 'expense', amount: 6.5, category: 'food', source: 'cash', contact: 'coffee', title: 'coffee' },
-  { day: 8, type: 'expense', amount: 118.4, category: 'food', source: 'card', contact: 'market', title: 'groceries' },
-  { day: 9, type: 'expense', amount: 2.75, category: 'transport', source: 'cash', contact: 'transit', title: 'fare' },
+  { day: 5, type: 'expense', amount: 6.5, category: 'food', source: 'cash', title: 'coffee' },
+  { day: 8, type: 'expense', amount: 118.4, category: 'food', source: 'card', title: 'groceries' },
+  { day: 9, type: 'expense', amount: 2.75, category: 'transport', source: 'cash', title: 'fare' },
   {
     day: 12,
     type: 'expense',
     amount: 59.99,
     category: 'utilities',
     source: 'checking',
-    contact: 'utility',
     title: 'internet',
   },
   {
@@ -71,18 +52,16 @@ const MONTHLY = [
     amount: 24.9,
     category: 'subscriptions',
     source: 'card',
-    contact: 'streaming',
     title: 'streaming',
   },
-  { day: 17, type: 'expense', amount: 74.2, category: 'shopping', source: 'card', contact: 'store', title: 'shopping' },
-  { day: 19, type: 'expense', amount: 86.9, category: 'food', source: 'card', contact: 'market', title: 'groceries' },
+  { day: 17, type: 'expense', amount: 74.2, category: 'shopping', source: 'card', title: 'shopping' },
+  { day: 19, type: 'expense', amount: 86.9, category: 'food', source: 'card', title: 'groceries' },
   {
     day: 21,
     type: 'expense',
     amount: 45,
     category: 'transport',
     source: 'checking',
-    contact: 'transit',
     title: 'pass',
   },
   {
@@ -91,17 +70,15 @@ const MONTHLY = [
     amount: 32,
     category: 'entertainment',
     source: 'card',
-    contact: 'cinema',
     title: 'cinema',
   },
-  { day: 26, type: 'expense', amount: 35, category: 'health', source: 'cash', contact: 'gym', title: 'gym' },
+  { day: 26, type: 'expense', amount: 35, category: 'health', source: 'cash', title: 'gym' },
   {
     day: 28,
     type: 'income',
     amount: 450,
     category: 'freelance',
     source: 'checking',
-    contact: 'client',
     title: 'freelance',
   },
 ] as const;
@@ -109,7 +86,7 @@ const MONTHLY = [
 /** The default categories the movements use. */
 export type CategoryKey = (typeof MONTHLY)[number]['category'];
 
-/** The name of the movement, beside the contact's name. */
+/** The name of the movement. */
 export type TitleKey = (typeof MONTHLY)[number]['title'];
 
 /** Recurring expenses: what lands in the "to confirm" inbox and on the calendar. */
@@ -125,14 +102,14 @@ export type DemoMovement = {
   amount: number;
   category: CategoryKey;
   source: DemoSource;
-  contact: ContactKey;
   title: TitleKey;
 };
 
 export type DemoTransfer = { date: string; to: 'savings' | 'card'; amount: number };
 
-/** The name of a contact, in the language of the ledger. */
-export const contactName = (key: ContactKey, locale: Locale) => m[`demo_contact_${key}`]({}, { locale });
+/** The name of a recurring expense, in the language of the ledger. */
+export const recurringName = (key: (typeof RECURRING)[number]['name'], locale: Locale) =>
+  m[`demo_recurring_${key}`]({}, { locale });
 
 /** The name of the movement, in the language of the ledger. */
 export const movementTitle = (key: TitleKey, locale: Locale) => m[`demo_desc_${key}`]({}, { locale });

@@ -16,7 +16,6 @@ import { mergeTransactionUpdate } from './merge-transaction-update';
 import { transaction } from './transaction.schema';
 
 export const updateTransactionInput = createTransactionInput.partial().extend({
-  counterpartyId: z.string().min(1).nullable().optional().describe('From list_contacts; null removes it'),
   title: z.string().trim().max(TITLE_MAX).nullable().optional().describe('null removes the title'),
   description: z.string().trim().max(DESCRIPTION_MAX).nullable().optional().describe('null removes the description'),
   installmentMonths: z
@@ -66,7 +65,6 @@ export async function updateTransaction(
       currency: existing.currency,
       primaryAmount: existing.primaryAmountCents === null ? undefined : fromCents(existing.primaryAmountCents),
       categoryId: existing.categoryId,
-      counterpartyId: existing.counterpartyId ?? undefined,
       title: existing.title ?? undefined,
       description: existing.description ?? undefined,
       installmentMonths: existing.installmentMonths ?? undefined,

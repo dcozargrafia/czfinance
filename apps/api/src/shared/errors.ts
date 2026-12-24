@@ -22,7 +22,6 @@ export const ERROR_CODES = [
   'category_has_transactions',
   'category_in_use',
   'category_merge_same',
-  'counterparty_not_found',
   'primary_amount_required',
   'credit_card_required',
   'same_source',

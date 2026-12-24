@@ -77,7 +77,6 @@ test('a monthly unlinked charge shows exactly one suggestion (Done when)', async
     currency: 'COP',
     source: { type: 'card', id: 'card-1' },
     categoryId: 'category-1',
-    counterpartyId: null,
     lastChargeOn: '2026-11-03',
     startsOn: '2027-01-03',
     chargeCount: 3,

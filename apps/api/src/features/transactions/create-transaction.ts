@@ -6,7 +6,6 @@ import { AppError, found } from '../../shared/errors';
 import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money';
 import { resolveSource, sourceColumns, sourceRef, sourceRefOf, type ResolvedSource } from '../accounts/source';
 import { category } from '../categories/category.schema';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { assertCurrencyEnabled } from '../settings/get-settings';
 import type { PushEffects } from '../push/send-push';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
@@ -29,7 +28,6 @@ export const createTransactionInput = z.object({
     .optional()
     .describe("Required for a foreign-currency card charge: the value in the card's currency that day"),
   categoryId: z.string().min(1).describe('From list_categories; kind must match type'),
-  counterpartyId: z.string().min(1).optional().describe('Person or business (list_contacts)'),
   title: z.string().trim().max(TITLE_MAX).optional().describe('Short name of the movement, shown in the list'),
   description: z.string().trim().max(DESCRIPTION_MAX).optional().describe('Longer details about the movement'),
   installmentMonths: z
@@ -65,7 +63,7 @@ export async function createTransaction(
   return created;
 }
 
-/** Validates a movement against the user's sources, categories and contacts; the columns to write. Shared by create and update. */
+/** Validates a movement against the user's sources and categories; the columns to write. Shared by create and update. */
 export async function transactionValues(db: Db, userId: string, input: CreateTransactionInput) {
   const source = await resolveSource(db, userId, input.source);
   const currency = chargeCurrency(source, input.currency);
@@ -84,16 +82,6 @@ export async function transactionValues(db: Db, userId: string, input: CreateTra
     'category_not_found',
   );
   if (categoryRow.kind !== input.type) throw new AppError('category_kind_mismatch');
-  if (input.counterpartyId) {
-    found(
-      await db
-        .select({ id: counterparty.id })
-        .from(counterparty)
-        .where(and(eq(counterparty.id, input.counterpartyId), eq(counterparty.userId, userId)))
-        .get(),
-      'counterparty_not_found',
-    );
-  }
 
   return {
     type: input.type,
@@ -102,7 +90,6 @@ export async function transactionValues(db: Db, userId: string, input: CreateTra
     ...sourceColumns(source.ref),
     primaryAmountCents: foreign ? toCents(input.primaryAmount!) : null,
     categoryId: input.categoryId,
-    counterpartyId: input.counterpartyId ?? null,
     title: input.title || null,
     description: input.description || null,
     installmentMonths: input.installmentMonths ?? null,
@@ -126,7 +113,6 @@ export const toTransactionView = (row: typeof transaction.$inferSelect) => ({
   primaryAmount: row.primaryAmountCents === null ? null : fromCents(row.primaryAmountCents),
   source: sourceRefOf(row),
   categoryId: row.categoryId,
-  counterpartyId: row.counterpartyId,
   title: row.title,
   description: row.description,
   installmentMonths: row.installmentMonths,
