@@ -88,6 +88,9 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
   const summary = useTransactionSummary(monthFilters(month));
   const before = useTransactionSummary(monthFilters(previous));
   const spending = useCategorySpending(isCurrent ? undefined : month);
+  // Its own read, not `previousTotal`: the API leaves out a currency that spent nothing in the month
+  // asked for, and with it what the month before spent.
+  const spendingBefore = useCategorySpending(previous);
   const history = useSpendingHistory(USUAL_MONTHS);
 
   const error = summary.error ?? spending.error;
@@ -100,13 +103,15 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
   }
 
   const blocks = spending.data?.currencies ?? [];
-  const block = blocks.find((entry) => entry.currency === currency);
-  const totals = monthTotals(totalsIn(summary.data ?? [], currency).income, block?.total ?? 0);
-  const previousTotals = monthTotals(totalsIn(before.data ?? [], currency).income, block?.previousTotal ?? 0);
+  const spentIn = (query: typeof spending) =>
+    query.data?.currencies.find((entry) => entry.currency === currency)?.total ?? 0;
+  const totals = monthTotals(totalsIn(summary.data ?? [], currency).income, spentIn(spending));
+  const previousTotals = monthTotals(totalsIn(before.data ?? [], currency).income, spentIn(spendingBefore));
   const isCompared =
     isSettled(summary) &&
     isSettled(before) &&
     isSettled(spending) &&
+    isSettled(spendingBefore) &&
     (reached(summary.data ?? [], currency) || totals.expense > 0);
 
   const figure = (field: keyof typeof totals) => ({

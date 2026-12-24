@@ -378,6 +378,12 @@ describe('overview page', () => {
 
   it('shows a past month against the one before it, with no average and nothing to watch', async () => {
     answer();
+    const twoBefore = previousMonth(previousMonth(currentMonth()));
+    respond(
+      'spending.by-category.$get',
+      { ...SPENDING, currencies: [{ currency: 'EUR', total: 640, previousTotal: 0, categories: [] }] },
+      (args) => (args[0] as { query: { month?: string } }).query.month === twoBefore,
+    );
     renderPage();
 
     expect(await screen.findByText('Gifts')).toBeTruthy();
@@ -399,5 +405,38 @@ describe('overview page', () => {
       .filter((call) => call.path.endsWith('spending.by-category.$get'))
       .map((call) => (call.args[0] as { query?: { month?: string } } | undefined)?.query?.month);
     expect(months).toContain(previous);
+  });
+
+  /** A payday with nothing spent yet: the API sends no block for a currency that spent nothing in the month. */
+  function answerMonthWithoutSpending(emptyMonth: string) {
+    const isMonth = (month: string) => (args: unknown[]) =>
+      ((args[0] as { query: { month?: string } }).query.month ?? currentMonth()) === month;
+    const before = previousMonth(emptyMonth);
+    answer({ spending: { ...SPENDING, currencies: [] } });
+    respond(
+      'spending.by-category.$get',
+      { ...SPENDING, currencies: [{ currency: 'EUR', total: 1300, previousTotal: 0, categories: [] }] },
+      isMonth(before),
+    );
+    respond('transactions.summary.$get', [{ type: 'income', currency: 'EUR', amount: 2400 }]);
+  }
+
+  it('compares the net with what the month before really spent when this one has spent nothing', async () => {
+    answerMonthWithoutSpending(currentMonth());
+    renderPage();
+
+    await waitFor(() => expect(figure(m.label_net())).toContain(`▲ +${formatMoney(1300, 'EUR')}`));
+    expect(figure(m.overview_spent())).toContain(formatMoney(0, 'EUR'));
+  });
+
+  it('compares a past month that spent nothing with what the month before it really spent', async () => {
+    answerMonthWithoutSpending(previousMonth(currentMonth()));
+    renderPage();
+
+    await screen.findByText('Checking');
+    fireEvent.click(screen.getByRole('button', { name: m.spending_previous_month() }));
+
+    await waitFor(() => expect(figure(m.overview_spent())).toContain(`▼ −${formatMoney(1300, 'EUR')}`));
+    expect(figure(m.label_net())).toContain(`▲ +${formatMoney(1300, 'EUR')}`);
   });
 });
