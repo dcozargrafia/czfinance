@@ -320,6 +320,7 @@
   "overview_latest": "Latest movements",
   "overview_usual": "You usually spend {amount} a month",
   "overview_spent_other_currencies": "Spent in other currencies",
+  "overview_installments_note": "Spent counts only the month's share of each purchase in installments.",
   "overview_watch": "To watch",
   "overview_watch_empty": "Nothing to watch this month.",
   "overview_watch_above": "{amount} more than usual",

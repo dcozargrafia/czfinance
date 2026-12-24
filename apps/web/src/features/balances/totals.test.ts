@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { monthTotals, netWorth, totalsIn } from './totals.ts';
+import { countsInstallments, monthTotals, netWorth, totalsIn } from './totals.ts';
 
 test('period totals sum one currency in cents', () => {
   const rows = [
@@ -33,4 +33,30 @@ test('net worth keeps currencies apart and lists the primary first', () => {
 
 test('the net of a month runs in cents', () => {
   assert.deepEqual(monthTotals(0.3, 0.1), { income: 0.3, expense: 0.1, net: 0.2 });
+});
+
+const expense = (currency: string, amount: number) => ({ type: 'expense' as const, currency, amount });
+
+test('a month whose movements and spending agree has no installments', () => {
+  const movements = [expense('EUR', 0.3), { type: 'income' as const, currency: 'EUR', amount: 2400 }];
+  assert.equal(countsInstallments(movements, [{ currency: 'EUR', total: 0.1 + 0.2 }]), false);
+  assert.equal(countsInstallments([], []), false);
+});
+
+test('a purchase in installments weighs less than its movement in the month it was made', () => {
+  assert.equal(countsInstallments([expense('EUR', 600)], [{ currency: 'EUR', total: 100 }]), true);
+});
+
+test('a later month pays a share with no movement of its own', () => {
+  assert.equal(countsInstallments([], [{ currency: 'EUR', total: 100 }]), true);
+});
+
+test('installments in any currency count, each compared with its own', () => {
+  const movements = [expense('EUR', 50), expense('COP', 600000)];
+  const spent = (cop: number) => [
+    { currency: 'EUR', total: 50 },
+    { currency: 'COP', total: cop },
+  ];
+  assert.equal(countsInstallments(movements, spent(100000)), true);
+  assert.equal(countsInstallments(movements, spent(600000)), false);
 });

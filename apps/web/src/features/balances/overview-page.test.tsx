@@ -439,4 +439,40 @@ describe('overview page', () => {
     await waitFor(() => expect(figure(m.overview_spent())).toContain(`▼ −${formatMoney(1300, 'EUR')}`));
     expect(figure(m.label_net())).toContain(`▲ +${formatMoney(1300, 'EUR')}`);
   });
+
+  it('explains the installments under the figures, only in the months that have them', async () => {
+    answer();
+    const previous = previousMonth(currentMonth());
+    // The current month holds a whole purchase of 600 of which it owes 100; the one before has none.
+    const summaryOf = (month: string, amount: number) =>
+      respond('transactions.summary.$get', [{ type: 'expense', currency: 'EUR', amount }], (args) =>
+        (args[0] as { query: { from: string } }).query.from.startsWith(month),
+      );
+    summaryOf(currentMonth(), 1000);
+    summaryOf(previous, 500);
+    renderPage();
+
+    expect(await screen.findByText(m.overview_installments_note())).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: m.spending_previous_month() }));
+    await waitFor(() => expect(screen.queryByText(m.overview_installments_note())).toBeNull());
+    await spentSettled(500);
+  });
+
+  it('explains the installments of a past month too', async () => {
+    answer();
+    const previous = previousMonth(currentMonth());
+    respond('transactions.summary.$get', [{ type: 'expense', currency: 'EUR', amount: 500 }]);
+    respond('transactions.summary.$get', [{ type: 'expense', currency: 'EUR', amount: 400 }], (args) =>
+      (args[0] as { query: { from: string } }).query.from.startsWith(previous),
+    );
+    renderPage();
+
+    await screen.findByText('Checking');
+    await spentSettled(500);
+    expect(screen.queryByText(m.overview_installments_note())).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: m.spending_previous_month() }));
+    expect(await screen.findByText(m.overview_installments_note())).toBeTruthy();
+  });
 });

@@ -7,4 +7,4 @@
 
 ### Changed
 
-- **Spent and net on the overview count installments month by month** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`): a purchase in installments weighs only each month's share, as on `/spending` and `/budgets`, in past months too.
+- **Spent and net on the overview count installments month by month** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`): a purchase in installments weighs only each month's share, as on `/spending` and `/budgets`, in past months too. A note under the figures says so in the months that have installments.

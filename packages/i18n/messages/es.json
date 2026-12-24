@@ -320,6 +320,7 @@
   "overview_latest": "Últimos movimientos",
   "overview_usual": "Sueles gastar {amount} al mes",
   "overview_spent_other_currencies": "Gastado en otras monedas",
+  "overview_installments_note": "De cada compra en cuotas, Gastado cuenta solo la parte del mes.",
   "overview_watch": "Para mirar",
   "overview_watch_empty": "Nada que mirar este mes.",
   "overview_watch_above": "{amount} más de lo normal",

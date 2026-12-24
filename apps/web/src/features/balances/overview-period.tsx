@@ -6,7 +6,7 @@ import { formatMoney } from '#/shared/money';
 import { Button } from '#/shared/ui/button';
 import { isSettled, reached } from './partial';
 import { PeriodChange, PeriodFigures } from './period-totals';
-import { monthTotals, totalsIn } from './totals';
+import { countsInstallments, monthTotals, totalsIn } from './totals';
 
 /** A calendar month `offset` months from `month` (0 = the same one, -1 = the one before), YYYY-MM. */
 export function shiftMonth(month: string, offset: number) {
@@ -130,6 +130,8 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
     return typeof average === 'number' ? m.overview_usual({ amount: formatMoney(average, code) }) : undefined;
   };
   const others = blocks.filter((entry) => entry.currency !== currency && entry.total > 0);
+  // Both reads must be this month's own: one of each month would differ without any installment.
+  const hasInstallments = isSettled(summary) && isSettled(spending) && countsInstallments(summary.data ?? [], blocks);
   const isStale = summary.isPlaceholderData || spending.isPlaceholderData;
 
   return (
@@ -143,6 +145,7 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
         stale={isStale}
       />
       <OtherCurrencies blocks={others} usual={usual} isStale={isStale} />
+      {hasInstallments && <p className="text-sm text-muted-foreground">{m.overview_installments_note()}</p>}
     </>
   );
 }
