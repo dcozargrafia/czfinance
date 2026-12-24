@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
-import { formatMoney, formatSignedAmount } from '#/shared/money';
+import { formatMoney } from '#/shared/money';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
 import { OverviewPage } from './overview-page';
 
@@ -19,7 +19,9 @@ vi.mock('#/features/transactions/transaction-row', () => ({
   TransactionRow: ({ transaction }: { transaction: { id: string; title: string } }) => <li>{transaction.title}</li>,
 }));
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, search }: { children?: ReactNode; to: string; search?: Record<string, string> }) => (
+    <a href={search ? `${to}?${new URLSearchParams(search)}` : to}>{children}</a>
+  ),
 }));
 
 const BALANCES = {
@@ -45,37 +47,41 @@ const BALANCES = {
   inTransit: [],
 };
 
-/** Three categories: two with a budget (Food and Transport) and one without (Home), on one 500 EUR month. */
-const SPENDING = {
+const category = (categoryId: string, name: string, amount: number, average: number | null) => ({
+  categoryId,
+  name,
+  icon: null,
+  color: 'moss',
+  amount,
+  average,
+  earlierAmounts: [],
+});
+
+/** Food is close to its limit, Gifts is far above its average, Home is as usual. */
+const HISTORY = {
   month: '2026-12',
-  previousMonth: '2026-11',
+  earlierMonths: ['2026-11'],
   currencies: [
     {
       currency: 'EUR',
-      total: 500,
-      previousTotal: 0,
+      total: { amount: 500, average: 640, earlierAmounts: [640] },
       categories: [
-        { categoryId: 'cat-food', name: 'Food', icon: null, color: 'moss', amount: 200, previousAmount: 0 },
-        { categoryId: 'cat-home', name: 'Home', icon: null, color: 'ocean', amount: 100, previousAmount: 0 },
-        { categoryId: 'cat-transport', name: 'Transport', icon: null, color: 'clay', amount: 50, previousAmount: 0 },
+        category('cat-gifts', 'Gifts', 220, 41),
+        category('cat-food', 'Food', 150, 170),
+        category('cat-home', 'Home', 130, 125),
       ],
     },
   ],
 };
 
-/** The budgets carry their own (different) spent figure: the overview takes only the limit from them. */
+const SPENDING = {
+  month: '2026-12',
+  previousMonth: '2026-11',
+  currencies: [{ currency: 'EUR', total: 500, previousTotal: 640, categories: [] }],
+};
+
 const BUDGETS = [
-  { id: 'b-1', categoryId: 'cat-food', currency: 'EUR', limit: 150, spent: 999, left: 42, ratio: 1.3, close: false },
-  {
-    id: 'b-2',
-    categoryId: 'cat-transport',
-    currency: 'EUR',
-    limit: 200,
-    spent: 999,
-    left: 7,
-    ratio: 0.2,
-    close: false,
-  },
+  { id: 'b-1', categoryId: 'cat-food', currency: 'EUR', limit: 180, spent: 150, left: 30, ratio: 0.83, close: true },
 ];
 
 const TRANSACTIONS = Array.from({ length: 7 }, (_, index) => ({
@@ -92,7 +98,7 @@ function renderPage() {
   );
 }
 
-function answer(overrides?: { spending?: unknown; transactions?: unknown[] }) {
+function answer(overrides?: { spending?: unknown; history?: unknown; budgets?: unknown; transactions?: unknown[] }) {
   respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
   respond('balances.$get', BALANCES);
   respond('bank-sync.inbox.count.$get', { pending: 0 });
@@ -101,20 +107,19 @@ function answer(overrides?: { spending?: unknown; transactions?: unknown[] }) {
   respond('transactions.summary.$get', []);
   respond('transactions.$get', overrides?.transactions ?? TRANSACTIONS);
   respond('spending.by-category.$get', overrides?.spending ?? SPENDING);
-  respond('budgets.$get', BUDGETS);
+  respond('spending.history.$get', overrides?.history ?? HISTORY);
+  respond('budgets.$get', overrides?.budgets ?? BUDGETS);
 }
 
 /** The visible section headings, in render order, with the number the page gave each one. */
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 
-/** The filled part of a row's bar, and its limit mark when the row has one. */
-function barOf(row: HTMLElement) {
-  const styled = [...row.querySelectorAll<HTMLElement>('[style]')];
-  return {
-    fill: styled.find((node) => node.style.width !== ''),
-    mark: styled.find((node) => node.style.left !== '' || node.style.right !== ''),
-  };
-}
+/** The whole text of the band's figure with this label. */
+const figure = (label: string) => screen.getByText(label).closest('div')!.textContent;
+
+/** Waits for the band: until the spending settles its amounts are hidden zeros. */
+const spentSettled = (amount: number) =>
+  waitFor(() => expect(figure(m.overview_spent())).toContain(formatMoney(amount, 'EUR')));
 
 function previousMonth(month: string) {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number];
@@ -135,61 +140,6 @@ describe('overview page', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-  });
-
-  it('draws every spending bar on one shared scale, with the budget as a mark on that same scale (S15)', async () => {
-    answer();
-    renderPage();
-
-    const food = (await screen.findByText('Food')).closest('li')!;
-    // Largest spend (200) is the denominator every bar shares, not `budget.spent` or the row's limit.
-    expect(barOf(food).fill?.style.width).toBe('100%');
-    // The limit 150 sits on the same scale: 150 / 200.
-    expect(barOf(food).mark?.style.left).toBe('75%');
-    // The amount and the overage come from the by-category amount, never from the budget's spent.
-    expect(food.textContent).toContain(formatSignedAmount('expense', 200, 'EUR'));
-    expect(food.textContent).not.toContain(formatMoney(999, 'EUR'));
-    expect(food.textContent).toContain(m.budgets_over_limit());
-    expect(food.textContent).toContain(formatMoney(50, 'EUR'));
-    expect(food.textContent).toContain(m.budgets_limit());
-    expect(food.textContent).toContain(formatMoney(150, 'EUR'));
-
-    const home = screen.getByText('Home').closest('li')!;
-    expect(barOf(home).fill?.style.width).toBe('50%');
-
-    const transport = screen.getByText('Transport').closest('li')!;
-    expect(barOf(transport).fill?.style.width).toBe('25%');
-    // A limit as large as the biggest spend marks the end of the shared scale, anchored to its
-    // right edge so the 1px mark stays inside the track instead of jutting past it.
-    expect(barOf(transport).mark?.style.right).toBe('0px');
-    expect(barOf(transport).mark?.style.left).toBe('');
-    expect(transport.textContent).toContain(m.budgets_left());
-    expect(transport.textContent).toContain(formatMoney(150, 'EUR'));
-  });
-
-  it('lists a category with no budget and draws no limit mark on it (S4)', async () => {
-    answer();
-    renderPage();
-
-    const home = (await screen.findByText('Home')).closest('li')!;
-    expect(home.textContent).toContain(formatSignedAmount('expense', 100, 'EUR'));
-    expect(barOf(home).mark).toBeUndefined();
-    expect(home.textContent).toContain(m.overview_spending_no_limit());
-    expect(home.textContent).toContain(m.spending_share({ percent: 20 }));
-  });
-
-  it('renders no Gastos block when the month has no spending, and the numbering never skips (S12)', async () => {
-    answer({ spending: { month: '2026-12', previousMonth: '2026-11', currencies: [] } });
-    renderPage();
-
-    expect(await screen.findByText('Checking')).toBeTruthy();
-    // The section only shows while the query loads; once it settles with no spending it is gone.
-    await waitFor(() => expect(screen.queryByText(m.overview_spending())).toBeNull());
-    expect(headings()).toEqual([
-      `01${m.overview_total_balance()}`,
-      `02${m.overview_accounts()}`,
-      `03${m.overview_latest()}`,
-    ]);
   });
 
   // happy-dom computes no layout, so these pin the cause: the 12-column grid exists only while both
@@ -232,14 +182,14 @@ describe('overview page', () => {
     expect(await screen.findByText('Food')).toBeTruthy();
     expect(headings()).toEqual([
       `01${m.overview_total_balance()}`,
-      `02${m.overview_spending()}`,
+      `02${m.overview_watch()}`,
       `03${m.overview_accounts()}`,
       `04${m.overview_latest()}`,
     ]);
 
     setLocale('es', { reload: false });
-    expect([m.overview_spending(), m.overview_accounts(), m.overview_latest()]).toEqual([
-      'Gastos',
+    expect([m.overview_watch(), m.overview_accounts(), m.overview_latest()]).toEqual([
+      'Para mirar',
       'Cuentas',
       'Últimos movimientos',
     ]);
@@ -268,7 +218,7 @@ describe('overview page', () => {
     expect(screen.getByRole('alert').textContent).toBe(m.error_load());
     expect(headings()).toEqual([
       `01${m.overview_total_balance()}`,
-      `02${m.overview_spending()}`,
+      `02${m.overview_watch()}`,
       `03${m.overview_accounts()}`,
       `04${m.overview_latest()}`,
     ]);
@@ -305,87 +255,132 @@ describe('overview page', () => {
     expect(screen.getByText(m.overview_total_balance())).toBeTruthy();
   });
 
-  it('anchors a budget mark that rounds to the end of the scale to the right edge (R2-002)', async () => {
+  it('lists exactly the categories that need a look, each with its reason', async () => {
     answer();
-    respond('spending.by-category.$get', {
-      month: '2026-12',
-      previousMonth: '2026-11',
-      currencies: [
-        {
-          currency: 'EUR',
-          total: 100,
-          previousTotal: 0,
-          categories: [
-            { categoryId: 'cat-food', name: 'Food', icon: null, color: 'moss', amount: 100, previousAmount: 0 },
-          ],
-        },
-      ],
-    });
-    respond('budgets.$get', [
-      {
-        id: 'b-1',
-        categoryId: 'cat-food',
-        currency: 'EUR',
-        limit: 99.96,
-        spent: 100,
-        left: -0.04,
-        ratio: 1,
-        close: false,
-      },
-    ]);
+    renderPage();
+
+    const gifts = (await screen.findByText('Gifts')).closest('li')!;
+    expect(gifts.textContent).toContain(formatMoney(220, 'EUR'));
+    expect(gifts.textContent).toContain(`${m.spending_average()} ${formatMoney(41, 'EUR')}`);
+    expect(gifts.textContent).toContain(m.overview_watch_above({ amount: formatMoney(179, 'EUR') }));
+
+    const food = screen.getByText('Food').closest('li')!;
+    expect(food.textContent).toContain(`${m.budgets_limit()} ${formatMoney(180, 'EUR')}`);
+    expect(food.textContent).toContain(m.overview_watch_left({ amount: formatMoney(30, 'EUR') }));
+
+    expect(screen.queryByText('Home')).toBeNull();
+  });
+
+  it('says how far a category is over its limit', async () => {
+    answer({ budgets: [{ ...BUDGETS[0], limit: 100, left: -50, ratio: 1.5 }] });
     renderPage();
 
     const food = (await screen.findByText('Food')).closest('li')!;
-    // 99.96 / 100 renders as 100%: the 1px mark must anchor to the right edge rather than overhang it.
-    expect(barOf(food).mark?.style.right).toBe('0px');
-    expect(barOf(food).mark?.style.left).toBe('');
+    expect(food.textContent).toContain(`${m.budgets_over_limit()} ${formatMoney(50, 'EUR')}`);
   });
 
-  it('lists only the five largest categories and scales their bars against the largest of those five (S3, R2-003)', async () => {
+  it('opens a category on /spending over the same twelve months its average covers', async () => {
     answer();
-    respond('spending.by-category.$get', {
-      month: '2026-12',
-      previousMonth: '2026-11',
-      currencies: [
-        {
-          currency: 'EUR',
-          total: 2100,
-          previousTotal: 0,
-          categories: [
-            { categoryId: 'cat-1', name: 'Cat 1', icon: null, color: 'moss', amount: 600, previousAmount: 0 },
-            { categoryId: 'cat-2', name: 'Cat 2', icon: null, color: 'ocean', amount: 500, previousAmount: 0 },
-            { categoryId: 'cat-3', name: 'Cat 3', icon: null, color: 'clay', amount: 400, previousAmount: 0 },
-            { categoryId: 'cat-4', name: 'Cat 4', icon: null, color: 'sand', amount: 300, previousAmount: 0 },
-            { categoryId: 'cat-5', name: 'Cat 5', icon: null, color: 'signal', amount: 200, previousAmount: 0 },
-            { categoryId: 'cat-6', name: 'Cat 6', icon: null, color: 'ink', amount: 100, previousAmount: 0 },
-          ],
-        },
-      ],
-    });
-    respond('budgets.$get', []);
     renderPage();
 
-    expect(await screen.findByText('Cat 1')).toBeTruthy();
-    expect(screen.getAllByText(/^Cat \d$/).map((node) => node.textContent)).toEqual([
-      'Cat 1',
-      'Cat 2',
-      'Cat 3',
-      'Cat 4',
-      'Cat 5',
+    const link = (await screen.findByText('Gifts')).closest('a')!;
+    expect(link.getAttribute('href')).toBe('/spending?months=12&category=cat-gifts&currency=EUR');
+    const query = calls.find((call) => call.path.endsWith('spending.history.$get'))?.args[0];
+    expect(query).toEqual({ query: { months: 12 } });
+  });
+
+  it('says so when nothing needs a look', async () => {
+    answer({ history: { ...HISTORY, currencies: [] }, budgets: [] });
+    renderPage();
+
+    expect(await screen.findByText(m.overview_watch_empty())).toBeTruthy();
+  });
+
+  it('shows an alert, not "nothing to watch", when the limits fail to load', async () => {
+    answer();
+    fail('budgets.$get', 500, 'internal', m.error_load());
+    renderPage();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(m.error_load());
+    expect(screen.queryByText(m.overview_watch_empty())).toBeNull();
+  });
+
+  it('shows the spending of /spending beside the usual month, and the net that follows from it', async () => {
+    answer();
+    // The movements hold a whole purchase in installments; the month only owes its share.
+    respond('transactions.summary.$get', [
+      { type: 'income', currency: 'EUR', amount: 2000 },
+      { type: 'expense', currency: 'EUR', amount: 1100 },
     ]);
-    expect(screen.queryByText('Cat 6')).toBeNull();
-    expect(barOf(screen.getByText('Cat 1').closest('li')!).fill?.style.width).toBe('100%');
-    // 500 / 600, not 500 / the month's 2100 total: the denominator is the largest of the five shown.
-    expect(barOf(screen.getByText('Cat 2').closest('li')!).fill?.style.width).toBe('83.3%');
+    renderPage();
+
+    await screen.findByText('Checking');
+    await spentSettled(500);
+    await waitFor(() =>
+      expect(figure(m.overview_spent())).toContain(m.overview_usual({ amount: formatMoney(640, 'EUR') })),
+    );
+    // An unfinished month is not compared with a complete one.
+    expect(figure(m.overview_spent())).not.toContain('▼');
+    expect(figure(m.label_net())).toContain(formatMoney(1500, 'EUR'));
   });
 
-  it('offers only the month, and the chosen month drives the Gastos block (S5)', async () => {
+  it('shows no average without earlier months', async () => {
+    const [block] = HISTORY.currencies;
+    answer({
+      history: {
+        ...HISTORY,
+        earlierMonths: [],
+        currencies: [
+          {
+            ...block,
+            total: { ...block!.total, average: null },
+            categories: block!.categories.map((row) => ({ ...row, average: null })),
+          },
+        ],
+      },
+      budgets: [],
+    });
+    renderPage();
+
+    expect(await screen.findByText(m.overview_watch_empty())).toBeTruthy();
+    await spentSettled(500);
+    expect(screen.queryByText(/You usually spend/)).toBeNull();
+  });
+
+  it('keeps each currency apart, with its own spending, average and list', async () => {
+    answer({
+      spending: {
+        ...SPENDING,
+        currencies: [...SPENDING.currencies, { currency: 'COP', total: 900000, previousTotal: 0, categories: [] }],
+      },
+      history: {
+        ...HISTORY,
+        currencies: [
+          ...HISTORY.currencies,
+          {
+            currency: 'COP',
+            total: { amount: 900000, average: 500000, earlierAmounts: [500000] },
+            categories: [category('cat-food', 'Food', 900000, 500000)],
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    const others = await screen.findByRole('list', { name: m.overview_spent_other_currencies() });
+    await waitFor(() => expect(others.textContent).toContain(m.overview_usual({ amount: formatMoney(500000, 'COP') })));
+    expect(others.textContent).toContain(formatMoney(900000, 'COP'));
+    const cop = await screen.findByRole('list', { name: 'COP' });
+    // The limit on Food is in euros, so in pesos it follows its average.
+    expect(cop.textContent).toContain(m.overview_watch_above({ amount: formatMoney(400000, 'COP') }));
+    expect(screen.getByRole('list', { name: 'EUR' }).textContent).not.toContain('COP');
+  });
+
+  it('shows a past month against the one before it, with no average and nothing to watch', async () => {
     answer();
     renderPage();
 
-    expect(await screen.findByText('Food')).toBeTruthy();
-    expect(screen.queryByText(m.period_week())).toBeNull();
-    expect(screen.queryByText(m.period_year())).toBeNull();
+    expect(await screen.findByText('Gifts')).toBeTruthy();
     expect(screen.getByText(enMonth(currentMonth(), { month: 'long', year: 'numeric' }))).toBeTruthy();
     expect(screen.getByRole('button', { name: m.spending_next_month() }).hasAttribute('disabled')).toBe(true);
 
@@ -393,6 +388,13 @@ describe('overview page', () => {
 
     const previous = previousMonth(currentMonth());
     expect(await screen.findByText(enMonth(previous, { month: 'long', year: 'numeric' }))).toBeTruthy();
+    await waitFor(() => expect(figure(m.overview_spent())).toContain(`−${formatMoney(140, 'EUR')}`));
+    expect(screen.queryByText(/You usually spend/)).toBeNull();
+    expect(headings()).toEqual([
+      `01${m.overview_total_balance()}`,
+      `02${m.overview_accounts()}`,
+      `03${m.overview_latest()}`,
+    ]);
     const months = calls
       .filter((call) => call.path.endsWith('spending.by-category.$get'))
       .map((call) => (call.args[0] as { query?: { month?: string } } | undefined)?.query?.month);

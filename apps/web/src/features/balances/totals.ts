@@ -10,6 +10,11 @@ export function totalsIn(rows: Summary, currency: string) {
   return { income: cents.income / 100, expense: cents.expense / 100, net: (cents.income - cents.expense) / 100 };
 }
 
+/** The three figures of a month from what came in and what it spent, each already a total. */
+export function monthTotals(income: number, expense: number) {
+  return { income, expense, net: (Math.round(income * 100) - Math.round(expense * 100)) / 100 };
+}
+
 /**
  * Assets (account balances), liabilities (card debts) and net worth per currency. There are no FX
  * rates, so currencies never mix. The primary currency comes first, then the rest alphabetically.

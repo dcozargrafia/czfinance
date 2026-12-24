@@ -40,7 +40,7 @@ The CZFinance and cozar names, logos and icons are not covered by the MIT Licens
 7. **Foreign-currency charges show both numbers.** A card charge in another currency shows what the card owes as the amount, with the original charge in mono below it. Card debt, net worth and reports stay in the card's currency.
 8. **Currencies never mix.** There are no FX rates, so totals are per currency. The primary currency leads; others appear as smaller lines.
 9. **The UI speaks the user's language.** Every string comes from `packages/i18n`; there are no literals.
-10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`).
+10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`). The overview's spent is the exception while the month is open: against a complete month it would always look low, so it carries the usual month instead.
 
 ## Color
 

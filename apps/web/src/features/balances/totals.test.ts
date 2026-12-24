@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { netWorth, totalsIn } from './totals.ts';
+import { monthTotals, netWorth, totalsIn } from './totals.ts';
 
 test('period totals sum one currency in cents', () => {
   const rows = [
@@ -29,4 +29,8 @@ test('net worth keeps currencies apart and lists the primary first', () => {
     { currency: 'USD', assets: 10.1, liabilities: 0, net: 10.1 },
   ]);
   assert.deepEqual(netWorth([], [], 'COP'), [{ currency: 'COP', assets: 0, liabilities: 0, net: 0 }]);
+});
+
+test('the net of a month runs in cents', () => {
+  assert.deepEqual(monthTotals(0.3, 0.1), { income: 0.3, expense: 0.1, net: 0.2 });
 });
