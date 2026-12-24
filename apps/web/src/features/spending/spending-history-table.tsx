@@ -16,7 +16,8 @@ const nameCell = 'sticky left-0 z-10 bg-canvas text-left font-normal';
 // Under collapsed borders that background would cover the hairlines, so each cell draws its own.
 const cellHairlines =
   'border-separate border-spacing-0 [&_td]:border-b [&_td]:border-line [&_th]:border-b [&_th]:border-line';
-const amountCell = 'text-right whitespace-nowrap tabular-nums';
+// A link brings the cell's padding with it, so the whole cell is the target.
+const amountCell = 'text-right whitespace-nowrap tabular-nums has-[a]:p-0';
 
 /** An amount that opens the movements behind it; a month that spent nothing has none to open. */
 function MonthAmount({
@@ -39,9 +40,12 @@ function MonthAmount({
       to="/transactions"
       search={{ type: 'expense', categoryId: row.categoryId, ...monthRange(month) }}
       aria-label={m.spending_open_movements({ name: row.name, month: label, amount: text })}
-      className="link-draw"
+      className="group flex min-h-11 items-center justify-end px-3 max-sm:px-2"
     >
-      {text}
+      {/* Underlined at rest: a touch screen has no hover to tell a link from the average beside it. */}
+      <span className="underline decoration-line-strong decoration-1 underline-offset-4 transition-colors duration-300 group-hover:decoration-ink">
+        {text}
+      </span>
     </Link>
   );
 }

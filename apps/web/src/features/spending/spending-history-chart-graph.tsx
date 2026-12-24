@@ -30,13 +30,13 @@ export type SpendingHistoryChartProps = {
 const LABELLED_BARS = 7;
 
 /** The amount over a bar. Its canvas outline keeps it readable where the average line crosses it. */
-function BarLabel({ x, y, width, value, fontSize }: LabelProps) {
+function BarLabel({ x, y, width, value, fontSize, textAnchor }: LabelProps) {
   if (value === undefined || value === null) return null;
   return (
     <text
-      x={Number(x) + Number(width) / 2}
+      x={textAnchor === 'start' ? Number(x) : Number(x) + Number(width) / 2}
       y={Number(y) - 7}
-      textAnchor="middle"
+      textAnchor={textAnchor}
       fontSize={fontSize}
       fontFamily="var(--font-mono)"
       fill="var(--ink)"
@@ -102,8 +102,12 @@ export default function SpendingHistoryChartGraph({
         role="img"
         aria-label={m.spending_chart_aria({ name: title, currency })}
       >
-        {/* The right margin keeps the last amount, wider than its bar on a phone, inside the chart. */}
-        <BarChart data={points} accessibilityLayer={false} margin={{ left: 0, right: 12, top: 20, bottom: 0 }}>
+        {/* Among thin bars the last amount starts at its bar and runs into this margin, clear of the bar before. */}
+        <BarChart
+          data={points}
+          accessibilityLayer={false}
+          margin={{ left: 0, right: dense ? 24 : 0, top: 20, bottom: 0 }}
+        >
           <defs>
             <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="1.5" y1="0" x2="1.5" y2="6" stroke="var(--ink)" strokeWidth="2.5" />
@@ -143,7 +147,7 @@ export default function SpendingHistoryChartGraph({
             }
             {...motion}
           >
-            <LabelList dataKey="label" content={BarLabel} fontSize={fontSize} />
+            <LabelList dataKey="label" content={BarLabel} fontSize={fontSize} textAnchor={dense ? 'start' : 'middle'} />
           </Bar>
           {figures.average !== null && (
             <ReferenceLine y={figures.average} stroke="var(--signal)" strokeWidth={1.5} strokeDasharray="4 4" />
