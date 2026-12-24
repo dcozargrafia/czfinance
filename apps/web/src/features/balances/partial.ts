@@ -9,6 +9,10 @@ export function reached(rows: Summary, currency: string) {
   return rows.some((row) => row.currency === currency);
 }
 
+/** Whether a query holds its own data: not loading, not failed, and not the previous key's placeholder. */
+export const isSettled = (query: { data?: unknown; error: unknown; isPlaceholderData: boolean }) =>
+  query.data !== undefined && !query.isPlaceholderData && !query.error;
+
 /**
  * The change of one total against the previous period: which way it went, the sign that goes before
  * the amount, and how much it moved, always positive. Undefined when nothing moved, so a period that

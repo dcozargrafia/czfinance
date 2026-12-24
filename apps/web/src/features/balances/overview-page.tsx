@@ -6,7 +6,6 @@ import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
 import { useSettings } from '#/features/settings/settings-api';
-import { useCategorySpending } from '#/features/spending/spending-api';
 import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
 import { useInboxCount } from '#/features/bank-sync/inbox-api';
@@ -18,7 +17,7 @@ import { Eyebrow, Section, Sections, rowsClass } from '#/shared/ui/page';
 import { Skeleton } from '#/shared/ui/skeleton';
 import { useBalances } from './balances-api';
 import { OverviewPeriod } from './overview-period';
-import { OverviewSpending } from './overview-spending';
+import { OverviewWatch } from './overview-watch';
 import { netWorth } from './totals';
 import { ViewAll } from './view-all';
 
@@ -73,11 +72,8 @@ export function OverviewPage() {
   const transfers = useRecurringTransfers();
   const inbox = useInboxCount();
   const recent = useTransactions({ limit: RECENT_LIMIT });
-  // The overview's one period is the month; the Gastos block reads the same month.
   const currentMonth = today().slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
-  // The block's query lives here so the page re-renders, and the sections renumber, when it settles.
-  const spending = useCategorySpending(month === currentMonth ? undefined : month);
 
   if (balances.isPending || settings.isPending) {
     return (
@@ -116,7 +112,6 @@ export function OverviewPage() {
     transfers.isPending ||
     transfers.error !== null ||
     dueTransfers.length > 0;
-  const showSpending = spending.isPending || spending.error !== null || (spending.data?.currencies.length ?? 0) > 0;
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
   const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0;
   const hasAccounts = accounts.length > 0;
@@ -178,7 +173,7 @@ export function OverviewPage() {
             )}
           </div>
           <div className="min-w-0 @[64rem]:col-span-6">
-            <OverviewPeriod month={month} currentMonth={currentMonth} onChange={setMonth} currency={primary} showNet />
+            <OverviewPeriod month={month} currentMonth={currentMonth} onChange={setMonth} currency={primary} />
           </div>
         </section>
       </div>
@@ -206,8 +201,8 @@ export function OverviewPage() {
         </Section>
       )}
 
-      {/* What the month is costing per category against its budget; nothing at all without spending. */}
-      {showSpending && <OverviewSpending spending={spending} />}
+      {/* Limits and averages describe the month that is still open, so a past one has nothing to watch. */}
+      {month === currentMonth && <OverviewWatch />}
 
       {(hasAccounts || hasCards) && (
         <Section label={m.overview_accounts()} action={<ViewAll to="/accounts" />}>

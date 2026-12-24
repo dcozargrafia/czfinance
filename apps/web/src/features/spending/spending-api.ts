@@ -31,7 +31,8 @@ export const categorySpendingQuery = (month?: string) =>
 
 /** What the expenses of a calendar month went to, per category and currency. */
 export function useCategorySpending(month?: string) {
-  return useQuery(categorySpendingQuery(month));
+  // Another month dims the figures on screen instead of blanking them.
+  return useQuery({ ...categorySpendingQuery(month), placeholderData: keepPreviousData });
 }
 
 export type SpendingHistory = InferResponseType<typeof api.api.spending.history.$get, 200>;
