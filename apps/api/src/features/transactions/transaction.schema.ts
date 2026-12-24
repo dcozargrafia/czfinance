@@ -37,6 +37,9 @@ export const transaction = sqliteTable(
     transferId: text('transfer_id').references(() => transfer.id, { onDelete: 'cascade' }),
     // The short label that names the movement; the details live in `description`.
     title: text('title'),
+    // What the statement called it (bank sync or import), kept when the user renames the title: the
+    // duplicate check, subscriptions and learning read this. Null for a movement recorded by hand.
+    statementTitle: text('statement_title'),
     description: text('description'),
     // When the user spreads the expense over several months for budgeting; null when it is paid
     // in one go.
