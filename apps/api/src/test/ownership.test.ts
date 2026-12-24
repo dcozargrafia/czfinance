@@ -44,8 +44,6 @@ function seedTwoUsers() {
 
     insert into cash_wallet (id, user_id, name, currency, created_at)
     values ('wallet-a', '${USER_A}', 'Wallet A', 'COP', 1);
-    insert into counterparty (id, user_id, name, kind, created_at)
-    values ('cp-a', '${USER_A}', 'Shop A', 'business', 1);
     insert into "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at)
     values ('tx-a', '${USER_A}', 'expense', 5000, 'COP', 'product-1', 'category-1', 1700000000000);
     insert into transfer (id, user_id, from_product_id, to_cash_wallet_id, sent_amount_cents, sent_currency, received_amount_cents, received_currency, sent_at, received_at)
@@ -166,7 +164,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     ['product', 'product-1'],
     ['card', 'card-1'],
     ['category', 'category-1'],
-    ['counterparty', 'cp-a'],
     ['"transaction"', 'tx-a'],
     ['transfer', 'tr-a'],
     ['recurring_expense', 'rec-a'],

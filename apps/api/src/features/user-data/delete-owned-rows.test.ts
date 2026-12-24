@@ -66,11 +66,6 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     id('card'),
   );
   run(
-    `INSERT INTO counterparty (id, user_id, name, kind, created_at) VALUES (?, ?, 'Shop', 'business', 1)`,
-    id('contact'),
-    owner,
-  );
-  run(
     `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, category_id, product_id, occurred_at) VALUES (?, ?, 'expense', 100, 'COP', ?, ?, 1)`,
     id('tx'),
     owner,
@@ -132,10 +127,9 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     id('goal'),
   );
   run(
-    `INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, counterparty_id) VALUES (?, ?, 'Salary', 100, 'COP', 'monthly', '2026-01-01', ?)`,
+    `INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on) VALUES (?, ?, 'Salary', 100, 'COP', 'monthly', '2026-01-01')`,
     id('income'),
     owner,
-    id('contact'),
   );
   run(
     `INSERT INTO webhook (id, user_id, url, secret, created_at) VALUES (?, ?, ?, 'secret', 1)`,

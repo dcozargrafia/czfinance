@@ -2,7 +2,6 @@ import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-cor
 import { ownerId } from '../auth/owner';
 import { card, cashWallet, product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { cents, createdAt, exactlyOne, id } from '../../shared/schema-columns';
 
 export const FREQUENCIES = ['weekly', 'monthly', 'yearly'] as const;
@@ -21,7 +20,6 @@ export const recurringExpense = sqliteTable(
     categoryId: text('category_id')
       .notNull()
       .references(() => category.id, { onDelete: 'restrict' }),
-    counterpartyId: text('counterparty_id').references(() => counterparty.id, { onDelete: 'set null' }),
     frequency: text('frequency', { enum: FREQUENCIES }).notNull(),
     // Calendar dates (YYYY-MM-DD) in the user's timezone.
     startsOn: text('starts_on').notNull(),
