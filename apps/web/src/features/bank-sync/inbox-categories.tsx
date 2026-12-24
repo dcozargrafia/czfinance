@@ -6,12 +6,19 @@ import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
 import { Badge } from '#/shared/ui/badge';
 import type { ContactPick } from '#/features/counterparties/contact-pick';
+import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import type { InboxRow } from './inbox-api';
 import { InboxContactField } from './inbox-contacts';
 
 /** The visible name of a staged movement: its text, else the kind in the reader's language. */
 export const titleOf = (row: InboxRow) =>
   row.title || row.description || (row.type === 'income' ? m.label_income() : m.label_expense());
+
+/** What the title field of a row reads: the bank's text and the title learned for it (#131). */
+export const titleCandidate = (row: InboxRow): TitleCandidate => ({
+  statement: row.title,
+  suggested: row.suggestedTitle ?? null,
+});
 
 /** Transfers carry no category (D3), and a row already recorded has no selector to book with. */
 const categorizable = (row: InboxRow) => !row.duplicate && row.pairRowId === null && row.absorbedInto === null;
@@ -62,18 +69,20 @@ export function useInboxCategories() {
 
 export type InboxCategories = ReturnType<typeof useInboxCategories>;
 
-/** One staged movement: a tick, what the bank said, the category picker, and the amount. */
+/** One staged movement: a tick, its title (what the bank said, renameable), the category picker, and the amount. */
 export function InboxMovement({
   row,
   checked,
   onToggle,
   categories,
+  titles,
   contacts,
 }: {
   row: InboxRow;
   checked: boolean;
   onToggle: () => void;
   categories: InboxCategories;
+  titles: TitlePick;
   contacts: ContactPick;
 }) {
   const title = titleOf(row);
@@ -87,7 +96,18 @@ export function InboxMovement({
         aria-label={m.inbox_select_row({ title })}
       />
       <div className="grid min-w-0 gap-1">
-        <p className="text-ink">{title}</p>
+        {categorizable(row) ? (
+          <TitleField
+            id={`inbox-title-${row.id}`}
+            rowKey={row.id}
+            row={titleCandidate(row)}
+            label={m.title_row({ title })}
+            placeholder={title}
+            titles={titles}
+          />
+        ) : (
+          <p className="text-ink">{title}</p>
+        )}
         <p className="label-mono flex flex-wrap items-center gap-2 text-muted-foreground">
           <time dateTime={row.bookedOn}>{formatDay(row.bookedOn)}</time>
           {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}

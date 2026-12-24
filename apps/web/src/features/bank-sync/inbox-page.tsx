@@ -1,20 +1,10 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { SourceSelect } from '#/features/accounts/source-select';
-import {
-  cashAndProducts,
-  findSource,
-  transferDestinations,
-  useSources,
-  withoutSource,
-  type SourceRef,
-} from '#/features/accounts/sources';
+import { useTitlePick } from '#/features/transactions/title-pick';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { FieldError, FieldGroup } from '#/shared/ui/field';
 import { ListSkeleton } from '#/shared/ui/list-skeleton';
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
 import { Spinner } from '#/shared/ui/spinner';
@@ -25,20 +15,26 @@ import {
   type ConvertibleRow,
   type PairProblem,
 } from './inbox-conversion';
+import { ConvertRowDialog } from './inbox-convert-dialog';
 import {
   useAcceptIntoTransfer,
   useAcceptPair,
   useAcceptRows,
-  useAcceptTransfer,
   useDismissRows,
   useInbox,
   type AcceptResult,
   type InboxGroup,
   type InboxPair,
-  type InboxRow,
   type SkipReason,
 } from './inbox-api';
-import { categorizableRows, InboxBulkCategories, InboxMovement, titleOf, useInboxCategories } from './inbox-categories';
+import {
+  categorizableRows,
+  InboxBulkCategories,
+  InboxMovement,
+  titleCandidate,
+  titleOf,
+  useInboxCategories,
+} from './inbox-categories';
 import { InboxBulkContacts, useInboxContacts } from './inbox-contacts';
 
 /** The reason a row the user sent was left alone, in the reader's language. */
@@ -112,95 +108,11 @@ const pairProblems: Record<PairProblem, () => string> = {
   duplicate: m.inbox_convert_duplicate,
 };
 
-/** One waiting row becomes a transfer: the sheet asks for the side the bank did not send (S1a). */
-function ConvertRowDialog({
-  row,
-  ownProductId,
-  trigger,
-  onConverted,
-}: {
-  row: InboxRow;
-  /** The product the row's account is mapped to: the picker never offers it as the other side. */
-  ownProductId: string | null;
-  trigger: React.ReactNode;
-  onConverted: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <DialogPanel open={open} onOpenChange={setOpen} trigger={trigger} title={m.inbox_convert()}>
-      {(close) => <ConvertRowForm row={row} ownProductId={ownProductId} close={close} onConverted={onConverted} />}
-    </DialogPanel>
-  );
-}
-
-function ConvertRowForm({
-  row,
-  ownProductId,
-  close,
-  onConverted,
-}: {
-  row: InboxRow;
-  ownProductId: string | null;
-  close: () => void;
-  onConverted: () => void;
-}) {
-  const { sources } = useSources();
-  const accept = useAcceptTransfer();
-  const [otherKey, setOtherKey] = useState('');
-  // An expense left this account, so the picker asks where the money arrived; an income arrived at
-  // it, so it asks where the money came from. Only the first offers credit cards: a card is debt
-  // taken on, never an origin, and the API refuses one on the other side.
-  const leaving = row.type === 'expense';
-  const other = findSource(sources, otherKey);
-  // The row already sits on its account's product, so the other side can never be that one.
-  const own: SourceRef | null = ownProductId ? { type: 'product', id: ownProductId } : null;
-  const options = withoutSource(leaving ? transferDestinations(sources) : cashAndProducts(sources), own);
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!other) return;
-    accept.mutate(
-      { rowId: row.id, otherSide: other.ref },
-      {
-        onSuccess: () => {
-          close();
-          onConverted();
-          toast.success(m.toast_transfer_converted());
-        },
-      },
-    );
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <FieldGroup>
-        <SourceSelect
-          id="inbox-convert-other-side"
-          label={leaving ? m.transactions_convert_to() : m.transactions_convert_from()}
-          options={options}
-          value={otherKey}
-          onChange={setOtherKey}
-        />
-        <FieldError>{accept.error?.message}</FieldError>
-        <p className="text-sm text-muted-foreground">{m.transactions_convert_warning()}</p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={close}>
-            {m.action_cancel()}
-          </Button>
-          <Button type="submit" disabled={accept.isPending || !other}>
-            {accept.isPending && <Spinner data-icon="inline-start" />}
-            {m.inbox_convert()}
-          </Button>
-        </div>
-      </FieldGroup>
-    </form>
-  );
-}
-
 /** #S12: what the banks sent, per account, waiting for the user to accept, dismiss or pair it. */
 export function InboxPage() {
   const inbox = useInbox();
   const categories = useInboxCategories();
+  const titles = useTitlePick();
   const contacts = useInboxContacts(inbox.data?.groups.flatMap((group) => group.rows) ?? []);
   const accept = useAcceptRows();
   const dismiss = useDismissRows();
@@ -285,9 +197,17 @@ export function InboxPage() {
     setSkipped([]);
     const categoryIds = categories.categoryIdsFor(categoryPicked);
     const counterpartyIds = contacts.contactIdsFor(categoryPicked.map((row) => row.id));
+    // Only a title that is not the bank's text is sent: the rest keep what the bank said.
+    const chosenTitles = Object.fromEntries(
+      categoryPicked.flatMap((row) => {
+        const title = titles.chosenTitle(row.id, titleCandidate(row));
+        return title ? [[row.id, title]] : [];
+      }),
+    );
     accept.mutate(
       {
         rowIds: selected,
+        ...(Object.keys(chosenTitles).length > 0 ? { titles: chosenTitles } : {}),
         ...(categoryIds ? { categoryIds } : {}),
         ...(counterpartyIds ? { counterpartyIds } : {}),
       },
@@ -483,6 +403,7 @@ export function InboxPage() {
                             checked={selected.includes(row.id)}
                             onToggle={() => toggle(row.id)}
                             categories={categories}
+                            titles={titles}
                             contacts={contacts}
                           />
                         ))}
