@@ -11,7 +11,6 @@ import { user } from '../auth/auth.schema.ts';
 import { budget } from '../budgets/budget.schema.ts';
 import { cardStatement } from '../card-statements/card-statement.schema.ts';
 import { category } from '../categories/category.schema.ts';
-import { counterparty } from '../counterparties/counterparty.schema.ts';
 import { document } from '../documents/document.schema.ts';
 import { expectedIncome } from '../expected-incomes/expected-income.schema.ts';
 import { pushSubscription } from '../push/push-subscription.schema.ts';
@@ -38,7 +37,6 @@ export const guestOwnedTables = [
   cashWallet,
   card,
   cardStatement,
-  counterparty,
   transaction,
   recurringExpense,
   subscriptionDismissal,

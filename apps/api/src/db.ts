@@ -10,7 +10,6 @@ import * as bankSyncRowSchema from './features/bank-sync/bank-sync-row.schema';
 import * as budgetSchema from './features/budgets/budget.schema';
 import * as cardStatementSchema from './features/card-statements/card-statement.schema';
 import * as categorySchema from './features/categories/category.schema';
-import * as counterpartySchema from './features/counterparties/counterparty.schema';
 import * as documentsSchema from './features/documents/document.schema';
 import * as expectedIncomeSchema from './features/expected-incomes/expected-income.schema';
 import * as pushSubscriptionSchema from './features/push/push-subscription.schema';
@@ -31,7 +30,6 @@ export const schema = {
   ...accountSchema,
   ...cardStatementSchema,
   ...categorySchema,
-  ...counterpartySchema,
   ...transactionSchema,
   ...transferSchema,
   ...balanceAdjustmentSchema,

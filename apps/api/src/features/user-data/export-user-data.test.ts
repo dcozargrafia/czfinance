@@ -25,12 +25,6 @@ async function seedUserEverywhere(app: App, userId: string, tag: string) {
   const cardId = one<{ id: string }>('SELECT id FROM card WHERE user_id = ?', userId).id;
   const categoryId = one<{ id: string }>('SELECT id FROM category WHERE user_id = ?', userId).id;
 
-  // Retired (#130): nothing writes it, but what a user stored before is still theirs to export.
-  run(
-    `INSERT INTO counterparty (id, user_id, name, kind, created_at) VALUES (?, ?, 'Shop', 'business', 1000)`,
-    `contact-${tag}`,
-    userId,
-  );
   run(
     `INSERT INTO card_statement (id, user_id, card_id, closed_on, due_on, payment_cents, created_at)
      VALUES (?, ?, ?, '2026-03-15', '2026-03-25', 50000, 1000)`,

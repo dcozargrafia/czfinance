@@ -15,7 +15,6 @@ const FEATURE_ORDER = [
   'accounts',
   'onboarding',
   'documents',
-  'counterparties',
   'expected-incomes',
   'transactions',
   'recurring-expenses',
