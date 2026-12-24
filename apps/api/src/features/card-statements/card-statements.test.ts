@@ -7,6 +7,7 @@ import '../../test/ts-imports.ts';
 
 const { createDb } = await import('../../db.ts');
 const { recordCardStatement } = await import('./record-card-statement.ts');
+const { getCardCycles } = await import('./get-card-cycles.ts');
 const { listCardCycles } = await import('./list-card-cycles.ts');
 
 // Mid-October in Bogota. The card cuts on the 30th and is paid on the 20th: the last cut is
@@ -128,4 +129,38 @@ test('the cycle holds the charges since the last cut, and asks for a missing sta
   assert.equal(cycle?.cycleChargesCents, 300_000);
   assert.equal(cycle?.statement, null);
   assert.equal(cycle?.statementMissing, true);
+});
+
+test("the cycles view answers in decimals, on the user's day, and only with their own credit cards", async () => {
+  // Already the 1st of October in UTC, still the 30th of September in Bogota: the cut is not closed.
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-01T03:00:00Z') });
+  const { sqlite, d1 } = openTestDb();
+  seed(sqlite);
+  sqlite.exec(`
+    INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES ('debit', 'user-1', 'product-1', 'debit', 'Debit', 1);
+    INSERT INTO card_statement (id, user_id, card_id, closed_on, due_on, payment_cents, created_at) VALUES ('august', 'user-1', 'card-1', '2026-08-30', '2026-09-20', 20050, 1);
+  `);
+  seedPayment(sqlite, 'part', 8_000, '2026-09-10T12:00:00Z');
+  const db = createDb(d1);
+
+  assert.deepEqual(await getCardCycles(db, USER_ID), [
+    {
+      id: 'card-1',
+      name: 'Visa',
+      currency: 'COP',
+      statementDay: 30,
+      dueDay: 20,
+      lastCutOn: '2026-08-30',
+      dueOn: '2026-09-20',
+      cycleCharges: 0,
+      statement: { closedOn: '2026-08-30', dueOn: '2026-09-20', payment: 200.5, paid: 80, remaining: 120.5 },
+      statementMissing: false,
+    },
+  ]);
+
+  sqlite.exec(`
+    INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('user-2', 'Ben', 'ben@example.com', 1, 1, 1);
+    INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at) VALUES ('user-2', 'CO', 'en', 'America/Bogota', 'COP', 1);
+  `);
+  assert.deepEqual(await getCardCycles(db, 'user-2'), []);
 });

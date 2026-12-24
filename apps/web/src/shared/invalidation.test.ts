@@ -19,9 +19,21 @@ test('the graph only names registered roots', () => {
 });
 
 test('a movement refreshes every derived money view', () => {
-  for (const root of ['balances', 'transfers', 'budgets', 'categories', 'forecast', 'category-spending']) {
+  for (const root of [
+    'balances',
+    'transfers',
+    'budgets',
+    'card-cycles',
+    'categories',
+    'forecast',
+    'category-spending',
+  ]) {
     assert.ok((invalidationGraph.money as readonly string[]).includes(root), root);
   }
+});
+
+test('a card statement refreshes its card and the forecast that reads it', () => {
+  assert.deepEqual([...invalidationGraph.cardStatements].sort(), ['card-cycles', 'forecast']);
 });
 
 test('a time zone change refreshes all user data', () => {

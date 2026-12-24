@@ -19,6 +19,7 @@ const money = [
   k.transfers,
   k.recurringExpenses,
   k.budgets,
+  k.cardCycles,
   k.categories,
   ...spending,
 ] as const;
@@ -31,6 +32,8 @@ export const invalidationGraph = {
   accounts: [k.accounts, ...money],
   categories: [k.categories],
   budgets: [k.budgets],
+  /** A recorded statement moves the forecast on its payment day (design D16). */
+  cardStatements: [k.cardCycles, k.forecast],
   documents: [k.documents],
   expectedIncomes: [k.expectedIncomes, ...spending],
   savingsGoals: [k.savingsGoals],
