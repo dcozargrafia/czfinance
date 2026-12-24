@@ -1,4 +1,4 @@
-import { inArray, type SQLWrapper } from 'drizzle-orm';
+import { eq, inArray, type SQLWrapper } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
@@ -12,7 +12,9 @@ import {
   user,
   verification,
 } from '../auth/auth.schema';
+import { bankCredential } from '../bank-sync/bank-credential.schema';
 import { guestOwnedTables } from '../demo/move-guest-data';
+import { pushSubscription } from '../push/push-subscription.schema';
 
 // Auth-owned rows, children first: every table keys off `user_id` except `verification`, which
 // stores the user id in `value` (a reset token).
@@ -28,6 +30,22 @@ const authOwnedRows = [
 
 /** The auth tables whose rows `deleteOwnedRows` removes; `verification` keys off `value`. */
 export const authOwnedTables = authOwnedRows.map(([table]) => table);
+
+/** What starting over leaves in place (#135), each with its reason. */
+export const keptOnStartOver = [
+  // The user's own Enable Banking key: it is how they connect a bank, not data a bank sent.
+  bankCredential,
+  // It identifies a browser, not the ledger. A browser remembers that it saved its subscription and
+  // does not save it again, so without the row every other device would go silent unnoticed.
+  pushSubscription,
+  // The login, the open sessions and the authorized MCP clients.
+  ...authOwnedTables,
+];
+
+const kept = new Set<unknown>(keptOnStartOver);
+
+/** The tables starting over empties: every data table not listed as kept, so a new one is emptied. */
+export const startOverTables = guestOwnedTables.filter((table) => !kept.has(table));
 
 type UserIds = string | string[] | SQLWrapper;
 
@@ -47,5 +65,11 @@ export function deleteOwnedRows(db: Db, userIds: UserIds): [BatchItem<'sqlite'>,
     ...authOwnedRows.map(([table, column]) => db.delete(table).where(match(column))),
     db.delete(user).where(match(user.id)),
   ];
+  return statements as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]];
+}
+
+/** The batch statements that empty one user's data and keep the account, in the same safe order. */
+export function deleteStartOverRows(db: Db, userId: string): [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] {
+  const statements = [...startOverTables].reverse().map((table) => db.delete(table).where(eq(table.userId, userId)));
   return statements as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]];
 }

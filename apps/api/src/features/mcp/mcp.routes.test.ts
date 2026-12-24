@@ -70,6 +70,11 @@ test('MCP denies valid tokens for guests and missing users without an execution 
   const allowed = await app.request(request(USER_ID, 'tools/list'), {}, {});
   assert.equal(allowed.status, 200);
 
+  // Starting over removes the settings and keeps the authorization (#135).
+  sqlite.exec('DELETE FROM user_settings');
+  const withoutSettings = await app.request(request(USER_ID, 'tools/list'), {}, {});
+  assert.equal(withoutSettings.status, 200);
+
   sqlite.exec('UPDATE user SET is_anonymous = 1');
   for (const sub of [USER_ID, 'missing']) {
     const denied = await app.request(request(sub, 'tools/list'), {}, {});
