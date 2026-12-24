@@ -23,8 +23,7 @@ import { requireSettings } from '../settings/get-settings';
 import { transaction } from '../transactions/transaction.schema';
 import { billOccurrences } from './bill-occurrences.ts';
 import { dailyPaceCents, projectBalances, type ForecastDay } from './forecast';
-import { monthSpentCents } from './safe-to-spend';
-import { monthPeriod } from './spending-period';
+import { monthSpentCents } from './month-spent';
 
 /**
  * What the accounts held at the end of each day of the month so far, then the projected balance of
@@ -39,9 +38,8 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
   const settings = await requireSettings(db, userId);
   const currency = settings.primaryCurrency;
   const today = todayIn(settings.timezone, now);
-  const month = monthPeriod(today);
   const currentMonth = monthOf(today);
-  const monthStart = monthBounds(currentMonth).start;
+  const { start: monthStart, end: monthEnd } = monthBounds(currentMonth);
   const monthStartAt = startOfDayIn(settings.timezone, monthStart);
   // Installments are capped at 24 months; keep a full extra month at the lower edge.
   const lookbackStart = monthBounds(addMonths(currentMonth, -24)).start;
@@ -104,7 +102,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
         eq(recurringExpense.active, true),
         eq(recurringExpense.currency, currency),
         or(isNull(recurringExpense.cardId), eq(card.kind, 'debit')),
-        lte(recurringExpense.nextDueOn, month.end),
+        lte(recurringExpense.nextDueOn, monthEnd),
       ),
     );
   const [ledger, ordinary, spread, bills, cards, incomes] = await Promise.all([
@@ -149,7 +147,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
   const add = (map: Map<string, number>, day: string, cents: number) => map.set(day, (map.get(day) ?? 0) + cents);
 
   for (const bill of bills) {
-    for (const occurrence of billOccurrences(bill, today, month.end)) {
+    for (const occurrence of billOccurrences(bill, today, monthEnd)) {
       add(expenseByDay, occurrence.day, occurrence.amountCents);
     }
   }
@@ -158,19 +156,19 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
   for (const owned of cards) {
     if (owned.currency !== currency || !owned.statement?.remainingCents) continue;
     const day = owned.statement.dueOn < today ? today : owned.statement.dueOn;
-    if (day <= month.end) add(expenseByDay, day, owned.statement.remainingCents);
+    if (day <= monthEnd) add(expenseByDay, day, owned.statement.remainingCents);
   }
 
   const tomorrow = shiftDay(today, 1);
   for (const income of incomes) {
     if (income.currency !== currency) continue;
-    for (const day of incomeDatesIn(income.frequency, income.anchorOn, tomorrow, month.end)) {
+    for (const day of incomeDatesIn(income.frequency, income.anchorOn, tomorrow, monthEnd)) {
       add(incomeByDay, day, income.amountCents);
     }
   }
 
   const days: ForecastDay[] = [];
-  for (let day = today; day <= month.end; day = shiftDay(day, 1)) {
+  for (let day = today; day <= monthEnd; day = shiftDay(day, 1)) {
     days.push({
       day,
       incomeCents: incomeByDay.get(day) ?? 0,
@@ -182,7 +180,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
   return {
     currency,
     day: today,
-    periodEnd: month.end,
+    periodEnd: monthEnd,
     dailyAverage: fromCents(dailyAverageCents),
     daysElapsed,
     history: history.map((point) => ({ day: point.day, balance: fromCents(point.balanceCents) })),

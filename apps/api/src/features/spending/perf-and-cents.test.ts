@@ -11,31 +11,6 @@ const { adjustmentsFrom, assetsAndLiabilities, computeBalancesAt } = await impor
 const { getLedger } = await import('../balances/get-balances.ts');
 const { shiftDay } = await import('../calendar/calendar-days.ts');
 const { getForecast } = await import('./get-forecast.ts');
-const { getSafeToSpend } = await import('./get-safe-to-spend.ts');
-
-test('getSafeToSpend reads user_settings at most once per call', async () => {
-  const { sqlite, d1 } = openTestDb();
-  seedCardUser(sqlite);
-  sqlite.exec(`
-    insert into expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
-    values ('inc-1', 'user-1', 'Salary', 100000, 'COP', 'monthly', '2026-03-25', 1, 1);
-    insert into savings_goal (id, user_id, name, target_cents, currency, target_date, active, created_at)
-    values ('goal-1', 'user-1', 'Trip', 500000, 'COP', '2026-08-01', 1, 1);
-  `);
-
-  let settingsQueries = 0;
-  const instrumentedD1 = {
-    ...d1,
-    prepare(query: string) {
-      if (/\buser_settings\b/i.test(query)) settingsQueries++;
-      return d1.prepare(query);
-    },
-  } as unknown as D1Database;
-
-  const db = createDb(instrumentedD1);
-  await getSafeToSpend(db, USER_ID);
-  assert.equal(settingsQueries, 1, `expected 1 user_settings read, got ${settingsQueries}`);
-});
 
 test('getForecast computes single-pass daily history matching per-day computeBalancesAt across 5,000 movements', async () => {
   const now = new Date('2026-03-25T15:00:00Z');

@@ -6,6 +6,7 @@ import { CardFace } from '#/features/accounts/card-face';
 import { EditCardDialog, EditProductDialog } from '#/features/accounts/edit-dialogs';
 import { bpsToPercent } from '#/features/accounts/rates';
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
+import { CardStatementSection } from '#/features/card-statements/card-statement-section';
 import { SourceDocuments } from '#/features/documents/source-documents';
 import { SourceCosts } from '#/features/recurring-expenses/source-costs';
 import { TransactionRow } from '#/features/transactions/transaction-row';
@@ -189,6 +190,8 @@ export function SourcePage({ type, id }: SourceRef) {
           )}
         </div>
       </header>
+
+      {card && <CardStatementSection cardId={id} />}
 
       <Section
         label={m.source_stats()}
