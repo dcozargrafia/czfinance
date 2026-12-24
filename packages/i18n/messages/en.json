@@ -352,13 +352,28 @@
   "spending_total": "Total",
   "spending_share": "{percent} % of total",
   "spending_share_below_one": "<1 % of total",
-  "spending_change_label": "Change",
-  "spending_change_up": "+{percent} % vs {period}",
-  "spending_change_down": "−{percent} % vs {period}",
-  "spending_change_equal": "= vs {period}",
-  "spending_change_new": "new",
-  "spending_empty": "No spending in {month}",
-  "spending_installments_note": "Installments count only their share of this month here; the movements list shows the whole purchase.",
+  "spending_hint": "Choose a category to see it in the chart, or an amount to see its movements.",
+  "spending_everything": "All spending",
+  "spending_period": "{count} months",
+  "spending_average": "Average",
+  "spending_average_of": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Average of the month before: {amount}.",
+        "countPlural=other": "Average of the {count} months before: {amount}."
+      }
+    }
+  ],
+  "spending_no_average": "There is no complete month yet to work out the average.",
+  "spending_month_so_far": "{month}, so far",
+  "spending_month_unfinished": "{month} is hatched because it has not ended.",
+  "spending_chart_aria": "{name}: spending per month in {currency}",
+  "spending_table_label": "Spending by category and month in {currency}",
+  "spending_open_movements": "{name}, {month}: {amount}, see movements",
+  "spending_empty": "No spending in this period",
+  "spending_installments_note": "Installments count only each month's share here; the movements list shows the whole purchase, in the month it was made.",
   "savings_title": "Savings goals",
   "savings_goals_label": "Goals",
   "savings_new": "New goal",
