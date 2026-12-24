@@ -23,7 +23,6 @@ import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
-import { Route as AppContactsRouteImport } from './routes/_app/contacts'
 import { Route as AppInboxRouteImport } from './routes/_app/inbox'
 import { Route as AppIncomesRouteImport } from './routes/_app/incomes'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
@@ -36,7 +35,6 @@ import { Route as AppTransfersRouteImport } from './routes/_app/transfers'
 import { Route as AppAccountsNewRouteImport } from './routes/_app/accounts_.new'
 import { Route as AppAccountsNewCardRouteImport } from './routes/_app/accounts_.new-card'
 import { Route as AppAccountsNewPocketRouteImport } from './routes/_app/accounts_.new-pocket'
-import { Route as AppContactsIdRouteImport } from './routes/_app/contacts_.$id'
 import { Route as AppTransactionsImportRouteImport } from './routes/_app/transactions_.import'
 import { Route as AppAccountsTypeIdRouteImport } from './routes/_app/accounts_.$type.$id'
 
@@ -109,11 +107,6 @@ const AppCalendarRoute = AppCalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => AppRoute,
 } as any)
-const AppContactsRoute = AppContactsRouteImport.update({
-  id: '/contacts',
-  path: '/contacts',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppInboxRoute = AppInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -174,11 +167,6 @@ const AppAccountsNewPocketRoute = AppAccountsNewPocketRouteImport.update({
   path: '/accounts/new-pocket',
   getParentRoute: () => AppRoute,
 } as any)
-const AppContactsIdRoute = AppContactsIdRouteImport.update({
-  id: '/contacts_/$id',
-  path: '/contacts/$id',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppTransactionsImportRoute = AppTransactionsImportRouteImport.update({
   id: '/transactions_/import',
   path: '/transactions/import',
@@ -204,7 +192,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AppAdminRoute
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
-  '/contacts': typeof AppContactsRoute
   '/inbox': typeof AppInboxRoute
   '/incomes': typeof AppIncomesRoute
   '/overview': typeof AppOverviewRoute
@@ -217,7 +204,6 @@ export interface FileRoutesByFullPath {
   '/accounts/new': typeof AppAccountsNewRoute
   '/accounts/new-card': typeof AppAccountsNewCardRoute
   '/accounts/new-pocket': typeof AppAccountsNewPocketRoute
-  '/contacts/$id': typeof AppContactsIdRoute
   '/transactions/import': typeof AppTransactionsImportRoute
   '/accounts/$type/$id': typeof AppAccountsTypeIdRoute
 }
@@ -235,7 +221,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AppAdminRoute
   '/budgets': typeof AppBudgetsRoute
   '/calendar': typeof AppCalendarRoute
-  '/contacts': typeof AppContactsRoute
   '/inbox': typeof AppInboxRoute
   '/incomes': typeof AppIncomesRoute
   '/overview': typeof AppOverviewRoute
@@ -248,7 +233,6 @@ export interface FileRoutesByTo {
   '/accounts/new': typeof AppAccountsNewRoute
   '/accounts/new-card': typeof AppAccountsNewCardRoute
   '/accounts/new-pocket': typeof AppAccountsNewPocketRoute
-  '/contacts/$id': typeof AppContactsIdRoute
   '/transactions/import': typeof AppTransactionsImportRoute
   '/accounts/$type/$id': typeof AppAccountsTypeIdRoute
 }
@@ -268,7 +252,6 @@ export interface FileRoutesById {
   '/_app/admin': typeof AppAdminRoute
   '/_app/budgets': typeof AppBudgetsRoute
   '/_app/calendar': typeof AppCalendarRoute
-  '/_app/contacts': typeof AppContactsRoute
   '/_app/inbox': typeof AppInboxRoute
   '/_app/incomes': typeof AppIncomesRoute
   '/_app/overview': typeof AppOverviewRoute
@@ -281,7 +264,6 @@ export interface FileRoutesById {
   '/_app/accounts_/new': typeof AppAccountsNewRoute
   '/_app/accounts_/new-card': typeof AppAccountsNewCardRoute
   '/_app/accounts_/new-pocket': typeof AppAccountsNewPocketRoute
-  '/_app/contacts_/$id': typeof AppContactsIdRoute
   '/_app/transactions_/import': typeof AppTransactionsImportRoute
   '/_app/accounts_/$type/$id': typeof AppAccountsTypeIdRoute
 }
@@ -301,7 +283,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/budgets'
     | '/calendar'
-    | '/contacts'
     | '/inbox'
     | '/incomes'
     | '/overview'
@@ -314,7 +295,6 @@ export interface FileRouteTypes {
     | '/accounts/new'
     | '/accounts/new-card'
     | '/accounts/new-pocket'
-    | '/contacts/$id'
     | '/transactions/import'
     | '/accounts/$type/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -332,7 +312,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/budgets'
     | '/calendar'
-    | '/contacts'
     | '/inbox'
     | '/incomes'
     | '/overview'
@@ -345,7 +324,6 @@ export interface FileRouteTypes {
     | '/accounts/new'
     | '/accounts/new-card'
     | '/accounts/new-pocket'
-    | '/contacts/$id'
     | '/transactions/import'
     | '/accounts/$type/$id'
   id:
@@ -364,7 +342,6 @@ export interface FileRouteTypes {
     | '/_app/admin'
     | '/_app/budgets'
     | '/_app/calendar'
-    | '/_app/contacts'
     | '/_app/inbox'
     | '/_app/incomes'
     | '/_app/overview'
@@ -377,7 +354,6 @@ export interface FileRouteTypes {
     | '/_app/accounts_/new'
     | '/_app/accounts_/new-card'
     | '/_app/accounts_/new-pocket'
-    | '/_app/contacts_/$id'
     | '/_app/transactions_/import'
     | '/_app/accounts_/$type/$id'
   fileRoutesById: FileRoutesById
@@ -495,13 +471,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCalendarRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/contacts': {
-      id: '/_app/contacts'
-      path: '/contacts'
-      fullPath: '/contacts'
-      preLoaderRoute: typeof AppContactsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/inbox': {
       id: '/_app/inbox'
       path: '/inbox'
@@ -586,13 +555,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountsNewPocketRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/contacts_/$id': {
-      id: '/_app/contacts_/$id'
-      path: '/contacts/$id'
-      fullPath: '/contacts/$id'
-      preLoaderRoute: typeof AppContactsIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/transactions_/import': {
       id: '/_app/transactions_/import'
       path: '/transactions/import'
@@ -615,7 +577,6 @@ interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCalendarRoute: typeof AppCalendarRoute
-  AppContactsRoute: typeof AppContactsRoute
   AppInboxRoute: typeof AppInboxRoute
   AppIncomesRoute: typeof AppIncomesRoute
   AppOverviewRoute: typeof AppOverviewRoute
@@ -628,7 +589,6 @@ interface AppRouteChildren {
   AppAccountsNewRoute: typeof AppAccountsNewRoute
   AppAccountsNewCardRoute: typeof AppAccountsNewCardRoute
   AppAccountsNewPocketRoute: typeof AppAccountsNewPocketRoute
-  AppContactsIdRoute: typeof AppContactsIdRoute
   AppTransactionsImportRoute: typeof AppTransactionsImportRoute
   AppAccountsTypeIdRoute: typeof AppAccountsTypeIdRoute
 }
@@ -638,7 +598,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppBudgetsRoute: AppBudgetsRoute,
   AppCalendarRoute: AppCalendarRoute,
-  AppContactsRoute: AppContactsRoute,
   AppInboxRoute: AppInboxRoute,
   AppIncomesRoute: AppIncomesRoute,
   AppOverviewRoute: AppOverviewRoute,
@@ -651,7 +610,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountsNewRoute: AppAccountsNewRoute,
   AppAccountsNewCardRoute: AppAccountsNewCardRoute,
   AppAccountsNewPocketRoute: AppAccountsNewPocketRoute,
-  AppContactsIdRoute: AppContactsIdRoute,
   AppTransactionsImportRoute: AppTransactionsImportRoute,
   AppAccountsTypeIdRoute: AppAccountsTypeIdRoute,
 }

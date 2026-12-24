@@ -14,7 +14,6 @@ export type SubscriptionCharge = {
   currency: string;
   occurredAt: string;
   categoryId: string;
-  counterpartyId: string | null;
   source: SourceRef;
 };
 
@@ -27,7 +26,6 @@ export type SubscriptionSuggestion = {
   currency: string;
   source: SourceRef;
   categoryId: string;
-  counterpartyId: string | null;
   lastChargeOn: string;
   chargeCount: number;
   movementIds: string[];
@@ -36,7 +34,7 @@ export type SubscriptionSuggestion = {
 export type DetectionInput = {
   charges: readonly SubscriptionCharge[];
   /** Active recurring expenses of the user: a subscription already tracked is not suggested. */
-  activeRecurring: readonly { name: string; counterpartyId: string | null }[];
+  activeRecurring: readonly { name: string }[];
   /** Suggestion keys the user dismissed. */
   dismissed: readonly string[];
   now: string;
@@ -143,11 +141,6 @@ function mostUsedCategory(charges: SubscriptionCharge[]): string {
   return best;
 }
 
-const sharedCounterparty = (charges: SubscriptionCharge[]): string | null => {
-  const ids = new Set(charges.map((charge) => charge.counterpartyId));
-  return ids.size === 1 ? (charges[0]!.counterpartyId ?? null) : null;
-};
-
 export function detectSubscriptions(input: DetectionInput): SubscriptionSuggestion[] {
   const groups = new Map<string, Group>();
   for (const charge of input.charges) {
@@ -183,7 +176,6 @@ export function detectSubscriptions(input: DetectionInput): SubscriptionSuggesti
         currency: group.currency,
         source: last.source,
         categoryId: mostUsedCategory(run),
-        counterpartyId: sharedCounterparty(run),
         lastChargeOn: last.occurredAt,
         chargeCount: run.length,
         movementIds: run.map((charge) => charge.id),

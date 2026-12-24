@@ -10,7 +10,6 @@ import { cardProduct } from '../transactions/card-currency';
 import { sourceRefOf } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { requireSettings } from '../settings/get-settings';
 import { recurringExpense } from './recurring-expense.schema';
 
@@ -39,7 +38,6 @@ export async function listRecurringExpenses(
       cardName: card.name,
       categoryName: category.name,
       categorySystemKey: category.systemKey,
-      counterpartyName: counterparty.name,
       sourceBankName: sourceBank.name,
       sourceLast4: sourceAccount.last4,
       cardBankName: cardBank.name,
@@ -52,7 +50,6 @@ export async function listRecurringExpenses(
     // The product behind a card, to read the bank account it belongs to.
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     .innerJoin(category, eq(category.id, recurringExpense.categoryId))
-    .leftJoin(counterparty, eq(counterparty.id, recurringExpense.counterpartyId))
     .leftJoin(sourceAccount, eq(sourceAccount.id, product.bankAccountId))
     .leftJoin(sourceBank, eq(sourceBank.id, sourceAccount.bankId))
     .leftJoin(cardAccount, eq(cardAccount.id, cardProduct.bankAccountId))
@@ -82,7 +79,6 @@ export async function listRecurringExpenses(
       id: item.categoryId,
       name: categoryName({ name: j.categoryName, systemKey: j.categorySystemKey }, locale),
     },
-    counterparty: item.counterpartyId ? { id: item.counterpartyId, name: j.counterpartyName! } : null,
     frequency: item.frequency,
     startsOn: item.startsOn,
     nextDueOn: item.nextDueOn,

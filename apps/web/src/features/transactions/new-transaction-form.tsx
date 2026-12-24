@@ -5,7 +5,6 @@ import { authClient } from '#/features/auth/auth-client';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories } from '#/features/categories/categories-api';
 import { CategoryMark } from '#/features/categories/category-mark';
-import { useCounterparties } from '#/features/counterparties/counterparties-api';
 import { useSettings } from '#/features/settings/settings-api';
 import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -18,7 +17,8 @@ import { Spinner } from '#/shared/ui/spinner';
 import { Textarea } from '#/shared/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
 import { toast } from 'sonner';
-import { initialSourceKey, mostUsedCategoryId, readLastSource, rememberLastSource } from './quick-defaults';
+import { readLastSource, rememberLastSource } from '#/shared/last-source';
+import { initialSourceKey, mostUsedCategoryId } from './quick-defaults';
 import {
   transactionsQuery,
   useCreateTransaction,
@@ -38,12 +38,10 @@ const CATEGORY_HISTORY = 50;
  */
 export default function TransactionForm({
   close,
-  defaultCounterpartyId,
   transaction,
   fixedType,
 }: {
   close: () => void;
-  defaultCounterpartyId?: string;
   transaction?: Transaction;
   /** The quick entry dialog provides its own operation selector. */
   fixedType?: NewTransaction['type'];
@@ -67,7 +65,6 @@ export default function TransactionForm({
   const { sources } = useSources();
   const settings = useSettings();
   const categories = useCategories(type);
-  const counterparties = useCounterparties();
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
   const save = transaction ? update : create;
@@ -117,7 +114,6 @@ export default function TransactionForm({
       categoryId: String(form.get('categoryId')),
       excluded,
     };
-    const counterpartyId = String(form.get('counterpartyId'));
     const title = String(form.get('title'));
     const description = String(form.get('description'));
     // Only an expense can be spread over months; "none" leaves the movement paid in one go.
@@ -130,7 +126,6 @@ export default function TransactionForm({
             ...values,
             // An edit always names the currency: leaving it out would keep a foreign one.
             currency: chargeCurrency,
-            counterpartyId: counterpartyId || null,
             title: title || null,
             description: description || null,
             // An edit that leaves the field alone keeps the months it had; picking "in one go"
@@ -153,7 +148,6 @@ export default function TransactionForm({
       {
         ...values,
         currency: isForeign ? chargeCurrency : undefined,
-        counterpartyId: counterpartyId || undefined,
         title: title || undefined,
         description: description || undefined,
         installmentMonths: months,
@@ -271,7 +265,7 @@ export default function TransactionForm({
           </Field>
         )}
 
-        <TransactionDetails compact={!transaction} open={Boolean(defaultCounterpartyId)}>
+        <TransactionDetails compact={!transaction}>
           <Field>
             <FieldLabel htmlFor="transaction-date">{m.label_date()}</FieldLabel>
             <Input
@@ -334,23 +328,6 @@ export default function TransactionForm({
           )}
 
           <Field>
-            <FieldLabel htmlFor="transaction-counterparty">{`${m.label_contact()} (${m.label_optional()})`}</FieldLabel>
-            <Select name="counterpartyId" defaultValue={transaction?.counterparty?.id ?? defaultCounterpartyId ?? ''}>
-              <SelectTrigger id="transaction-counterparty">
-                <SelectValue placeholder={m.label_none()} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">{m.label_none()}</SelectItem>
-                {(counterparties.data ?? []).map((contact) => (
-                  <SelectItem key={contact.id} value={contact.id}>
-                    {contact.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field>
             <FieldLabel htmlFor="transaction-title">{`${m.label_title()} (${m.label_optional()})`}</FieldLabel>
             <Input id="transaction-title" name="title" defaultValue={transaction?.title ?? ''} maxLength={120} />
           </Field>
@@ -382,12 +359,12 @@ export default function TransactionForm({
   );
 }
 
-/** Folds the optional fields of a new movement; `open` starts them unfolded when one is prefilled. */
-function TransactionDetails({ compact, open, children }: { compact: boolean; open: boolean; children: ReactNode }) {
+/** Folds the optional fields of a new movement. */
+function TransactionDetails({ compact, children }: { compact: boolean; children: ReactNode }) {
   if (!compact) return children;
 
   return (
-    <details open={open}>
+    <details>
       <summary className="label-mono cursor-pointer text-muted-foreground">{m.transactions_more_details()}</summary>
       <FieldGroup className="mt-4 gap-5">{children}</FieldGroup>
     </details>

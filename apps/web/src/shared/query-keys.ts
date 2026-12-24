@@ -10,7 +10,6 @@ export const queryKeys = {
   budgets: 'budgets',
   categories: 'categories',
   categorySpending: 'category-spending',
-  counterparties: 'counterparties',
   documents: 'documents',
   expectedIncomes: 'expected-incomes',
   forecast: 'forecast',

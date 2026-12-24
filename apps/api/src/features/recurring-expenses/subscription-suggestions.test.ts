@@ -77,7 +77,6 @@ test('a monthly unlinked charge shows exactly one suggestion (Done when)', async
     currency: 'COP',
     source: { type: 'card', id: 'card-1' },
     categoryId: 'category-1',
-    counterpartyId: null,
     lastChargeOn: '2026-11-03',
     startsOn: '2027-01-03',
     chargeCount: 3,
@@ -243,4 +242,28 @@ test('linkMovements takes at most 200 ids of bounded length', () => {
     createRecurringExpenseInput.safeParse({ ...newRecurring, linkMovements: ['x'.repeat(101)] }).success,
     false,
   );
+});
+
+test('renaming the charges changes no suggestion: the statement text keys them (issue #131)', async () => {
+  const suggestionsWith = async (renamed: boolean) => {
+    const { sqlite, d1 } = openTestDb();
+    seedCardUser(sqlite);
+    for (const [id, at] of [
+      ['tx-1', '2026-09-03T15:00:00.000Z'],
+      ['tx-2', '2026-10-03T15:00:00.000Z'],
+      ['tx-3', '2026-11-03T15:00:00.000Z'],
+    ] as const)
+      sqlite
+        .prepare(
+          `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, card_id, category_id, title, statement_title, occurred_at)
+           VALUES (?, ?, 'expense', 50000, 'COP', 'card-1', 'category-1', ?, ?, ?)`,
+        )
+        .run(id, USER_ID, renamed ? 'Netflix' : `RECIBO NETFLIX ${id}`, `RECIBO NETFLIX ${id}`, Date.parse(at));
+    return listSubscriptionSuggestions(createDb(d1), USER_ID, NOW);
+  };
+
+  const plain = await suggestionsWith(false);
+  assert.equal(plain.length, 1);
+  assert.equal(plain[0]!.key, 'expense|concept|recibo netflix tx-|COP|monthly');
+  assert.deepEqual(await suggestionsWith(true), plain);
 });

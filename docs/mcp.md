@@ -54,7 +54,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
   datetime, an amount is positive and the type carries the sign, which id comes from which list
   tool, a dry run before an import, and a confirmation before a delete.
 - The `tools/list` payload is **a fixed cost that grows with every tool** (it was 22,647 chars at
-  36 tools; the server now publishes **67**). Measure it by bundling a script that
+  36 tools; the server now publishes **62**). Measure it by bundling a script that
   builds `createMCPServer` with the real tool arrays (the esbuild next to wrangler, with
   `NODE_PATH=apps/api/node_modules`), then asking the server for `tools/list`: the sources use
   extensionless imports, so plain Node cannot load them.
@@ -66,7 +66,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 
 ## Importing a statement
 
-`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 8-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a title or a description that both of them carry matches. A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
+`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 8-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
 
 ## Tools
 
@@ -78,7 +78,6 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 | `create_bank`, `create_bank_account`, `create_cash_wallet` | A bank and an account in it, or a cash wallet, so an agent can set up a source end to end |
 | `create_product`, `update_product`, `create_card`, `update_card` | The setup fields an agent needs, including the annual rate, the yield payout, the parent product of a pocket, brand, interest rate, and color |
 | `list_categories`, `create_category`, `update_category`, `delete_category`, `merge_categories` | Categories to record movements with, and reshaping them: rename and mark, delete an unused one, or merge one into another of the same kind; `includeSystem` adds the FX-difference and fee ones |
-| `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact` | Contacts, and one contact's totals by category and month |
 | `create_transaction`, `list_transactions`, `summarize_transactions` | Record, query and total income and expenses |
 | `search_transactions` | Find a movement by its title, description or category, one line each, newest first |
 | `update_transaction`, `delete_transaction` | Correct or remove a movement; the fee and FX entries of a transfer belong to it and cannot change on their own. `excluded: true` (also on `create_transaction`) keeps a movement in the balance but out of every income and expense total; `list_transactions` returns the flag, and a `search_transactions` line ends in `| excluded` only for such a movement |
@@ -93,7 +92,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 | `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
-| `list_expected_incomes`, `create_expected_income`, `delete_expected_income` | The money the user expects, the day each one next arrives and, when known, the contact who pays it; safe to spend counts on them |
+| `list_expected_incomes`, `create_expected_income`, `delete_expected_income` | The money the user expects, and the day each one next arrives; safe to spend counts on them |
 | `list_savings_goals`, `create_savings_goal`, `add_savings_contribution`, `delete_savings_goal` | What the user is saving for, what was put in, and what each goal asks every month |
 | `safe_to_spend`, `forecast`, `spending_by_category` | How much may be spent today, with each credit card's cycle and statement; the projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
 | `record_card_statement` | What a credit card's statement asks the user to pay after a cut (D16) |

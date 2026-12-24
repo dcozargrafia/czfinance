@@ -107,7 +107,6 @@ const movement: Transaction = {
   primaryCurrency: null,
   source: { type: 'product', id: 'p1', name: 'Origen', bankName: 'Openbank', last4: '1332' },
   category: { id: 'c1', name: 'Comida', system: false },
-  counterparty: null,
   title: 'Compra',
   description: null,
   installmentMonths: null,
@@ -149,7 +148,7 @@ describe('converting a movement into a transfer', () => {
     await screen.findByRole('option', { name: 'Destino · EUR' });
     // The movement sits on Origen, so the other side can never be that same account.
     expect(screen.queryByRole('option', { name: 'Origen · EUR' })).toBeNull();
-    // The movement is deleted and the transfer keeps no category or counterparty: say so before submitting.
+    // The movement is deleted and the transfer keeps no category: say so before submitting.
     expect(screen.getByText(m.transactions_convert_warning())).toBeTruthy();
     const readsBefore = countOf('balances.$get');
 

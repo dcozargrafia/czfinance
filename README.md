@@ -7,7 +7,7 @@ CZFinance is a fork of [DQFinance](https://github.com/diegoquinfa/dqfinance) by 
 One Cloudflare Worker serves both apps from one origin:
 
 - `apps/api` — Hono REST API, Better Auth (OAuth 2.1 authorization server), MCP server at `/mcp`, D1 + Drizzle. Mounted on `/api/*`, `/.well-known/*` and `/mcp`.
-- `apps/web` — the Worker itself (`src/server.ts`), a TanStack Start app: the landing page, sign-in and consent, onboarding, overview, accounts with a source detail page, movements (with CSV import), transfers, recurring, contacts, settings, and per-account documents.
+- `apps/web` — the Worker itself (`src/server.ts`), a TanStack Start app: the landing page, sign-in and consent, onboarding, overview, accounts with a source detail page, movements (with CSV import), transfers, recurring, settings, and per-account documents.
 
 Documentation: [docs/](./docs/README.md). Agent rules: [AGENTS.md](./AGENTS.md).
 
@@ -30,7 +30,7 @@ Without an account you can try the app: the landing page's **Try the demo** sign
 
 Point any MCP client that supports remote servers with OAuth at `http://localhost:3000/mcp` (or `<your origin>/mcp` once deployed). The client registers itself, sends you to sign in and approve access, and then gets the app's tools.
 
-It can read and write almost everything the web app does: sources and balances, movements and statement imports, transfers, recurring bills and transfers, budgets, savings goals, contacts and forecasts. The full list is in [docs/mcp.md](./docs/mcp.md#tools).
+It can read and write almost everything the web app does: sources and balances, movements and statement imports, transfers, recurring bills and transfers, budgets, savings goals and forecasts. The full list is in [docs/mcp.md](./docs/mcp.md#tools).
 
 Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading files, onboarding, and changing settings stay in the web app.
 

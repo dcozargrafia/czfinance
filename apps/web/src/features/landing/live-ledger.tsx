@@ -10,12 +10,12 @@ const CURRENCY = 'USD';
 const OPENING_CENTS = 184_250;
 
 const MOVES = [
-  { description: m.demo_desc_salary, party: m.demo_contact_employer, type: 'income', cents: 320_000 },
-  { description: m.demo_desc_rent, party: m.demo_contact_landlord, type: 'expense', cents: 120_000 },
-  { description: m.demo_desc_groceries, party: m.demo_contact_market, type: 'expense', cents: 8_640 },
-  { description: m.demo_desc_coffee, party: m.demo_contact_coffee, type: 'expense', cents: 450 },
-  { description: m.demo_desc_freelance, party: m.demo_contact_client, type: 'income', cents: 65_000 },
-  { description: m.demo_desc_internet, party: m.demo_contact_utility, type: 'expense', cents: 4_500 },
+  { description: m.demo_desc_salary, category: m.category_default_salary, type: 'income', cents: 320_000 },
+  { description: m.demo_desc_rent, category: m.category_default_housing, type: 'expense', cents: 120_000 },
+  { description: m.demo_desc_groceries, category: m.category_default_food, type: 'expense', cents: 8_640 },
+  { description: m.demo_desc_coffee, category: m.category_default_food, type: 'expense', cents: 450 },
+  { description: m.demo_desc_freelance, category: m.category_default_freelance, type: 'income', cents: 65_000 },
+  { description: m.demo_desc_internet, category: m.category_default_utilities, type: 'expense', cents: 4_500 },
 ] as const;
 
 const signed = (move: (typeof MOVES)[number]) => (move.type === 'income' ? move.cents : -move.cents);
@@ -75,7 +75,7 @@ export function LiveLedger() {
           >
             <span className="grid min-w-0 gap-1">
               <span className="truncate text-sm text-ink">{move.description()}</span>
-              <span className="label-mono truncate text-muted-foreground">{move.party()}</span>
+              <span className="label-mono truncate text-muted-foreground">{move.category()}</span>
             </span>
             <span className={cn('shrink-0 text-sm tabular-nums', move.type === 'income' ? 'text-income' : 'text-ink')}>
               {formatSignedAmount(move.type, move.cents / 100, CURRENCY)}

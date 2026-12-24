@@ -7,7 +7,11 @@ import type { transaction } from '../transactions/transaction.schema';
  *
  * Converting deletes the movement: a movement left in the ledger would count as income or expense in
  * every aggregate that reads transactions, and D3 forbids a transfer from being either. "Undo" puts
- * these rows back, so every column a movement can carry is kept, including the ones nothing else reads.
+ * these rows back, so every column a movement can carry is kept, including the ones nothing else reads;
+ * `converted-movements.test.ts` fails when a new column is left out.
+ *
+ * Snapshots written while movements had a contact (before #130) also carry `counterpartyId`: zod strips
+ * unknown keys, so they still parse. Making this object strict would stop their Undo.
  */
 export const convertedMovement = z.object({
   id: z.string().min(1),
@@ -19,9 +23,11 @@ export const convertedMovement = z.object({
   cardId: z.string().nullable(),
   primaryAmountCents: z.number().int().positive().nullable(),
   categoryId: z.string().min(1),
-  counterpartyId: z.string().nullable(),
   recurringExpenseId: z.string().nullable(),
+  // Snapshots written before these columns were kept read them as empty.
+  recurringTransferId: z.string().nullable().default(null),
   title: z.string().nullable(),
+  statementTitle: z.string().nullable().default(null),
   description: z.string().nullable(),
   installmentMonths: z.number().int().nullable(),
   // A snapshot written before the flag existed read the movement as counted.
@@ -52,9 +58,10 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     cardId: row.cardId,
     primaryAmountCents: row.primaryAmountCents,
     categoryId: row.categoryId,
-    counterpartyId: row.counterpartyId,
     recurringExpenseId: row.recurringExpenseId,
+    recurringTransferId: row.recurringTransferId,
     title: row.title,
+    statementTitle: row.statementTitle,
     description: row.description,
     installmentMonths: row.installmentMonths,
     excluded: row.excluded,
@@ -81,9 +88,10 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
     cardId: m.cardId,
     primaryAmountCents: m.primaryAmountCents,
     categoryId: m.categoryId,
-    counterpartyId: m.counterpartyId,
     recurringExpenseId: m.recurringExpenseId,
+    recurringTransferId: m.recurringTransferId,
     title: m.title,
+    statementTitle: m.statementTitle,
     description: m.description,
     installmentMonths: m.installmentMonths,
     excluded: m.excluded,

@@ -8,12 +8,12 @@ import { moneyAmount, toCents } from '../../shared/money';
 import { resolveSource, sourceColumns, sourceRef, type SourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName, systemCategoryId } from '../categories/system-categories';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { requireSettings } from '../settings/get-settings';
 import type { PushEffects } from '../push/send-push';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts';
-import { contactSuggestion } from './suggest-contact';
+import { statementText } from './suggest-key';
+import { titleSuggestion } from './suggest-title';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
 export const MAX_IMPORT_ROWS = 500;
@@ -29,6 +29,14 @@ export const importTransactionsInput = z.object({
           .union([isoDate, isoDateTime])
           .describe('YYYY-MM-DD, or an ISO 8601 datetime when the time is known'),
         title: z.string().trim().max(TITLE_MAX).optional().describe('Short name of the movement, from the statement'),
+        statementTitle: z
+          .string()
+          .trim()
+          .max(TITLE_MAX)
+          .optional()
+          .describe(
+            'The statement text, when title is a name given to it instead. Omit when title is the statement text.',
+          ),
         description: z
           .string()
           .trim()
@@ -40,11 +48,6 @@ export const importTransactionsInput = z.object({
           .min(1)
           .optional()
           .describe('From list_categories. Omit to book as "Other expenses" or "Other income".'),
-        counterpartyId: z
-          .string()
-          .min(1)
-          .optional()
-          .describe('From list_contacts. Omit for a movement with no contact.'),
       }),
     )
     .min(1)
@@ -70,13 +73,11 @@ export type ImportRowView = {
   description: string | null;
   categoryId: string;
   categoryName: string;
-  /** The contact the row is booked with; null when it names none. */
-  counterpartyId: string | null;
   /**
-   * The contact learned for this row's counterparty, to preselect. Null when there is none, and on
-   * a real import: only the dry run, which shows it, learns.
+   * The title the user gave earlier movements of the same counterparty, to propose instead of the
+   * statement text. Null when nothing was learned, and on a real import: only the dry run learns.
    */
-  suggestedCounterpartyId: string | null;
+  suggestedTitle: string | null;
   /** The movement is already recorded: it is not imported. */
   duplicate: boolean;
   /** Nothing says it is the same movement, so it is imported and only shown as a possible one. */
@@ -91,9 +92,10 @@ type ParsedRow = {
   amountCents: number;
   at: Date;
   title: string | null;
+  /** The statement's own text; empty when the statement sent none. */
+  statementTitle: string;
   description: string | null;
   categoryId?: string;
-  counterpartyId?: string;
   externalId: string | null;
 };
 
@@ -119,9 +121,9 @@ export async function importTransactions(
     amountCents: toCents(row.amount),
     at: parseOccurredAt(row.occurredAt, timezone),
     title: row.title || null,
+    statementTitle: row.statementTitle ?? row.title ?? '',
     description: row.description || null,
     categoryId: row.categoryId,
-    counterpartyId: row.counterpartyId,
     externalId: row.externalId || null,
   }));
 
@@ -129,15 +131,16 @@ export async function importTransactions(
     existingMovements(db, userId, source.ref, rows, timezone),
     externalIdsTaken(db, userId, rows),
     categoriesOf(db, userId, locale, rows),
-    refuseForeignCounterparties(db, userId, rows),
   ]);
-  const suggestContact = input.dryRun ? await contactSuggestion(db, userId) : undefined;
+  const suggestTitle = input.dryRun ? await titleSuggestion(db, userId) : undefined;
+  // Every rule that recognises a movement reads its statement text, whatever title it is booked with.
+  const statements = rows.map(statementText);
   const verdicts = duplicateFlags(
-    rows.map((row) => ({
+    rows.map((row, index) => ({
       type: row.type,
       amountCents: row.amountCents,
       occurredAt: row.at,
-      title: row.title,
+      title: statements[index]!.title,
       description: row.description,
       externalId: row.externalId,
     })),
@@ -153,8 +156,7 @@ export async function importTransactions(
     description: row.description,
     categoryId: categories[index]!.id,
     categoryName: categories[index]!.name,
-    counterpartyId: row.counterpartyId ?? null,
-    suggestedCounterpartyId: suggestContact?.(row) ?? null,
+    suggestedTitle: suggestTitle?.(statements[index]!) ?? null,
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
   }));
@@ -174,8 +176,8 @@ export async function importTransactions(
           currency: source.currency,
           ...sourceColumns(source.ref),
           categoryId,
-          counterpartyId: row.counterpartyId ?? null,
           title: row.title,
+          statementTitle: row.statementTitle,
           description: row.description,
           occurredAt: row.at,
           externalId: row.externalId,
@@ -196,7 +198,7 @@ export async function importTransactions(
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value);
 
-/** 14 bound columns per row (the category, the contact and the generated id included), so 6 rows keep one INSERT under D1's 100-variable limit. */
+/** 14 bound columns per row (the category, the statement text and the generated id included), so 6 rows keep one INSERT under D1's 100-variable limit. */
 const ROWS_PER_STATEMENT = 6;
 
 const chunks = <T>(rows: T[], size: number) =>
@@ -215,12 +217,13 @@ async function existingMovements(
     rows.map((row) => row.at),
   );
 
-  return db
+  const movements = await db
     .select({
       type: transaction.type,
       amountCents: transaction.amountCents,
       occurredAt: transaction.occurredAt,
       title: transaction.title,
+      statementTitle: transaction.statementTitle,
       description: transaction.description,
     })
     .from(transaction)
@@ -236,6 +239,12 @@ async function existingMovements(
         lt(transaction.occurredAt, window.end),
       ),
     );
+  // A renamed movement is still the statement line it came from.
+  return movements.map((movement) => ({
+    amountCents: movement.amountCents,
+    occurredAt: movement.occurredAt,
+    ...statementText(movement),
+  }));
 }
 
 /**
@@ -255,27 +264,6 @@ async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Prom
     ),
   );
   return found.flat().flatMap((row) => (row.externalId ? [row.externalId] : []));
-}
-
-/**
- * Refuses a contact that is not the user's before anything is written: another user's contact gets
- * the same answer as a missing one, so the response never tells that it exists.
- */
-async function refuseForeignCounterparties(db: Db, userId: string, rows: ParsedRow[]) {
-  const chosen = [...new Set(rows.flatMap((row) => (row.counterpartyId ? [row.counterpartyId] : [])))];
-  if (!chosen.length) return;
-  const found = new Set<string>();
-  // One of D1's 100 binds is reserved for the owner.
-  await Promise.all(
-    chunks(chosen, 99).map(async (ids) => {
-      const page = await db
-        .select({ id: counterparty.id })
-        .from(counterparty)
-        .where(and(eq(counterparty.userId, userId), inArray(counterparty.id, ids)));
-      for (const row of page) found.add(row.id);
-    }),
-  );
-  if (chosen.some((id) => !found.has(id))) throw new AppError('counterparty_not_found', 404);
 }
 
 type ResolvedCategory = { id: string; name: string };

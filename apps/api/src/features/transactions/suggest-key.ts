@@ -3,6 +3,22 @@ type MovementType = 'income' | 'expense';
 /** What a movement says about who it is with: the counterparty name, else the bank's concept. */
 export type RowText = { type: MovementType; title: string | null; description: string | null };
 
+/**
+ * What a recorded movement's statement said: the bank's or the import's own text, whatever title
+ * the user gave it since (#131), so every rule that recognises a movement reads the same text
+ * renamed or not. A movement recorded by hand has no statement text, so its title stands in; an
+ * empty statement text means the statement sent none.
+ */
+export function statementText(movement: {
+  type: MovementType;
+  title: string | null;
+  statementTitle: string | null;
+  description: string | null;
+}): RowText {
+  const title = movement.statementTitle ?? movement.title;
+  return { type: movement.type, title: title || null, description: movement.description };
+}
+
 /** Lowercase, no accents, single spaces: how two spellings of the same name compare. */
 export function normalize(text: string) {
   return text
@@ -27,7 +43,7 @@ export function keyOf(row: RowText): string | undefined {
   return undefined;
 }
 
-/** A movement whose choice of category or contact the user already made. */
+/** A movement whose choice of category or title the user already made. */
 export type LearnedPick = RowText & { bookedOn: string; pickId: string };
 
 /**

@@ -23,6 +23,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Transaction** (Movimiento) | An income or an expense on one source. Changes the user's net worth. |
 | **Excluded transaction** (No cuenta) | A transaction the user marked so no income or expense figure counts it: a refund, an expense paid for someone else, or money between the user's own accounts that could not become a transfer. It still moves its source's balance or debt, and still shows in every list and search. |
 | **Title** (Título) | The short label that names a transaction in every list, at most 120 characters. Empty falls back to the category name. |
+| **Statement text** (Texto del banco) | What the bank or the imported statement called a movement, kept in `statement_title` beside the title the user gave it. The duplicate check, subscription suggestions and learning read it, so renaming a title changes none of them. Empty when the statement sent none; null for a movement recorded by hand. |
 | **Description** (Descripción) | The long free text of a transaction, with the details its title has no room for. Shown only in the transaction's detail sheet. |
 | **Transfer** (Transferencia) | Moving the user's own money between two of their sources. Not income or expense. |
 | **Transfer type** | Derived from origin and destination: own same bank, own other bank, withdrawal, deposit, cash exchange, card payment. |
@@ -35,12 +36,12 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Category** (Categoría) | What a transaction was for. System categories have a `system_key` and a translated name. |
 | **Import** (Importación) | Recording a whole bank or card statement at once. Rows that already exist on the source are skipped; the preview is dry-run only. |
 | **Document** (Documento) | A file attached to a source: contract, terms, or fee table. A PDF or an image, up to 10 MB, stored in R2. |
-| **Counterparty** (Contacto / Comercio) | Who money went to or came from: a `person` or a `business`. |
+| **Counterparty** (Contraparte) | The name a bank or a statement gives for who a movement was with. Text the suggestions learn from, never an entity of its own. |
 | **Recurring expense** (Gasto recurrente) | A repeating expense that appears in the "to confirm" inbox when due. |
 | **User currencies** (Monedas) | Currencies the user chose in onboarding; they limit every currency picker. |
 | **Primary currency** (Moneda principal) | The user's main currency, chosen in onboarding. |
 | **Guest** (Invitado) | A user with no email the person owns, created by the "Try the demo" button. Explores the app with the demo ledger; cannot connect an AI agent. Becomes a real account when it signs up, and keeps what it recorded. |
-| **Demo ledger** (Demo) | The sample data a guest finds: six months of movements, a bank with two products, a cash wallet, a credit card, contacts, and three recurring expenses. Fixed, so every guest sees the same numbers. |
+| **Demo ledger** (Demo) | The sample data a guest finds: six months of movements, a bank with two products, a cash wallet, a credit card, and three recurring expenses. Fixed, so every guest sees the same numbers. |
 | **Landing** | The signed-out home at `/`: the promise, how it works, an assistant connected over MCP, the feature list, the real screens, and the way in. |
 | **Super admin** (Administrador) | The instance operator (`role = 'super_admin'`). Controls registration mode, demo availability, invites, and user access from `/admin`. |
 | **Registration mode** (Modo de registro) | Instance policy controlling who can create an account: `open`, `invite_only`, or `closed`. |

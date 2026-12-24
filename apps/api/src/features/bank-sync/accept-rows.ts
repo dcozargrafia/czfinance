@@ -6,8 +6,8 @@ import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
 import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
-import { counterparty } from '../counterparties/counterparty.schema';
 import type { PushEffects } from '../push/send-push';
+import { TITLE_MAX } from '../transactions/create-transaction';
 import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
 import { bankAccountLink } from './bank-account-link.schema';
@@ -22,10 +22,10 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().min(1))
     .optional()
     .describe('The category to book a row in, by row id; a row without one goes to "Other"'),
-  counterpartyIds: z
-    .record(z.string().min(1), z.string().min(1))
+  titles: z
+    .record(z.string().min(1), z.string().trim().min(1).max(TITLE_MAX))
     .optional()
-    .describe('The contact to book a row with, by row id; a row without one gets no contact'),
+    .describe('The title to book a row with, by row id; a row without one keeps the bank text'),
 });
 
 export type AcceptRowsInput = z.infer<typeof acceptRowsInput>;
@@ -53,12 +53,6 @@ const ROWS_PER_STATEMENT = 90;
 /** The owner takes one of D1's 100 binds. */
 const IDS_PER_STATEMENT = 99;
 
-/** Splits ids into pages that stay under D1's bind limit with the owner. */
-const chunks = (ids: string[]) =>
-  Array.from({ length: Math.ceil(ids.length / IDS_PER_STATEMENT) }, (_, index) =>
-    ids.slice(index * IDS_PER_STATEMENT, (index + 1) * IDS_PER_STATEMENT),
-  );
-
 /**
  * The category chosen for each candidate row, checked before anything is booked: every one must be
  * the user's and of the row's kind. Another user's category gets the same answer as a missing one,
@@ -83,29 +77,6 @@ async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[
     if (!kind) throw new AppError('category_not_found', 404);
     if (kind !== row.type) throw new AppError('category_kind_mismatch');
   }
-  return byRow;
-}
-
-/**
- * The contact chosen for each candidate row, checked before anything is booked: every one must be
- * the user's. Another user's contact gets the same answer as a missing one, so the response never
- * tells that it exists. Checked here rather than left to the import, which runs per account and
- * would have booked the first accounts before refusing a later one.
- */
-async function chosenCounterparties(db: Db, userId: string, rows: AcceptedCandidate[], chosen: Record<string, string>) {
-  const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])));
-  const ids = [...new Set(byRow.values())];
-  const found = new Set<string>();
-  await Promise.all(
-    chunks(ids).map(async (pageIds) => {
-      const page = await db
-        .select({ id: counterparty.id })
-        .from(counterparty)
-        .where(and(eq(counterparty.userId, userId), inArray(counterparty.id, pageIds)));
-      for (const row of page) found.add(row.id);
-    }),
-  );
-  for (const id of byRow.values()) if (!found.has(id)) throw new AppError('counterparty_not_found', 404);
   return byRow;
 }
 
@@ -197,10 +168,7 @@ export async function acceptRows(
   const byId = new Map(candidates.map((row) => [row.id, row]));
   // The request's rows that are not the user's pending rows: another user's, or already dealt with.
   for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending');
-  const [categoryOf, counterpartyOf] = await Promise.all([
-    chosenCategories(db, userId, candidates, input.categoryIds ?? {}),
-    chosenCounterparties(db, userId, candidates, input.counterpartyIds ?? {}),
-  ]);
+  const categoryOf = await chosenCategories(db, userId, candidates, input.categoryIds ?? {});
 
   const byProduct = new Map<string, AcceptedCandidate[]>();
   for (const row of candidates) {
@@ -218,11 +186,12 @@ export async function acceptRows(
         type: row.type,
         amount: fromCents(row.amountCents),
         occurredAt: row.bookedOn,
-        title: row.title ?? undefined,
+        title: input.titles?.[row.id] ?? row.title ?? undefined,
+        // The bank's text stays the movement's statement text, renamed or not (#131).
+        statementTitle: row.title ?? '',
         description: row.description ?? undefined,
         externalId: row.externalId,
         categoryId: categoryOf.get(row.id),
-        counterpartyId: counterpartyOf.get(row.id),
       })),
     };
     const preview = await importTransactions(db, userId, locale, command, effects);

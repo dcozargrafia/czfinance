@@ -13,7 +13,6 @@ import { balancesRoutes } from './features/balances/balances.routes';
 import { bankSyncRoutes } from './features/bank-sync/bank-sync.routes';
 import { budgetsRoutes } from './features/budgets/budgets.routes';
 import { categoriesRoutes } from './features/categories/categories.routes';
-import { counterpartiesRoutes } from './features/counterparties/counterparties.routes';
 import { demoRoutes } from './features/demo/demo.routes';
 import { guestDataHandoff } from './features/demo/move-guest-data.ts';
 import { documentsRoutes } from './features/documents/documents.routes';
@@ -72,7 +71,6 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/balances', balancesRoutes)
   .route('/api/bank-sync', bankSyncRoutes)
   .route('/api/categories', categoriesRoutes)
-  .route('/api/counterparties', counterpartiesRoutes)
   .route('/api/transactions', transactionsRoutes)
   .route('/api/transfers', transfersRoutes)
   .route('/api/documents', documentsRoutes)

@@ -13,9 +13,6 @@ const { updateCard } = await import('../features/accounts/update-card.ts');
 const { listCategories } = await import('../features/categories/list-categories.ts');
 const { updateCategory } = await import('../features/categories/update-category.ts');
 const { deleteCategory } = await import('../features/categories/delete-category.ts');
-const { listCounterparties } = await import('../features/counterparties/list-counterparties.ts');
-const { updateCounterparty } = await import('../features/counterparties/update-counterparty.ts');
-const { deleteCounterparty } = await import('../features/counterparties/delete-counterparty.ts');
 const { listTransactions } = await import('../features/transactions/list-transactions.ts');
 const { updateTransaction } = await import('../features/transactions/update-transaction.ts');
 const { deleteTransaction } = await import('../features/transactions/delete-transaction.ts');
@@ -47,8 +44,6 @@ function seedTwoUsers() {
 
     insert into cash_wallet (id, user_id, name, currency, created_at)
     values ('wallet-a', '${USER_A}', 'Wallet A', 'COP', 1);
-    insert into counterparty (id, user_id, name, kind, created_at)
-    values ('cp-a', '${USER_A}', 'Shop A', 'business', 1);
     insert into "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at)
     values ('tx-a', '${USER_A}', 'expense', 5000, 'COP', 'product-1', 'category-1', 1700000000000);
     insert into transfer (id, user_id, from_product_id, to_cash_wallet_id, sent_amount_cents, sent_currency, received_amount_cents, received_currency, sent_at, received_at)
@@ -84,7 +79,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   const accountsB = await listAccounts(db, USER_B);
   assert.deepEqual(accountsB, { banks: [], cashWallets: [] });
   assert.deepEqual(await listCategories(db, USER_B, 'en'), []);
-  assert.deepEqual(await listCounterparties(db, USER_B), []);
   assert.deepEqual(await listTransactions(db, USER_B, 'en', {}), []);
   assert.deepEqual(await listTransfers(db, USER_B, {}), []);
   assert.deepEqual(await listRecurringExpenses(db, USER_B, 'en', {}), []);
@@ -109,14 +103,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   });
   await assert.rejects(deleteCategory(db, USER_B, 'category-1'), {
     code: 'category_not_found',
-    status: 404,
-  });
-  await assert.rejects(updateCounterparty(db, USER_B, 'cp-a', { name: 'Hacked' }), {
-    code: 'counterparty_not_found',
-    status: 404,
-  });
-  await assert.rejects(deleteCounterparty(db, USER_B, 'cp-a'), {
-    code: 'counterparty_not_found',
     status: 404,
   });
   await assert.rejects(updateTransaction(db, USER_B, 'tx-a', { title: 'Hacked' }), {
@@ -178,7 +164,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     ['product', 'product-1'],
     ['card', 'card-1'],
     ['category', 'category-1'],
-    ['counterparty', 'cp-a'],
     ['"transaction"', 'tx-a'],
     ['transfer', 'tr-a'],
     ['recurring_expense', 'rec-a'],

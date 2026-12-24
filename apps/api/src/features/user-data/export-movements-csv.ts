@@ -7,7 +7,6 @@ import { fromCents } from '../../shared/money.ts';
 import { card, cashWallet, product } from '../accounts/account.schema.ts';
 import { category } from '../categories/category.schema.ts';
 import { categoryName } from '../categories/system-categories.ts';
-import { counterparty } from '../counterparties/counterparty.schema.ts';
 import { userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
@@ -21,7 +20,6 @@ export const MOVEMENTS_CSV_HEADER = [
   'currency',
   'account',
   'category',
-  'counterparty',
   'description',
 ] as const;
 
@@ -54,14 +52,12 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
       cardName: card.name,
       categoryName: category.name,
       categorySystemKey: category.systemKey,
-      counterpartyName: counterparty.name,
     })
     .from(transaction)
     .leftJoin(product, eq(product.id, transaction.productId))
     .leftJoin(cashWallet, eq(cashWallet.id, transaction.cashWalletId))
     .leftJoin(card, eq(card.id, transaction.cardId))
     .innerJoin(category, eq(category.id, transaction.categoryId))
-    .leftJoin(counterparty, eq(counterparty.id, transaction.counterpartyId))
     .where(eq(transaction.userId, userId))
     .orderBy(desc(transaction.occurredAt));
 
@@ -102,7 +98,6 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     t.currency,
     t.productName ?? t.walletName ?? t.cardName ?? '',
     categoryName({ name: t.categoryName, systemKey: t.categorySystemKey }, locale),
-    t.counterpartyName ?? '',
     t.description ?? t.title ?? '',
   ]);
 
@@ -117,7 +112,6 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
         t.sentCurrency,
         t.fromProductName ?? t.fromWalletName ?? '',
         '',
-        '',
         note,
       ],
       [
@@ -127,7 +121,6 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
         String(fromCents(t.receivedAmountCents)),
         t.receivedCurrency,
         t.toProductName ?? t.toWalletName ?? t.toCardName ?? '',
-        '',
         '',
         note,
       ],

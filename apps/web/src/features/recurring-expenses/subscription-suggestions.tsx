@@ -70,7 +70,6 @@ function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSugges
               name={item.name}
               amount={item.amount}
               frequency={item.frequency}
-              counterpartyId={item.counterpartyId ?? undefined}
               startsOn={item.startsOn}
               linkMovements={item.movementIds}
             />

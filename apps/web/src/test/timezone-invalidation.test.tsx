@@ -22,7 +22,6 @@ vi.mock('#/shared/ui/code-combobox', () => ({
 const expectedKeys = [
   'transactions',
   'import-preview',
-  'counterparties',
   'recurring-expenses',
   'budgets',
   'savings-goals',

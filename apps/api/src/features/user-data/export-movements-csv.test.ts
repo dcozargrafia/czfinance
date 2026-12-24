@@ -93,15 +93,9 @@ test('GET /api/user-data/export/movements.csv exports the caller’s movements w
     .run(userId);
   sqlite
     .prepare(
-      `INSERT INTO counterparty (id, user_id, name, kind, created_at)
-       VALUES ('cp-1', ?, '=HYPERLINK("http://evil")', 'business', 1)`,
-    )
-    .run(userId);
-  sqlite
-    .prepare(
-      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, counterparty_id,
+      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id,
         title, description, occurred_at, created_at)
-       VALUES ('t-1', ?, 'expense', 123456, 'COP', 'product-1', 'cat-dining', 'cp-1',
+       VALUES ('t-1', ?, 'expense', 123456, 'COP', 'product-1', 'cat-dining',
         'Lunch', ?, ?, 1)`,
     )
     .run(userId, 'Line1\nLine2, "quoted"', at('2026-03-15T17:00:00Z'));
@@ -155,30 +149,20 @@ test('GET /api/user-data/export/movements.csv exports the caller’s movements w
   const bytes = new Uint8Array(await res.arrayBuffer());
   assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 BOM for Excel');
   const text = new TextDecoder('utf-8', { ignoreBOM: true, fatal: false }).decode(bytes);
-  assert.ok(text.startsWith('\uFEFFdate,kind,type,amount,currency,account,category,counterparty,description\r\n'));
+  assert.ok(text.startsWith('\uFEFFdate,kind,type,amount,currency,account,category,description\r\n'));
 
   const parsed = parseCsv(text.slice(1));
-  assert.deepEqual(parsed[0], [
-    'date',
-    'kind',
-    'type',
-    'amount',
-    'currency',
-    'account',
-    'category',
-    'counterparty',
-    'description',
-  ]);
+  assert.deepEqual(parsed[0], ['date', 'kind', 'type', 'amount', 'currency', 'account', 'category', 'description']);
 
   const rows = parsed
     .slice(1)
     .map((cells) => cells.join(' | '))
     .sort();
   assert.deepEqual(rows, [
-    `2026-03-14 | transaction | expense | 10 | COP | Cuenta, "A" | Bank fees |  | Fee`,
-    `2026-03-14 | transfer | in | 200 | COP | '+Efectivo |  |  | '+Transfer`,
-    `2026-03-14 | transfer | out | 200 | COP | Cuenta, "A" |  |  | '+Transfer`,
-    `2026-03-15 | transaction | expense | 1234.56 | COP | Cuenta, "A" | Café | '=HYPERLINK("http://evil") | Line1\nLine2, "quoted"`,
-    `2026-03-16 | transaction | income | 500 | COP | '+Efectivo | Other income |  | '=1+1`,
+    `2026-03-14 | transaction | expense | 10 | COP | Cuenta, "A" | Bank fees | Fee`,
+    `2026-03-14 | transfer | in | 200 | COP | '+Efectivo |  | '+Transfer`,
+    `2026-03-14 | transfer | out | 200 | COP | Cuenta, "A" |  | '+Transfer`,
+    `2026-03-15 | transaction | expense | 1234.56 | COP | Cuenta, "A" | Café | Line1\nLine2, "quoted"`,
+    `2026-03-16 | transaction | income | 500 | COP | '+Efectivo | Other income | '=1+1`,
   ]);
 });

@@ -65,7 +65,6 @@ export async function confirmRecurringExpense(
     currency: item.currency,
     primaryAmount: input.primaryAmount,
     categoryId: item.categoryId,
-    counterpartyId: item.counterpartyId ?? undefined,
     title: item.name,
     occurredAt: input.occurredAt,
   });

@@ -12,7 +12,6 @@ import { bankSyncRow } from '../bank-sync/bank-sync-row.schema.ts';
 import { budget } from '../budgets/budget.schema.ts';
 import { cardStatement } from '../card-statements/card-statement.schema.ts';
 import { category } from '../categories/category.schema.ts';
-import { counterparty } from '../counterparties/counterparty.schema.ts';
 import { guestOwnedTables } from '../demo/move-guest-data.ts';
 import { document } from '../documents/document.schema.ts';
 import { expectedIncome } from '../expected-incomes/expected-income.schema.ts';
@@ -153,17 +152,6 @@ const projections: Record<string, Projection> = {
       })
       .from(cardStatement)
       .where(eq(cardStatement.userId, userId)),
-  counterparty: (db, userId) =>
-    db
-      .select({
-        id: counterparty.id,
-        userId: counterparty.userId,
-        name: counterparty.name,
-        kind: counterparty.kind,
-        createdAt: counterparty.createdAt,
-      })
-      .from(counterparty)
-      .where(eq(counterparty.userId, userId)),
   transaction: (db, userId) =>
     db
       .select({
@@ -177,11 +165,11 @@ const projections: Record<string, Projection> = {
         cardId: transaction.cardId,
         primaryAmountCents: transaction.primaryAmountCents,
         categoryId: transaction.categoryId,
-        counterpartyId: transaction.counterpartyId,
         recurringExpenseId: transaction.recurringExpenseId,
         recurringTransferId: transaction.recurringTransferId,
         transferId: transaction.transferId,
         title: transaction.title,
+        statementTitle: transaction.statementTitle,
         description: transaction.description,
         installmentMonths: transaction.installmentMonths,
         excluded: transaction.excluded,
@@ -203,7 +191,6 @@ const projections: Record<string, Projection> = {
         cashWalletId: recurringExpense.cashWalletId,
         cardId: recurringExpense.cardId,
         categoryId: recurringExpense.categoryId,
-        counterpartyId: recurringExpense.counterpartyId,
         frequency: recurringExpense.frequency,
         startsOn: recurringExpense.startsOn,
         nextDueOn: recurringExpense.nextDueOn,
@@ -341,7 +328,6 @@ const projections: Record<string, Projection> = {
         name: expectedIncome.name,
         amountCents: expectedIncome.amountCents,
         currency: expectedIncome.currency,
-        counterpartyId: expectedIncome.counterpartyId,
         frequency: expectedIncome.frequency,
         nextOn: expectedIncome.nextOn,
         active: expectedIncome.active,

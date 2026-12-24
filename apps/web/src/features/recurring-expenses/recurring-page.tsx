@@ -131,7 +131,6 @@ export function RecurringPage() {
                       </p>
                       <p className="label-mono text-muted-foreground">
                         {sourceLabel(item.source)} / {item.category.name}
-                        {item.counterparty && ` / ${item.counterparty.name}`}
                         {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
                       </p>
                     </div>

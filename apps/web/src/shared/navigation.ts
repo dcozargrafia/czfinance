@@ -11,7 +11,6 @@ import {
   Repeat,
   Settings,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
 import { m } from '#/shared/i18n';
 
@@ -35,7 +34,6 @@ const destinations = [
   { to: '/spending', label: m.nav_spending, icon: ChartBarBig, group: 'plan', inTabs: false },
   { to: '/budgets', label: m.nav_budgets, icon: ChartNoAxesColumn, group: 'plan', inTabs: false },
   { to: '/savings', label: m.nav_savings, icon: PiggyBank, group: 'plan', inTabs: false },
-  { to: '/contacts', label: m.nav_contacts, icon: Users, group: 'more', inTabs: false },
   { to: '/admin', label: m.nav_admin, icon: ShieldCheck, group: 'more', inTabs: false, adminOnly: true },
   { to: '/settings', label: m.nav_settings, icon: Settings, group: 'more', inTabs: false },
 ] as const;

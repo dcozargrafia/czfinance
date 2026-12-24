@@ -35,7 +35,7 @@ type Inbox = {
       pairRowId: string | null;
       absorbedInto: { transferId: string; bank: string } | null;
       suggestedCategoryId: string | null;
-      suggestedCounterpartyId: string | null;
+      suggestedTitle: string | null;
     }[];
   }[];
   pairs: Pair[];
@@ -115,7 +115,7 @@ test('the inbox lists the pending movements of each account with the day, the am
     pairRowId: null,
     absorbedInto: null,
     suggestedCategoryId: null,
-    suggestedCounterpartyId: null,
+    suggestedTitle: null,
   });
   assert.equal(view.groups[1]!.rows[1]!.type, 'income');
   assert.equal(view.groups[0]!.rows[0]!.description, 'Calle 5');

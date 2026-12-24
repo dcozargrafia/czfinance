@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { findSource, useSources } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories } from '#/features/categories/categories-api';
-import { ContactField, useContactId } from '#/features/counterparties/contact-field';
-import { useCounterparties } from '#/features/counterparties/counterparties-api';
 import { useSettings } from '#/features/settings/settings-api';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -23,7 +21,6 @@ export function NewRecurringForm({
   name,
   amount,
   frequency,
-  counterpartyId,
   startsOn,
   defaultCurrency,
   linkMovements,
@@ -35,7 +32,6 @@ export function NewRecurringForm({
   name?: string;
   amount?: number;
   frequency?: NewRecurringExpense['frequency'];
-  counterpartyId?: string;
   startsOn?: string;
   defaultCurrency?: string;
   linkMovements?: string[];
@@ -44,15 +40,9 @@ export function NewRecurringForm({
   const settings = useSettings();
   // A prefilled cost needs its system category, which the picker hides by default.
   const categories = useCategories('expense', Boolean(defaultCategoryId));
-  const contacts = useCounterparties({});
-  const contactId = useContactId();
   const create = useCreateRecurringExpense();
   const [sourceKey, setSourceKey] = useState(defaultSourceKey);
   const [currency, setCurrency] = useState(defaultCurrency ?? '');
-  const [failed, setFailed] = useState<string>();
-  const prefilledContact = counterpartyId
-    ? (contacts.data ?? []).find((contact) => contact.id === counterpartyId)
-    : undefined;
 
   const source = findSource(sources, sourceKey);
   const isCreditCard = source?.cardKind === 'credit';
@@ -62,22 +52,10 @@ export function NewRecurringForm({
   );
   const initialCategoryId = defaultCategoryId ?? pickableCategories[0]?.id;
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!source) return;
     const form = new FormData(event.currentTarget);
-    // A prefilled contact is the one the recurring expense keeps; otherwise the typed name is resolved.
-    let resolvedCounterpartyId = counterpartyId;
-    if (!resolvedCounterpartyId) {
-      try {
-        resolvedCounterpartyId = await contactId(String(form.get('counterparty') ?? ''));
-      } catch (thrown) {
-        // Show contact lookup failures inline too.
-        setFailed(thrown instanceof Error ? thrown.message : String(thrown));
-        return;
-      }
-    }
-    setFailed(undefined);
     create.mutate(
       {
         name: String(form.get('name')),
@@ -85,7 +63,6 @@ export function NewRecurringForm({
         source: source.ref,
         currency: isCreditCard && chargeCurrency !== source.currency ? chargeCurrency : undefined,
         categoryId: String(form.get('categoryId')),
-        counterpartyId: resolvedCounterpartyId,
         frequency: String(form.get('frequency')) as NewRecurringExpense['frequency'],
         startsOn: String(form.get('startsOn')),
         linkMovements,
@@ -170,20 +147,12 @@ export function NewRecurringForm({
             </SelectContent>
           </Select>
         </Field>
-        {counterpartyId ? (
-          <Field>
-            <FieldLabel htmlFor="recurring-counterparty">{`${m.label_contact()} (${m.label_optional()})`}</FieldLabel>
-            <Input id="recurring-counterparty" value={prefilledContact?.name ?? ''} readOnly />
-          </Field>
-        ) : (
-          <ContactField id="recurring-counterparty" />
-        )}
         <Field>
           <FieldLabel htmlFor="recurring-starts-on">{m.recurring_starts_on()}</FieldLabel>
           <Input id="recurring-starts-on" name="startsOn" type="date" defaultValue={startsOn ?? today()} required />
           <FieldDescription>{m.recurring_starts_on_hint()}</FieldDescription>
         </Field>
-        <FieldError>{failed ?? create.error?.message}</FieldError>
+        <FieldError>{create.error?.message}</FieldError>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}

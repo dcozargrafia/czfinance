@@ -14,17 +14,10 @@ export function TransactionForm(props: ComponentProps<typeof LazyTransactionForm
   );
 }
 
-export function NewTransactionDialog({
-  trigger,
-  defaultCounterpartyId,
-}: {
-  trigger: ReactNode;
-  /** Preselects the contact, so a movement with someone is one click away. */
-  defaultCounterpartyId?: string;
-}) {
+export function NewTransactionDialog({ trigger }: { trigger: ReactNode }) {
   return (
     <DialogPanel trigger={trigger} title={m.transactions_new()}>
-      {(close) => <TransactionForm close={close} defaultCounterpartyId={defaultCounterpartyId} />}
+      {(close) => <TransactionForm close={close} />}
     </DialogPanel>
   );
 }

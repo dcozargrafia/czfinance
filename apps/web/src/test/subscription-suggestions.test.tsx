@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { categoriesQuery, type Category } from '#/features/categories/categories-api';
-import { counterpartiesQuery, type Counterparty } from '#/features/counterparties/counterparties-api';
 import { RecurringPage } from '#/features/recurring-expenses/recurring-page';
 import { formatDay, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -135,9 +134,6 @@ const BALANCES = { accounts: [], creditCards: [], inTransit: [], netWorth: [] };
 const CATEGORIES: Category[] = [
   { id: 'c1', kind: 'expense', name: 'Streaming', systemKey: null, icon: 'utensils', color: 'moss' },
 ];
-const CONTACTS: Counterparty[] = [
-  { id: 'k1', name: 'Netflix', kind: 'business', totals: [], movements: 0, lastMovementAt: null },
-];
 
 /** A monthly charge the API detected: three unlinked movements of the same subscription. */
 const SUGGESTION = {
@@ -149,7 +145,6 @@ const SUGGESTION = {
   currency: 'EUR',
   source: { type: 'product', id: 'p1' },
   categoryId: 'c1',
-  counterpartyId: 'k1',
   lastChargeOn: '2026-11-05',
   startsOn: '2026-12-05',
   chargeCount: 3,
@@ -165,17 +160,15 @@ function respondForPage({ suggestions = [SUGGESTION] }: { suggestions?: unknown[
   respond('incomes.$get', []);
   respond('recurring-transfers.$get', []);
   respond('categories.$get', CATEGORIES);
-  respond('counterparties.$get', CONTACTS);
   respond('recurring-expenses.$post', { id: 're1', nextDueOn: '2026-12-05', linkedMovements: 3 });
   respond('recurring-expenses.suggestions.dismiss.$post', { key: SUGGESTION.key });
 }
 
-/** `seedForm` holds the category and contact lists ready before the prefilled form mounts. */
+/** `seedForm` holds the category list ready before the prefilled form mounts. */
 function renderPage({ seedForm = false }: { seedForm?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   if (seedForm) {
     client.setQueryData(categoriesQuery('expense', true).queryKey, CATEGORIES);
-    client.setQueryData(counterpartiesQuery({}).queryKey, CONTACTS);
   }
   render(
     <QueryClientProvider client={client}>
@@ -246,11 +239,6 @@ describe('detected subscription suggestions', () => {
     await waitFor(() =>
       expect((document.querySelector('select[name="categoryId"]') as HTMLSelectElement).value).toBe('c1'),
     );
-    await waitFor(() =>
-      expect((panel.getByLabelText(`${m.label_contact()} (${m.label_optional()})`) as HTMLInputElement).value).toBe(
-        'Netflix',
-      ),
-    );
 
     fireEvent.submit(panel.getByRole('button', { name: m.action_create() }).closest('form')!);
 
@@ -261,7 +249,6 @@ describe('detected subscription suggestions', () => {
         amount: 12.99,
         source: { type: 'product', id: 'p1' },
         categoryId: 'c1',
-        counterpartyId: 'k1',
         frequency: 'monthly',
         startsOn: '2026-12-05',
         linkMovements: ['t1', 't2', 't3'],
@@ -303,7 +290,6 @@ describe('detected subscription suggestions', () => {
       frequency: 'monthly',
       startsOn: today(),
     });
-    expect(json.counterpartyId).toBeUndefined();
     expect(json.linkMovements).toBeUndefined();
   });
 

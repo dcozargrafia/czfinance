@@ -10,7 +10,6 @@ import { cardProduct } from './card-currency';
 import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
 import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { requireSettings } from '../settings/get-settings';
 import { dayFilter } from './day-filter';
 import { searchFilter, searchPattern } from './search-filter';
@@ -41,7 +40,6 @@ export const listTransactionsInput = z.object({
   sourceType: z.enum(SOURCE_TYPES).optional().describe('Filter by source; use with sourceId'),
   sourceId: z.string().optional(),
   categoryId: z.string().optional(),
-  counterpartyId: z.string().optional(),
   from: isoDate.optional().describe('Inclusive start date, YYYY-MM-DD (user timezone)'),
   to: isoDate.optional().describe('Exclusive end date, YYYY-MM-DD (user timezone)'),
   q: searchQuery.optional(),
@@ -88,7 +86,6 @@ export function transactionFilters(
     input.type ? eq(transaction.type, input.type) : undefined,
     bySource,
     input.categoryId ? eq(transaction.categoryId, input.categoryId) : undefined,
-    input.counterpartyId ? eq(transaction.counterpartyId, input.counterpartyId) : undefined,
     dayFilter(transaction.occurredAt, timeZone, input.from, input.to),
     searchFilter(searchTerms(input.q ?? ''), {
       title: transaction.title,
@@ -113,8 +110,6 @@ export async function listTransactions(
       cardName: card.name,
       categoryName: category.name,
       categorySystemKey: category.systemKey,
-      counterpartyName: counterparty.name,
-      counterpartyKind: counterparty.kind,
       cardCurrency: cardProduct.currency,
       sourceBankName: sourceBank.name,
       sourceLast4: sourceAccount.last4,
@@ -127,7 +122,6 @@ export async function listTransactions(
     .leftJoin(card, eq(card.id, transaction.cardId))
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
     .innerJoin(category, eq(category.id, transaction.categoryId))
-    .leftJoin(counterparty, eq(counterparty.id, transaction.counterpartyId))
     .leftJoin(sourceAccount, eq(sourceAccount.id, product.bankAccountId))
     .leftJoin(sourceBank, eq(sourceBank.id, sourceAccount.bankId))
     .leftJoin(cardAccount, eq(cardAccount.id, cardProduct.bankAccountId))
@@ -156,9 +150,6 @@ export async function listTransactions(
       name: categoryName({ name: joined.categoryName, systemKey: joined.categorySystemKey }, locale),
       system: joined.categorySystemKey !== null,
     },
-    counterparty: t.counterpartyId
-      ? { id: t.counterpartyId, name: joined.counterpartyName!, kind: joined.counterpartyKind! }
-      : null,
     title: t.title,
     description: t.description,
     installmentMonths: t.installmentMonths,

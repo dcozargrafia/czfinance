@@ -333,3 +333,46 @@ test('the same movement cannot be converted twice', async () => {
   );
   assert.equal((await listTransfers(db, USER_ID, {})).length, 1);
 });
+
+test('undoing keeps the statement text of a renamed movement, so it is still recognised (#131)', async () => {
+  const { db, spend, sqlite } = setup();
+  const movement = await spend(100, { title: 'Mercadona' });
+  sqlite
+    .prepare('UPDATE "transaction" SET statement_title = ? WHERE id = ?')
+    .run('PAGO MOVIL EN MERCADONA 802518', movement.id);
+  const { transferId } = await convertToTransfer(db, USER_ID, {
+    transactionId: movement.id,
+    otherSide: { type: 'product', id: 'product-2' },
+  });
+
+  await undoTransferConversion(db, USER_ID, transferId);
+
+  const restored = sqlite.prepare('SELECT title, statement_title FROM "transaction" WHERE id = ?').get(movement.id) as {
+    title: string;
+    statement_title: string | null;
+  };
+  assert.deepEqual({ ...restored }, { title: 'Mercadona', statement_title: 'PAGO MOVIL EN MERCADONA 802518' });
+});
+
+test('an old snapshot without the statement text still restores, with none (#131)', async () => {
+  const { db, spend, sqlite } = setup();
+  const movement = await spend(100, { title: 'Rent' });
+  const { transferId } = await convertToTransfer(db, USER_ID, {
+    transactionId: movement.id,
+    otherSide: { type: 'product', id: 'product-2' },
+  });
+  const stored = sqlite.prepare('SELECT converted_from FROM transfer WHERE id = ?').get(transferId) as {
+    converted_from: string;
+  };
+  const snapshot = JSON.parse(stored.converted_from) as { movements: Array<Record<string, unknown>> };
+  delete snapshot.movements[0]!.statementTitle;
+  sqlite.prepare('UPDATE transfer SET converted_from = ? WHERE id = ?').run(JSON.stringify(snapshot), transferId);
+
+  await undoTransferConversion(db, USER_ID, transferId);
+
+  const restored = sqlite.prepare('SELECT title, statement_title FROM "transaction" WHERE id = ?').get(movement.id) as {
+    title: string;
+    statement_title: string | null;
+  };
+  assert.deepEqual({ ...restored }, { title: 'Rent', statement_title: null });
+});

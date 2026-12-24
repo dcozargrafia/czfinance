@@ -3,7 +3,6 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-o
 import { ownerId } from '../auth/owner';
 import { card, cashWallet, product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transfer } from '../transfers/transfer.schema';
@@ -29,7 +28,6 @@ export const transaction = sqliteTable(
     categoryId: text('category_id')
       .notNull()
       .references(() => category.id, { onDelete: 'restrict' }),
-    counterpartyId: text('counterparty_id').references(() => counterparty.id, { onDelete: 'set null' }),
     recurringExpenseId: text('recurring_expense_id').references(() => recurringExpense.id, { onDelete: 'set null' }),
     // The recurring transfer this movement confirmed; its own row stays untouched when it goes.
     recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
@@ -37,6 +35,9 @@ export const transaction = sqliteTable(
     transferId: text('transfer_id').references(() => transfer.id, { onDelete: 'cascade' }),
     // The short label that names the movement; the details live in `description`.
     title: text('title'),
+    // What the statement called it (bank sync or import), kept when the user renames the title: the
+    // duplicate check, subscriptions and learning read this. Null for a movement recorded by hand.
+    statementTitle: text('statement_title'),
     description: text('description'),
     // When the user spreads the expense over several months for budgeting; null when it is paid
     // in one go.
@@ -51,7 +52,6 @@ export const transaction = sqliteTable(
   (table) => [
     check('transaction_one_source', exactlyOne(table.productId, table.cashWalletId, table.cardId)),
     index('transaction_user_occurred_idx').on(table.userId, table.occurredAt),
-    index('transaction_counterparty_user_occurred_idx').on(table.counterpartyId, table.userId, table.occurredAt),
     index('transaction_transfer_user_idx').on(table.transferId, table.userId),
     index('transaction_card_user_occurred_idx').on(table.cardId, table.userId, table.occurredAt),
     index('transaction_category_user_occurred_idx').on(table.categoryId, table.userId, table.occurredAt),

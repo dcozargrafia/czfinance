@@ -239,6 +239,20 @@
       "when": 1797837584800,
       "tag": "0033_hard_rockslide",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798095662349,
+      "tag": "0034_damp_robin_chapel",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1798104784194,
+      "tag": "0035_curved_masque",
+      "breakpoints": true
     }
   ]
 }

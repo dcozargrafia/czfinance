@@ -164,7 +164,6 @@ const movement = (over: Partial<Transaction> = {}): Transaction => ({
   primaryCurrency: null,
   source: { type: 'product', id: 'p1', name: 'Origen', bankName: 'Openbank', last4: '1332' },
   category: { id: 'c1', name: 'Food', system: false },
-  counterparty: null,
   title: 'Compra',
   description: null,
   installmentMonths: null,
@@ -187,7 +186,6 @@ function respondForForm() {
   respond('balances.$get', BALANCES);
   respond('categories.$get', CATEGORIES);
   respond('settings.$get', { settings: { currencies: ['EUR', 'COP'] } });
-  respond('counterparties.$get', []);
   // The source's history, which proposes the category of a new movement.
   respond('transactions.$get', []);
 }

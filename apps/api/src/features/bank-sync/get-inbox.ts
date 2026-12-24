@@ -38,11 +38,11 @@ export type InboxRowView = {
    */
   suggestedCategoryId: string | null;
   /**
-   * The contact the user gave earlier movements of the same counterparty, to preselect. Null when
-   * there is none, when the row is a transfer leg, or when its account is not mapped so it books
-   * nowhere.
+   * The title the user gave earlier movements of the same counterparty, to propose instead of the
+   * bank text. Null when nothing was learned, when the row is a transfer leg, or when its account is
+   * not mapped so it books nowhere.
    */
-  suggestedCounterpartyId: string | null;
+  suggestedTitle: string | null;
 };
 
 export type InboxGroupView = {
@@ -149,7 +149,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       pairRowId: null,
       absorbedInto: null,
       suggestedCategoryId: null,
-      suggestedCounterpartyId: null,
+      suggestedTitle: null,
     });
   }
   return [...groups.values()];
@@ -254,13 +254,13 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
       });
       view.rows = preview.rows.map((row, index) => {
         const current = view.rows[index]!;
-        // A transfer leg carries no contact of its own.
+        // A transfer leg is named by its transfer, so it gets no title.
         const transferLeg = current.pairRowId !== null || current.absorbedInto !== null;
         return {
           ...current,
           duplicate: row.duplicate,
           possibleDuplicate: row.possibleDuplicate,
-          suggestedCounterpartyId: transferLeg ? null : row.suggestedCounterpartyId,
+          suggestedTitle: transferLeg ? null : row.suggestedTitle,
         };
       });
     }),
