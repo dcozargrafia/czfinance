@@ -139,7 +139,6 @@ const EXPENSE = {
   currency: 'EUR',
   source: { type: 'product', id: 'p1', name: 'Corriente', bankName: 'Openbank', last4: '1332' },
   category: { id: 'cat1', name: 'Hogar', system: false },
-  counterparty: null,
   frequency: 'monthly',
   startsOn: '2026-01-05',
   nextDueOn: '2099-01-05',

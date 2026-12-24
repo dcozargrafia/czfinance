@@ -35,7 +35,6 @@ import {
   titleOf,
   useInboxCategories,
 } from './inbox-categories';
-import { InboxBulkContacts, useInboxContacts } from './inbox-contacts';
 
 /** The reason a row the user sent was left alone, in the reader's language. */
 const reasonLabel: Record<SkipReason, () => string> = {
@@ -113,7 +112,6 @@ export function InboxPage() {
   const inbox = useInbox();
   const categories = useInboxCategories();
   const titles = useTitlePick();
-  const contacts = useInboxContacts(inbox.data?.groups.flatMap((group) => group.rows) ?? []);
   const accept = useAcceptRows();
   const dismiss = useDismissRows();
   const acceptPair = useAcceptPair();
@@ -196,7 +194,6 @@ export function InboxPage() {
   function onAccept() {
     setSkipped([]);
     const categoryIds = categories.categoryIdsFor(categoryPicked);
-    const counterpartyIds = contacts.contactIdsFor(categoryPicked.map((row) => row.id));
     // Only a title that is not the bank's text is sent: the rest keep what the bank said.
     const chosenTitles = Object.fromEntries(
       categoryPicked.flatMap((row) => {
@@ -209,7 +206,6 @@ export function InboxPage() {
         rowIds: selected,
         ...(Object.keys(chosenTitles).length > 0 ? { titles: chosenTitles } : {}),
         ...(categoryIds ? { categoryIds } : {}),
-        ...(counterpartyIds ? { counterpartyIds } : {}),
       },
       {
         onSuccess: (result) => {
@@ -377,7 +373,6 @@ export function InboxPage() {
                       {m.action_clear()}
                     </Button>
                     <InboxBulkCategories rows={categoryPicked} categories={categories} />
-                    <InboxBulkContacts rows={categoryPicked} contacts={contacts} />
                   </div>
                 )}
                 {groups.map((group) => {
@@ -404,7 +399,6 @@ export function InboxPage() {
                             onToggle={() => toggle(row.id)}
                             categories={categories}
                             titles={titles}
-                            contacts={contacts}
                           />
                         ))}
                       </ul>

@@ -14,7 +14,6 @@ const ORDER = [
   'accounts',
   'onboarding',
   'documents',
-  'counterparties',
   'expected-incomes',
   'transactions',
   'recurring-expenses',
@@ -42,7 +41,6 @@ const FOUNDATIONS = new Set(['auth']);
 const ALLOWED_CYCLES = [
   ['accounts', 'balances'],
   ['accounts', 'balances', 'transfers'],
-  ['counterparties', 'transactions'],
 ];
 
 // Documented edges the order cannot express: the overview's Gastos block reads the month's

@@ -182,7 +182,7 @@ describe('converting waiting movements into transfers', () => {
     await screen.findByRole('option', { name: 'Destino · EUR' });
     // The row sits on Origen, so the other side can never be that same account.
     expect(screen.queryByRole('option', { name: 'Origen · EUR' })).toBeNull();
-    // The row is deleted and the transfer keeps no category or counterparty: say so before submitting.
+    // The row is deleted and the transfer keeps no category: say so before submitting.
     expect(screen.getByText(m.transactions_convert_warning())).toBeTruthy();
     fireEvent.change(picker, { target: { value: 'product:p2' } });
     // happy-dom does not always synthesize submit from a click, so submit the form directly.

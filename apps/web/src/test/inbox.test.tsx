@@ -23,7 +23,6 @@ const row = (over: Record<string, unknown>) => ({
   absorbedInto: null,
   suggestedCategoryId: null,
   suggestedTitle: null,
-  suggestedCounterpartyId: null,
   ...over,
 });
 

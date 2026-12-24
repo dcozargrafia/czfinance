@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import type * as React from 'react';
 import { useState } from 'react';
 import { formatDate } from '#/shared/dates';
@@ -84,14 +83,6 @@ function TransactionDetails({
     [m.label_source(), sourceLabel(transaction.source)],
     [m.label_category(), transaction.category.name],
   ];
-  if (transaction.counterparty) {
-    details.push([
-      m.label_contact(),
-      <Link to="/contacts/$id" params={{ id: transaction.counterparty.id }} className="link-draw">
-        {transaction.counterparty.name}
-      </Link>,
-    ]);
-  }
   if (transaction.description) details.push([m.label_description(), transaction.description]);
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
 
