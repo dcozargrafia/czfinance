@@ -3,9 +3,11 @@ import { setCookie } from 'hono/cookie';
 import type { AppEnv } from '../../app-env.ts';
 import { jsonBody } from '../../shared/http';
 import { requireSession } from '../auth/require-session.ts';
-import { deleteAccount, deleteAccountInput } from './delete-account.ts';
+import { confirmIdentityInput } from './confirm-identity.ts';
+import { deleteAccount } from './delete-account.ts';
 import { exportMovementsCsv } from './export-movements-csv.ts';
 import { exportUserData } from './export-user-data.ts';
+import { startOver } from './start-over.ts';
 
 /** The date in a download's filename: UTC, so the name matches the export's own `exportedAt`. */
 const dateStamp = (now: Date) => now.toISOString().slice(0, 10);
@@ -28,6 +30,12 @@ function expireSessionCookies(c: Context<AppEnv>, authCookies: AuthContext['auth
   }
 }
 
+const eraseDeps = (c: Context<AppEnv>, authContext: AuthContext) => ({
+  verifyPassword: authContext.password.verify,
+  documents: c.env.DOCUMENTS,
+  bankSecret: c.env.BANK_CREDENTIALS_KEY,
+});
+
 export const userDataRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/export', async (c) => {
@@ -45,13 +53,14 @@ export const userDataRoutes = new Hono<AppEnv>()
       'content-disposition': attachment(`czfinance-movements-${dateStamp(new Date())}.csv`),
     });
   })
-  .post('/delete', jsonBody(deleteAccountInput), async (c) => {
+  .post('/delete', jsonBody(confirmIdentityInput), async (c) => {
     const authContext = await c.var.auth.$context;
-    await deleteAccount(c.var.db, c.var.userId, c.req.valid('json'), {
-      verifyPassword: authContext.password.verify,
-      documents: c.env.DOCUMENTS,
-      bankSecret: c.env.BANK_CREDENTIALS_KEY,
-    });
+    await deleteAccount(c.var.db, c.var.userId, c.req.valid('json'), eraseDeps(c, authContext));
     expireSessionCookies(c, authContext.authCookies);
     return c.json({ deleted: true });
+  })
+  .post('/start-over', jsonBody(confirmIdentityInput), async (c) => {
+    const authContext = await c.var.auth.$context;
+    await startOver(c.var.db, c.var.userId, c.req.valid('json'), eraseDeps(c, authContext));
+    return c.json({ startedOver: true });
   });
