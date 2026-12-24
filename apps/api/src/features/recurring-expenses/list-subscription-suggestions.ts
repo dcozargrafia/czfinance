@@ -33,7 +33,6 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
       currency: transaction.currency,
       occurredAt: transaction.occurredAt,
       categoryId: transaction.categoryId,
-      counterpartyId: transaction.counterpartyId,
       productId: transaction.productId,
       cashWalletId: transaction.cashWalletId,
       cardId: transaction.cardId,
@@ -49,7 +48,7 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
       ),
     );
   const activeRecurring = await db
-    .select({ name: recurringExpense.name, counterpartyId: recurringExpense.counterpartyId })
+    .select({ name: recurringExpense.name })
     .from(recurringExpense)
     .where(and(eq(recurringExpense.userId, userId), eq(recurringExpense.active, true)));
   const dismissed = await db

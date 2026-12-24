@@ -19,7 +19,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#
 import { Textarea } from '#/shared/ui/textarea';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
 import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
-import { ImportBulkContacts, ImportContactCell, useImportContacts } from './import-contacts';
 import { useImportPreview, useImportTransactions } from './transactions-api';
 
 /** One column picker; the type column may be "None", when the sign of the amount decides. */
@@ -86,7 +85,6 @@ export function ImportPage() {
   const previewRows = preview.data?.rows ?? [];
   // Another statement, source or column map is another preview: the picks of the old one do not follow it.
   const statementKey = `${sourceKey}|${columns.date}|${columns.title}|${columns.amount}|${columns.type ?? ''}|${text}`;
-  const contacts = useImportContacts(previewRows, statementKey);
   const titles = useTitlePick(statementKey);
   const titleCandidate = (index: number): TitleCandidate => ({
     statement: previewRows[index]?.title ?? null,
@@ -116,17 +114,15 @@ export function ImportPage() {
 
   function submit() {
     if (!source || !fresh.length) return;
-    // The contact picked in the preview rides with the row it was picked for.
+    // The title chosen in the preview rides with the row it was chosen for.
     const picked = rows.flatMap((row, index) => {
       if (previewRows[index]?.duplicate) return [];
-      const counterpartyId = contacts.contactOf(String(index));
       // A renamed row keeps the statement's text beside its title, so it is still recognised (#131).
       const title = titles.chosenTitle(String(index), titleCandidate(index));
       return [
         {
           ...row,
           ...(title ? { title, statementTitle: row.title ?? '' } : {}),
-          ...(counterpartyId ? { counterpartyId } : {}),
         },
       ];
     });
@@ -260,16 +256,11 @@ export function ImportPage() {
           </p>
         ) : (
           <div className="grid gap-4" aria-busy={preview.isFetching}>
-            <ImportBulkContacts
-              rows={previewRows.flatMap((row, index) => (row.duplicate ? [] : [index]))}
-              contacts={contacts}
-            />
             <Table aria-label={m.import_preview()}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{m.label_date()}</TableHead>
                   <TableHead>{m.label_title()}</TableHead>
-                  <TableHead className="hidden md:table-cell">{m.label_contact()}</TableHead>
                   <TableHead className="hidden sm:table-cell">{m.label_category()}</TableHead>
                   <TableHead className="text-right">{m.label_amount()}</TableHead>
                 </TableRow>
@@ -299,11 +290,6 @@ export function ImportPage() {
                         {/* The category column drops below sm so four columns fit a phone. */}
                         <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
                       </span>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {!row.duplicate && (
-                        <ImportContactCell index={index} title={row.title || row.categoryName} contacts={contacts} />
-                      )}
                     </TableCell>
                     <TableCell className="hidden label-mono text-muted-foreground sm:table-cell">
                       {row.categoryName}

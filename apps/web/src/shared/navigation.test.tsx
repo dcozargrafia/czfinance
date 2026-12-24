@@ -8,13 +8,13 @@ describe('navigation', () => {
     expect(paths(false)).toEqual([
       ['money', ['/overview', '/transactions', '/inbox', '/accounts', '/transfers']],
       ['plan', ['/recurring', '/calendar', '/spending', '/budgets', '/savings']],
-      ['more', ['/contacts', '/settings']],
+      ['more', ['/settings']],
     ]);
     expect(navGroupsFor(false).map(({ label }) => Boolean(label))).toEqual([true, true, false]);
   });
 
-  it('shows Admin only to an administrator, between Contacts and Settings', () => {
-    expect(paths(true)[2]).toEqual(['more', ['/contacts', '/admin', '/settings']]);
+  it('shows Admin only to an administrator, before Settings', () => {
+    expect(paths(true)[2]).toEqual(['more', ['/admin', '/settings']]);
   });
 
   it('leaves Import to the Movements page', () => {

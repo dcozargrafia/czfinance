@@ -19,15 +19,7 @@ test('the graph only names registered roots', () => {
 });
 
 test('a movement refreshes every derived money view', () => {
-  for (const root of [
-    'balances',
-    'transfers',
-    'budgets',
-    'counterparties',
-    'categories',
-    'forecast',
-    'safe-to-spend',
-  ]) {
+  for (const root of ['balances', 'transfers', 'budgets', 'categories', 'forecast', 'safe-to-spend']) {
     assert.ok((invalidationGraph.money as readonly string[]).includes(root), root);
   }
 });

@@ -14,7 +14,6 @@ const charge = (id: string, occurredAt: string, over: Partial<SubscriptionCharge
   currency: 'EUR',
   occurredAt: `${occurredAt}T09:00:00.000Z`,
   categoryId: 'cat-1',
-  counterpartyId: 'cp-1',
   source: SOURCE,
   ...over,
 });
@@ -37,7 +36,6 @@ test('a monthly charge repeated three times is one suggestion with the numbers t
     currency: 'EUR',
     source: SOURCE,
     categoryId: 'cat-1',
-    counterpartyId: 'cp-1',
     lastChargeOn: '2026-11-04T09:00:00.000Z',
     chargeCount: 3,
     movementIds: ['a', 'b', 'c'],
@@ -133,21 +131,20 @@ test('a different concept without counterparty name is a different group; digits
   assert.equal(result.length, 2);
 });
 
-test('the suggestion proposes the last charge source, the most used category, the shared contact', () => {
+test('the suggestion proposes the last charge source, the most used category', () => {
   const result = detect([
-    charge('a', '2026-09-03', { categoryId: 'cat-2', counterpartyId: null, source: { type: 'product', id: 'p-old' } }),
-    charge('b', '2026-10-03', { categoryId: 'cat-2', counterpartyId: null }),
-    charge('c', '2026-11-03', { categoryId: 'cat-1', counterpartyId: null }),
+    charge('a', '2026-09-03', { categoryId: 'cat-2', source: { type: 'product', id: 'p-old' } }),
+    charge('b', '2026-10-03', { categoryId: 'cat-2' }),
+    charge('c', '2026-11-03', { categoryId: 'cat-1' }),
   ]);
   assert.equal(result[0]?.categoryId, 'cat-2');
-  assert.equal(result[0]?.counterpartyId, null);
   assert.deepEqual(result[0]?.source, SOURCE);
 });
 
 test('an active recurring expense with that name suppresses the suggestion', () => {
   assert.deepEqual(
     detect([charge('a', '2026-09-03'), charge('b', '2026-10-03'), charge('c', '2026-11-03')], {
-      activeRecurring: [{ name: 'netflix', counterpartyId: null }],
+      activeRecurring: [{ name: 'netflix' }],
     }),
     [],
   );

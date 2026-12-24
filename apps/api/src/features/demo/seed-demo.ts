@@ -9,14 +9,11 @@ import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.sch
 import { category, SYSTEM_CATEGORY_KEYS } from '../categories/category.schema';
 import { defaultCategoryRows } from '../categories/default-categories';
 import { SYSTEM_KINDS } from '../categories/system-categories';
-import { counterparty } from '../counterparties/counterparty.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { userCurrency, userSettings } from '../settings/settings.schema';
 import { transaction } from '../transactions/transaction.schema';
 import { transfer } from '../transfers/transfer.schema';
 import {
-  contactName,
-  CONTACTS,
   dayFrom,
   dayIn,
   DEMO_COUNTRY,
@@ -27,8 +24,8 @@ import {
   demoTransfers,
   movementTitle,
   RECURRING,
+  recurringName,
   type CategoryKey,
-  type ContactKey,
   type DemoSource,
 } from './demo-ledger';
 
@@ -65,7 +62,6 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
   const savingsId = crypto.randomUUID();
   const walletId = crypto.randomUUID();
   const cardId = crypto.randomUUID();
-  const contactIds = new Map<ContactKey, string>(CONTACTS.map((c) => [c.key, crypto.randomUUID()]));
   const categoryIds = new Map<string, string>();
 
   const categoryRows = defaultCategoryRows(userId, locale).map((row) => {
@@ -107,7 +103,6 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
         currency: DEMO_CURRENCY,
         ...sourceColumns(movement.source),
         categoryId: categoryId(movement.category),
-        counterpartyId: contactIds.get(movement.contact) ?? null,
         title: movementTitle(movement.title, locale),
         occurredAt: at(movement.date),
       });
@@ -153,12 +148,11 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
   const recurring: (typeof recurringExpense.$inferInsert)[] = RECURRING.map((item) => ({
     id: crypto.randomUUID(),
     userId,
-    name: contactName(item.name, locale),
+    name: recurringName(item.name, locale),
     amountCents: toCents(item.amount),
     currency: DEMO_CURRENCY,
     productId: checkingId,
     categoryId: categoryId(item.category),
-    counterpartyId: contactIds.get(item.name) ?? null,
     frequency: 'monthly',
     startsOn: dayIn(today, DEMO_MONTHS - 1, 1),
     nextDueOn: dayFrom(today, item.inDays),
@@ -234,16 +228,6 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
       interestRatePeriod: 'annual',
       color: 'signal',
     }),
-    ...chunked(
-      CONTACTS.map((contact) => ({
-        id: contactIds.get(contact.key)!,
-        userId,
-        name: contactName(contact.key, locale),
-        kind: contact.kind,
-      })),
-      12,
-      (rows) => db.insert(counterparty).values(rows),
-    ),
     ...chunked(movements, 6, (rows) => db.insert(transaction).values(rows)),
     ...chunked(transfers, 4, (rows) => db.insert(transfer).values(rows)),
     ...chunked(adjustments, 8, (rows) => db.insert(balanceAdjustment).values(rows)),

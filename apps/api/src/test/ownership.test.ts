@@ -13,9 +13,6 @@ const { updateCard } = await import('../features/accounts/update-card.ts');
 const { listCategories } = await import('../features/categories/list-categories.ts');
 const { updateCategory } = await import('../features/categories/update-category.ts');
 const { deleteCategory } = await import('../features/categories/delete-category.ts');
-const { listCounterparties } = await import('../features/counterparties/list-counterparties.ts');
-const { updateCounterparty } = await import('../features/counterparties/update-counterparty.ts');
-const { deleteCounterparty } = await import('../features/counterparties/delete-counterparty.ts');
 const { listTransactions } = await import('../features/transactions/list-transactions.ts');
 const { updateTransaction } = await import('../features/transactions/update-transaction.ts');
 const { deleteTransaction } = await import('../features/transactions/delete-transaction.ts');
@@ -84,7 +81,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   const accountsB = await listAccounts(db, USER_B);
   assert.deepEqual(accountsB, { banks: [], cashWallets: [] });
   assert.deepEqual(await listCategories(db, USER_B, 'en'), []);
-  assert.deepEqual(await listCounterparties(db, USER_B), []);
   assert.deepEqual(await listTransactions(db, USER_B, 'en', {}), []);
   assert.deepEqual(await listTransfers(db, USER_B, {}), []);
   assert.deepEqual(await listRecurringExpenses(db, USER_B, 'en', {}), []);
@@ -109,14 +105,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   });
   await assert.rejects(deleteCategory(db, USER_B, 'category-1'), {
     code: 'category_not_found',
-    status: 404,
-  });
-  await assert.rejects(updateCounterparty(db, USER_B, 'cp-a', { name: 'Hacked' }), {
-    code: 'counterparty_not_found',
-    status: 404,
-  });
-  await assert.rejects(deleteCounterparty(db, USER_B, 'cp-a'), {
-    code: 'counterparty_not_found',
     status: 404,
   });
   await assert.rejects(updateTransaction(db, USER_B, 'tx-a', { title: 'Hacked' }), {

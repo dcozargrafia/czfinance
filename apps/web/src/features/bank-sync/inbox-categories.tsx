@@ -5,10 +5,8 @@ import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
 import { Badge } from '#/shared/ui/badge';
-import type { ContactPick } from '#/features/counterparties/contact-pick';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import type { InboxRow } from './inbox-api';
-import { InboxContactField } from './inbox-contacts';
 
 /** The visible name of a staged movement: its text, else the kind in the reader's language. */
 export const titleOf = (row: InboxRow) =>
@@ -76,14 +74,12 @@ export function InboxMovement({
   onToggle,
   categories,
   titles,
-  contacts,
 }: {
   row: InboxRow;
   checked: boolean;
   onToggle: () => void;
   categories: InboxCategories;
   titles: TitlePick;
-  contacts: ContactPick;
 }) {
   const title = titleOf(row);
   return (
@@ -128,7 +124,6 @@ export function InboxMovement({
             {categories.isSuggested(row) && <Badge variant="outline">{m.inbox_suggested()}</Badge>}
           </div>
         )}
-        {categorizable(row) && <InboxContactField row={row} title={title} contacts={contacts} />}
       </div>
       <p
         className={

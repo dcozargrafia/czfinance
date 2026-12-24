@@ -11,7 +11,6 @@ import { budgetTools } from '../budgets/budgets.tools';
 import { calendarTools } from '../calendar/calendar.tools';
 import { cardStatementTools } from '../card-statements/card-statements.tools';
 import { categoryTools } from '../categories/categories.tools';
-import { counterpartyTools } from '../counterparties/counterparties.tools';
 import { documentTools } from '../documents/documents.tools';
 import { recurringExpenseTools } from '../recurring-expenses/recurring-expenses.tools';
 import { recurringTransferTools } from '../recurring-transfers/recurring-transfers.tools';
@@ -28,30 +27,27 @@ import { getMcpLocale } from './guest-access';
 import { wrapMcpTools } from './tool-handler';
 
 // Each feature contributes its tools here.
-const mcpServer = createMCPServer({
-  name: 'czfinance',
-  version: '0.2.0',
-  tools: wrapMcpTools([
-    ...settingTools,
-    ...accountTools,
-    ...balanceTools,
-    ...categoryTools,
-    ...counterpartyTools,
-    ...transactionTools,
-    ...transferTools,
-    ...balanceAdjustmentTools,
-    ...recurringExpenseTools,
-    ...recurringTransferTools,
-    ...documentTools,
-    ...calendarTools,
-    ...cardStatementTools,
-    ...expectedIncomeTools,
-    ...savingsGoalTools,
-    ...spendingTools,
-    ...webhookTools,
-    ...budgetTools,
-  ]),
-});
+export const mcpTools = [
+  ...settingTools,
+  ...accountTools,
+  ...balanceTools,
+  ...categoryTools,
+  ...transactionTools,
+  ...transferTools,
+  ...balanceAdjustmentTools,
+  ...recurringExpenseTools,
+  ...recurringTransferTools,
+  ...documentTools,
+  ...calendarTools,
+  ...cardStatementTools,
+  ...expectedIncomeTools,
+  ...savingsGoalTools,
+  ...spendingTools,
+  ...webhookTools,
+  ...budgetTools,
+];
+
+const mcpServer = createMCPServer({ name: 'czfinance', version: '0.2.0', tools: wrapMcpTools(mcpTools) });
 
 export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>
   requireMcpAuth(

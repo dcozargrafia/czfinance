@@ -20,7 +20,12 @@ export const convertedMovement = z.object({
   cardId: z.string().nullable(),
   primaryAmountCents: z.number().int().positive().nullable(),
   categoryId: z.string().min(1),
-  counterpartyId: z.string().nullable(),
+  // Retired with contacts (#130): older snapshots name one, which Undo leaves out. The key is still
+  // written, as null, because the previous Worker refuses a snapshot without it.
+  counterpartyId: z
+    .string()
+    .nullish()
+    .transform(() => null),
   recurringExpenseId: z.string().nullable(),
   // Snapshots written before these columns were kept read them as empty.
   recurringTransferId: z.string().nullable().default(null),
@@ -56,7 +61,7 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     cardId: row.cardId,
     primaryAmountCents: row.primaryAmountCents,
     categoryId: row.categoryId,
-    counterpartyId: row.counterpartyId,
+    counterpartyId: null,
     recurringExpenseId: row.recurringExpenseId,
     recurringTransferId: row.recurringTransferId,
     title: row.title,

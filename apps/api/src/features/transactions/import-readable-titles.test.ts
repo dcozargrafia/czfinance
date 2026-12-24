@@ -5,7 +5,7 @@ import { createTestApp } from '../../test/app.ts';
 
 // Readable titles (issue #131): an imported row is booked with the title the user gave it, the
 // statement's text is kept beside it, the preview proposes the title learned for that statement,
-// and the duplicate check and the contact suggestion read the statement's text, renamed or not.
+// and the duplicate check and the title suggestion read the statement's text, renamed or not.
 
 function seedSettings(sqlite: DatabaseSync, userId: string) {
   sqlite
@@ -36,18 +36,12 @@ async function user() {
   app.sqlite
     .prepare(`INSERT INTO category (id, user_id, name, kind, created_at) VALUES ('food', ?, 'Food', 'expense', 1)`)
     .run(ana.userId);
-  app.sqlite
-    .prepare(
-      `INSERT INTO counterparty (id, user_id, name, kind, created_at) VALUES ('mercadona', ?, 'Mercadona', 'business', 1)`,
-    )
-    .run(ana.userId);
   return { ...app, userId: ana.userId, cookie: ana.cookie };
 }
 
 type PreviewRow = {
   title: string | null;
   suggestedTitle: string | null;
-  suggestedCounterpartyId: string | null;
   duplicate: boolean;
   possibleDuplicate: boolean;
 };
@@ -152,18 +146,4 @@ test('the duplicate check gives the same verdict whether the title was renamed o
       [true, false],
     ],
   );
-});
-
-test('the contact suggestion reads the statement text, renamed or not', async () => {
-  const { request, cookie, sqlite } = await user();
-  await importRows(
-    request,
-    cookie,
-    [aRow({ title: 'Mercadona', statementTitle: STATEMENT, counterpartyId: 'mercadona' })],
-    false,
-  );
-  assert.deepEqual(booked(sqlite), [{ title: 'Mercadona', statement_title: STATEMENT }]);
-
-  const preview = await importRows(request, cookie, [aRow({ occurredAt: '2026-11-27' })], true);
-  assert.equal(preview.rows[0]!.suggestedCounterpartyId, 'mercadona');
 });

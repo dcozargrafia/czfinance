@@ -56,8 +56,6 @@ vi.mock('#/features/accounts/source-select', () => ({
     </label>
   ),
 }));
-// The contact picker is not under test here.
-vi.mock('#/features/counterparties/counterparty-select', () => ({ CounterpartySelect: () => null }));
 
 const STATEMENT = 'PAGO MOVIL EN MERCADONA 802518';
 
@@ -68,8 +66,6 @@ const previewRow = (over: Record<string, unknown>) => ({
   description: null,
   categoryId: 'other-expense',
   categoryName: 'Other expenses',
-  counterpartyId: null,
-  suggestedCounterpartyId: null,
   suggestedTitle: null,
   duplicate: false,
   possibleDuplicate: false,
@@ -91,7 +87,6 @@ const dryRunOf = (args: unknown[]) => (args[0] as { json: { dryRun: boolean } })
 function renderPage() {
   respond('transactions.import.$post', PREVIEW, dryRunOf);
   respond('transactions.import.$post', { created: 3, skipped: 0, rows: PREVIEW.rows }, (args) => !dryRunOf(args));
-  respond('counterparties.$get', []);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>

@@ -117,7 +117,6 @@ const movement = (over: Partial<Transaction> = {}): Transaction => ({
   primaryCurrency: null,
   source: { type: 'product', id: 'p1', name: 'Main', bankName: 'Openbank', last4: '1332' },
   category: { id: 'c1', name: 'Food', system: false },
-  counterparty: null,
   title: null,
   description: null,
   installmentMonths: null,
@@ -136,7 +135,6 @@ function respondForForm(bySource: Record<string, Transaction[]> = {}) {
   respond('balances.$get', { accounts: [], creditCards: [], inTransit: [], netWorth: [] });
   respond('categories.$get', CATEGORIES);
   respond('settings.$get', { settings: { currencies: ['EUR'] } });
-  respond('counterparties.$get', [{ id: 'k1', name: 'Ana', kind: 'person' }]);
   respond('transactions.$get', []);
   for (const [sourceId, history] of Object.entries(bySource)) {
     respond(
@@ -269,14 +267,6 @@ describe('the quick new-movement form', () => {
     expect(details.contains(screen.getByLabelText(m.label_amount()))).toBe(false);
     expect(details.contains(sourceSelect())).toBe(false);
     expect(details.contains(categorySelect())).toBe(false);
-  });
-
-  it('opens "More details" when a contact comes prefilled, so it is not hidden', async () => {
-    respondForForm();
-    wrap(<TransactionForm close={() => {}} defaultCounterpartyId="k1" />);
-
-    const details = (await screen.findByText(m.transactions_more_details())).closest('details')!;
-    expect(details.open).toBe(true);
   });
 
   it('shows every field when editing a movement', async () => {

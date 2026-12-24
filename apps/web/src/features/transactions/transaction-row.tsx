@@ -7,22 +7,19 @@ import type { Transaction } from './transactions-api';
 
 /**
  * One movement: what and when on the left, the amount on the right. Used by every movement list.
- * The bank (and the contact) sit muted beside the title, so the mono line stays short:
+ * The bank sits muted beside the title, so the mono line stays short:
  * category, then the account. The whole row opens the movement to see, edit or delete it.
  */
 export function TransactionRow({
   transaction,
   showDate = true,
   showSource = true,
-  showCounterparty = true,
   selection,
 }: {
   transaction: Transaction;
   /** Off in a list grouped by day, where the day heads the group. */
   showDate?: boolean;
   showSource?: boolean;
-  /** Off on a contact's own page, where the name is already the title. */
-  showCounterparty?: boolean;
   /** The tick that picks the row, on the movements page for merging or marking many at once. */
   selection?: { checked: boolean; onToggle: () => void };
 }) {
@@ -49,9 +46,6 @@ export function TransactionRow({
           >
             <span className="truncate text-ink transition-transform duration-500 group-hover:translate-x-1">
               {title}
-              {showCounterparty && transaction.counterparty && (
-                <span className="ml-2 text-sm text-muted-foreground">{transaction.counterparty.name}</span>
-              )}
               {showSource && transaction.source.bankName && (
                 <span className="label-mono ml-2 text-muted-foreground">{transaction.source.bankName}</span>
               )}
