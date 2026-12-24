@@ -102,6 +102,7 @@ function monthlySummaryCopy(summary: MonthlySummaryPush['summary'], locale: Loca
   return {
     title,
     body: change ? `${change} ${highlight}` : highlight,
-    url: `/spending?month=${summary.month}`,
+    // No month: the page always ends today, and the month summed up is its last complete one.
+    url: '/spending',
   };
 }
