@@ -8,6 +8,29 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
+### Added
+
+- **Readable titles for bank and imported movements** (PR #136, #131) — **Daniel Cózar** (`@dcozargrafia`):
+  - In the review inbox and the CSV import preview, each row's title can be changed before accepting, and the movement is booked with it.
+  - When a movement comes from a merchant the user already renamed, both screens propose that title; with nothing learned, the bank's text stays.
+  - The bank's text is kept beside the title, so the duplicate check, the category suggestions and the subscription suggestions give the same results whether a title was changed or not.
+  - The `import_transactions` MCP tool takes an optional `statementTitle` per row, the statement's own text when `title` is a name given to it.
+- **Start over without deleting the account** (PR #138, #135) — **Daniel Cózar** (`@dcozargrafia`):
+  - Settings → Data and account has "Start over": it deletes the ledger, the settings, the webhooks and the uploaded files, revokes the bank consents, and goes back to onboarding.
+  - The sign-in, the role, the authorized MCP clients, the bank provider credentials and the devices that get notifications stay, so the only administrator can do it too.
+  - It asks for the password and the email, like deleting the account, and both share one limit of failed attempts.
+
+### Removed
+
+- **Contacts** (PR #139, #130; PR #144, #140) — **Daniel Cózar** (`@dcozargrafia`):
+  - The Contacts screen, its menu entry and every contact picker are gone: recording, importing or reviewing a movement never asks who it was with. A movement says it through its title and the bank's text.
+  - A movement recorded by hand without a title now shows its category where it showed the contact.
+  - The MCP tools `list_contacts`, `get_contact`, `create_contact`, `update_contact` and `delete_contact` are gone. The other tools ignore a contact sent to them: `list_transactions` and `summarize_transactions` filtered by one now answer with every movement.
+  - The movements CSV no longer has the `counterparty` column. The full export no longer has contacts either.
+  - The contacts already saved are deleted from the database. Movements, recurring expenses and expected incomes stay, without their contact. The link between a bill confirmed before this release and its recurring expense is lost.
+
 ## [0.10.1] - 2026-12-23
 
 ### Fixed
