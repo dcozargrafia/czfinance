@@ -1,18 +1,28 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { CategorySpendingPage } from '#/features/spending/category-spending-page';
-import { today } from '#/shared/dates';
+import type { SpendingHistoryChartProps } from '#/features/spending/spending-history-chart-graph';
+import { spendingSearch, type SpendingSearch } from '#/features/spending/spending-search';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { resetApi, respond } from '#/test/fake-api';
+import { calls, resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 
+// jsdom lays nothing out, so Recharts draws nothing: the props are what the page decides.
+vi.mock('#/features/spending/spending-history-chart', () => ({
+  SpendingHistoryChart: ({ title, currency, figures }: SpendingHistoryChartProps) => (
+    <p data-testid={`chart-${currency}`}>
+      {title} {figures.amount} {String(figures.average)}
+    </p>
+  ),
+}));
+
 const router = vi.hoisted(() => ({
-  search: {} as { month?: string },
+  search: {} as SpendingSearch,
   navigate: vi.fn(),
 }));
 
@@ -22,47 +32,57 @@ vi.mock('@tanstack/react-router', () => ({
     children,
     to,
     search,
+    'aria-label': label,
   }: {
     children?: ReactNode;
     to: string;
     search?: Record<string, string | undefined>;
+    'aria-label'?: string;
   }) => {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(search ?? {})) {
       if (value !== undefined) query.set(key, value);
     }
     const params = query.toString();
-    return <a href={params ? `${to}?${params}` : to}>{children}</a>;
+    return (
+      <a href={params ? `${to}?${params}` : to} aria-label={label}>
+        {children}
+      </a>
+    );
   },
   useSearch: () => router.search,
   useNavigate: () => router.navigate,
 }));
 
-const SPENDING = {
-  month: '2026-11',
-  previousMonth: '2026-10',
+const row = (categoryId: string, name: string, amount: number, average: number, earlierAmounts: number[]) => ({
+  categoryId,
+  name,
+  icon: null,
+  color: null,
+  amount,
+  average,
+  earlierAmounts,
+});
+
+const HISTORY = {
+  month: '2026-12',
+  earlierMonths: ['2026-11', '2026-10', '2026-09'],
   currencies: [
     {
       currency: 'EUR',
-      total: 300,
-      previousTotal: 250,
+      total: { amount: 150, average: 210, earlierAmounts: [370, 80, 180] },
       categories: [
-        { categoryId: 'cat-food', name: 'Food', icon: 'utensils', color: 'moss', amount: 200, previousAmount: 100 },
-        { categoryId: 'cat-home', name: 'Home', icon: 'house', color: 'ocean', amount: 100, previousAmount: 150 },
+        row('cat-food', 'Food', 150, 110, [170, 80, 80]),
+        row('cat-clothes', 'Clothes', 0, 100, [200, 0, 100]),
       ],
     },
     {
       currency: 'COP',
-      total: 1000,
-      previousTotal: 0,
-      categories: [
-        { categoryId: 'cat-travel', name: 'Travel', icon: 'plane', color: 'sand', amount: 1000, previousAmount: 0 },
-      ],
+      total: { amount: 1000, average: 0, earlierAmounts: [0, 0, 0] },
+      categories: [row('cat-food', 'Food', 1000, 0, [0, 0, 0])],
     },
   ],
 };
-
-const NOVEMBER = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date('2026-11-01T12:00'));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -73,11 +93,23 @@ function renderPage() {
   );
 }
 
-describe('spending by category page', () => {
+const table = (currency: string) => screen.findByRole('table', { name: m.spending_table_label({ currency }) });
+const cells = (tableRow: HTMLElement) =>
+  within(tableRow)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
+/** The search the last navigation asked for; an undefined key is absent from the URL. */
+const nextSearch = () => {
+  const [options] = router.navigate.mock.lastCall as [{ search: SpendingSearch }];
+  return JSON.parse(JSON.stringify(options.search)) as SpendingSearch;
+};
+
+describe('spending page', () => {
   beforeEach(() => {
     resetApi();
     setLocale('en', { reload: false });
-    router.search = { month: '2026-11' };
+    router.search = {};
     router.navigate.mockReset();
   });
   afterEach(() => {
@@ -85,60 +117,119 @@ describe('spending by category page', () => {
     vi.clearAllMocks();
   });
 
-  it('renders each currency with its categories, amounts, shares and changes (S2, S5, S7)', async () => {
-    respond('spending.by-category.$get', SPENDING);
+  it('lists each category with its month, average and earlier months, and a total row (#142)', async () => {
+    respond('spending.history.$get', HISTORY);
     renderPage();
 
-    const food = (await screen.findByText('Food')).closest('li')!;
-    expect(food.textContent).toContain(formatMoney(200, 'EUR'));
-    expect(food.textContent).toContain(m.spending_share({ percent: 67 }));
-    expect(food.textContent).toContain(m.spending_change_up({ percent: 100, period: 'Oct' }));
-
-    const home = screen.getByText('Home').closest('li')!;
-    expect(home.textContent).toContain(formatMoney(100, 'EUR'));
-    expect(home.textContent).toContain(m.spending_share({ percent: 33 }));
-    expect(home.textContent).toContain(m.spending_change_down({ percent: 33, period: 'Oct' }));
-
-    const travel = screen.getByText('Travel').closest('li')!;
-    expect(travel.textContent).toContain(formatMoney(1000, 'COP'));
-    expect(travel.textContent).toContain(m.spending_share({ percent: 100 }));
-    expect(travel.textContent).toContain(m.spending_change_new());
-
-    expect(screen.getByRole('heading', { level: 2, name: 'EUR' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'COP' })).toBeTruthy();
+    const [header, food, clothes, total] = within(await table('EUR')).getAllByRole('row');
+    expect(
+      within(header!)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Category', 'Dec, so far', 'Average', 'Nov', 'Oct', 'Sep']);
+    const eur = (amount: number) => formatMoney(amount, 'EUR');
+    expect(cells(food!)).toEqual([150, 110, 170, 80, 80].map(eur));
+    expect(cells(clothes!)).toEqual([0, 100, 200, 0, 100].map(eur));
+    expect(total!.textContent).toContain(m.spending_total());
+    expect(cells(total!)).toEqual([150, 210, 370, 80, 180].map(eur));
   });
 
-  it('shows the empty state for a month without spending, not an alert (S15)', async () => {
-    respond('spending.by-category.$get', { month: '2026-11', previousMonth: '2026-10', currencies: [] });
+  it('charts the total of each currency until a row is chosen (#142)', async () => {
+    router.search = { months: 6 };
+    respond('spending.history.$get', HISTORY);
     renderPage();
 
-    expect(await screen.findByText(m.spending_empty({ month: NOVEMBER }))).toBeTruthy();
+    expect((await screen.findByTestId('chart-EUR')).textContent).toBe(`${m.spending_everything()} 150 210`);
+    fireEvent.click(within(await table('EUR')).getByRole('button', { name: 'Clothes' }));
+    expect(nextSearch()).toEqual({ months: 6, category: 'cat-clothes', currency: 'EUR' });
+    fireEvent.click(within(await table('EUR')).getByRole('button', { name: m.spending_total() }));
+    expect(nextSearch()).toEqual({ months: 6 });
+  });
+
+  it('charts the category of the link in its own currency only (#142)', async () => {
+    router.search = { category: 'cat-food', currency: 'EUR' };
+    respond('spending.history.$get', HISTORY);
+    renderPage();
+
+    expect((await screen.findByTestId('chart-EUR')).textContent).toBe('Food 150 110');
+    expect(screen.getByTestId('chart-COP').textContent).toBe(`${m.spending_everything()} 1000 0`);
+    const chosen = within(await table('EUR')).getByRole('button', { name: 'Food' });
+    expect(chosen.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('charts the total when the link names a category outside the period (#142)', async () => {
+    router.search = { category: 'cat-gone', currency: 'EUR' };
+    respond('spending.history.$get', HISTORY);
+    renderPage();
+
+    expect((await screen.findByTestId('chart-EUR')).textContent).toBe(`${m.spending_everything()} 150 210`);
+  });
+
+  it('reads the period of the link, and keeps the default one out of it (#142)', async () => {
+    router.search = { months: 12 };
+    respond('spending.history.$get', HISTORY);
+    renderPage();
+
+    await table('EUR');
+    expect(calls.find((call) => call.path.endsWith('spending.history.$get'))?.args).toEqual([
+      { query: { months: 12 } },
+    ]);
+    fireEvent.click(screen.getByRole('radio', { name: m.spending_period({ count: 6 }) }));
+    expect(nextSearch()).toEqual({ months: 6 });
+    fireEvent.click(screen.getByRole('radio', { name: m.spending_period({ count: 3 }) }));
+    expect(nextSearch()).toEqual({});
+  });
+
+  it('opens the movements of a category in a month, and none for a month at zero (#142)', async () => {
+    respond('spending.history.$get', HISTORY);
+    renderPage();
+
+    const [, food, clothes, total] = within(await table('EUR')).getAllByRole('row');
+    const november = within(food!).getAllByRole('link')[1]!;
+    expect(november.getAttribute('aria-label')).toBe(
+      m.spending_open_movements({ name: 'Food', month: 'Nov', amount: formatMoney(170, 'EUR') }),
+    );
+    const href = new URL(november.getAttribute('href')!, 'http://localhost');
+    expect(href.pathname).toBe('/transactions');
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      type: 'expense',
+      categoryId: 'cat-food',
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+    expect(within(clothes!).getAllByRole('link')).toHaveLength(2);
+    expect(within(total!).queryByRole('link')).toBeNull();
+  });
+
+  it('shows a dash for the average of a first month (#142)', async () => {
+    const figures = { amount: 5, average: null, earlierAmounts: [] };
+    const categories = [{ ...row('cat-food', 'Food', 5, 0, []), ...figures }];
+    respond('spending.history.$get', {
+      month: '2026-12',
+      earlierMonths: [],
+      currencies: [{ currency: 'EUR', total: figures, categories }],
+    });
+    renderPage();
+
+    const [, food] = within(await table('EUR')).getAllByRole('row');
+    expect(cells(food!)).toEqual([formatMoney(5, 'EUR'), '-']);
+  });
+
+  it('shows the empty state without spending, not an alert (#142)', async () => {
+    respond('spending.history.$get', { month: '2026-12', earlierMonths: [], currencies: [] });
+    renderPage();
+
+    expect(await screen.findByText(m.spending_empty())).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+});
 
-  it('links each row to the transactions filtered by category, expenses and the whole month (S14)', async () => {
-    respond('spending.by-category.$get', SPENDING);
-    renderPage();
-
-    const food = (await screen.findByText('Food')).closest('li')!;
-    const link = within(food).getByRole('link');
-    expect(link.textContent).toContain('Food');
-    expect(link.textContent).toContain(formatMoney(200, 'EUR'));
-    const href = new URL(link.getAttribute('href')!, 'http://localhost');
-    expect(href.pathname).toBe('/transactions');
-    expect(href.searchParams.get('type')).toBe('expense');
-    expect(href.searchParams.get('categoryId')).toBe('cat-food');
-    expect(href.searchParams.get('from')).toBe('2026-11-01');
-    expect(href.searchParams.get('to')).toBe('2026-11-30');
-  });
-
-  it('disables the next month on the current month (S4)', () => {
-    const currentMonth = today().slice(0, 7);
-    respond('spending.by-category.$get', { month: currentMonth, previousMonth: currentMonth, currencies: [] });
-    router.search = {};
-    renderPage();
-
-    expect(screen.getByRole('button', { name: m.spending_next_month() }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: m.spending_previous_month() }).hasAttribute('disabled')).toBe(false);
+describe('spending search', () => {
+  it('drops the month of an older link and a period the page does not offer (#142)', () => {
+    expect(spendingSearch.parse({ month: '2026-11' })).toEqual({});
+    expect(spendingSearch.parse({ months: 5, category: 'cat-food', currency: 'EUR' })).toEqual({
+      category: 'cat-food',
+      currency: 'EUR',
+    });
   });
 });

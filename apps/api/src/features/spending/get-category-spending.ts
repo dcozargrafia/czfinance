@@ -23,14 +23,15 @@ export const getCategorySpendingInput = z.object({
 });
 
 /**
- * The expenses that weigh on a month and the month before, on the user's clock, plus every spread
- * expense that may still owe either of them a share. Installments are capped at 24 months, so two
- * years before the month before. The query is returned unawaited, so the daily run can batch it.
+ * The expenses that weigh on a month and the `earlierMonths` before it, on the user's clock, plus
+ * every spread expense that may still owe any of them a share. Installments are capped at 24 months,
+ * so two years before the earliest month. The query is returned unawaited, so a caller can batch it.
  */
-export function monthExpenseRows(db: Db, userId: string, timeZone: string, month: string) {
+export function monthExpenseRows(db: Db, userId: string, timeZone: string, month: string, earlierMonths = 1) {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number];
   const firstDay = (monthIndex: number, yearOffset = 0) =>
     startOfDayIn(timeZone, new Date(Date.UTC(year + yearOffset, monthIndex, 1)).toISOString().slice(0, 10));
+  const earliestMonth = monthNumber - 1 - earlierMonths;
 
   return db
     .select({
@@ -49,10 +50,10 @@ export function monthExpenseRows(db: Db, userId: string, timeZone: string, month
         eq(transaction.type, 'expense'),
         eq(transaction.excluded, false),
         lt(transaction.occurredAt, firstDay(monthNumber)),
-        or(
-          gte(transaction.occurredAt, firstDay(monthNumber - 2)),
-          and(isNotNull(transaction.installmentMonths), gte(transaction.occurredAt, firstDay(monthNumber - 2, -2))),
-        ),
+        // Its own condition, not part of the `or`: SQLite only bounds the index range by an AND term,
+        // and without it the query reads the user's whole history.
+        gte(transaction.occurredAt, firstDay(earliestMonth, -2)),
+        or(isNotNull(transaction.installmentMonths), gte(transaction.occurredAt, firstDay(earliestMonth))),
       ),
     );
 }

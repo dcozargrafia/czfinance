@@ -1,7 +1,7 @@
 import { useBudgets } from '#/features/budgets/budgets-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import type { CategorySpending } from '#/features/spending/spending-api';
-import { belowOnePercent, spendingShare } from '#/features/spending/spending-change';
+import { belowOnePercent, spendingShare } from '#/features/spending/spending-share';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
 import { ListSkeleton } from '#/shared/ui/list-skeleton';

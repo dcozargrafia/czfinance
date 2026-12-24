@@ -352,13 +352,28 @@
   "spending_total": "Total",
   "spending_share": "{percent} % del total",
   "spending_share_below_one": "<1 % del total",
-  "spending_change_label": "Cambio",
-  "spending_change_up": "+{percent} % vs {period}",
-  "spending_change_down": "−{percent} % vs {period}",
-  "spending_change_equal": "= vs {period}",
-  "spending_change_new": "nuevo",
-  "spending_empty": "Sin gastos en {month}",
-  "spending_installments_note": "Las compras en cuotas cuentan aquí solo su parte del mes; la lista de movimientos muestra la compra completa.",
+  "spending_hint": "Elige una categoría para verla en la gráfica, o un importe para ver sus movimientos.",
+  "spending_everything": "Todo el gasto",
+  "spending_period": "{count} meses",
+  "spending_average": "Media",
+  "spending_average_of": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Media del mes anterior: {amount}.",
+        "countPlural=other": "Media de los {count} meses anteriores: {amount}."
+      }
+    }
+  ],
+  "spending_no_average": "Aún no hay un mes completo con el que calcular la media.",
+  "spending_month_so_far": "{month}, hasta hoy",
+  "spending_month_unfinished": "{month} va rayado porque no ha terminado.",
+  "spending_chart_aria": "{name}: gasto por mes en {currency}",
+  "spending_table_label": "Gasto por categoría y mes en {currency}",
+  "spending_open_movements": "{name}, {month}: {amount}, ver movimientos",
+  "spending_empty": "Sin gastos en este periodo",
+  "spending_installments_note": "Las compras en cuotas cuentan aquí solo la parte de cada mes; la lista de movimientos muestra la compra completa, en el mes en que se hizo.",
   "savings_title": "Metas de ahorro",
   "savings_goals_label": "Metas",
   "savings_new": "Nueva meta",
