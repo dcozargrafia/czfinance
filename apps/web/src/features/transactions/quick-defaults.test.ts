@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initialSourceKey, lastSourceStorageKey, mostUsedCategoryId } from './quick-defaults.ts';
+import { lastSourceStorageKey } from '../../shared/last-source.ts';
+import { initialSourceKey, mostUsedCategoryId } from './quick-defaults.ts';
 
 const movement = (categoryId: string, { system = false, excluded = false } = {}) => ({
   category: { id: categoryId, system },

@@ -38,7 +38,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 - **`/spending`** 01 Spending by category for one month (`?month=YYYY-MM`, never past the current one), per currency, with the change against the month before. A row opens `/transactions` filtered to it. Installments count only their share of the month.
 - **`/savings`** 01 Goals, with progress and what each asks for every month.
 - **`/incomes`** A legacy link to the incomes in `/recurring`.
-- **`/settings`** Language, currencies, categories (merge, rename, delete when unused), notifications (Web Push and the days of warning before a bill), password, webhooks, session, and data: export everything, or delete the account. A guest sees only the export.
+- **`/settings`** Language, currencies, categories (merge, rename, delete when unused), notifications (Web Push and the days of warning before a bill), password, webhooks, session, and data: export everything, start over (empty the account and go back to onboarding), or delete the account. A guest sees only the export.
 
 ## Administrators
 

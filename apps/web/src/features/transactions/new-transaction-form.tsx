@@ -18,7 +18,8 @@ import { Spinner } from '#/shared/ui/spinner';
 import { Textarea } from '#/shared/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
 import { toast } from 'sonner';
-import { initialSourceKey, mostUsedCategoryId, readLastSource, rememberLastSource } from './quick-defaults';
+import { readLastSource, rememberLastSource } from '#/shared/last-source';
+import { initialSourceKey, mostUsedCategoryId } from './quick-defaults';
 import {
   transactionsQuery,
   useCreateTransaction,

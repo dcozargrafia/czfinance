@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import TransactionForm from '#/features/transactions/new-transaction-form';
-import { lastSourceStorageKey } from '#/features/transactions/quick-defaults';
+import { lastSourceStorageKey } from '#/shared/last-source';
 import type { Transaction } from '#/features/transactions/transactions-api';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';

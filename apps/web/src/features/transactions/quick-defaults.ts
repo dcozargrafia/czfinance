@@ -3,32 +3,6 @@
  * used on this device, and the category most used with that source.
  */
 
-type MovementType = 'income' | 'expense';
-
-/**
- * Kept per device rather than derived from the latest movement: bank sync, generated recurring
- * expenses and backdated entries would otherwise decide what "last used" means. The user id keeps a
- * shared device or a guest session from leaking into another account.
- */
-export const lastSourceStorageKey = (userId: string, type: MovementType) => `dqfinance:last-source:${userId}:${type}`;
-
-export function readLastSource(userId: string, type: MovementType): string | null {
-  try {
-    return localStorage.getItem(lastSourceStorageKey(userId, type));
-  } catch {
-    // Storage can be unavailable (private mode, blocked cookies): the form just proposes nothing.
-    return null;
-  }
-}
-
-export function rememberLastSource(userId: string, type: MovementType, sourceKey: string) {
-  try {
-    localStorage.setItem(lastSourceStorageKey(userId, type), sourceKey);
-  } catch {
-    // Same as reading: losing the memory only costs a tap next time.
-  }
-}
-
 /** The remembered source while it still exists; otherwise the only source, or no choice. */
 export function initialSourceKey(sourceKeys: readonly string[], remembered: string | null): string {
   if (remembered && sourceKeys.includes(remembered)) return remembered;

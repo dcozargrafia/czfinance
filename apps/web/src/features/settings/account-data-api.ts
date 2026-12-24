@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType } from 'hono/client';
 import { api, unwrap, unwrapBlob } from '#/shared/api';
+import { forgetLastSources } from '#/shared/last-source';
 
-export type DeleteAccountBody = InferRequestType<(typeof api.api)['user-data']['delete']['$post']>['json'];
+export type ConfirmIdentityBody = InferRequestType<(typeof api.api)['user-data']['delete']['$post']>['json'];
 
 /** Everything the signed-in user owns, as a JSON attachment. */
 export const exportUserData = () => unwrapBlob(api.api['user-data'].export.$get());
@@ -14,7 +15,22 @@ export const exportMovementsCsv = () => unwrapBlob(api.api['user-data'].export['
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (json: DeleteAccountBody) => unwrap(api.api['user-data']['delete']['$post']({ json })),
+    mutationFn: async (json: ConfirmIdentityBody) => unwrap(api.api['user-data']['delete']['$post']({ json })),
     onSuccess: () => queryClient.clear(),
+  });
+}
+
+/**
+ * Empty the account and keep it. The session stays the same, so the gate would not empty the cache
+ * by itself, and settings still in it would send the user back to the app instead of onboarding.
+ */
+export function useStartOver(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: ConfirmIdentityBody) => unwrap(api.api['user-data']['start-over']['$post']({ json })),
+    onSuccess: () => {
+      forgetLastSources(userId);
+      queryClient.clear();
+    },
   });
 }
