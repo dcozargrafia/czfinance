@@ -106,7 +106,9 @@ export function NewTransferForm({
 
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="transfer-amount">{`${m.label_amount()} (${from?.currency ?? ''})`}</FieldLabel>
+            <FieldLabel htmlFor="transfer-amount">
+              {from ? `${m.label_amount()} (${from.currency})` : m.label_amount()}
+            </FieldLabel>
             <Input
               id="transfer-amount"
               name="amount"
