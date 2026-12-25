@@ -444,7 +444,7 @@
   "notifications_lead_day": "{days} día antes",
   "webhooks_check_failed": "Un webhook no recibió el aviso de una cuenta. Se reintentará la próxima vez que abras la app.",
   "transaction_installments": "Repartir en",
-  "transaction_installments_hint": "El movimiento mantiene su fecha y su monto; solo el presupuesto lo ve en partes.",
+  "transaction_installments_hint": "El movimiento mantiene su fecha y su monto; tu gasto mensual cuenta solo la parte de cada mes.",
   "transaction_installments_none": "De una vez",
   "transaction_installments_months": "{months} meses",
   "transaction_installments_badge": "En {months} meses",

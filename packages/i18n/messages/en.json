@@ -444,7 +444,7 @@
   "notifications_lead_day": "{days} day before",
   "webhooks_check_failed": "A webhook did not receive a bill reminder. It will be retried the next time you open the app.",
   "transaction_installments": "Spread over",
-  "transaction_installments_hint": "The movement keeps its date and amount; only the budget sees it in parts.",
+  "transaction_installments_hint": "The movement keeps its date and amount; your monthly spending counts only each month's share.",
   "transaction_installments_none": "In one go",
   "transaction_installments_months": "{months} months",
   "transaction_installments_badge": "In {months} months",
