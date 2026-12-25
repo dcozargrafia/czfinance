@@ -40,7 +40,7 @@ The CZFinance and cozar names, logos and icons are not covered by the MIT Licens
 7. **Foreign-currency charges show both numbers.** A card charge in another currency shows what the card owes as the amount, with the original charge in mono below it. Card debt, net worth and reports stay in the card's currency.
 8. **Currencies never mix.** There are no FX rates, so totals are per currency. The primary currency leads; others appear as smaller lines.
 9. **The UI speaks the user's language.** Every string comes from `packages/i18n`; there are no literals.
-10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`).
+10. **A number carries its partial.** A period total puts its change against the previous period under the amount, in `label-mono` and `muted-foreground`: `▲ +124,30 € vs nov`. No green, no red. The delta is in cents, compared only inside one currency, and drawn only where a real previous period exists and it moved (`features/balances/partial.ts`). The overview's spent is the exception while the month is open: against a complete month it would always look low, so it carries the usual month instead.
 
 ## Color
 
@@ -142,7 +142,7 @@ No dependency: CSS keyframes in `styles.css`, `IntersectionObserver` and one can
 
 The one other exception is the confetti on reaching a savings goal: one burst of token-colored squares over the goals page, about 2.5 seconds, skipped under reduced motion.
 
-The charts are the last one. Each line draws from left to right when it mounts, and moves to its new shape when the data changes (the 3 or 12 months switch), so a change reads as a change and not a jump. Recharts draws by stepping `stroke-dasharray` in JavaScript, not by `transform` or `opacity`, and it cannot read a CSS variable: `useChartMotion` (`shared/ui/chart.tsx`) reads `--duration-reveal` and `--ease-out-expo` from the computed style once and every series spreads it. The hook also listens to `prefers-reduced-motion` and turns the animation off, so the chart paints its final state at once; it does not pass Recharts' own `'auto'`, because in 3.8 that left a dashed line solid. Without the tokens, or where the media query cannot be asked, the charts stay still.
+The charts are the last one. Each line draws from left to right and each bar grows from the axis when it mounts, and both move to their new shape when the data changes (another period, another category), so a change reads as a change and not a jump. Recharts draws by stepping `stroke-dasharray` in JavaScript, not by `transform` or `opacity`, and it cannot read a CSS variable: `useChartMotion` (`shared/ui/chart.tsx`) reads `--duration-reveal` and `--ease-out-expo` from the computed style once and every series spreads it. The hook also listens to `prefers-reduced-motion` and turns the animation off, so the chart paints its final state at once; it does not pass Recharts' own `'auto'`, because in 3.8 that left a dashed line solid. Without the tokens, or where the media query cannot be asked, the charts stay still.
 
 ## Language
 

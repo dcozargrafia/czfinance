@@ -49,10 +49,12 @@ const ALLOWED_CYCLES = [
 // The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
 // The calendar screen presents the month forecast; spending never reads back.
+// A credit card's page holds its statement (D16); card-statements never reads back.
 const ALLOWED_EDGES = [
   ['balances', 'budgets'],
   ['balances', 'spending'],
   ['balances', 'bank-sync'],
+  ['balances', 'card-statements'],
   ['recurring-expenses', 'recurring-transfers'],
   ['calendar', 'spending'],
 ];

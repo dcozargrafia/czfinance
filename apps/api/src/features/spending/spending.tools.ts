@@ -3,17 +3,9 @@ import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
 import { getCategorySpending, getCategorySpendingInput } from './get-category-spending';
 import { getForecast } from './get-forecast';
-import { getSafeToSpend } from './get-safe-to-spend';
+import { getSpendingHistory, getSpendingHistoryInput } from './get-spending-history';
 
 export const spendingTools = [
-  toolDefinition({
-    name: 'safe_to_spend',
-    description:
-      'How much the user may spend today, in their primary currency: what the spendable accounts and wallets hold, plus the income expected before the next payday and the months of a spread expense still to come, minus the bills and the credit card statements still due, what the yearly bills and the savings goals not yet reached should already hold, divided by the days until that payday (or the end of the month). The money in a savings or investment product is set aside, so it is never part of this number; setAside says how much is. The cap the user set for the month holds it down when it is lower.',
-    inputSchema: z.object({}),
-    metadata: { annotations: { readOnlyHint: true } },
-  }).server<McpContext>(async (_input, ctx) => getSafeToSpend(ctx.context.db, ctx.context.userId)),
-
   toolDefinition({
     name: 'forecast',
     description:
@@ -30,5 +22,15 @@ export const spendingTools = [
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (input, ctx) =>
     getCategorySpending(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
+  ),
+
+  toolDefinition({
+    name: 'spending_history',
+    description:
+      "Whether the user spends more than usual: per currency and category, the current month so far (`amount`, unfinished), the `average` of the complete months before it, and each of those months (`earlierAmounts`, in the order of `earlierMonths`, newest first). A month that spent nothing counts as zero in the average; months before the user's first expense are left out, and `average` is null with no complete month. Only expenses count, and a purchase spread over months weighs each month's share. Currencies are never converted or added together. For one past month use spending_by_category.",
+    inputSchema: getSpendingHistoryInput,
+    metadata: { annotations: { readOnlyHint: true } },
+  }).server<McpContext>(async (input, ctx) =>
+    getSpendingHistory(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
   ),
 ] as const;

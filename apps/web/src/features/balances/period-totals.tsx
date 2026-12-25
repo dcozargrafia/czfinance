@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type * as React from 'react';
 import { useState } from 'react';
 import { useTransactionSummary, type SummaryFilters } from '#/features/transactions/transactions-api';
 import { currentLocale, m } from '#/shared/i18n';
@@ -8,11 +9,100 @@ import { periodRange, type Period } from '#/shared/periods';
 import { Button } from '#/shared/ui/button';
 import { rowsClass } from '#/shared/ui/page';
 import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
-import { partial, reached } from './partial';
+import { isSettled, partial, reached } from './partial';
 import { totalsIn } from './totals';
 
-/** Spent and received (and net) in one currency for the given filters. Totals come from the API.
+/** One total of the period; `note` is the small line under it. */
+type Figure = { amount: number; note?: React.ReactNode };
+
+/** The change of a total against the previous period; nothing when it did not move. */
+export function PeriodChange({
+  amount,
+  previous,
+  currency,
+  label,
+}: {
+  amount: number;
+  previous: number;
+  currency: string;
+  label: string;
+}) {
+  const change = partial(amount, previous);
+  if (!change) return null;
+  return (
+    <>
+      {/* The arrow is decoration: the sign in front of the amount already says which way it went. */}
+      <span aria-hidden>{change.direction === 'up' ? '▲' : '▼'}</span>
+      {` ${change.sign}${formatMoney(change.amount, currency)} ${m.period_vs({ period: label })}`}
+    </>
+  );
+}
+
+/** Spent and received (and net) in one currency, drawn from figures the caller already has.
  * `stacked` keeps one figure per row: three side by side need more width than a section's 5 columns.
+ * `pending` hides the amounts until they exist; `stale` dims the ones of the period left behind. */
+export function PeriodFigures({
+  currency,
+  expense,
+  income,
+  net,
+  stacked = false,
+  pending,
+  stale,
+}: {
+  currency: string;
+  expense: Figure;
+  income: Figure;
+  net?: Figure;
+  stacked?: boolean;
+  pending: boolean;
+  stale: boolean;
+}) {
+  const items = [
+    { ...expense, label: m.overview_spent(), marker: '↓', income: false },
+    { ...income, label: m.overview_received(), marker: '↑', income: true },
+    ...(net ? [{ ...net, label: m.label_net(), marker: '=', income: false }] : []),
+  ];
+
+  return (
+    <dl
+      aria-busy={pending || stale}
+      className={
+        stacked
+          ? rowsClass
+          : `${rowsClass} sm:grid sm:divide-x sm:divide-y-0 ${net ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`
+      }
+    >
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className={
+            stacked
+              ? 'flex items-baseline justify-between gap-4 py-4'
+              : 'flex items-baseline justify-between gap-4 py-4 sm:block sm:px-5 sm:py-6 sm:first:pl-0'
+          }
+        >
+          <dt className="label-mono text-muted-foreground">
+            <span aria-hidden className="mr-2 text-faint">
+              {item.marker}
+            </span>
+            {item.label}
+          </dt>
+          <dd
+            className={`font-medium tabular-nums ${stacked ? '' : `text-right transition-opacity sm:text-left sm:mt-3 ${net ? 'sm:type-heading-sm' : 'sm:type-heading'}`} ${item.income && item.amount > 0 ? 'text-income' : 'text-ink'} ${pending ? 'opacity-0' : stale ? 'opacity-50' : ''}`}
+          >
+            {formatMoney(item.amount, currency)}
+            {item.note && (
+              <span className="label-mono mt-1 block text-muted-foreground tabular-nums empty:hidden">{item.note}</span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Spent and received (and net) in one currency for the given filters. Totals come from the API.
  * `previous` is the period the figures compare against: without it, no partial is drawn. */
 export function PeriodTotals({
   currency,
@@ -37,36 +127,18 @@ export function PeriodTotals({
   // placeholder), and the currency still reached now (a currency only the previous period reached has
   // no line today).
   const compared =
-    previous &&
-    summary.data !== undefined &&
-    !summary.isPlaceholderData &&
-    !summary.error &&
-    before.data !== undefined &&
-    !before.isPending &&
-    !before.isPlaceholderData &&
-    !before.error &&
-    reached(summary.data ?? [], currency)
-      ? previous
-      : undefined;
-  const items = [
-    {
-      field: 'expense' as const,
-      label: m.overview_spent(),
-      amount: totals.expense,
-      marker: '↓',
-      income: false,
-    },
-    {
-      field: 'income' as const,
-      label: m.overview_received(),
-      amount: totals.income,
-      marker: '↑',
-      income: true,
-    },
-    ...(showNet
-      ? [{ field: 'net' as const, label: m.label_net(), amount: totals.net, marker: '=', income: false }]
-      : []),
-  ];
+    previous && isSettled(summary) && isSettled(before) && reached(summary.data ?? [], currency) ? previous : undefined;
+  const figure = (field: 'expense' | 'income' | 'net'): Figure => ({
+    amount: totals[field],
+    note: compared && (
+      <PeriodChange
+        amount={totals[field]}
+        previous={previousTotals[field]}
+        currency={currency}
+        label={compared.label}
+      />
+    ),
+  });
 
   if (summary.error) {
     return (
@@ -77,47 +149,15 @@ export function PeriodTotals({
   }
 
   return (
-    <dl
-      aria-busy={summary.isPending || summary.isPlaceholderData}
-      className={
-        stacked
-          ? rowsClass
-          : `${rowsClass} sm:grid sm:divide-x sm:divide-y-0 ${showNet ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`
-      }
-    >
-      {items.map((item) => {
-        const change = compared ? partial(item.amount, previousTotals[item.field]) : undefined;
-        return (
-          <div
-            key={item.label}
-            className={
-              stacked
-                ? 'flex items-baseline justify-between gap-4 py-4'
-                : 'flex items-baseline justify-between gap-4 py-4 sm:block sm:px-5 sm:py-6 sm:first:pl-0'
-            }
-          >
-            <dt className="label-mono text-muted-foreground">
-              <span aria-hidden className="mr-2 text-faint">
-                {item.marker}
-              </span>
-              {item.label}
-            </dt>
-            <dd
-              className={`font-medium tabular-nums ${stacked ? '' : `transition-opacity sm:mt-3 ${showNet ? 'sm:type-heading-sm' : 'sm:type-heading'}`} ${item.income && item.amount > 0 ? 'text-income' : 'text-ink'} ${summary.isPending ? 'opacity-0' : summary.isPlaceholderData ? 'opacity-50' : ''}`}
-            >
-              {formatMoney(item.amount, currency)}
-              {compared && change && (
-                <span className="label-mono mt-1 block text-muted-foreground tabular-nums">
-                  {/* The arrow is decoration: the sign in front of the amount already says which way it went. */}
-                  <span aria-hidden>{change.direction === 'up' ? '▲' : '▼'}</span>
-                  {` ${change.sign}${formatMoney(change.amount, currency)} ${m.period_vs({ period: compared.label })}`}
-                </span>
-              )}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
+    <PeriodFigures
+      currency={currency}
+      expense={figure('expense')}
+      income={figure('income')}
+      net={showNet ? figure('net') : undefined}
+      stacked={stacked}
+      pending={summary.isPending}
+      stale={summary.isPlaceholderData}
+    />
   );
 }
 

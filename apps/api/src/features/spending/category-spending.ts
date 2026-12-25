@@ -31,6 +31,12 @@ export const previousMonthOf = (month: string): string => {
   return new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 7);
 };
 
+/** Sorts currency blocks: the primary currency first and the rest alphabetically. */
+export const byPrimaryCurrency =
+  (primaryCurrency: string) =>
+  (a: { currency: string }, b: { currency: string }): number =>
+    a.currency === primaryCurrency ? -1 : b.currency === primaryCurrency ? 1 : a.currency.localeCompare(b.currency);
+
 /**
  * The month's spending per currency, the primary currency first and the rest alphabetically. A
  * currency or a category that spent nothing in the month is left out, even when it spent the month
@@ -80,7 +86,5 @@ export function categorySpending(
       };
     })
     .filter((block) => block.totalCents > 0)
-    .sort((a, b) =>
-      a.currency === primaryCurrency ? -1 : b.currency === primaryCurrency ? 1 : a.currency.localeCompare(b.currency),
-    );
+    .sort(byPrimaryCurrency(primaryCurrency));
 }

@@ -40,7 +40,6 @@ const projections: Record<string, Projection> = {
         locale: userSettings.locale,
         timezone: userSettings.timezone,
         primaryCurrency: userSettings.primaryCurrency,
-        spendingTargetCents: userSettings.spendingTargetCents,
         reminderLeadDays: userSettings.reminderLeadDays,
         monthlySummaryFor: userSettings.monthlySummaryFor,
         onboardedAt: userSettings.onboardedAt,

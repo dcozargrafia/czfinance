@@ -1,7 +1,5 @@
 import { useCategories } from '#/features/categories/categories-api';
 import { CategoryMark } from '#/features/categories/category-mark';
-import { SafeToSpendCard } from '#/features/spending/safe-to-spend-card';
-import { useSafeToSpend } from '#/features/spending/spending-api';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import {
@@ -172,7 +170,6 @@ function BudgetRow({
 export function BudgetsPage() {
   const budgets = useBudgets();
   const categories = useCategories();
-  const safe = useSafeToSpend();
   // The API names a category by id; the name and the mark come from the categories.
   const byId = new Map((categories.data ?? []).map((category) => [category.id, category]));
 
@@ -186,13 +183,6 @@ export function BudgetsPage() {
           </DialogPanel>
         }
       />
-
-      {/* The card renders nothing while it loads, so the section waits with it: no empty heading. */}
-      {!safe.isPending && (
-        <Section label={m.budgets_today()}>
-          <SafeToSpendCard />
-        </Section>
-      )}
 
       <Section label={m.budgets_limits()}>
         {budgets.isPending ? (

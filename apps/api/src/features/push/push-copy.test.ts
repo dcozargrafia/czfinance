@@ -73,7 +73,7 @@ test('budget alerts name the budget and its category, and tell 80% from over', (
   assert.equal(pushCopy({ budget: 'over', category: 'Food' }, 'en').title, 'Food budget used up');
 });
 
-test('the monthly summary names the month, the total, the change and the highlight, and opens its month (#60)', () => {
+test('the monthly summary names the month, the total, the change and the highlight, and opens the spending page (#60, #142)', () => {
   const summary = {
     month: '2026-11',
     currency: 'EUR',
@@ -84,7 +84,7 @@ test('the monthly summary names the month, the total, the change and the highlig
   const es = pushCopy({ summary }, 'es');
   assert.equal(es.title, 'Noviembre: gastaste 1234,56\u00a0€');
   assert.equal(es.body, '−8\u00a0% frente a octubre. Lo que más subió: Restaurantes');
-  assert.equal(es.url, '/spending?month=2026-11');
+  assert.equal(es.url, '/spending');
 
   const en = pushCopy(
     { summary: { ...summary, currency: 'USD', changePercent: 12, highlight: { kind: 'top', category: 'Rent' } } },

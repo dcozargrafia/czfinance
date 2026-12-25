@@ -8,6 +8,41 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- **A credit card's page shows its cycle and statement** (PR #146, #141) — **Daniel Cózar** (`@dcozargrafia`):
+  - The new Statement section says when the card last cut, when to pay, what is left to pay and what was charged since. The statement is recorded and corrected there; before, only Budgets could do it.
+  - When the statement of the last cut is not recorded, the section says the forecast does not count it yet, and keeps an unpaid earlier statement in sight.
+  - The new MCP tool `list_card_cycles` gives an assistant the same figures.
+- **Spending shows what is normal in each category** (PR #147, #142) — **Daniel Cózar** (`@dcozargrafia`):
+  - `/spending` is now one bar chart above one table per currency: the current month so far, the average of the complete months before it, and each of those months. A selector chooses 3, 6 or 12.
+  - Choosing a category shows it in the chart; choosing an amount opens its movements of that month. The choices stay in the link.
+  - A category with no spending this month no longer disappears. A month without spending counts as zero in the average, and the months before the first expense do not count.
+  - The new MCP tool `spending_history` gives an assistant the same figures.
+- **The overview says which spending needs a look** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`):
+  - "To watch" replaces the five biggest categories. A category with a limit appears when a fifth or less is left, or it is over; one without appears when it is more than 20% and at least 20 € above its average. In other currencies the 20 € is 1% of what you usually spend a month in that currency.
+  - Each category says why it is there and opens on `/spending`. With nothing to watch, it says so.
+  - The month's spending shows what you usually spend beside it, per currency: the average of up to 12 complete months.
+
+### Changed
+
+- **The monthly summary notification opens `/spending`** (PR #147, #142) — **Daniel Cózar** (`@dcozargrafia`): the page no longer moves month by month, and the month summed up is its last complete one.
+- **Spent and net on the overview count installments month by month** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`): a purchase in installments weighs only each month's share, as on `/spending` and `/budgets`, in past months too. A note under the figures says so in the months that have installments.
+
+### Removed
+
+- **Safe to spend and the monthly target** (PR #146, #141) — **Daniel Cózar** (`@dcozargrafia`):
+  - Budgets no longer opens with "What you can spend today": it holds only the limits per category.
+  - The monthly target is gone from the settings and from the full export, and the saved one is deleted from the database.
+  - The MCP tool `safe_to_spend` is gone. For the cards it listed, use `list_card_cycles`.
+  - The forecast gives the same numbers as before.
+
+### Fixed
+
+- **The "Spread over" hint says what installments do** (PR #150, #149) — **Daniel Cózar** (`@dcozargrafia`): the movement form no longer says that only the budget sees the purchase in parts. The movement keeps its date and amount, and your monthly spending counts only each month's share.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added

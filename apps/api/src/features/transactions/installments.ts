@@ -1,6 +1,6 @@
 /**
  * An expense the user spreads over several months for budgeting. The movement keeps its date and
- * its amount; only the budget and the safe-to-spend number see it in parts.
+ * its amount; only the monthly views (budgets, spending, the forecast's pace) see it in parts.
  */
 
 import { todayIn } from '../../shared/dates.ts';
@@ -27,19 +27,8 @@ export const installmentShares = (amountCents: number, months: number): number[]
 };
 
 /**
- * What the expense still owes to the months after the current one: the money that already left
- * the account but belongs to a month that has not come yet. The share of the current month is
- * already spent, so it does not count.
- */
-export const futureShares = (amountCents: number, months: number, elapsedMonths: number): number =>
-  installmentShares(amountCents, months)
-    .slice(Math.max(0, elapsedMonths + 1))
-    .reduce((sum, share) => sum + share, 0);
-
-/**
- * What an expense costs in a calendar month. A spread one costs that month's share, the same share
- * the safe-to-spend number puts back into the money; an ordinary one costs everything in the month
- * it happened.
+ * What an expense costs in a calendar month. A spread one costs that month's share; an ordinary one
+ * costs everything in the month it happened.
  */
 export const shareInMonth = (amountCents: number, months: number | null, elapsedMonths: number): number => {
   if (months === null) return elapsedMonths === 0 ? amountCents : 0;
