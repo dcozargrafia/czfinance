@@ -13,12 +13,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#/shared/ui/dialog';
-import { FieldError } from '#/shared/ui/field';
-import { Spinner } from '#/shared/ui/spinner';
+} from '@dqfinance/ui/alert-dialog';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@dqfinance/ui/dialog';
+import { FieldError } from '@dqfinance/ui/field';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { convertible } from './convertible';

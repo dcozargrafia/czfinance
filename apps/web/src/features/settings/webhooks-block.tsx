@@ -10,15 +10,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Section, rowsClass } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+} from '@dqfinance/ui/alert-dialog';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Empty, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Section, rowsClass } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useCreateWebhook, useDeleteWebhook, useWebhooks, type Webhook } from './webhooks-api';
 

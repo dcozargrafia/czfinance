@@ -3,12 +3,12 @@ import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Eyebrow, rowsClass } from '#/shared/ui/page';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
 import { useRecurringExpenses } from './recurring-expenses-api';
 import { NewRecurringForm } from './new-recurring-form';
 

@@ -3,12 +3,12 @@ import { cashAndProducts, findSource, useSources, withoutSource } from '#/featur
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { amountInput, frequencies } from '#/shared/recurring-form';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 import { SourceSelect } from '#/features/accounts/source-select';
-import { Spinner } from '#/shared/ui/spinner';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { recurringTransferSide } from './recurring-transfer-side';
 import { useCreateRecurringTransfer, type NewRecurringTransfer } from './recurring-transfers-api';

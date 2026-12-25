@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ComponentProps, type ReactNode } from 'react';
 import { m } from '#/shared/i18n';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Skeleton } from '#/shared/ui/skeleton';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Skeleton } from '@dqfinance/ui/skeleton';
 
 const LazyTransactionForm = lazy(() => import('./new-transaction-form'));
 

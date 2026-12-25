@@ -3,8 +3,8 @@ import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 
-import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button.tsx';
+import { Button } from '#ui/button';
+import { useUiStrings } from '#ui/ui-strings';
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -43,6 +43,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const strings = useUiStrings();
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -61,7 +62,7 @@ function DialogContent({
             className="absolute top-3 right-3 inline-flex size-9 items-center justify-center text-muted-foreground transition-colors hover:text-ink disabled:pointer-events-none sm:top-5 sm:right-5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
-            <span className="sr-only">{m.action_close()}</span>
+            <span className="sr-only">{strings.close()}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
@@ -81,6 +82,7 @@ function DialogFooter({
 }: React.ComponentProps<'div'> & {
   showCloseButton?: boolean;
 }) {
+  const strings = useUiStrings();
   return (
     <div
       data-slot="dialog-footer"
@@ -90,7 +92,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">{m.action_close()}</Button>
+          <Button variant="outline">{strings.close()}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

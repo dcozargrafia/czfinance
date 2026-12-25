@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from 'cn';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 
-import { Button } from '#/shared/ui/button';
+import { Button } from '#ui/button';
 
 // Destructive confirmation. Same panel as Dialog: raised, hairline, square, bottom sheet on mobile.
 

@@ -1,12 +1,5 @@
-import { m } from '#/shared/i18n';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from '#/shared/ui/combobox';
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '#ui/combobox';
+import { useUiStrings } from '#ui/ui-strings';
 
 type CodeItem = { code: string; label: string };
 
@@ -32,6 +25,7 @@ export function CodeCombobox({
   name?: string;
   required?: boolean;
 }) {
+  const strings = useUiStrings();
   const find = (code: string | undefined) => items.find((item) => item.code === code) ?? null;
   return (
     <Combobox
@@ -49,7 +43,7 @@ export function CodeCombobox({
     >
       <ComboboxInput id={id} />
       <ComboboxContent>
-        <ComboboxEmpty>{m.label_no_results()}</ComboboxEmpty>
+        <ComboboxEmpty>{strings.noResults()}</ComboboxEmpty>
         <ComboboxList>
           {(item: CodeItem) => (
             <ComboboxItem key={item.code} value={item}>

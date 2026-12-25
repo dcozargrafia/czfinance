@@ -16,7 +16,7 @@ vi.mock('#/features/auth/auth-client', () => ({
 }));
 
 // Radix selects need a browser; a native select carries the chosen value the same way.
-vi.mock('#/shared/ui/select', () => ({
+vi.mock('@dqfinance/ui/select', () => ({
   Select: ({
     children,
     value,

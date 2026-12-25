@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 // Radix dialogs need a browser; the flow under test is the form, so render it inline.
-vi.mock('#/shared/ui/alert-dialog', () => {
+vi.mock('@dqfinance/ui/alert-dialog', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     AlertDialog: Pass,

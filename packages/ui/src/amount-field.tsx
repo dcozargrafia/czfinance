@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from 'cn';
-import { FieldDescription } from '#/shared/ui/field';
-import { Label } from '#/shared/ui/label';
+import { FieldDescription } from '#ui/field';
+import { Label } from '#ui/label';
 
 /**
  * The amount a form is about: first and large, because recording must take seconds. Focus shows on

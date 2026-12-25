@@ -1,8 +1,8 @@
 import { Autocomplete as AutocompletePrimitive, Combobox as ComboboxPrimitive } from '@base-ui/react';
 import { cn } from 'cn';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
-import { m } from '#/shared/i18n';
-import { fieldClass } from '#/shared/ui/input';
+import { fieldClass } from '#ui/input';
+import { useUiStrings } from '#ui/ui-strings';
 
 /** Pick one item from a long list by typing. `items` drives the filter; `name` submits the value. */
 const Combobox = ComboboxPrimitive.Root;
@@ -19,12 +19,13 @@ function ComboboxInput({
   showTrigger = true,
   ...props
 }: ComboboxPrimitive.Input.Props & { showTrigger?: boolean }) {
+  const strings = useUiStrings();
   return (
     <div data-slot="combobox-input" className="relative">
       <ComboboxPrimitive.Input className={cn(fieldClass, showTrigger && 'pr-10', className)} {...props} />
       {showTrigger && (
         <ComboboxPrimitive.Trigger
-          aria-label={m.action_show_options()}
+          aria-label={strings.showOptions()}
           className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-ink"
         >
           <ChevronDownIcon className="size-4" />

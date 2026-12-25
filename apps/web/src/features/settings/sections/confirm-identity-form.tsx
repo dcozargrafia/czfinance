@@ -2,10 +2,10 @@ import type { UseMutationResult } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '#/shared/api';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Spinner } from '@dqfinance/ui/spinner';
 import type { ConfirmIdentityBody } from '../account-data-api';
 
 /** Every refusal the form knows in the reader's language. */

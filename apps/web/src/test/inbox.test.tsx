@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxPage } from '#/features/bank-sync/inbox-page';
 import { m } from '#/shared/i18n';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -129,6 +130,7 @@ function renderPage(inbox: unknown = ROWS) {
     <QueryClientProvider client={client}>
       <InboxPage />
     </QueryClientProvider>,
+    { wrapper: AppUiStrings },
   );
   return client;
 }
@@ -338,6 +340,7 @@ describe('review inbox', () => {
       <QueryClientProvider client={client}>
         <InboxPage />
       </QueryClientProvider>,
+      { wrapper: AppUiStrings },
     );
 
     expect(await screen.findByRole('alert')).toBeTruthy();

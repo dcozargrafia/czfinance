@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toast } from 'sonner';
 import { SubmitRow } from './add-dialogs';
 import { productTypes } from './account-options';

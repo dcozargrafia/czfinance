@@ -28,16 +28,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Button } from '#/shared/ui/button';
-import { Section, rowsClass } from '#/shared/ui/page';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { Spinner } from '#/shared/ui/spinner';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+} from '@dqfinance/ui/alert-dialog';
+import { Button } from '@dqfinance/ui/button';
+import { Section, rowsClass } from '@dqfinance/ui/page';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { Spinner } from '@dqfinance/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toast } from 'sonner';
 
 function NewCategoryForm({ close }: { close: () => void }) {

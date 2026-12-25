@@ -11,7 +11,7 @@ import { calls, fail, resetApi, respond } from '#/test/fake-api';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 // The flows under test are the list, the mapping and the removal, so the panel opens inline.
-vi.mock('#/shared/ui/dialog-panel', async () => {
+vi.mock('@dqfinance/ui/dialog-panel', async () => {
   const { useState } = await import('react');
   return {
     DialogPanel: ({ trigger, children }: { trigger: ReactNode; children: (close: () => void) => ReactNode }) => {
@@ -25,7 +25,7 @@ vi.mock('#/shared/ui/dialog-panel', async () => {
     },
   };
 });
-vi.mock('#/shared/ui/alert-dialog', () => {
+vi.mock('@dqfinance/ui/alert-dialog', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     AlertDialog: Pass,

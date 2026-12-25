@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { m } from '#/shared/i18n';
-import { Badge } from '#/shared/ui/badge';
-import { Input } from '#/shared/ui/input';
+import { Badge } from '@dqfinance/ui/badge';
+import { Input } from '@dqfinance/ui/input';
 import { TITLE_MAX } from './csv';
 
 /** What a row about to be booked says about its title: the statement's text and the learned one. */

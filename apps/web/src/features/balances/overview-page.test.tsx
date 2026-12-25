@@ -11,7 +11,7 @@ import { OverviewPage } from './overview-page';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 // The movement row has its own suite; here it only names the row so the page's cap is countable.

@@ -4,11 +4,11 @@ import { SourceSelect } from '#/features/accounts/source-select';
 import { cashAndProducts, findSource, useSources, withoutSource, type SourceRef } from '#/features/accounts/sources';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { FieldError, FieldGroup, FieldLegend, FieldSet } from '#/shared/ui/field';
-import { Spinner } from '#/shared/ui/spinner';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { FieldError, FieldGroup, FieldLegend, FieldSet } from '@dqfinance/ui/field';
+import { Spinner } from '@dqfinance/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toast } from 'sonner';
 import { recurringTransferSide } from './recurring-transfer-side';
 import {

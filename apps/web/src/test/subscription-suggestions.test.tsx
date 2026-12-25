@@ -13,7 +13,7 @@ import { calls, resetApi, respond } from '#/test/fake-api';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // A panel opens on its trigger and names its region, so the test reads the prefilled form.
-vi.mock('#/shared/ui/dialog-panel', async () => {
+vi.mock('@dqfinance/ui/dialog-panel', async () => {
   const { cloneElement, useState } = await import('react');
   return {
     DialogPanel: ({
@@ -36,7 +36,7 @@ vi.mock('#/shared/ui/dialog-panel', async () => {
   };
 });
 // Radix selects need a browser; a native select carries the chosen value the same way.
-vi.mock('#/shared/ui/select', () => ({
+vi.mock('@dqfinance/ui/select', () => ({
   Select: ({
     children,
     value,

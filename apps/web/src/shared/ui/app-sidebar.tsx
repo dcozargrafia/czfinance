@@ -13,7 +13,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarTrigger,
-} from '#/shared/ui/sidebar';
+} from '@dqfinance/ui/sidebar';
 
 /**
  * The desktop rail: every destination with its mono label in its titled block, collapsible to

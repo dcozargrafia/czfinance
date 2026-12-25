@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '#/shared/ui/card';
-import { FieldError } from '#/shared/ui/field';
+import { Button } from '@dqfinance/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@dqfinance/ui/card';
+import { FieldError } from '@dqfinance/ui/field';
 import { authClient } from './auth-client';
 
 const scopeLabel = (scope: string) =>

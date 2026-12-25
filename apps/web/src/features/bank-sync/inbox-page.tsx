@@ -3,12 +3,12 @@ import { toast } from 'sonner';
 import { useTitlePick } from '#/features/transactions/title-pick';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Button } from '#/shared/ui/button';
-import { Checkbox } from '#/shared/ui/checkbox';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Checkbox } from '@dqfinance/ui/checkbox';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 import {
   convertProblem,
   pairProblem,

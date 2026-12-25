@@ -16,7 +16,7 @@ const session = vi.hoisted(() => ({
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('#/features/auth/auth-client', () => ({ authClient: { useSession: () => session } }));
 // The flows under test are the export buttons and the delete form, so the panel opens inline.
-vi.mock('#/shared/ui/dialog-panel', async () => {
+vi.mock('@dqfinance/ui/dialog-panel', async () => {
   const { useState } = await import('react');
   return {
     DialogPanel: ({ trigger, children }: { trigger: ReactNode; children: (close: () => void) => ReactNode }) => {

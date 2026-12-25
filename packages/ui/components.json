@@ -11,10 +11,10 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "#/shared/ui",
+    "components": "#ui",
     "utils": "cn",
-    "ui": "#/shared/ui",
-    "hooks": "#/shared/hooks"
+    "ui": "#ui",
+    "hooks": "#hooks"
   },
   "iconLibrary": "lucide"
 }

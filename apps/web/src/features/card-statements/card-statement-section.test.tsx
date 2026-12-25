@@ -7,6 +7,7 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
 import { CardStatementSection } from './card-statement-section';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -38,6 +39,7 @@ function renderSection(
     <QueryClientProvider client={client}>
       <CardStatementSection cardId="card-1" />
     </QueryClientProvider>,
+    { wrapper: AppUiStrings },
   );
 }
 

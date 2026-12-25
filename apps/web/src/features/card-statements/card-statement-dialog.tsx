@@ -1,11 +1,11 @@
 import type * as React from 'react';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { useRecordCardStatement } from './card-statements-api';
 
 /**

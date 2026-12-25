@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LocaleSwitch } from '#/features/auth/locale-switch';
 import { m, type Locale } from '#/shared/i18n';
 import { invalidateFor } from '#/shared/invalidation';
-import { CodeCombobox } from '#/shared/ui/code-combobox';
-import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field';
-import { Eyebrow } from '#/shared/ui/page';
+import { CodeCombobox } from '@dqfinance/ui/code-combobox';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@dqfinance/ui/field';
+import { Eyebrow } from '@dqfinance/ui/page';
 import { ThemeSwitch } from '#/shared/ui/theme-switch';
 import { useUpdateSettings } from '../settings-api';
 

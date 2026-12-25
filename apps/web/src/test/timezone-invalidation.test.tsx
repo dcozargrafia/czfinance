@@ -10,7 +10,7 @@ vi.mock('#/shared/api', () => import('#/test/fake-api'));
 // The language picker reloads the page; only the timezone invalidation is under test.
 vi.mock('#/features/auth/locale-switch', () => ({ LocaleSwitch: () => null }));
 // A plain select stands in for the Base UI combobox so the change is one event.
-vi.mock('#/shared/ui/code-combobox', () => ({
+vi.mock('@dqfinance/ui/code-combobox', () => ({
   CodeCombobox: ({ id, onValueChange }: { id: string; onValueChange?: (code: string) => void }) => (
     <select id={id} aria-label={id} onChange={(event) => onValueChange?.(event.target.value)}>
       <option value="">pick</option>
