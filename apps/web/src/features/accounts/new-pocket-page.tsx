@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
+import { AmountField } from '#/shared/ui/amount-field';
 import { Button } from '#/shared/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
 import { Input } from '#/shared/ui/input';
-import { Label } from '#/shared/ui/label';
 import { ListSkeleton } from '#/shared/ui/list-skeleton';
 import { Section, Sections } from '#/shared/ui/page';
 import { Spinner } from '#/shared/ui/spinner';
@@ -155,23 +155,16 @@ export function NewPocketPage({ productId }: { productId?: string }) {
       >
         {/* The amount comes first and large: the money set aside is the number that matters. */}
         <Section label={m.label_amount()}>
-          <div className="grid max-w-xl gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
-            <Label htmlFor="new-pocket-amount">{m.accounts_new_pocket_amount()}</Label>
-            <div className="flex items-center gap-3">
-              <input
-                id="new-pocket-amount"
-                name="amount"
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                placeholder="0"
-                className="type-title w-full min-w-0 [appearance:textfield] bg-transparent font-medium text-ink tabular-nums placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-              <span className="label-mono text-muted-foreground">{valid.currency}</span>
-            </div>
-            <FieldDescription>{m.accounts_new_pocket_amount_hint()}</FieldDescription>
-          </div>
+          <AmountField
+            id="new-pocket-amount"
+            name="amount"
+            label={m.accounts_new_pocket_amount()}
+            description={m.accounts_new_pocket_amount_hint()}
+            min="0"
+            className="max-w-xl"
+          >
+            <span className="label-mono self-center text-muted-foreground">{valid.currency}</span>
+          </AmountField>
         </Section>
 
         <Section label={m.product_pocket()}>

@@ -12,6 +12,7 @@ import { useSettings } from '#/features/settings/settings-api';
 import { dayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { Button } from '#/shared/ui/button';
+import { Checkbox } from '#/shared/ui/checkbox';
 import { DialogPanel } from '#/shared/ui/dialog-panel';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
 import { Input } from '#/shared/ui/input';
@@ -178,7 +179,7 @@ export function NewTransferForm({
         </Field>
 
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="inTransit" className="mt-1 size-4 accent-signal" />
+          <Checkbox name="inTransit" className="mt-1" />
           <span>
             {m.transfers_in_transit()}
             <span className="block text-muted-foreground">{m.transfers_in_transit_hint()}</span>
