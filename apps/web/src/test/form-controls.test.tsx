@@ -117,6 +117,18 @@ describe('the in-transit checkbox of a transfer', () => {
   });
 });
 
+describe('the amount label of a transfer', () => {
+  it.each(['en', 'es'] as const)('names a currency only once a source is chosen (%s)', async (locale) => {
+    setLocale(locale, { reload: false });
+    show(<NewTransferForm close={() => {}} />);
+    expect((await amountField(m.label_amount())).name).toBe('amount');
+    cleanup();
+
+    show(<NewTransferForm close={() => {}} defaultFrom={{ type: 'product', id: 'p1' }} />);
+    expect((await amountField(`${m.label_amount()} (EUR)`)).name).toBe('amount');
+  });
+});
+
 describe('the large amount field', () => {
   it('takes the focus in a new movement and refuses zero', async () => {
     show(<TransactionForm close={() => {}} />);
