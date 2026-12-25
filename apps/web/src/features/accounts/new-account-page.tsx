@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
+import { AmountField } from '#/shared/ui/amount-field';
 import { Button } from '#/shared/ui/button';
 import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '#/shared/ui/combobox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
 import { Input } from '#/shared/ui/input';
-import { Label } from '#/shared/ui/label';
 import { ListSkeleton } from '#/shared/ui/list-skeleton';
 import { Section, Sections } from '#/shared/ui/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
@@ -189,36 +189,29 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
       >
         {/* The amount comes first and large: the opening balance is the number that matters. */}
         <Section label={m.label_balance()}>
-          <div className="grid max-w-xl gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
-            <Label htmlFor="new-opening-balance">{m.accounts_new_opening()}</Label>
-            <div className="flex items-center gap-3">
-              <input
-                id="new-opening-balance"
-                name="openingBalance"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                placeholder="0"
-                className="type-title w-full min-w-0 [appearance:textfield] bg-transparent font-medium text-ink tabular-nums placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-              <Select name="currency" defaultValue={defaultCurrency}>
-                <SelectTrigger
-                  aria-label={m.label_currency()}
-                  className="label-mono h-9 w-24 border border-line-strong bg-transparent"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {settings.data.currencies.map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {code}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <FieldDescription>{m.accounts_new_opening_hint()}</FieldDescription>
-          </div>
+          <AmountField
+            id="new-opening-balance"
+            name="openingBalance"
+            label={m.accounts_new_opening()}
+            description={m.accounts_new_opening_hint()}
+            className="max-w-xl"
+          >
+            <Select name="currency" defaultValue={defaultCurrency}>
+              <SelectTrigger
+                aria-label={m.label_currency()}
+                className="label-mono h-9 w-24 self-center border border-line-strong bg-transparent"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {settings.data.currencies.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </AmountField>
         </Section>
 
         <Section label={m.accounts_new_bank_account()}>

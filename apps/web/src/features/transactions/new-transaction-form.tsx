@@ -8,10 +8,11 @@ import { CategoryMark } from '#/features/categories/category-mark';
 import { useSettings } from '#/features/settings/settings-api';
 import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { AmountField } from '#/shared/ui/amount-field';
 import { Button } from '#/shared/ui/button';
+import { Checkbox } from '#/shared/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
 import { Input } from '#/shared/ui/input';
-import { Label } from '#/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
 import { Spinner } from '#/shared/ui/spinner';
 import { Textarea } from '#/shared/ui/textarea';
@@ -192,26 +193,17 @@ export default function TransactionForm({
           </ToggleGroup>
         )}
 
-        {/* The amount comes first and large: recording must take seconds. Focus shows on the line below. */}
-        <div className="grid gap-2 border-b border-line pb-3 transition-colors has-focus-visible:border-signal">
-          <Label htmlFor="transaction-amount">{m.label_amount()}</Label>
-          <div className="flex items-baseline gap-3">
-            <input
-              id="transaction-amount"
-              name="amount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              inputMode="decimal"
-              placeholder="0"
-              defaultValue={transaction?.amount}
-              required
-              autoFocus
-              className="type-title w-full min-w-0 [appearance:textfield] bg-transparent font-medium text-ink tabular-nums placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-            />
-            {source && <span className="label-mono shrink-0 text-muted-foreground">{source.currency}</span>}
-          </div>
-        </div>
+        <AmountField
+          id="transaction-amount"
+          name="amount"
+          label={m.label_amount()}
+          min="0.01"
+          defaultValue={transaction?.amount}
+          required
+          autoFocus
+        >
+          {source && <span className="label-mono shrink-0 text-muted-foreground">{source.currency}</span>}
+        </AmountField>
 
         <SourceSelect
           id="transaction-source"
@@ -297,13 +289,7 @@ export default function TransactionForm({
           )}
 
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="excluded"
-              className="size-4 accent-signal"
-              checked={excluded}
-              onChange={(event) => setExcluded(event.target.checked)}
-            />
+            <Checkbox name="excluded" checked={excluded} onChange={(event) => setExcluded(event.target.checked)} />
             <span>{m.transactions_excluded_toggle()}</span>
           </label>
 

@@ -4,6 +4,7 @@ import { useTitlePick } from '#/features/transactions/title-pick';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Button } from '#/shared/ui/button';
+import { Checkbox } from '#/shared/ui/checkbox';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
 import { ListSkeleton } from '#/shared/ui/list-skeleton';
 import { PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
@@ -382,9 +383,7 @@ export function InboxPage() {
                     <section key={group.linkId} className="grid gap-2">
                       <div className="flex items-center justify-between gap-4">
                         <h3 className="label-mono text-muted-foreground">{accountOf(group)}</h3>
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-signal"
+                        <Checkbox
                           checked={allSelected}
                           onChange={() => toggleGroup(group)}
                           aria-label={m.inbox_select_all({ account: accountOf(group) })}

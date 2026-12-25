@@ -5,6 +5,7 @@ import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
 import { Badge } from '#/shared/ui/badge';
+import { Checkbox } from '#/shared/ui/checkbox';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import type { InboxRow } from './inbox-api';
 
@@ -84,13 +85,7 @@ export function InboxMovement({
   const title = titleOf(row);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
-      <input
-        type="checkbox"
-        className="size-4 accent-signal"
-        checked={checked}
-        onChange={onToggle}
-        aria-label={m.inbox_select_row({ title })}
-      />
+      <Checkbox checked={checked} onChange={onToggle} aria-label={m.inbox_select_row({ title })} />
       {/* One shrinkable column, so a long bank text truncates instead of widening the row. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {categorizable(row) ? (

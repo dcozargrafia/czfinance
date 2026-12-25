@@ -2,6 +2,7 @@ import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
 import { Badge } from '#/shared/ui/badge';
+import { Checkbox } from '#/shared/ui/checkbox';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 import type { Transaction } from './transactions-api';
 
@@ -28,9 +29,7 @@ export function TransactionRow({
   return (
     <li className={selection ? 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4' : undefined}>
       {selection && (
-        <input
-          type="checkbox"
-          className="size-4 accent-signal"
+        <Checkbox
           checked={selection.checked}
           onChange={selection.onToggle}
           aria-label={m.transactions_merge_select({ title })}
