@@ -238,9 +238,10 @@ function MenuDialog({ name, email, inboxCount }: { name: string; email: string; 
               <p className="label-mono truncate text-ink">{name}</p>
               <p className="label-mono truncate text-muted-foreground">{email}</p>
             </div>
-            <button type="button" className="label-mono link-draw text-ink" onClick={() => void signOut()}>
+            {/* Important: the button's own text size and transition come later in the CSS and would win. */}
+            <Button type="button" variant="link" className="label-mono! link-draw!" onClick={() => void signOut()}>
               {m.action_sign_out()}
-            </button>
+            </Button>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
