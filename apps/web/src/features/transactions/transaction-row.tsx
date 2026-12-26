@@ -1,8 +1,8 @@
 import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
-import { Badge } from '#/shared/ui/badge';
-import { Checkbox } from '#/shared/ui/checkbox';
+import { Badge } from '@dqfinance/ui/badge';
+import { Checkbox } from '@dqfinance/ui/checkbox';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 import type { Transaction } from './transactions-api';
 

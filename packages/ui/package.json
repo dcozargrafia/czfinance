@@ -1,0 +1,44 @@
+{
+  "name": "@dqfinance/ui",
+  "version": "0.12.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#ui/toggle-variants": "./src/toggle-variants.ts",
+    "#ui/*": "./src/*.tsx",
+    "#hooks/*": "./src/hooks/*.ts"
+  },
+  "exports": {
+    "./styles.css": "./src/styles.css",
+    "./toggle-variants": "./src/toggle-variants.ts",
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@cozardev/tokens": "0.1.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.0",
+    "lucide-react": "^0.577.0",
+    "radix-ui": "^1.8.1",
+    "recharts": "3.8.0",
+    "sonner": "^2.0.8",
+    "tailwindcss": "^4.1.18",
+    "tw-animate-css": "^1.3.6"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "7.0.2"
+  }
+}

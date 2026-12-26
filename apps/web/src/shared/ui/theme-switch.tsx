@@ -8,9 +8,9 @@ import {
   writeThemePreference,
   type ThemePreference,
 } from '#/shared/theme';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldLabel } from '#/shared/ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldLabel } from '@dqfinance/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 
 /*
  * One preference for the whole page, shared by the shell button, the Settings picker and the toaster,

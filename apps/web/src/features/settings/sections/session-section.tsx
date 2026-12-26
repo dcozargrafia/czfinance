@@ -1,7 +1,7 @@
 import { useSignOut } from '#/features/settings/sign-out';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Section } from '#/shared/ui/page';
+import { Button } from '@dqfinance/ui/button';
+import { Section } from '@dqfinance/ui/page';
 
 /** Sign out of this browser's session. */
 export function SessionSection() {

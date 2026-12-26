@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#/shared/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '#ui/dialog';
 
 /**
  * Dialog with a trigger button. `children` is a function so the form can close the dialog

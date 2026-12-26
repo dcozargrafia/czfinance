@@ -8,10 +8,10 @@ import {
   withoutSource,
 } from '#/features/accounts/sources';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { FieldError, FieldGroup } from '#/shared/ui/field';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { FieldError, FieldGroup } from '@dqfinance/ui/field';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useConvertToTransfer, type Transaction } from './transactions-api';
 

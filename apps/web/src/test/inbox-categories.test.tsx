@@ -6,6 +6,7 @@ import { InboxPage } from '#/features/bank-sync/inbox-page';
 import type { Category } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -93,6 +94,7 @@ function renderPage() {
     <QueryClientProvider client={client}>
       <InboxPage />
     </QueryClientProvider>,
+    { wrapper: AppUiStrings },
   );
 }
 

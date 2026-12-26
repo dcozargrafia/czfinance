@@ -6,11 +6,11 @@ import { useSettings } from '#/features/settings/settings-api';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { amountInput, frequencies } from '#/shared/recurring-form';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useCreateRecurringExpense, type NewRecurringExpense } from './recurring-expenses-api';
 

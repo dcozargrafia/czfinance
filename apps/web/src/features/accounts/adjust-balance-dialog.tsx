@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useAdjustBalance } from './accounts-api';
 import type { SourceRef } from './sources';

@@ -1,9 +1,9 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
-import { Empty, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { PageHeader, Section, Sections } from '#/shared/ui/page';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { Empty, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { useSpendingHistory, type SpendingHistory } from './spending-api';
 import { SpendingHistoryChart } from './spending-history-chart';
 import { SpendingHistoryTable } from './spending-history-table';

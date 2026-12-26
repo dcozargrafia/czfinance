@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n';
-import { Field, FieldLabel } from '#/shared/ui/field';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
+import { Field, FieldLabel } from '@dqfinance/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 
 /**
  * Language picker. `persist` saves the preference (the signed-in shell applies the saved value on

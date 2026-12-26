@@ -1,7 +1,7 @@
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { PageHeader, Section, Sections } from '#/shared/ui/page';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
 import { BankSyncSection } from './bank-sync-section';
 import { PasswordSection } from './password-section';
 import { PushSection } from './push-section';

@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { Toggle as TogglePrimitive } from 'radix-ui';
-import { toggleVariants } from '#/shared/ui/toggle-variants';
+import { toggleVariants } from '#ui/toggle-variants';
 
 function Toggle({
   className,

@@ -2,10 +2,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { authClient } from '#/features/auth/auth-client';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Eyebrow, Section } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Eyebrow, Section } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { exportMovementsCsv, exportUserData, useDeleteAccount, useStartOver } from '../account-data-api';
 import { ConfirmIdentityForm } from './confirm-identity-form';
 

@@ -10,6 +10,7 @@ import TransactionForm from '#/features/transactions/new-transaction-form';
 import { NewTransferForm } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -48,7 +49,7 @@ const ACCOUNTS = {
 
 function show(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{children}</QueryClientProvider>, { wrapper: AppUiStrings });
 }
 
 const sent = (path: string) =>

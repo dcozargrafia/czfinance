@@ -18,11 +18,11 @@ import { GoalCelebration } from '#/features/savings-goals/goal-celebration';
 import { currentLocale, m, switchLocale } from '#/shared/i18n';
 import { navGroupsFor, tabs } from '#/shared/navigation';
 import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
-import { Avatar, AvatarFallback } from '#/shared/ui/avatar';
+import { Avatar, AvatarFallback } from '@dqfinance/ui/avatar';
 import { Logo } from '#/shared/ui/logo';
-import { Button } from '#/shared/ui/button';
+import { Button } from '@dqfinance/ui/button';
 import { AppSidebar } from '#/shared/ui/app-sidebar';
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '#/shared/ui/sidebar';
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@dqfinance/ui/sidebar';
 import { ThemeToggle } from '#/shared/ui/theme-switch';
 import {
   DropdownMenu,
@@ -32,7 +32,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '#/shared/ui/dropdown-menu';
+} from '@dqfinance/ui/dropdown-menu';
 
 // Shell for every signed-in page. The session lives on the API origin, so the gate runs in the
 // browser, before anything renders, and every page it lets through may assume both are settled.

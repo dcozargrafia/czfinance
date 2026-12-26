@@ -1,6 +1,6 @@
 import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { z } from 'zod';
-import { FocusLayout } from '#/shared/ui/page';
+import { FocusLayout } from '#/shared/ui/focus-layout';
 import { SignInForm } from '#/features/auth/sign-in-form';
 import { m } from '#/shared/i18n';
 

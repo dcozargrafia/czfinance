@@ -1,8 +1,8 @@
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
+import { Button } from '@dqfinance/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 
 /** An unknown URL: the honest state docs/design.md asks for instead of an empty document. */
 export function NotFoundState() {

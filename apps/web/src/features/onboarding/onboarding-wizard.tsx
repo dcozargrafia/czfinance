@@ -3,14 +3,14 @@ import { Navigate, useNavigate } from '@tanstack/react-router';
 import { authClient } from '#/features/auth/auth-client';
 import { browserCountry, countriesByLabel, currenciesByLabel, currencyLabel } from '#/shared/currencies';
 import { currentLocale, localeNames, m, type Locale } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/shared/ui/card';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { CodeCombobox } from '#/shared/ui/code-combobox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { FocusLayout } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@dqfinance/ui/card';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { CodeCombobox } from '@dqfinance/ui/code-combobox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { FocusLayout } from '#/shared/ui/focus-layout';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { useCompleteOnboarding } from './onboarding-api';
 
 /** Wizard: country, language and timezone, then the currencies the user works with. */

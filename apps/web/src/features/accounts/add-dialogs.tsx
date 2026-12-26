@@ -1,12 +1,12 @@
 import { currenciesByLabel } from '#/shared/currencies';
 import { m } from '#/shared/i18n';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { CodeCombobox } from '#/shared/ui/code-combobox';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Spinner } from '#/shared/ui/spinner';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { CodeCombobox } from '@dqfinance/ui/code-combobox';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useCreateCashWallet } from './accounts-api';
 

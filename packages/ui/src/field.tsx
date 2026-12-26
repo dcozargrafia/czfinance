@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
-import { Label } from '#/shared/ui/label';
-import { Separator } from '#/shared/ui/separator';
+import { Label } from '#ui/label';
+import { Separator } from '#ui/separator';
 
 // Form layout: label above, control, description or error below. Square, no rings: focus draws the global 1px signal outline.
 

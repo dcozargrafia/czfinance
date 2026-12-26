@@ -5,8 +5,14 @@ import { formatDay } from '#/shared/dates';
 import { axisSignificantDigits } from '#/shared/axis-digits';
 import { m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
-import { Skeleton } from '#/shared/ui/skeleton';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  useChartMotion,
+  type ChartConfig,
+} from '@dqfinance/ui/chart';
+import { Skeleton } from '@dqfinance/ui/skeleton';
 import type { useForecast } from './spending-api';
 
 /** One day of the month: what the accounts held, what they are projected to hold, or both (today). */

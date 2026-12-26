@@ -4,8 +4,8 @@ import { CategorySelect } from '#/features/categories/category-select';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
-import { Badge } from '#/shared/ui/badge';
-import { Checkbox } from '#/shared/ui/checkbox';
+import { Badge } from '@dqfinance/ui/badge';
+import { Checkbox } from '@dqfinance/ui/checkbox';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import type { InboxRow } from './inbox-api';
 

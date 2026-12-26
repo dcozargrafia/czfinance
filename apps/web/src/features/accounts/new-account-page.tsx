@@ -2,16 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
-import { AmountField } from '#/shared/ui/amount-field';
-import { Button } from '#/shared/ui/button';
-import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '#/shared/ui/combobox';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Section, Sections } from '#/shared/ui/page';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { Spinner } from '#/shared/ui/spinner';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { AmountField } from '@dqfinance/ui/amount-field';
+import { Button } from '@dqfinance/ui/button';
+import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '@dqfinance/ui/combobox';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Section, Sections } from '@dqfinance/ui/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { Spinner } from '@dqfinance/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { useSettings } from '../settings/settings-api';
 import {
   useAccounts,

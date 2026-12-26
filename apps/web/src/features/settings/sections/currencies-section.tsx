@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { currenciesByLabel, currencyLabel } from '#/shared/currencies';
 import { m } from '#/shared/i18n';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { CodeCombobox } from '#/shared/ui/code-combobox';
-import { Field, FieldError, FieldLabel } from '#/shared/ui/field';
-import { Eyebrow, rowsClass } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { CodeCombobox } from '@dqfinance/ui/code-combobox';
+import { Field, FieldError, FieldLabel } from '@dqfinance/ui/field';
+import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { useUpdateSettings } from '../settings-api';
 
 type SettingsUpdate = ReturnType<typeof useUpdateSettings>;

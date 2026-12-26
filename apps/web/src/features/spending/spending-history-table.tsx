@@ -4,7 +4,7 @@ import type * as React from 'react';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '#/shared/ui/table';
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import type { SpendingFigures, SpendingHistory } from './spending-api';
 import { columnMonth, monthRange, shortMonth } from './spending-months';
 
