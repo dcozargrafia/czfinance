@@ -31,6 +31,8 @@ out/
 build
 dist
 storybook-static
+# Written by a running Storybook
+storybook.lock
 
 
 # Debug
