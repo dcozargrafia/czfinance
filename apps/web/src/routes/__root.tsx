@@ -7,8 +7,10 @@ import { useEffect } from 'react';
 import { currentLocale, m } from '#/shared/i18n';
 import { requestOrigin } from '#/shared/request-origin';
 import { THEME_INIT_SCRIPT } from '#/shared/theme';
-import { Toaster } from '#/shared/ui/sonner';
+import { Toaster } from '@dqfinance/ui/sonner';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
+import { useResolvedTheme } from '#/shared/ui/theme-switch';
 import appCss from '../styles.css?url';
 
 interface RouterContext {
@@ -67,8 +69,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <LocaleDocument />
-        {children}
-        <Toaster />
+        <AppUiStrings>{children}</AppUiStrings>
+        <ThemedToaster />
         {import.meta.env.DEV && (
           <TanStackDevtools
             config={{ position: 'middle-right' }}
@@ -82,6 +84,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
+}
+
+// Its own component, so a theme change re-renders the toaster and not the whole document.
+function ThemedToaster() {
+  return <Toaster theme={useResolvedTheme()} />;
 }
 
 // Renders nothing on both server and client, so it cannot cause a hydration mismatch.

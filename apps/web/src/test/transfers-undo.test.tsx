@@ -10,7 +10,7 @@ vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // Radix dialogs need a browser; the flows under test are the calls each button makes, so the alert
 // renders inline and the new-transfer sheet only shows its trigger.
-vi.mock('#/shared/ui/alert-dialog', () => ({
+vi.mock('@dqfinance/ui/alert-dialog', () => ({
   AlertDialog: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   AlertDialogTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   AlertDialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

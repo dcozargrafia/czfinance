@@ -11,7 +11,7 @@ vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // Radix dialogs and the source picker need a browser; the sheet renders inline and a native select
 // carries the choice the same way, so the flow under test is what these tests read.
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({
     title,
     trigger,

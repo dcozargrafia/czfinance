@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 export const MANIFEST_PATHS = [
   'package.json',
   'apps/api/package.json',
+  'apps/catalogue/package.json',
   'apps/web/package.json',
   'packages/i18n/package.json',
+  'packages/ui/package.json',
 ];
 
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;

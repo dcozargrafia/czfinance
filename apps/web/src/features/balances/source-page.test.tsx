@@ -9,7 +9,7 @@ import { SourcePage } from './source-page';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 // The chart and the dialogs are not the subject: the stats section's period control and its stacked

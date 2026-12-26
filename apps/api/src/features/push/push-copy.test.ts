@@ -49,7 +49,7 @@ test('the due bill and recurring transfer notifications each say what is due and
   });
   assert.deepEqual(pushCopy('recurring_transfer_due', 'es'), {
     title: 'Una transferencia recurrente vence pronto',
-    body: 'Abre la app para confirmar el monto.',
+    body: 'Abre la app para confirmar la cantidad.',
   });
   assert.deepEqual(pushCopy('recurring_transfer_due', 'en'), {
     title: 'A recurring transfer is due soon',

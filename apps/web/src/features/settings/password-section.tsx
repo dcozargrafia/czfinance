@@ -3,11 +3,11 @@ import { toast } from 'sonner';
 import { authClient } from '#/features/auth/auth-client';
 import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from '#/features/auth/password-rule';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Section } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Section } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 
 /** Better Auth asks for the current password; other sessions are revoked, OAuth tokens of agents are not. */
 export function PasswordSection() {

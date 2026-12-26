@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, FileText } from 'lucide-react';
 import { cn } from 'cn';
 import { m } from '#/shared/i18n';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { useInView, useReducedMotion } from './motion';
 
 /** Examples of assistants that speak MCP. Brand names, so they are the same in every language. */

@@ -53,7 +53,7 @@ Change a generated file by rerunning its generator: `features/auth/auth.schema.t
 
 1. Create `src/features/<feature>/` with `<feature>-api.ts` (TanStack Query options and hooks over `shared/api`) and its components.
 2. Add a route file under `src/routes/_app/` that only composes the feature page component.
-3. Take primitives from `#/shared/ui`; add new ones with `pnpm dlx shadcn@latest add <name>`, run from `apps/web`.
+3. Take components from `@dqfinance/ui/<name>`; add new ones as [components.md](./components.md#adding-a-component) says.
 
 ## React Doctor
 

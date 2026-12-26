@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { TransactionForm } from '#/features/transactions/new-transaction-dialog';
 import { m } from '#/shared/i18n';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { NewTransferForm } from './new-transfer-dialog';
 
 export function NewOperationDialog({ trigger }: { trigger: ReactNode }) {

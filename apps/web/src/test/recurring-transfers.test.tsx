@@ -11,7 +11,7 @@ import { calls, fail, resetApi, respond } from '#/test/fake-api';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // A panel opens on its trigger and names its region, so each test reads one form at a time.
-vi.mock('#/shared/ui/dialog-panel', async () => {
+vi.mock('@dqfinance/ui/dialog-panel', async () => {
   const { cloneElement, useState } = await import('react');
   return {
     DialogPanel: ({
@@ -34,7 +34,7 @@ vi.mock('#/shared/ui/dialog-panel', async () => {
   };
 });
 // A confirmation alert is not the subject: inline it so Delete is reachable.
-vi.mock('#/shared/ui/alert-dialog', () => {
+vi.mock('@dqfinance/ui/alert-dialog', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     AlertDialog: Pass,

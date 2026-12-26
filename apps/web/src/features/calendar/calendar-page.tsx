@@ -10,10 +10,10 @@ import { useTransactions } from '#/features/transactions/transactions-api';
 import { formatDay, isoToDay, today, todayDate } from '#/shared/dates';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney, formatSignedAmount } from '#/shared/money';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '#/shared/ui/page';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { useCalendar, type Calendar } from './calendar-api';
 import { monthGrid, monthTotals, shiftDay } from './calendar-month';
 

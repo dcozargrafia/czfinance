@@ -10,7 +10,7 @@ import { BudgetsPage } from './budgets-page';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // Dialogs are not the subject: inline their trigger so the buttons are reachable.
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 

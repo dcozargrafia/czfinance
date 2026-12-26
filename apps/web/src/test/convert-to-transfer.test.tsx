@@ -11,7 +11,7 @@ import { calls, resetApi, respond } from '#/test/fake-api';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // Radix dialogs need a browser; the flow under test is what each dialog carries, so both render inline.
-vi.mock('#/shared/ui/dialog', () => ({
+vi.mock('@dqfinance/ui/dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -19,7 +19,7 @@ vi.mock('#/shared/ui/dialog', () => ({
   DialogTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogDescription: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ children, trigger }: { children: (close: () => void) => ReactNode; trigger: ReactNode }) => (
     <>
       {trigger}

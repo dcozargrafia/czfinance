@@ -12,13 +12,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Section } from '#/shared/ui/page';
-import { Spinner } from '#/shared/ui/spinner';
+} from '@dqfinance/ui/alert-dialog';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Section } from '@dqfinance/ui/page';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useBankCredentials, useDeleteBankCredentials, useSaveBankCredentials } from './bank-sync-api';
 

@@ -3,7 +3,7 @@ import { useCategorySpending, useSpendingHistory } from '#/features/spending/spe
 import { useTransactionSummary } from '#/features/transactions/transactions-api';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Button } from '#/shared/ui/button';
+import { Button } from '@dqfinance/ui/button';
 import { isSettled, reached } from './partial';
 import { PeriodChange, PeriodFigures } from './period-totals';
 import { countsInstallments, monthTotals, totalsIn } from './totals';

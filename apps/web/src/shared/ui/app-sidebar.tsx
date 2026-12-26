@@ -13,7 +13,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarTrigger,
-} from '#/shared/ui/sidebar';
+} from '@dqfinance/ui/sidebar';
 
 /**
  * The desktop rail: every destination with its mono label in its titled block, collapsible to
@@ -39,17 +39,14 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
               role="group"
               aria-labelledby={label && `rail-${id}`}
               // The untitled block sinks to the bottom; collapsed to icons, a hairline stands in for the titles.
-              className="px-3 py-2 last:mt-auto group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:border-line group-data-[collapsible=icon]:first:border-t-0"
+              className="px-3 py-2 last:mt-auto group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:border-line group-data-[collapsible=icon]:first:border-t-0"
             >
               {label && (
-                <p
-                  id={`rail-${id}`}
-                  className="label-mono px-2 pt-2 pb-1 text-faint group-data-[collapsible=icon]:sr-only"
-                >
+                <p id={`rail-${id}`} className="label-mono px-2 py-2 text-faint group-data-[collapsible=icon]:sr-only">
                   {label()}
                 </p>
               )}
-              <SidebarMenu className="gap-0.5">
+              <SidebarMenu>
                 {items.map(({ to, label: itemLabel, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton asChild tooltip={itemLabel()} className="h-9 px-2 text-muted-foreground">

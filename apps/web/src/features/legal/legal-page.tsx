@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { currentLocale, localeNames, m, switchLocale, type Locale } from '#/shared/i18n';
 import { Logo, LogoMark } from '#/shared/ui/logo';
-import { Section, Sections } from '#/shared/ui/page';
+import { Section, Sections } from '@dqfinance/ui/page';
 
 /** The date this instance's legal pages were last reviewed. Bumped by the operator when they change. */
 export const LEGAL_LAST_UPDATED = '2026-12-11';

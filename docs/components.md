@@ -1,27 +1,62 @@
 # Components
 
-`shared/ui` holds shadcn/ui primitives restyled with the tokens. The palette, both themes, the type
-scale, spacing, radius, the cut and motion come from `@cozardev/tokens` (its own `DESIGN.md` has the
-values); how CZFinance uses them, the layout and the shell stay in
-[design.md](./design.md). Add a component with
-`pnpm dlx shadcn@latest add <name>` from `apps/web`, then run the checklist below.
+The generic components live in `packages/ui` (`@dqfinance/ui`): shadcn/ui primitives restyled with
+the tokens. The palette, both themes, the type scale, spacing, radius, the cut and motion come from
+`@cozardev/tokens` (its own `DESIGN.md` has the values); how CZFinance uses them, the layout and the
+shell stay in [design.md](./design.md).
+
+## See them: the catalogue
+
+`pnpm catalogue` opens a Storybook with every component of `packages/ui`, one page per component with
+its variants and states. It needs no account, API or database. The toolbar switches the theme, the
+language of the texts and the viewport (390 or 1440 px). Look there before writing markup by hand.
+
+The pages live in `apps/catalogue/src/`, one `<name>.stories.tsx` per file of `packages/ui/src/`. They
+show the rules below and do not repeat them. How the workspace is wired:
+[architecture.md](./architecture.md#workspaces).
+
+## Where a component lives
+
+A component goes in `packages/ui/src/` when another app could use it as it is: it knows no route, no
+feature, no catalog and no brand. Import it by its own entry, `@dqfinance/ui/button`. How the package
+is wired: [architecture.md](./architecture.md#workspaces).
+
+These stay in `apps/web/src/shared/ui/`, because each one is CZFinance:
+
+| File | Why it stays |
+| --- | --- |
+| `app-sidebar.tsx` | The app's destinations (`shared/navigation.ts`), its router links and its logo. The rail it is built on is the package's `Sidebar`. |
+| `route-state.tsx` | The not-found and error states: bound to the router, with the app's own sentences. |
+| `logo.tsx`, `brand/` | The CZFinance lockup, a trademark ([TRADEMARKS.md](../TRADEMARKS.md)). |
+| `focus-layout.tsx` | The signed-out layout: it carries the logo and the app's tagline. |
+| `theme-switch.tsx` | The theme cookie and its labels. It also tells the package's `Toaster` which theme is on screen. |
+| `app-ui-strings.tsx` | Hands the package its words from the app's catalog. |
+
+## Adding a component
+
+1. From `packages/ui`, run `pnpm dlx shadcn@latest add <name>`. It writes to `packages/ui/src/`. When it asks to overwrite a component that is already there, answer no: ours is restyled.
+2. Run the checklist below and add its row to the table.
+3. Add it to the catalogue, `apps/catalogue/src/<name>.stories.tsx`: a `Specimen` for each variant and for each state it has (hover, focus, disabled, invalid, pending, empty). `force` holds hover and focus without a pointer. What opens over the page (a dialog, a list) gets a story of its own, already open. Texts are real messages of `packages/i18n`. `pnpm test` fails while the file is missing; it cannot tell a missing state, so the review does.
+4. A word the component says on its own goes in `UiStrings` (`packages/ui/src/ui-strings.tsx`), in the app's `app-ui-strings.tsx` and in the catalogue's `.storybook/preview.tsx`. Text that changes per use is a prop.
 
 Checklist for every added component:
 
-- No `rounded-*`; `rounded-full` only for dots. The square comes from the package's `--radius` (0), which every `--radius-*` reads.
+- No `rounded-*`; `rounded-full` only for dots. The square comes from the tokens' `--radius` (0), which every `--radius-*` reads.
 - No `shadow-*`.
-- No `ring-*` focus styles and no `outline-none`: focus is the global 1px `signal` outline with a 4px offset (`styles.css`) plus the amount field's bottom line.
-- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Both themes come from the package, except `income` and `expense`, which are the app's own in `styles.css`, so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
-- The cut (`btn-cut`) reads the package's `--cut` scale: a component sets `--cut` on itself, never a number.
+- No `ring-*` focus styles and no `outline-none`: focus is the global 1px `signal` outline with a 4px offset (the package's `styles.css`) plus the amount field's bottom line.
+- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Both themes come from the tokens, except `income` and `expense`, which are the app's own in `apps/web/src/styles.css` (a component of `packages/ui` never uses them), so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
+- The cut (`btn-cut`) reads the tokens' `--cut` scale: a component sets `--cut` on itself, never a number.
 - Form labels, metadata and the `■ 0X` section markers are `label-mono`; a section's label is `type-heading` in `ink`; weights stay 400 or 500.
 - Lists stay hairline rows (`rowsClass`), not a box per item.
-- Every string comes from `packages/i18n`, both catalogs; hyphens, never em or en dashes.
+- Every string comes from `packages/i18n`, both catalogs, and reaches `packages/ui` through `UiStrings` or a prop; hyphens, never em or en dashes.
 
 | Component | Notes |
 | --- | --- |
 | `Button` | `default`: `ink` on `canvas`, hover `signal`, one per view at most (the top bar or the "+" holds it). `outline`: page actions ("Adjust balance", Confirm). `ghost`: icon buttons, Cancel, Skip. `link`: inline text with a drawn underline, for actions inside a section rail; it takes no box size. |
 | `Input` | Filled `surface`, square, 44px, 16px text (no iOS zoom). Border appears on hover/focus. |
-| `Select`, `Combobox`, `Autocomplete` | The trigger or input looks like `Input`; the list is a `raised` hairline panel under it, as wide as it, with `soft` rows that turn `surface` + `ink` when highlighted, a check on the chosen one, and `label-mono` group labels. `Select` (Radix) for short fixed lists; `CodeCombobox` (Base UI) to search long `{ code, label }` lists like countries and currencies; `Autocomplete` for free text with suggestions, like a bank's name. A select's "None" is the item `""` plus the same text as placeholder. No native `<select>` or `<datalist>`: Windows paints their lists with the system theme. |
+| `AmountField` | The amount a form is about, first and large: mono label, a `type-title` number without spin buttons, the currency or its picker at the right as `children`, an optional `description`. Focus is its bottom line in `signal`. `step` is `0.01`; each form passes its own `name`, `min` and `autoFocus`. A secondary amount stays an `Input`. |
+| `Checkbox` | A native checkbox with the system paint removed (`appearance-none`), so the form value, reset, space bar and label stay the browser's. 16px square, `muted-foreground` hairline (`line-strong` is too faint for a control), `ink` with a `canvas` tick when checked, never `signal`. Its touch area is 44px and takes no space, so keep 16px between it and another control. Always inside a `<label>` or with an `aria-label`. No bare `<input type="checkbox">`: the system paints it. |
+| `Select`, `Combobox`, `Autocomplete` | The trigger or input looks like `Input`; the list is a `raised` hairline panel under it, as wide as it, with `soft` rows marked as every [open list](#states) when highlighted, a check on the chosen one, and `label-mono` group labels. `Select` (Radix) for short fixed lists; `CodeCombobox` (Base UI) to search long `{ code, label }` lists like countries and currencies; `Autocomplete` for free text with suggestions, like a bank's name. A select's "None" is the item `""` plus the same text as placeholder. No native `<select>` or `<datalist>`: Windows paints their lists with the system theme. |
 | `Label`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `FieldGroup` | Forms are `FieldGroup` + `Field`: mono label above, control, description or error below. Validation sets `data-invalid` on the field and `aria-invalid` on the control; errors are `role="alert"`. |
 | `ToggleGroup` | Square mono chips with a hairline frame; the chosen one is inverted (`bg-ink text-canvas`). Expense/income, periods, filters. A single-select group never empties: the empty value of a second click is dropped. |
 | `Badge` | Mono tag with a hairline border: product type, currency, in transit. |
@@ -29,19 +64,28 @@ Checklist for every added component:
 | `Dialog`, `DialogPanel`, `AlertDialog` | Bottom sheet on mobile, centered square panel from `sm`. Overlay `canvas` at 90 %, no blur. `AlertDialog` confirms what runs immediately, like deleting a recurring expense. |
 | `Empty` | Empty states, left aligned, hairlines above and below, with an optional action. |
 | `Avatar`, `DropdownMenu` | The account: a square avatar with initials (mono), its dropdown names the user and offers Settings and Sign out. |
-| `Sidebar` | The desktop rail (from `xl`): shadcn `Sidebar` primitives, square, shadowless and token-only, `canvas` with a hairline on its right edge. Destinations in titled `SidebarGroup` blocks (`role="group"`, the title in `label-mono` `faint`), the last one pushed to the bottom. Mono labels, the current row in `ink` with a 1px `signal` mark at its left edge; collapsed to the 3rem icon rail, each row shows its label in a tooltip. |
+| `Sidebar` | The desktop rail (from `xl`): shadcn `Sidebar` primitives, square, shadowless and token-only, `canvas` with a hairline on its right edge. Destinations in titled `SidebarGroup` blocks (`role="group"`, the title in `label-mono` `faint`), the last one pushed to the bottom. Mono labels, the current row in `ink` with a 1px `signal` mark at its left edge; collapsed to the 3rem icon rail, each row shows its label in a tooltip. Focus is the global outline, so the rail keeps room for it: 6px between rows, 8px under a block title, and 8px at the sides when collapsed. |
 | `Tooltip` | The label of a collapsed rail row, on its right. A square `raised` panel with a `line` hairline and `label-mono` text, no arrow and no shadow. |
 | `Skeleton`, `ListSkeleton` | Loading states shaped like what they replace: `Skeleton` is a bare `surface` block, `ListSkeleton` is hairline rows. |
 | `Spinner` | Only inside a pending button, next to its text; the button also gets `disabled`. |
 | `Separator` | A lone divider line, where a `border-t` used to be. List rows keep `divide-y` through `rowsClass`. |
-| `Toaster` (sonner) | Mounted once in the root route. A successful create confirms with `toast.success(...)`; never for reads. |
-| `PageHeader`, `Sections`, `Section`, `Eyebrow`, `FocusLayout` | `shared/ui/page.tsx`: the page h1, the rail sections, the `■ 0X` marker (the section LED), and the signed-out layout (two-tone statement + panel). A page wraps its sections in `<Sections>`; each `<Section>` takes the next number (`01`, `02`, …) in render order, so pages never write an index and a section that renders only sometimes leaves no gap. A section heading is two lines: the LED and `0X` index above the label in `type-heading`. |
+| `Toaster` (sonner) | Mounted once in the root route, which passes it the theme on screen. A successful create confirms with `toast.success(...)`; never for reads. |
+| `PageHeader`, `Sections`, `Section`, `Eyebrow` | `packages/ui/src/page.tsx`: the page h1, the rail sections and the `■ 0X` marker (the section LED). A page wraps its sections in `<Sections>`; each `<Section>` takes the next number (`01`, `02`, …) in render order, so pages never write an index and a section that renders only sometimes leaves no gap. A section heading is two lines: the LED and `0X` index above the label in `type-heading`. |
+| `FocusLayout` | `shared/ui/focus-layout.tsx`, in the app: the signed-out layout (two-tone statement + panel). |
 | `TransactionRow` | `features/transactions`: title in `ink`, mono metadata (`date / source / category`), the signed amount on the right. Every movement list uses it. |
-| `Chart` | `shared/ui/chart.tsx` wraps Recharts (the only chart dependency). Lines for a balance over time, bars for amounts that belong to a month, nothing else. Lines: assets solid in `ink`, liabilities dashed in `muted-foreground`, so the dash tells them apart without relying on tone. A mono legend beside the title, a `line` grid, mono ticks with compact amounts on the Y axis (`150 mil`), a `line-strong` cursor, no area fills, no lilac. Every series spreads `useChartMotion()`: the line draws in with the tokens' reveal timing and none under reduced motion ([design.md](./design.md#motion)). Bars (`/spending`): solid `ink`, the month that has not ended hatched with an outline, the average a dashed `signal` line across them, and the amounts over the bars instead of a Y axis (past seven bars, only the unfinished month keeps its own); a line of text above says the average and why a bar is hatched. The tooltip is a square hairline panel with the month, then each series label beside its `formatMoney` value; the region carries an `aria-label` and the same points sit in an `sr-only` table beside it. |
+| `Chart` | `packages/ui/src/chart.tsx` wraps Recharts (the only chart dependency). Lines for a balance over time, bars for amounts that belong to a month, nothing else. Lines: assets solid in `ink`, liabilities dashed in `muted-foreground`, so the dash tells them apart without relying on tone. A mono legend beside the title, a `line` grid, mono ticks with compact amounts on the Y axis (`150 mil`), a `line-strong` cursor, no area fills, no lilac. Every series spreads `useChartMotion()`: the line draws in with the tokens' reveal timing and none under reduced motion ([design.md](./design.md#motion)). Bars (`/spending`): solid `ink`, the month that has not ended hatched with an outline, the average a dashed `signal` line across them, and the amounts over the bars instead of a Y axis (past seven bars, only the unfinished month keeps its own); a line of text above says the average and why a bar is hatched. The tooltip is a square hairline panel with the month, then each series label beside its `formatMoney` value; the region carries an `aria-label` and the same points sit in an `sr-only` table beside it. |
 | `Table` | Data with more than two columns, like the statement import preview: mono headers, hairline rows, no box, no zebra. |
 | `Textarea` | Pasted statement rows: filled `surface`, mono, grows with what it holds. A movement's description uses it too, in sans. |
 | `CardFace` | `features/accounts/card-face.tsx`: the 1.586 square-cornered face on a product's card page, with its color, brand (`label-mono`) and masked last 4. |
 
-States: hover changes tone or moves a row title 4px right, never size. Focus is a 1px `signal`
+## States
+
+Hover changes tone or moves a row title 4px right, never size. Focus is a 1px `signal`
 outline with a 4px offset (global); the amount field shows focus on its bottom line. Disabled is
 `opacity-50`.
+
+The active row of an open list or menu (`Select`, `Combobox`, `Autocomplete`, `DropdownMenu` and its
+submenu, checkbox and radio rows) turns `surface` and `ink` and gets a 1px `signal` outline inside its
+edge (`-outline-offset-1`), from the keyboard and the pointer alike. The background alone is not enough:
+`surface` on `raised` is 1.15:1 in light and 1.06:1 in dark. The outline goes inside because the panel
+clips whatever leaves the row. A destructive row keeps its `destructive` text.

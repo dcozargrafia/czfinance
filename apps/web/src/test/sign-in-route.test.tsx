@@ -11,7 +11,7 @@ vi.mock('@tanstack/react-router', () => ({
   },
   useSearch: () => ({}),
 }));
-vi.mock('#/shared/ui/page', () => ({ FocusLayout: () => null }));
+vi.mock('#/shared/ui/focus-layout', () => ({ FocusLayout: () => null }));
 vi.mock('#/features/auth/sign-in-form', () => ({ SignInForm: () => null }));
 
 describe('sign-in search', () => {

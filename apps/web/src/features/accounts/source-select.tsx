@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { m } from '#/shared/i18n';
-import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@dqfinance/ui/field';
 import {
   Select,
   SelectContent,
@@ -9,7 +9,7 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from '#/shared/ui/select';
+} from '@dqfinance/ui/select';
 import type { SourceOption } from './sources';
 
 /** Grouped source picker (bank, then account-level items). The empty option clears the choice. */

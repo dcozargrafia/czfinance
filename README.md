@@ -39,6 +39,7 @@ Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading
 | Task | Command |
 | --- | --- |
 | Type-check, test, build everything | `pnpm check-types && pnpm test && pnpm build` |
+| See every UI component, with no account or API | `pnpm catalogue` |
 | New migration after editing a `*.schema.ts` | `pnpm --filter @dqfinance/api db:generate` |
 | Regenerate the Better Auth schema after changing plugins | `pnpm --filter @dqfinance/api auth:schema` |
 | Regenerate Worker binding types after editing `wrangler.jsonc` | `pnpm --filter @dqfinance/api cf-typegen` |

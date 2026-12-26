@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient } from '#/features/auth/auth-client';
 import { useSeedDemo } from './demo-api';
 

@@ -6,9 +6,9 @@ import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { todayDate } from '#/shared/dates';
 import { periodRange, type Period } from '#/shared/periods';
-import { Button } from '#/shared/ui/button';
-import { rowsClass } from '#/shared/ui/page';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { Button } from '@dqfinance/ui/button';
+import { rowsClass } from '@dqfinance/ui/page';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { isSettled, partial, reached } from './partial';
 import { totalsIn } from './totals';
 

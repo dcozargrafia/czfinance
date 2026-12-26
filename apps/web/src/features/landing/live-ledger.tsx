@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cn } from 'cn';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
-import { rowsClass } from '#/shared/ui/page';
+import { rowsClass } from '@dqfinance/ui/page';
 import { useInView, useReducedMotion, useTweened } from './motion';
 
 /** The demo's currency, so the landing and the demo tell the same story. */

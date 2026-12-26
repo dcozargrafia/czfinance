@@ -4,11 +4,11 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { sourceLabel } from '#/shared/source-label';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { FieldError } from '#/shared/ui/field';
-import { rowsClass } from '#/shared/ui/page';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { FieldError } from '@dqfinance/ui/field';
+import { rowsClass } from '@dqfinance/ui/page';
 import { NewRecurringForm } from './new-recurring-form';
 import { useDismissSubscriptionSuggestion, type SubscriptionSuggestion } from './recurring-expenses-api';
 

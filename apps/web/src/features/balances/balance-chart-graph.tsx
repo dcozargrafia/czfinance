@@ -4,9 +4,15 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import type { SourceRef } from '#/features/accounts/sources';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
-import { Skeleton } from '#/shared/ui/skeleton';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  useChartMotion,
+  type ChartConfig,
+} from '@dqfinance/ui/chart';
+import { Skeleton } from '@dqfinance/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { useBalanceHistory } from './balances-api';
 
 type Range = '3' | '12';

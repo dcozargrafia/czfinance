@@ -1,6 +1,6 @@
 {
   "name": "dqfinance",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -9,14 +9,16 @@
     "deploy": "pnpm --filter @dqfinance/web run deploy",
     "dev": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/web dev",
     "dev:turbo": "turbo run dev",
-    "test": "pnpm --filter @dqfinance/api test && pnpm --filter @dqfinance/web test && node --test 'scripts/*.test.mjs'",
-    "check-types": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/api check-types && pnpm --filter @dqfinance/web check-types",
+    "catalogue": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/catalogue storybook",
+    "catalogue:build": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/catalogue build-storybook",
+    "test": "pnpm --filter @dqfinance/api test && pnpm --filter @dqfinance/ui test && pnpm --filter @dqfinance/web test && pnpm --filter @dqfinance/catalogue test && node --test 'scripts/*.test.mjs'",
+    "check-types": "pnpm --filter @dqfinance/i18n build && pnpm --filter @dqfinance/api check-types && pnpm --filter @dqfinance/ui check-types && pnpm --filter @dqfinance/web check-types && pnpm --filter @dqfinance/catalogue check-types",
     "db:migrate:local": "pnpm --filter @dqfinance/web db:migrate:local",
     "format": "node scripts/prettier-git-files.mjs --write",
     "format:check": "node scripts/prettier-git-files.mjs --check",
     "prepare": "node scripts/install-hooks.mjs",
     "version:bump": "node scripts/version.mjs",
-    "lint:react": "react-doctor apps/web --no-supply-chain -y"
+    "lint:react": "react-doctor apps/web --no-supply-chain -y && react-doctor packages/ui --no-supply-chain -y"
   },
   "devDependencies": {
     "prettier": "3.9.6",

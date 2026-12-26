@@ -11,11 +11,11 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The connections section has its own suite; this one reads the badges it feeds.
 vi.mock('#/features/accounts/bank-connections-section', () => ({ BankConnectionsSection: () => null }));
 // Menus and panels are not the subject: inline them so the product rows are reachable.
-vi.mock('#/shared/ui/dropdown-menu', () => {
+vi.mock('@dqfinance/ui/dropdown-menu', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return { DropdownMenu: Pass, DropdownMenuTrigger: Pass, DropdownMenuContent: Pass, DropdownMenuItem: Pass };
 });
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 vi.mock('@tanstack/react-router', () => ({

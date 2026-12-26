@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { Field, FieldDescription, FieldError, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Section } from '#/shared/ui/page';
+import { Button } from '@dqfinance/ui/button';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Section } from '@dqfinance/ui/page';
 import { ApiError } from '#/shared/api';
 import { disablePush, enablePush, hasPushSubscription, pushServerConfigured, pushSupported } from './push-api';
 import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiState } from './push-state';

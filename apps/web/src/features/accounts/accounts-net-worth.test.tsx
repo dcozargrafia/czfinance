@@ -15,11 +15,11 @@ vi.mock('#/features/accounts/bank-connections-section', () => ({ BankConnections
 vi.mock('#/features/balances/balance-chart-graph', () => ({
   default: ({ currency }: { currency: string }) => <p>{`${m.history_title()} ${currency}`}</p>,
 }));
-vi.mock('#/shared/ui/dropdown-menu', () => {
+vi.mock('@dqfinance/ui/dropdown-menu', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return { DropdownMenu: Pass, DropdownMenuTrigger: Pass, DropdownMenuContent: Pass, DropdownMenuItem: Pass };
 });
-vi.mock('#/shared/ui/dialog-panel', () => ({
+vi.mock('@dqfinance/ui/dialog-panel', () => ({
   DialogPanel: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 vi.mock('@tanstack/react-router', () => ({

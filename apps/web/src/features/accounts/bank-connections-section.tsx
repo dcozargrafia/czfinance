@@ -14,13 +14,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { Input } from '#/shared/ui/input';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Section, rowsClass } from '#/shared/ui/page';
+} from '@dqfinance/ui/alert-dialog';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { Input } from '@dqfinance/ui/input';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Section, rowsClass } from '@dqfinance/ui/page';
 import { useBankCredentials } from '../settings/bank-sync-api';
 import { useSettings } from '../settings/settings-api';
 import { listProducts, useAccounts } from './accounts-api';

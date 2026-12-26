@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { m } from '#/shared/i18n';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '#/shared/ui/toggle-group';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import {
   CARD_FACE_COLORS,
   brandLabel,

@@ -1,9 +1,9 @@
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Button } from '#/shared/ui/button';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Section, rowsClass } from '#/shared/ui/page';
+import { Button } from '@dqfinance/ui/button';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Section, rowsClass } from '@dqfinance/ui/page';
 import { CardStatementDialog } from './card-statement-dialog';
 import { useCardCycles, type CardCycle } from './card-statements-api';
 

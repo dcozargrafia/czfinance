@@ -12,13 +12,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '#/shared/ui/alert-dialog';
-import { Badge } from '#/shared/ui/badge';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '#/shared/ui/empty';
-import { ListSkeleton } from '#/shared/ui/list-skeleton';
-import { Eyebrow, rowsClass } from '#/shared/ui/page';
+} from '@dqfinance/ui/alert-dialog';
+import { Badge } from '@dqfinance/ui/badge';
+import { Button } from '@dqfinance/ui/button';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
+import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
 import { NewRecurringTransferForm } from './new-recurring-transfer-form';
 import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api';
 

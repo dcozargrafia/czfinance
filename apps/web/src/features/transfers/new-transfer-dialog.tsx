@@ -11,12 +11,13 @@ import { SourceSelect } from '#/features/accounts/source-select';
 import { useSettings } from '#/features/settings/settings-api';
 import { dayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
-import { Button } from '#/shared/ui/button';
-import { DialogPanel } from '#/shared/ui/dialog-panel';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '#/shared/ui/field';
-import { Input } from '#/shared/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/shared/ui/select';
-import { Spinner } from '#/shared/ui/spinner';
+import { Button } from '@dqfinance/ui/button';
+import { Checkbox } from '@dqfinance/ui/checkbox';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Input } from '@dqfinance/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
+import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { useCreateTransfer } from './transfers-api';
 
@@ -105,7 +106,9 @@ export function NewTransferForm({
 
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="transfer-amount">{`${m.label_amount()} (${from?.currency ?? ''})`}</FieldLabel>
+            <FieldLabel htmlFor="transfer-amount">
+              {from ? `${m.label_amount()} (${from.currency})` : m.label_amount()}
+            </FieldLabel>
             <Input
               id="transfer-amount"
               name="amount"
@@ -178,7 +181,7 @@ export function NewTransferForm({
         </Field>
 
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="inTransit" className="mt-1 size-4 accent-signal" />
+          <Checkbox name="inTransit" className="mt-1" />
           <span>
             {m.transfers_in_transit()}
             <span className="block text-muted-foreground">{m.transfers_in_transit_hint()}</span>

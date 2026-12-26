@@ -17,7 +17,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('#/features/auth/auth-client', () => ({ authClient: { useSession: () => ({ data: null }) } }));
 
 // Radix dialogs need a browser; the flow is what the row, the detail and the list carry.
-vi.mock('#/shared/ui/dialog', async () => {
+vi.mock('@dqfinance/ui/dialog', async () => {
   const { createContext, useContext } = await import('react');
   const Open = createContext<{ open: boolean; setOpen: (next: boolean) => void }>({
     open: false,
@@ -50,7 +50,7 @@ vi.mock('#/shared/ui/dialog', async () => {
 });
 
 // Radix selects need a browser; a native select carries the chosen value the same way.
-vi.mock('#/shared/ui/select', () => ({
+vi.mock('@dqfinance/ui/select', () => ({
   Select: ({
     children,
     value,

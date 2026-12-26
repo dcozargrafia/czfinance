@@ -12,7 +12,13 @@ import {
 } from 'recharts';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatCompact, formatMoney } from '#/shared/money';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, useChartMotion, type ChartConfig } from '#/shared/ui/chart';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  useChartMotion,
+  type ChartConfig,
+} from '@dqfinance/ui/chart';
 import type { SpendingFigures } from './spending-api';
 import { columnMonth, longMonth, shortMonth } from './spending-months';
 
