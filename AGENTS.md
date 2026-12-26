@@ -25,7 +25,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 - Placing a file, importing across features, deriving a balance or a source, creating the auth instance, adding work to the cron, or changing `turbo.json`: [docs/architecture.md](./docs/architecture.md), and what each feature folder owns: [docs/features.md](./docs/features.md).
 - Writing an MCP tool or changing the OAuth flow: [docs/mcp.md](./docs/mcp.md).
 - Naming a domain noun: [docs/glossary.md](./docs/glossary.md).
-- Building UI: [docs/design.md](./docs/design.md) for how the app uses the tokens, the layout and the shell, [docs/components.md](./docs/components.md) for the component catalogue, and [docs/screens.md](./docs/screens.md) for what a route holds.
+- Building UI: [docs/design.md](./docs/design.md) for how the app uses the tokens, the layout and the shell, [docs/components.md](./docs/components.md) for the components and their rules (`pnpm catalogue` shows them all; a new one needs its stories), and [docs/screens.md](./docs/screens.md) for what a route holds.
 - Changing the data model or a design decision (D1–D16): [docs/domain.md](./docs/domain.md).
 - Branching, merging, releasing, deploying or rolling back: [docs/git-and-deploy.md](./docs/git-and-deploy.md).
 - Taking a fix from upstream or proposing one back: [docs/upstream.md](./docs/upstream.md).

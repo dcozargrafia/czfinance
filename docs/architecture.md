@@ -57,7 +57,8 @@ flowchart TB
 
 - `apps/api`: REST API, OAuth 2.1 authorization server, and the MCP server at `/mcp` (Hono, D1 + Drizzle). A library, not a Worker of its own. MCP wiring: [mcp.md](./mcp.md).
 - `apps/web`: the web app, plus the OAuth sign-in and consent pages (TanStack Start). It is the one Cloudflare Worker: `src/server.ts` hands `/api/*`, `/.well-known/*` and `/mcp` to `apps/api` and the rest to TanStack Start, so both share one origin and the session cookie is first-party.
-- `packages/i18n`: the one message catalog both apps use (Paraglide).
+- `apps/catalogue`: a Storybook of the components in `packages/ui`, for development only. It is never deployed.
+- `packages/i18n`: the one message catalog every app uses (Paraglide).
 - `packages/ui`: the generic components and their `styles.css`, for any app of the workspace. It imports nothing from `apps/` or from `packages/i18n`.
 
 `packages/ui` ships its TypeScript source, with no build step: the app that imports it compiles it, so Fast Refresh and React Compiler treat it like the app's own code. What follows from that:
@@ -69,6 +70,13 @@ flowchart TB
 - **No `sideEffects` field in its `package.json`:** it made the client build split into 17 more chunks (+10 kB gzip).
 
 What belongs in the package and what stays in the app: [components.md](./components.md#where-a-component-lives).
+
+`apps/catalogue` is an app of its own because its stories need both `packages/ui` and the texts of `packages/i18n`, which `packages/ui` may not import.
+
+- **Its scripts are `storybook` and `build-storybook`, never `dev` or `build`**, so `turbo run build` skips it, and the root `pnpm build` never names it. CI runs `pnpm catalogue:build` as a step of its own.
+- **`storybook build` only bundles:** a story that throws when it paints still builds. `src/catalogue.test.ts` (part of `pnpm test`) renders every story in happy-dom, and fails when a component has none. happy-dom has no layout, so a broken style passes.
+- **Its `vite.config.ts` has React Compiler, like the app's, and not the Cloudflare or TanStack Start plugins:** it runs without the Worker.
+- **A dependency it shares with `apps/web` keeps the same range.** After installing one, read the lockfile diff: pnpm may move a package the app ships (adding Recharts here moved its `reselect`).
 
 The Worker's `wrangler.jsonc` sits at the repo root, where the Deploy to Cloudflare button reads it; the Vite plugin points at it with `configPath`. Run `wrangler` from `apps/web` with an explicit `-c`: Wrangler ignores the build's redirected config when the user config lives in another directory.
 
