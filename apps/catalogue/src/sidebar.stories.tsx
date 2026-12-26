@@ -47,9 +47,14 @@ function Rail({ open }: { open: boolean }) {
         <SidebarHeader className="h-16 border-b border-line" />
         <SidebarContent className="gap-0 py-2">
           {groups.map(({ label, items }) => (
-            <SidebarGroup key={label ?? 'untitled'} role="group" aria-label={label} className="px-3 last:mt-auto">
+            <SidebarGroup
+              key={label ?? 'untitled'}
+              role="group"
+              aria-label={label}
+              className="px-3 last:mt-auto group-data-[collapsible=icon]:px-2"
+            >
               {label && (
-                <p className="label-mono px-2 pt-2 pb-1 text-faint group-data-[collapsible=icon]:sr-only">{label}</p>
+                <p className="label-mono px-2 py-2 text-faint group-data-[collapsible=icon]:sr-only">{label}</p>
               )}
               <SidebarMenu>
                 {items.map(({ label: itemLabel, icon: Icon, active }) => (
