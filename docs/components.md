@@ -5,6 +5,16 @@ the tokens. The palette, both themes, the type scale, spacing, radius, the cut a
 `@cozardev/tokens` (its own `DESIGN.md` has the values); how CZFinance uses them, the layout and the
 shell stay in [design.md](./design.md).
 
+## See them: the catalogue
+
+`pnpm catalogue` opens a Storybook with every component of `packages/ui`, one page per component with
+its variants and states. It needs no account, API or database. The toolbar switches the theme, the
+language of the texts and the viewport (390 or 1440 px). Look there before writing markup by hand.
+
+The pages live in `apps/catalogue/src/`, one `<name>.stories.tsx` per file of `packages/ui/src/`. They
+show the rules below and do not repeat them. How the workspace is wired:
+[architecture.md](./architecture.md#workspaces).
+
 ## Where a component lives
 
 A component goes in `packages/ui/src/` when another app could use it as it is: it knows no route, no
@@ -26,7 +36,8 @@ These stay in `apps/web/src/shared/ui/`, because each one is CZFinance:
 
 1. From `packages/ui`, run `pnpm dlx shadcn@latest add <name>`. It writes to `packages/ui/src/`. When it asks to overwrite a component that is already there, answer no: ours is restyled.
 2. Run the checklist below and add its row to the table.
-3. A word the component says on its own goes in `UiStrings` (`packages/ui/src/ui-strings.tsx`) and in the app's `app-ui-strings.tsx`. Text that changes per use is a prop.
+3. Add it to the catalogue, `apps/catalogue/src/<name>.stories.tsx`: a `Specimen` for each variant and for each state it has (hover, focus, disabled, invalid, pending, empty). `force` holds hover and focus without a pointer. What opens over the page (a dialog, a list) gets a story of its own, already open. Texts are real messages of `packages/i18n`. `pnpm test` fails while the file is missing; it cannot tell a missing state, so the review does.
+4. A word the component says on its own goes in `UiStrings` (`packages/ui/src/ui-strings.tsx`) in the app's `app-ui-strings.tsx` and in the catalogue's `.storybook/preview.tsx`. Text that changes per use is a prop.
 
 Checklist for every added component:
 
