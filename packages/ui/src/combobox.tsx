@@ -71,9 +71,9 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   );
 }
 
-/** Rows in `soft`; the highlighted one gets `surface` and `ink`. Same look as SelectItem. */
+/** Rows in `soft`; the highlighted one gets `surface`, `ink` and an inner `signal` outline. Same look as SelectItem. */
 const itemClass =
-  'relative flex w-full cursor-default items-center gap-2 py-2.5 pr-9 pl-2.5 text-base text-soft select-none data-highlighted:bg-surface data-highlighted:text-ink data-selected:text-ink data-disabled:pointer-events-none data-disabled:opacity-50';
+  'relative flex w-full cursor-default items-center gap-2 py-2.5 pr-9 pl-2.5 text-base text-soft select-none data-highlighted:bg-surface data-highlighted:text-ink data-highlighted:outline-1 data-highlighted:-outline-offset-1 data-selected:text-ink data-disabled:pointer-events-none data-disabled:opacity-50';
 
 function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.Props) {
   return (

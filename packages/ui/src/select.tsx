@@ -79,13 +79,13 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
   );
 }
 
-/** Rows in `soft`; the highlighted one gets `surface` and `ink`, the chosen one a check. */
+/** Rows in `soft`; the highlighted one gets `surface`, `ink` and an inner `signal` outline, the chosen one a check. */
 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-default items-center gap-2 py-2.5 pr-9 pl-2.5 text-base text-soft select-none focus:bg-surface focus:text-ink data-[state=checked]:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+        'relative flex w-full cursor-default items-center gap-2 py-2.5 pr-9 pl-2.5 text-base text-soft select-none focus:bg-surface focus:text-ink data-highlighted:outline-1 data-highlighted:-outline-offset-1 data-[state=checked]:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}
       {...props}
