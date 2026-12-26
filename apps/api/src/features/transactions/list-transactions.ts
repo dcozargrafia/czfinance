@@ -5,6 +5,7 @@ import type { Db } from '../../db';
 import { isoDate } from '../../shared/dates';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
+import { afterCursor, cutPage, pageCursor, rowIdOf } from '../../shared/page-cursor';
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
 import { cardProduct } from './card-currency';
 import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
@@ -44,6 +45,7 @@ export const listTransactionsInput = z.object({
   to: isoDate.optional().describe('Exclusive end date, YYYY-MM-DD (user timezone)'),
   q: searchQuery.optional(),
   limit: z.number().int().min(1).max(200).optional().describe('Defaults to 50'),
+  cursor: pageCursor.optional(),
 });
 
 // The bank behind a source: the product's own bank account, and the one of a card's product.
@@ -69,7 +71,7 @@ const searchableCategoryName = (locale: Locale) => {
  */
 export function transactionFilters(
   userId: string,
-  input: Omit<z.infer<typeof listTransactionsInput>, 'limit'>,
+  input: Omit<z.infer<typeof listTransactionsInput>, 'limit' | 'cursor'>,
   timeZone = 'UTC',
   locale?: Locale,
 ) {
@@ -95,16 +97,19 @@ export function transactionFilters(
   );
 }
 
-export async function listTransactions(
+/** One page, newest first, and the cursor of the next one: null when there are no more rows. */
+export async function listTransactionsPage(
   db: Db,
   userId: string,
   locale: Locale,
   input: z.infer<typeof listTransactionsInput>,
 ) {
+  const limit = input.limit ?? 50;
   const { timezone } = await requireSettings(db, userId);
   const rows = await db
     .select({
       transaction,
+      rowId: rowIdOf(transaction),
       productName: product.name,
       walletName: cashWallet.name,
       cardName: card.name,
@@ -126,11 +131,17 @@ export async function listTransactions(
     .leftJoin(sourceBank, eq(sourceBank.id, sourceAccount.bankId))
     .leftJoin(cardAccount, eq(cardAccount.id, cardProduct.bankAccountId))
     .leftJoin(cardBank, eq(cardBank.id, cardAccount.bankId))
-    .where(transactionFilters(userId, input, timezone, locale))
-    .orderBy(desc(transaction.occurredAt))
-    .limit(input.limit ?? 50);
+    .where(
+      and(
+        transactionFilters(userId, input, timezone, locale),
+        afterCursor(transaction.occurredAt, transaction, input.cursor),
+      ),
+    )
+    .orderBy(desc(transaction.occurredAt), desc(rowIdOf(transaction)))
+    .limit(limit + 1);
 
-  return rows.map(({ transaction: t, ...joined }) => ({
+  const { page, nextCursor } = cutPage(rows, limit, (row) => ({ at: row.transaction.occurredAt, rowId: row.rowId }));
+  const items = page.map(({ transaction: t, ...joined }) => ({
     id: t.id,
     type: t.type,
     amount: fromCents(t.amountCents),
@@ -158,6 +169,13 @@ export async function listTransactions(
     recurringExpenseId: t.recurringExpenseId,
     occurredAt: t.occurredAt.toISOString(),
   }));
+  return { items, nextCursor };
+}
+
+/** The rows of one page alone, for the callers that show a fixed number of them. */
+export async function listTransactions(...args: Parameters<typeof listTransactionsPage>) {
+  const { items } = await listTransactionsPage(...args);
+  return items;
 }
 
 export type TransactionListItem = Awaited<ReturnType<typeof listTransactions>>[number];

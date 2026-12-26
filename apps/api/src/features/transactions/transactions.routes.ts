@@ -6,7 +6,7 @@ import { httpPushEffects } from '../push/send-push';
 import { createTransaction, createTransactionInput } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
 import { importTransactions, importTransactionsInput } from './import-transactions';
-import { listTransactions, listTransactionsInput } from './list-transactions';
+import { listTransactions, listTransactionsInput, listTransactionsPage } from './list-transactions';
 import { setTransactionsExcluded, setTransactionsExcludedInput } from './set-transactions-excluded';
 import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
 import { updateTransaction, updateTransactionInput } from './update-transaction';
@@ -15,6 +15,9 @@ export const transactionsRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', queryParams(listTransactionsInput), async (c) =>
     c.json(await listTransactions(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
+  )
+  .get('/page', queryParams(listTransactionsInput), async (c) =>
+    c.json(await listTransactionsPage(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
   .get('/summary', queryParams(summarizeTransactionsInput), async (c) =>
     c.json(await summarizeTransactions(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),

@@ -9,7 +9,7 @@ import { requireSettings } from '../settings/get-settings';
 import { listTransactionsInput, transactionFilters } from './list-transactions';
 import { transaction } from './transaction.schema';
 
-export const summarizeTransactionsInput = listTransactionsInput.omit({ limit: true });
+export const summarizeTransactionsInput = listTransactionsInput.omit({ limit: true, cursor: true });
 
 /**
  * Income and expense totals per currency for the same filters as the list, summed in SQL so no
