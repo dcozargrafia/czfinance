@@ -199,7 +199,7 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
             <Select name="currency" defaultValue={defaultCurrency}>
               <SelectTrigger
                 aria-label={m.label_currency()}
-                className="label-mono h-9 w-24 self-center border border-line-strong bg-transparent"
+                className="label-mono h-9 w-auto shrink-0 self-center border border-line-strong bg-transparent"
               >
                 <SelectValue />
               </SelectTrigger>
