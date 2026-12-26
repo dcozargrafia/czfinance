@@ -23,7 +23,7 @@ import { Eyebrow, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Skeleton } from '@dqfinance/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { BalanceChart } from './balance-chart';
-import { useBalances } from './balances-api';
+import { useBalances } from '#/features/accounts/balances-api';
 import { PeriodTotals } from './period-totals';
 import { ViewAll } from './view-all';
 

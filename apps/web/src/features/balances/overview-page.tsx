@@ -15,7 +15,7 @@ import { formatMoney } from '#/shared/money';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Skeleton } from '@dqfinance/ui/skeleton';
-import { useBalances } from './balances-api';
+import { useBalances } from '#/features/accounts/balances-api';
 import { OverviewPeriod } from './overview-period';
 import { OverviewWatch } from './overview-watch';
 import { netWorth } from './totals';
