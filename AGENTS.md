@@ -15,7 +15,8 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 
 - **Money** is integer cents (`amount_cents`), always positive; `type` carries the sign. Convert with `toCents`/`fromCents` from `apps/api/src/shared/money.ts`. Cents for every currency, not ISO minor units: ICU reports 0 digits for COP.
 - **Ownership:** every query on user data filters by `userId`, taken only from the session (`requireSession`) or the MCP token's `sub`.
-- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [docs/design.md](./docs/design.md). `styles.css` only maps tokens to Tailwind and holds the money colors (`--income`, `--expense`).
+- **Tokens** (palette, type, space, radius, cut, motion) belong to `@cozardev/tokens`. Change them in that package's repository, publish, then bump the version here; the steps are in [docs/design.md](./docs/design.md). `packages/ui/src/styles.css` maps tokens to Tailwind; `apps/web/src/styles.css` holds the money colors (`--income`, `--expense`).
+- **Shared components** (`packages/ui`) import nothing from `apps/` or `packages/i18n`; which ones stay in the app is in [docs/components.md](./docs/components.md#where-a-component-lives).
 - **Balances** are computed, never stored (design D1); editing one inserts a `balance_adjustment` (D2). Transfers, adjustments and excluded movements are never income or expense (D3).
 
 ## Read before
