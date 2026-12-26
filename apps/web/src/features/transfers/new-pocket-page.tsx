@@ -11,9 +11,9 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Section, Sections } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
-import { useCreateTransfer } from '../transfers/transfers-api';
-import { listProducts, useAccounts, useCreateProduct } from './accounts-api';
-import { percentToBps } from './rates';
+import { listProducts, useAccounts, useCreateProduct } from '#/features/accounts/accounts-api';
+import { percentToBps } from '#/features/accounts/rates';
+import { useCreateTransfer } from './transfers-api';
 
 const FORM_ID = 'new-pocket-form';
 

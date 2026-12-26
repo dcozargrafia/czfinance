@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { m } from '#/shared/i18n';
-import { useBalances } from '../balances/balances-api';
 import { useAccounts } from './accounts-api';
+import { useBalances } from './balances-api';
 
 export type SourceRef = { type: 'product' | 'cash_wallet' | 'card'; id: string };
 

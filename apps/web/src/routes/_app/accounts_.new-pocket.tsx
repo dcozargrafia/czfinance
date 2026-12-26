@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { NewPocketPage } from '#/features/accounts/new-pocket-page';
+import { NewPocketPage } from '#/features/transfers/new-pocket-page';
 
 // The accounts page links here with the product the pocket will live in.
 const newPocketSearch = z.object({
