@@ -50,7 +50,7 @@ const transfer = (over: Record<string, unknown>) => ({
 });
 
 function renderPage(data: unknown[]) {
-  respond('transfers.$get', data);
+  respond('transfers.page.$get', { items: data, nextCursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
