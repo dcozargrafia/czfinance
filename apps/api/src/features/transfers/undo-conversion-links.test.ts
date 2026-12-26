@@ -7,6 +7,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
 const { createDb } = await import('../../db.ts');
+const { deleteCategory } = await import('../categories/delete-category.ts');
 const { mergeCategories } = await import('../categories/merge-categories.ts');
 const { deleteRecurringExpense } = await import('../recurring-expenses/confirm-recurring-expense.ts');
 const { convertRecurringExpense } = await import('../recurring-transfers/convert-recurring-expense.ts');
@@ -96,6 +97,41 @@ test('after merging its category twice in a row, the movement returns in the las
     recurring_transfer_id: null,
   });
   assert.equal(count(sqlite, 'transfer'), 0);
+});
+
+const systemKeyOf = (sqlite: DatabaseSync, id: string) =>
+  sqlite
+    .prepare('SELECT system_key FROM category WHERE id = (SELECT category_id FROM "transaction" WHERE id = ?)')
+    .get(id)!.system_key;
+
+test('after deleting its category, the movement returns in Other expenses and the answer says so', async () => {
+  const { sqlite, db } = setup();
+  seedMovement(sqlite, 'tx-1');
+  const { transferId } = await convertToTransfer(db, USER_ID, { transactionId: 'tx-1', otherSide: toSavings });
+  await deleteCategory(db, USER_ID, 'category-1');
+
+  const result = await undoTransferConversion(db, USER_ID, transferId);
+
+  assert.deepEqual(result, { id: transferId, restored: 1, fallbackCategories: ['other_expense'] });
+  assert.equal(systemKeyOf(sqlite, 'tx-1'), 'other_expense');
+  assert.equal(count(sqlite, 'transfer'), 0);
+});
+
+test('only the movement whose category was deleted changes category', async () => {
+  const { sqlite, db } = setup();
+  seedMovement(sqlite, 'out');
+  seedMovement(sqlite, 'in', { type: 'income', product: 'product-2', category: 'category-pay' });
+  const { transferId } = await convertToTransfer(db, USER_ID, {
+    transactionId: 'out',
+    counterpartTransactionId: 'in',
+  });
+  await deleteCategory(db, USER_ID, 'category-pay');
+
+  const result = await undoTransferConversion(db, USER_ID, transferId);
+
+  assert.deepEqual(result.fallbackCategories, ['other_income']);
+  assert.equal(movement(sqlite, 'out').category_id, 'category-1');
+  assert.equal(systemKeyOf(sqlite, 'in'), 'other_income');
 });
 
 test('a merge moves only its own category in a conversion of two movements', async () => {
