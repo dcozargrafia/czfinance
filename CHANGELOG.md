@@ -8,6 +8,33 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-26
+
+### Changed
+
+- **Checkboxes follow the app's design** (PR #152, #134) — **Daniel Cózar** (`@dcozargrafia`): square and in the app's own colors in both themes, instead of the system's look, and easier to tap on a phone.
+- **"Cantidad" instead of "Monto" in Spanish** (PR #154, #153) — **Daniel Cózar** (`@dcozargrafia`): the amount label and every sentence that said "monto" or "importe" now use the same word. English does not change.
+
+### Fixed
+
+- **No more empty parentheses in a new transfer** (PR #154, #153) — **Daniel Cózar** (`@dcozargrafia`): the amount label read "Amount ()" until a source was chosen. It now adds the currency only once there is one, as in "Amount (EUR)".
+- **The whole currency code in New account** (PR #157, #155) — **Daniel Cózar** (`@dcozargrafia`): the currency selector next to the opening balance cut the last letter of the code, so "USD" read "USI". It now takes the width its code needs, on a phone and on a desktop.
+- **Focus marks and the file field** (PR #160, #159) — **Daniel Cózar** (`@dcozargrafia`):
+  - The text of a file field ("Choose file") sits in the middle of the field, not at its top.
+  - A row of the desktop rail shows the same focus outline as every other control. The rows are a little further apart so it never touches the next one, and it is whole on the collapsed rail too.
+  - Moving through an open list or menu, the active row has a complete outline inside its edge. Before, the panel cut its sides, and searchable lists marked the row with a background that was hard to see in the dark theme.
+
+### Development
+
+- **The shared components are a workspace package, `@dqfinance/ui`** (PR #156, #132) — **Daniel Cózar** (`@dcozargrafia`):
+  - Any app of the workspace can import them (`@dqfinance/ui/button`) with their Tailwind mapping and base styles (`@dqfinance/ui/styles.css`). The app looks and behaves the same.
+  - An app gives the components their words through `UiStringsProvider`; the text stays in `packages/i18n`.
+  - The shell, the brand, the theme switch and the router states stay in `apps/web/src/shared/ui`; `docs/components.md` lists each with its reason. `shadcn add` now runs from `packages/ui`.
+- **A catalogue of the shared components** (PR #158, #133) — **Daniel Cózar** (`@dcozargrafia`):
+  - `pnpm catalogue` opens a Storybook with every component of `@dqfinance/ui`, its variants and its states, in both themes and both languages, without an account or the API. It is never deployed.
+  - A new component needs its stories: `pnpm test` fails when one is missing or does not render, and CI builds the catalogue.
+- **Shared `Checkbox` and `AmountField`** (PR #152, #134) — **Daniel Cózar** (`@dcozargrafia`): the five native checkboxes and the three copies of the large amount field now come from the shared components, and Sign out in the menu is a `Button`. Both have a row in `docs/components.md`.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
