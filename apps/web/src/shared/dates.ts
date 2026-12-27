@@ -39,7 +39,7 @@ export const dayToIso = (day: string) => {
   return timeZone ? noonIn(timeZone, day) : new Date(`${day}T12:00`).toISOString();
 };
 
-/** New movements dated today should count immediately, even before local noon. */
+/** What a form sends for a movement or a transfer: one dated today counts at once, even before noon. */
 export const movementDayToIso = (day: string) => {
   const now = new Date();
   return day === dayOf(now) ? now.toISOString() : dayToIso(day);
