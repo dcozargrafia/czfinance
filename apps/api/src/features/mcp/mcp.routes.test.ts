@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../app-env.ts';
@@ -175,4 +176,28 @@ test('MCP: an agent follows nextCursor to the end of each list, and the last pag
     } while (cursor && pages.length < 5);
     assert.deepEqual(pages, [2, 2, 1], name);
   }
+});
+
+test('MCP announces the version of the release', async (t) => {
+  const { sqlite, d1 } = openTestDb();
+  t.after(() => sqlite.close());
+  seedCardUser(sqlite);
+
+  const response = await setup(d1).request(
+    request(USER_ID, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1' },
+    }),
+    {},
+    {},
+  );
+
+  const text = await response.text();
+  const { result } = JSON.parse(text.replace(/^[\s\S]*?data: /, '')) as {
+    result: { serverInfo: { version: string } };
+  };
+  // The root manifest, not the one the server reads: `version:bump` keeps them equal.
+  const root = JSON.parse(readFileSync(`${import.meta.dirname}/../../../../../package.json`, 'utf8'));
+  assert.equal(result.serverInfo.version, root.version);
 });

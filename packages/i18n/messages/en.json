@@ -582,6 +582,7 @@
   "push_server_hint": "Whoever runs this instance has to set the Worker's VAPID secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT.",
   "push_brave_hint": "In Brave, turn on “Use Google services for push messaging” in brave://settings/privacy to receive notifications.",
   "settings_session": "Session",
+  "settings_version": "Version {version}",
   "settings_password": "Password",
   "label_current_password": "Current password",
   "label_new_password": "New password",

@@ -10,6 +10,9 @@ import { CategoriesSection } from './sections/categories-section';
 import { CurrenciesSection } from './sections/currencies-section';
 import { PreferencesSection } from './sections/preferences-section';
 import { SessionSection } from './sections/session-section';
+// Read at build time, so an old tab keeps its old number. Only the named import: Vite then leaves the rest of the
+// file out of the client bundle.
+import { version } from '../../../package.json';
 import { useSettings, useUpdateSettings } from './settings-api';
 import { WebhooksBlock } from './webhooks-block';
 
@@ -51,6 +54,12 @@ export function SettingsPage() {
 
       <SessionSection />
       <AccountDataSection />
+
+      <footer className="pb-8 lg:grid lg:grid-cols-12 lg:gap-x-12">
+        <p className="label-mono text-muted-foreground lg:col-span-9 lg:col-start-4">
+          {m.settings_version({ version })}
+        </p>
+      </footer>
     </Sections>
   );
 }
