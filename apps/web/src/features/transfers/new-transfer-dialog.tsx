@@ -9,7 +9,7 @@ import {
 } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useSettings } from '#/features/settings/settings-api';
-import { dayToIso, today } from '#/shared/dates';
+import { movementDayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
 import { Checkbox } from '@dqfinance/ui/checkbox';
@@ -58,7 +58,7 @@ export function NewTransferForm({
         debtCurrency: to.cardKind === 'credit' ? receivedCurrency : undefined,
         fee: fee ? Number(fee) : undefined,
         note: String(form.get('note')) || undefined,
-        sentAt: dayToIso(String(form.get('date'))),
+        sentAt: movementDayToIso(String(form.get('date'))),
         inTransit: form.get('inTransit') === 'on',
       },
       {
