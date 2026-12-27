@@ -36,7 +36,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 - **`/spending`** One section per currency: a bar chart above a table of the categories with spending in the period, with a 3, 6 or 12 month selector. The columns are the current month so far, the average of the complete months before it, then each of those months, newest first, and a total row. A category's name puts it in the chart, which shows the total until then; a month's amount opens `/transactions` filtered to it. The choices live in the URL (`?months=6&category=<id>&currency=EUR`). Months before the user's first expense are not shown and do not count in the average; installments count only each month's share.
 - **`/savings`** 01 Goals, with progress and what each asks for every month.
 - **`/incomes`** A legacy link to the incomes in `/recurring`.
-- **`/settings`** Language, currencies, categories (merge, rename, delete when unused), notifications (Web Push and the days of warning before a bill), password, webhooks, session, and data: export everything, start over (empty the account and go back to onboarding), or delete the account. A guest sees only the export.
+- **`/settings`** Language, currencies, categories (merge, rename, delete when unused), notifications (Web Push and the days of warning before a bill), password, webhooks, session, and data: export everything, start over (empty the account and go back to onboarding), or delete the account. A guest sees only the export in data. The page ends with the version of the code loaded in that tab.
 
 ## Administrators
 
