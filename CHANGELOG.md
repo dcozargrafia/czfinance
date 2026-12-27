@@ -8,6 +8,29 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-27
+
+### Added
+
+- **The version in Settings** (PR #199, #196) — **Daniel Cózar** (`@dcozargrafia`):
+  - The foot of Settings says which version of CZFinance is running, on the phone and on desktop. It is the version of the code loaded in that tab, so a tab left open since before a release still shows the old number.
+  - The MCP server announces the version of the release, instead of a fixed `0.2.0`.
+
+### Fixed
+
+- **Adjust a balance with a future movement recorded** (PR #197, #169) — **Daniel Cózar** (`@dcozargrafia`):
+  - With a movement dated in the future, adjusting that account or card always failed saying the balance had changed. The adjustment now starts from the balance on screen, and the future movement still counts when its date arrives.
+  - Over MCP, `list_accounts` gives the balance on screen too; it included future movements.
+  - An adjustment dated in the future is refused: it would erase the movements recorded until that date.
+- **The history of a new account works back from its opening balance** (PR #201, #170) — **Daniel Cózar** (`@dcozargrafia`):
+  - An account opened today and then given older movements showed a past that started from 0 and jumped on the day it was opened. The net worth chart, the account's own chart and `get_balance_history` now show what it held before, worked back from the balance you gave. Today's balance and later adjustments do not change.
+  - The same goes for an account opened blank, synced with its bank or given a statement, and only then adjusted to its real balance.
+  - It applies to balances given from this version on; an account that already has one keeps its history as it was.
+- **A transfer made in the morning counts at once** (PR #200, #198) — **Daniel Cózar** (`@dcozargrafia`):
+  - On the web, a transfer dated today was stored at 12:00, so before noon neither balance changed. It now takes the current time, like a new movement.
+  - Moving an existing movement to today works the same way: its amount no longer leaves the balance until noon.
+  - A transfer sent in the morning as still on its way can be marked as received before noon; it was refused.
+
 ## [0.13.0] - 2026-12-27
 
 ### Added
