@@ -26,17 +26,20 @@ export function monthGrid(offset: number, now = new Date()) {
 type Day = { currency: string; spent: number; received: number };
 type Due = { currency: string; amount: number };
 
-/** Spent, received and still due in one currency, summed in cents so decimals never drift. */
+/**
+ * What left and came in on the days, and what is still due, in one currency, summed in cents so
+ * decimals never drift. `movedOut` holds whole purchases, so it is not what the month spent.
+ */
 export function monthTotals(days: Day[], due: Due[], currency: string) {
   const cents = (amount: number) => Math.round(amount * 100);
-  let spent = 0;
+  let movedOut = 0;
   let received = 0;
   let dueCents = 0;
   for (const entry of days) {
     if (entry.currency !== currency) continue;
-    spent += cents(entry.spent);
+    movedOut += cents(entry.spent);
     received += cents(entry.received);
   }
   for (const item of due) if (item.currency === currency) dueCents += cents(item.amount);
-  return { spent: spent / 100, received: received / 100, due: dueCents / 100 };
+  return { movedOut: movedOut / 100, received: received / 100, due: dueCents / 100 };
 }

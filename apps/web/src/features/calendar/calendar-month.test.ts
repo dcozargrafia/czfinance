@@ -34,5 +34,5 @@ test('monthTotals sums one currency without float drift', () => {
     { currency: 'USD', amount: 9.99 },
     { currency: 'COP', amount: 50_000 },
   ];
-  assert.deepEqual(monthTotals(days, due, 'USD'), { spent: 0.3, received: 5, due: 9.99 });
+  assert.deepEqual(monthTotals(days, due, 'USD'), { movedOut: 0.3, received: 5, due: 9.99 });
 });
