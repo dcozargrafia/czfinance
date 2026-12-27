@@ -562,6 +562,7 @@
   "calendar_due": "Por pagar",
   "calendar_day_empty": "No hay nada en este día.",
   "calendar_forecast": "Pronóstico del mes",
+  "calendar_installments_note": "De cada compra en cuotas, Gastado cuenta solo la parte del mes; el día muestra la compra completa.",
   "settings_title": "Ajustes",
   "settings_preferences": "Preferencias",
   "settings_timezone_hint": "Los días (movimientos, presupuestos, calendario) se cuentan en esta zona.",

@@ -56,7 +56,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'summarize_transactions',
     description:
-      'Total income and expense per currency for the same filters as list_transactions. Use it instead of paging through list_transactions.',
+      'Total income and expense per currency for the same filters as list_transactions. Use it instead of paging through list_transactions. A purchase in installments counts whole; for what a month spent, use spending_by_category.',
     inputSchema: summarizeTransactionsInput,
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (input, ctx) => ({
