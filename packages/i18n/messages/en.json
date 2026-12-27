@@ -631,6 +631,8 @@
   "history_aria_totals": "Month-end assets and liabilities in {currency}",
   "history_aria_source": "Month-end balance in {currency}",
   "label_net": "Net",
+  "action_see_more": "See more",
+  "list_more_shown": "Showing {count} · there are more",
   "action_view_all": "View all",
   "nav_menu": "Menu",
   "nav_profile": "Profile",

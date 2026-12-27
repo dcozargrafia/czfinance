@@ -640,6 +640,8 @@
   "history_aria_totals": "Activos y pasivos a fin de mes en {currency}",
   "history_aria_source": "Saldo a fin de mes en {currency}",
   "label_net": "Neto",
+  "action_see_more": "Ver más",
+  "list_more_shown": "Mostrando {count} · hay más",
   "action_view_all": "Ver todo",
   "nav_menu": "Menú",
   "nav_profile": "Perfil",
