@@ -18,7 +18,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 - **`/sign-up`** Name, email, password and its repeat, plus an invite code while registration is invite only (prefilled from `/sign-up?invite=<token>`). The first account of a server becomes its administrator. It continues an OAuth flow when there is one.
 - **`/forgot-password`**, **`/reset-password`** The reset flow. The answer is the same whether or not the address has an account.
 - **`/consent`** OAuth consent: the agent's name and each permission. A guest never gets here: the card offers to create an account instead.
-- **`/onboarding`** Two steps: country, language and timezone, then currencies.
+- **`/onboarding`** Two steps: country, language and timezone, then currencies. The primary currency proposed is the one of the country (`country-currency.ts`) until the user chooses another; a country without a clear one proposes none, and Finish waits for a choice.
 
 ## The app
 
