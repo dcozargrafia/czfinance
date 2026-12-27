@@ -1,7 +1,7 @@
 import { toolDefinition } from '@tanstack/ai';
 import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
-import { computeBalances } from './compute-balances';
+import { computeBalancesAt } from './compute-balances';
 import { balanceHistoryInput, getBalanceHistory, toHistoryView } from './get-balance-history';
 import { getLedger, toBalancesView } from './get-balances';
 
@@ -14,7 +14,7 @@ export const balanceTools = [
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => {
     const ledger = await getLedger(ctx.context.db, ctx.context.userId);
-    const balances = toBalancesView(computeBalances(ledger));
+    const balances = toBalancesView(computeBalancesAt({ ...ledger, at: new Date() }));
     const products = ledger.products
       .filter((p) => p.inAccountTree)
       .sort(
