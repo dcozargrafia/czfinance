@@ -11,6 +11,7 @@ import { CodeCombobox } from '@dqfinance/ui/code-combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 import { FocusLayout } from '#/shared/ui/focus-layout';
 import { Spinner } from '@dqfinance/ui/spinner';
+import { currencyOfCountry } from './country-currency';
 import { useCompleteOnboarding } from './onboarding-api';
 
 /** Wizard: country, language and timezone, then the currencies the user works with. */
@@ -24,9 +25,14 @@ export function OnboardingWizard() {
   const [timezone] = useState(() =>
     typeof Intl === 'undefined' ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
-  const [primaryCurrency, setPrimaryCurrency] = useState('COP');
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
   const [extra, setExtra] = useState<string[]>([]);
   const [currencyToAdd, setCurrencyToAdd] = useState('USD');
+
+  // Derived, not copied into state: the proposal follows the country until the user chooses a currency.
+  const primaryCurrency = chosenCurrency ?? currencyOfCountry(country) ?? '';
+  // Changing the country can turn a currency already added into the primary one.
+  const otherCurrencies = extra.filter((code) => code !== primaryCurrency);
 
   const currencies = useMemo(() => currenciesByLabel(), []);
   const countries = useMemo(() => countriesByLabel(), []);
@@ -42,7 +48,7 @@ export function OnboardingWizard() {
         locale,
         timezone,
         primaryCurrency,
-        currencies: extra.filter((code) => code !== primaryCurrency),
+        currencies: otherCurrencies,
       },
       // Onboarding created the settings; go straight to the accounts screen.
       {
@@ -101,10 +107,7 @@ export function OnboardingWizard() {
                     id="primary-currency"
                     items={currencies}
                     value={primaryCurrency}
-                    onValueChange={(code) => {
-                      setPrimaryCurrency(code);
-                      setExtra((codes) => codes.filter((other) => other !== code));
-                    }}
+                    onValueChange={setChosenCurrency}
                   />
                   <FieldDescription>{m.onboarding_primary_currency_hint()}</FieldDescription>
                 </Field>
@@ -132,9 +135,9 @@ export function OnboardingWizard() {
                   <FieldDescription>{m.onboarding_other_currencies_hint()}</FieldDescription>
                 </Field>
 
-                {extra.length > 0 && (
+                {otherCurrencies.length > 0 && (
                   <ul className="divide-y divide-line border-y border-line text-sm">
-                    {extra.map((code) => (
+                    {otherCurrencies.map((code) => (
                       <li key={code} className="flex items-center justify-between py-2 text-ink">
                         {currencyLabel(code)}
                         <Button
@@ -155,7 +158,7 @@ export function OnboardingWizard() {
                   <Button type="button" variant="ghost" onClick={() => setStep(1)}>
                     {m.action_back()}
                   </Button>
-                  <Button type="submit" disabled={complete.isPending}>
+                  <Button type="submit" disabled={complete.isPending || !primaryCurrency}>
                     {complete.isPending && <Spinner data-icon="inline-start" />}
                     {m.action_finish()}
                   </Button>
