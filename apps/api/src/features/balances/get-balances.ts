@@ -93,6 +93,7 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         currency: balanceAdjustment.currency,
         observedBalanceCents: balanceAdjustment.observedBalanceCents,
         deltaCents: balanceAdjustment.deltaCents,
+        isOpening: balanceAdjustment.isOpening,
         adjustedAt: balanceAdjustment.adjustedAt,
       })
       .from(balanceAdjustment)

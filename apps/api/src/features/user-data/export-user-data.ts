@@ -234,6 +234,7 @@ const projections: Record<string, Projection> = {
         currency: balanceAdjustment.currency,
         observedBalanceCents: balanceAdjustment.observedBalanceCents,
         deltaCents: balanceAdjustment.deltaCents,
+        isOpening: balanceAdjustment.isOpening,
         note: balanceAdjustment.note,
         adjustedAt: balanceAdjustment.adjustedAt,
         createdAt: balanceAdjustment.createdAt,

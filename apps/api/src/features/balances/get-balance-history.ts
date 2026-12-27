@@ -4,6 +4,7 @@ import { fromCents } from '../../shared/money';
 import { SOURCE_TYPES, resolveSource, type SourceRef } from '../accounts/source';
 import { assetsAndLiabilities, computeBalanceSeries, monthEnds, type Balances } from './compute-balances';
 import { getLedger } from './get-balances';
+import { workBackOpenings } from './openings';
 
 export const balanceHistoryInput = z
   .object({
@@ -33,10 +34,10 @@ export type HistoryPoint = {
 
 /**
  * Month-end points, oldest first, from the ledger: assets and liabilities per currency, plus one
- * source's own balance when asked for. The current month's point is "now", not a future month-end.
+ * source's own balance when asked for, with the past worked back from each opening balance. The current month's point is "now", not a future month-end.
  */
 export async function getBalanceHistory(db: Db, userId: string, input: BalanceHistoryInput): Promise<HistoryPoint[]> {
-  const ledger = await getLedger(db, userId);
+  const ledger = workBackOpenings(await getLedger(db, userId));
   const source =
     input.sourceType && input.sourceId
       ? await resolveSource(db, userId, { type: input.sourceType, id: input.sourceId })

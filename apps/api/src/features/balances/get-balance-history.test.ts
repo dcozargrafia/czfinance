@@ -9,6 +9,7 @@ const { createDb } = await import('../../db.ts');
 const { getBalances, getLedger } = await import('./get-balances.ts');
 const { getBalanceHistory } = await import('./get-balance-history.ts');
 const { balanceTools } = await import('./balances.tools.ts');
+const { adjustBalance } = await import('../balance-adjustments/adjust-balance.ts');
 
 test('cumulative history matches per-date replay, including in-transit order and foreign adjustments', async () => {
   const now = new Date('2026-03-20T12:00:00Z');
@@ -119,4 +120,30 @@ test('list_accounts keeps the account-tree debit-card order without reloading th
     { source: { type: 'card', id: 'debit-a' }, name: 'Second at tie', currency: 'COP', spendsFrom: 'Card' },
   ]);
   assert.equal(read.mock.callCount(), 6);
+});
+
+test('an account opened today works its past back from the opening balance (#170)', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T12:00:00Z') });
+  try {
+    const { sqlite, d1 } = openTestDb();
+    seedCardUser(sqlite);
+    const db = createDb(d1);
+    const source = { type: 'product', id: 'product-1' } as const;
+    await adjustBalance(db, USER_ID, { source, observedBalance: 1000, expectedBalance: 0 });
+    // Two older months imported after the opening: the 1,000 observed already includes them.
+    sqlite.exec(`
+      insert into "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, occurred_at)
+      values ('october', 'user-1', 'expense', 20000, 'COP', 'product-1', 'category-1', unixepoch('2026-10-10') * 1000),
+             ('november', 'user-1', 'expense', 11700, 'COP', 'product-1', 'category-1', unixepoch('2026-11-10') * 1000);
+    `);
+
+    const history = await getBalanceHistory(db, USER_ID, { months: 4, sourceType: 'product', sourceId: 'product-1' });
+
+    assert.deepEqual(
+      history.map((point) => point.source!.amountCents),
+      [1317_00, 1117_00, 1000_00, 1000_00],
+    );
+  } finally {
+    mock.timers.reset();
+  }
 });

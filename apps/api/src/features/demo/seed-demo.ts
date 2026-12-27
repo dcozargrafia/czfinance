@@ -136,6 +136,7 @@ export async function seedDemo(db: Db, userId: string, locale: Locale): Promise<
     currency: DEMO_CURRENCY,
     observedBalanceCents: toCents(amount),
     deltaCents: toCents(amount),
+    isOpening: true,
     note: m.demo_opening_balance({}, { locale }),
     adjustedAt: at(dayIn(today, DEMO_MONTHS - 1, 1)),
   });

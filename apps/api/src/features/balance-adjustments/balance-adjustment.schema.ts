@@ -1,4 +1,4 @@
-import { check, index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { ownerId } from '../auth/owner';
 import { card, cashWallet, product } from '../accounts/account.schema';
 import { cents, createdAt, exactlyOne, id, timestamp } from '../../shared/schema-columns';
@@ -17,6 +17,9 @@ export const balanceAdjustment = sqliteTable(
     observedBalanceCents: cents('observed_balance_cents').notNull(),
     // Signed correction added to the computed balance.
     deltaCents: cents('delta_cents').notNull(),
+    // The balance's opening, so its past works back from it (design D2). Decided when the row is
+    // written and stored, because a later import or edit makes it impossible to tell.
+    isOpening: integer('is_opening', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
     adjustedAt: timestamp('adjusted_at').notNull(),
     createdAt: createdAt(),

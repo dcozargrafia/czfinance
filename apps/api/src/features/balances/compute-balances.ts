@@ -63,6 +63,10 @@ export type Ledger = {
     /** The balance seen at `adjustedAt`; when absent, `deltaCents` is added as it is. */
     observedBalanceCents?: number | null;
     deltaCents: number;
+    /** The balance's opening, decided when it was written: the past works back from it (D2). */
+    isOpening?: boolean;
+    /** Foreign card debt: the cost basis this adjustment leaves; without it, the average rate applies. */
+    settledBasisCents?: number;
     adjustedAt: Date;
   }[];
 };
@@ -106,10 +110,17 @@ export function computeBalances(ledger: Ledger): Balances {
   return walk(ledger).balances;
 }
 
-function walk(ledger: Ledger): { balances: Balances; deltas: Map<Ledger['adjustments'][number], number> } {
+/** What an adjustment did at its own instant. The basis only matters for foreign card debt. */
+type AdjustmentEffect = { deltaCents: number; basisDeltaCents: number; settledBasisCents: number };
+
+/** Every balance, and what each adjustment did when the whole ledger is replayed. */
+export function walk(ledger: Ledger): {
+  balances: Balances;
+  effects: Map<Ledger['adjustments'][number], AdjustmentEffect>;
+} {
   const replay = createReplay(ledger);
   replay.advanceTo(Infinity);
-  return { balances: replay.snapshot(), deltas: replay.deltas };
+  return { balances: replay.snapshot(), effects: replay.effects };
 }
 
 type Movement =
@@ -143,7 +154,7 @@ const sortMovements = (ledger: Ledger): Movement[] =>
 function createReplay(ledger: Ledger, movements = sortMovements(ledger), historicalAt?: number) {
   type PendingSend = { order: number; amountCents: number };
   type PendingCurrency = { amountCents: number | null; sends: Map<number, PendingSend> };
-  const deltas = new Map<Ledger['adjustments'][number], number>();
+  const effects = new Map<Ledger['adjustments'][number], AdjustmentEffect>();
   const balance = new Map<string, number>();
   const debt = new Map<string, Map<string, { units: number; basis: number }>>();
   const inTransit = new Map<string, PendingCurrency>();
@@ -230,8 +241,8 @@ function createReplay(ledger: Ledger, movements = sortMovements(ledger), histori
         // before the observation is already part of the balance that was seen, so it cannot count twice.
         const current = ref ? (balance.get(sourceKey(ref)) ?? 0) : (entry?.units ?? 0);
         const delta = a.observedBalanceCents == null ? a.deltaCents : a.observedBalanceCents - current;
-        deltas.set(a, delta);
         if (ref) {
+          effects.set(a, { deltaCents: delta, basisDeltaCents: 0, settledBasisCents: 0 });
           addBalance(ref, delta);
           break;
         }
@@ -239,10 +250,13 @@ function createReplay(ledger: Ledger, movements = sortMovements(ledger), histori
         // Foreign debt is valued at the average cost of the debt outstanding at this instant; with no
         // debt in that currency there is no rate, so the units stay in their own currency and out of the
         // card total. The running total already holds every earlier adjustment.
-        const basis =
+        const averageBasis =
           owner && a.currency !== owner.currency && entry && entry.units !== 0
             ? adjustmentBasis(delta, entry.units, entry.basis)
             : 0;
+        const previousBasis = entry?.basis ?? 0;
+        const basis = a.settledBasisCents === undefined ? averageBasis : a.settledBasisCents - previousBasis;
+        effects.set(a, { deltaCents: delta, basisDeltaCents: basis, settledBasisCents: previousBasis + basis });
         addDebt(a.cardId!, a.currency, delta, basis);
         break;
       }
@@ -304,7 +318,7 @@ function createReplay(ledger: Ledger, movements = sortMovements(ledger), histori
       .map(({ currency, amountCents }) => ({ currency, amountCents })),
   });
   return {
-    deltas,
+    effects,
     snapshot,
     advanceTo(at: number) {
       while (next < movements.length && !(movements[next]!.at > at)) {
@@ -362,13 +376,18 @@ export function computeBalanceSeries(ledger: Ledger, dates: readonly Date[]): Ba
  * one carries the difference it made at its own instant: its observed balance belongs to that instant.
  */
 export function adjustmentsFrom(ledger: Ledger, from: Date): Ledger {
-  const { deltas } = walk(ledger);
+  const { effects } = walk(ledger);
   const before = new Date(from.getTime() - 1);
   return {
     ...ledger,
     adjustments: ledger.adjustments.map((a) =>
       a.adjustedAt.getTime() >= from.getTime()
-        ? { ...a, observedBalanceCents: null, deltaCents: deltas.get(a) ?? a.deltaCents, adjustedAt: before }
+        ? {
+            ...a,
+            observedBalanceCents: null,
+            deltaCents: effects.get(a)?.deltaCents ?? a.deltaCents,
+            adjustedAt: before,
+          }
         : a,
     ),
   };
