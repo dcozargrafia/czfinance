@@ -461,6 +461,8 @@
   "transactions_search_empty": "Nada coincide con la búsqueda",
   "transactions_search_empty_description": "Prueba con menos palabras o borra la búsqueda.",
   "transactions_all_sources": "Todas las fuentes",
+  "transactions_all_categories": "Todas las categorías",
+  "transactions_category_gone": "Categoría eliminada",
   "transactions_remove_filter": "Quitar filtro: {filter}",
   "transactions_pick_source": "Elige por dónde se movió el dinero",
   "transactions_no_sources": "Primero agrega una cuenta, tarjeta o efectivo.",

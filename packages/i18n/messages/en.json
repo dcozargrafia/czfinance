@@ -461,6 +461,8 @@
   "transactions_search_empty": "Nothing matches the search",
   "transactions_search_empty_description": "Try fewer words, or clear the search.",
   "transactions_all_sources": "All sources",
+  "transactions_all_categories": "All categories",
+  "transactions_category_gone": "Deleted category",
   "transactions_remove_filter": "Remove filter: {filter}",
   "transactions_pick_source": "Choose where the money moved",
   "transactions_no_sources": "Add an account, card, or cash wallet first.",

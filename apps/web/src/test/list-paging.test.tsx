@@ -93,6 +93,7 @@ describe('lists read page by page', () => {
     setLocale('en', { reload: false });
     router.search = {};
     respond('accounts.$get', { banks: [], cashWallets: [] });
+    respond('categories.$get', []);
     respond('balances.$get', { accounts: [], creditCards: [], inTransit: [], netWorth: [] });
     respondPages('transactions.page.$get', [movement('1'), movement('2')], [movement('3')]);
   });
