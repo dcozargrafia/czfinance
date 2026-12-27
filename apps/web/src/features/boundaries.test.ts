@@ -37,12 +37,6 @@ const ORDER = [
 // A foundation is outside the order: any feature may import it.
 const FOUNDATIONS = new Set(['auth']);
 
-// Documented cycles: a backward edge is allowed when both features are in the same group.
-const ALLOWED_CYCLES = [
-  ['accounts', 'balances'],
-  ['accounts', 'balances', 'transfers'],
-];
-
 // Documented edges the order cannot express: the overview's Gastos block reads the month's
 // spending and its share text; spending never reads back. It takes each category's limit from
 // budgets; budgets never reads the overview.
@@ -50,14 +44,19 @@ const ALLOWED_CYCLES = [
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
 // The calendar screen presents the month forecast; spending never reads back.
 // A credit card's page holds its statement (D16); card-statements never reads back.
+// A source's page opens the new transfer dialog; transfers never reads back.
 const ALLOWED_EDGES = [
   ['balances', 'budgets'],
   ['balances', 'spending'],
   ['balances', 'bank-sync'],
   ['balances', 'card-statements'],
+  ['balances', 'transfers'],
   ['recurring-expenses', 'recurring-transfers'],
   ['calendar', 'spending'],
 ];
+
+const isAllowedEdge = (from: string, to: string) =>
+  ALLOWED_EDGES.some(([allowedFrom, allowedTo]) => allowedFrom === from && allowedTo === to);
 
 const positions = new Map(ORDER.map((feature, index) => [feature, index]));
 const importPattern = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
@@ -115,10 +114,13 @@ function collectViolations(): string[] {
         violations.push(`${edge}: unknown feature`);
         continue;
       }
-      if (positions.get(to)! > positions.get(from)!) {
-        const cycle = ALLOWED_CYCLES.some((group) => group.includes(from) && group.includes(to));
-        const edgeAllowed = ALLOWED_EDGES.some(([allowedFrom, allowedTo]) => allowedFrom === from && allowedTo === to);
-        if (!cycle && !edgeAllowed) violations.push(`${edge}: imports a later feature`);
+      // The order alone would accept the way back of a documented edge, and that closes a cycle.
+      if (isAllowedEdge(to, from)) {
+        violations.push(`${edge}: closes a cycle with a documented edge`);
+        continue;
+      }
+      if (positions.get(to)! > positions.get(from)! && !isAllowedEdge(from, to)) {
+        violations.push(`${edge}: imports a later feature`);
       }
     }
   }

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { NewAccountPage } from '#/features/accounts/new-account-page';
-import { NewPocketPage } from '#/features/accounts/new-pocket-page';
+import { NewPocketPage } from '#/features/transfers/new-pocket-page';
 import TransactionForm from '#/features/transactions/new-transaction-form';
 import { NewTransferForm } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';

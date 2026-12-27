@@ -13,7 +13,7 @@ import {
 } from '@dqfinance/ui/chart';
 import { Skeleton } from '@dqfinance/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
-import { useBalanceHistory } from './balances-api';
+import { useBalanceHistory } from '#/features/accounts/balances-api';
 
 type Range = '3' | '12';
 

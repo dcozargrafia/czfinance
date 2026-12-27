@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#/shared/i18n';
 import { resetApi, respond } from '#/test/fake-api';
-import { AccountsPage } from '#/features/accounts/accounts-page';
+import { AccountsPage } from '#/features/balances/accounts-page';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

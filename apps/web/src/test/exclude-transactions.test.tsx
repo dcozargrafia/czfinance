@@ -267,12 +267,16 @@ describe('marking a movement as not counting', () => {
 
   it('marks three selected movements as not counting in one write and clears the selection (S6)', async () => {
     respond('accounts.$get', TREE);
+    respond('categories.$get', []);
     respond('balances.$get', BALANCES);
-    respond('transactions.$get', [
-      movement({ id: 't1', title: 'Compra 1', occurredAt: '2026-12-01T10:00:00.000Z' }),
-      movement({ id: 't2', title: 'Compra 2', occurredAt: '2026-12-02T10:00:00.000Z' }),
-      movement({ id: 't3', title: 'Compra 3', occurredAt: '2026-12-03T10:00:00.000Z' }),
-    ]);
+    respond('transactions.page.$get', {
+      nextCursor: null,
+      items: [
+        movement({ id: 't1', title: 'Compra 1', occurredAt: '2026-12-01T10:00:00.000Z' }),
+        movement({ id: 't2', title: 'Compra 2', occurredAt: '2026-12-02T10:00:00.000Z' }),
+        movement({ id: 't3', title: 'Compra 3', occurredAt: '2026-12-03T10:00:00.000Z' }),
+      ],
+    });
     respond('transactions.exclusion.$post', { updated: 3 });
     wrap(<TransactionsPage />);
 
@@ -294,11 +298,15 @@ describe('marking a movement as not counting', () => {
 
   it('offers counting again only when a selected movement is excluded, and sends only those ids (S6)', async () => {
     respond('accounts.$get', TREE);
+    respond('categories.$get', []);
     respond('balances.$get', BALANCES);
-    respond('transactions.$get', [
-      movement({ id: 't1', title: 'Compra 1', excluded: true }),
-      movement({ id: 't2', title: 'Compra 2', occurredAt: '2026-12-02T10:00:00.000Z' }),
-    ]);
+    respond('transactions.page.$get', {
+      nextCursor: null,
+      items: [
+        movement({ id: 't1', title: 'Compra 1', excluded: true }),
+        movement({ id: 't2', title: 'Compra 2', occurredAt: '2026-12-02T10:00:00.000Z' }),
+      ],
+    });
     respond('transactions.exclusion.$post', { updated: 1 });
     wrap(<TransactionsPage />);
 

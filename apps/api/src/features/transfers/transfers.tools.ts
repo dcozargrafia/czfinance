@@ -4,7 +4,7 @@ import { mcpPushEffects } from '../push/send-push';
 import { createTransfer, createTransferInput } from './create-transfer';
 import { convertToTransfer, convertToTransferInput } from './convert-to-transfer';
 import { deleteTransfer, deleteTransferInput } from './delete-transfer';
-import { listTransfers, listTransfersInput } from './list-transfers';
+import { listTransfersInput, listTransfersPage } from './list-transfers';
 import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received';
 import { undoTransferConversion, undoTransferConversionInput } from './undo-transfer-conversion';
 import { updateTransfer, updateTransferToolInput } from './update-transfer';
@@ -24,9 +24,10 @@ export const transferTools = [
     description: 'List transfers, newest first. Each has a derived type (own_same_bank, withdrawal, card_payment, …).',
     inputSchema: listTransfersInput,
     metadata: { annotations: { readOnlyHint: true } },
-  }).server<McpContext>(async (input, ctx) => ({
-    transfers: await listTransfers(ctx.context.db, ctx.context.userId, input),
-  })),
+  }).server<McpContext>(async (input, ctx) => {
+    const { items, nextCursor } = await listTransfersPage(ctx.context.db, ctx.context.userId, input);
+    return { transfers: items, ...(nextCursor && { nextCursor }) };
+  }),
 
   toolDefinition({
     name: 'convert_to_transfer',
@@ -38,7 +39,7 @@ export const transferTools = [
   toolDefinition({
     name: 'undo_transfer_conversion',
     description:
-      'Undo a conversion: delete the transfer and put back the movements it replaced, exactly as they were, ids included. Any change made to the transfer since is discarded. Confirm with the user first.',
+      'Undo a conversion: delete the transfer and put back the movements it replaced, as they were, ids included. A movement whose category was deleted since goes to the system category listed in `fallbackCategories` (other_expense or other_income): tell the user, who may want to recategorize it. Any change made to the transfer since is discarded. Confirm with the user first.',
     inputSchema: undoTransferConversionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => undoTransferConversion(ctx.context.db, ctx.context.userId, input.id)),

@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSources, type SourceOption } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
+import { useCategories, type Category } from '#/features/categories/categories-api';
 import { formatDay, isoToDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { dayAfter } from '#/shared/periods';
+import { ListMore } from '#/shared/ui/list-more';
 import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
@@ -15,15 +17,30 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, rowsClass } from '@dqfinance/ui/page';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toggleVariants } from '@dqfinance/ui/toggle-variants';
+import { CategoryFilter } from './category-filter';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { mergeProblem, type MergeProblem } from './convertible';
+import { missingCategoryLabel } from './missing-category-label';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
-import { useSetTransactionsExcluded, useTransactions, type NewTransaction, type Transaction } from './transactions-api';
+import {
+  useSetTransactionsExcluded,
+  useTransactionPages,
+  type NewTransaction,
+  type Transaction,
+} from './transactions-api';
 
 type TypeFilter = NewTransaction['type'] | 'all';
-type Filters = { source: string; from: string; to: string };
+type Filters = { source: string; categoryId: string; from: string; to: string };
+type FilterProps = {
+  sources: SourceOption[];
+  /** Undefined until they load. */
+  categories: Category[] | undefined;
+  type: TypeFilter;
+  filters: Filters;
+  onChange: (patch: Partial<Filters>) => void;
+};
 
 /** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
 const mergeProblems: Record<MergeProblem, () => string> = {
@@ -34,18 +51,8 @@ const mergeProblems: Record<MergeProblem, () => string> = {
   currency: m.transactions_merge_currency,
 };
 
-/** Source and date range. Rendered inline on desktop and in a sheet on mobile, so the ids take a prefix. */
-function FilterFields({
-  idPrefix,
-  sources,
-  filters,
-  onChange,
-}: {
-  idPrefix: string;
-  sources: SourceOption[];
-  filters: Filters;
-  onChange: (patch: Partial<Filters>) => void;
-}) {
+/** Source, category and date range. Rendered inline on desktop and in a sheet on mobile, so the ids take a prefix. */
+function FilterFields({ idPrefix, sources, categories, type, filters, onChange }: FilterProps & { idPrefix: string }) {
   return (
     <>
       <SourceSelect
@@ -55,6 +62,13 @@ function FilterFields({
         options={sources}
         value={filters.source}
         onChange={(key) => onChange({ source: key })}
+      />
+      <CategoryFilter
+        id={`${idPrefix}-category`}
+        categories={categories}
+        type={type}
+        value={filters.categoryId}
+        onChange={(categoryId) => onChange({ categoryId })}
       />
       <Field>
         <FieldLabel htmlFor={`${idPrefix}-from`}>{m.label_date_from()}</FieldLabel>
@@ -79,15 +93,7 @@ function FilterFields({
 }
 
 /** The filters sheet, opened from the title row on mobile: the icon is all that fits there. */
-function FiltersSheet({
-  sources,
-  filters,
-  onChange,
-}: {
-  sources: SourceOption[];
-  filters: Filters;
-  onChange: (patch: Partial<Filters>) => void;
-}) {
+function FiltersSheet(props: FilterProps) {
   return (
     <DialogPanel
       title={m.transactions_filters()}
@@ -99,7 +105,7 @@ function FiltersSheet({
     >
       {(close) => (
         <div className="grid gap-5">
-          <FilterFields idPrefix="sheet" sources={sources} filters={filters} onChange={onChange} />
+          <FilterFields idPrefix="sheet" {...props} />
           <Button onClick={close}>{m.action_close()}</Button>
         </div>
       )}
@@ -119,7 +125,8 @@ function groupByDay(transactions: Transaction[]) {
   return [...days];
 }
 
-export function TransactionsPage() {
+/** `notice` sits under the title, above the filters: it is about more than the movements they list. */
+export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   // Filters are search params (see routes/_app/transactions.tsx), so they survive a reload.
   const search = useSearch({ from: '/_app/transactions' });
   const navigate = useNavigate();
@@ -127,15 +134,20 @@ export function TransactionsPage() {
   const source = parseSourceParam(search.source);
   const filters: Filters = {
     source: source ? (search.source ?? '') : '',
+    categoryId: search.categoryId ?? '',
     from: search.from ?? '',
     to: search.to ?? '',
   };
-  const categoryId = search.categoryId ?? '';
   const { sources } = useSources();
   const selected = sources.find((option) => option.key === filters.source);
+  // System categories too: /spending links to them.
+  const { data: categories } = useCategories(undefined, true);
+  const category = categories?.find((option) => option.id === filters.categoryId);
 
   const setFilters = (patch: Partial<typeof search>) =>
     void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true });
+
+  const filterProps: FilterProps = { sources, categories, type, filters, onChange: setFilters };
 
   // The words live in the URL, like the other filters, and the field follows it.
   const q = search.q ?? '';
@@ -157,7 +169,7 @@ export function TransactionsPage() {
     return () => clearTimeout(timer);
   }, [query, q]);
 
-  const transactions = useTransactions({
+  const listed = {
     limit: 100,
     type: type === 'all' ? undefined : type,
     sourceType: source?.type,
@@ -165,13 +177,18 @@ export function TransactionsPage() {
     from: filters.from || undefined,
     // The API's `to` is exclusive: the picked end day is included by sending the day after it.
     to: filters.to ? dayAfter(filters.to) : undefined,
-    categoryId: categoryId || undefined,
+    categoryId: filters.categoryId || undefined,
     q: q || undefined,
-  });
+  };
+  const transactions = useTransactionPages(listed);
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
     source && { label: selected ? `${selected.group} · ${selected.label}` : m.label_source(), clear: { source: '' } },
+    filters.categoryId && {
+      label: category ? `${m.label_category()} ${category.name}` : missingCategoryLabel(categories),
+      clear: { categoryId: '' },
+    },
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
     filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
@@ -179,6 +196,13 @@ export function TransactionsPage() {
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
   const [ticked, setTicked] = useState<string[]>([]);
+  // Another filter or search is another list: a tick left on a row out of sight would act unseen.
+  const view = JSON.stringify(listed);
+  const [tickedView, setTickedView] = useState(view);
+  if (view !== tickedView) {
+    setTickedView(view);
+    setTicked([]);
+  }
   const tickedIds = new Set(ticked);
   const pick = (id: string) =>
     setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
@@ -200,7 +224,7 @@ export function TransactionsPage() {
         // "+" records a movement.
         mobileActions={
           <div className="flex items-center gap-2">
-            <FiltersSheet sources={sources} filters={filters} onChange={setFilters} />
+            <FiltersSheet {...filterProps} />
             <Button variant="outline" asChild>
               <Link to="/transactions/import">{m.transactions_import()}</Link>
             </Button>
@@ -214,7 +238,9 @@ export function TransactionsPage() {
             <NewTransactionDialog trigger={<Button variant="outline">{m.transactions_new()}</Button>} />
           </>
         }
-      />
+      >
+        {notice}
+      </PageHeader>
 
       <section aria-label={m.transactions_filters()} className="grid gap-3 pb-8 lg:grid-cols-12 lg:items-end lg:gap-4">
         <div className="lg:col-span-8">
@@ -269,12 +295,12 @@ export function TransactionsPage() {
           ))}
         </div>
 
-        <div className="hidden lg:col-span-12 lg:grid lg:grid-cols-3 lg:gap-4">
-          <FilterFields idPrefix="filter" sources={sources} filters={filters} onChange={setFilters} />
+        <div className="hidden lg:col-span-12 lg:grid lg:grid-cols-4 lg:gap-4">
+          <FilterFields idPrefix="filter" {...filterProps} />
         </div>
       </section>
 
-      {ticked.length > 0 && (
+      {picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 pb-8">
           {picked[0] && (
             <ConvertToTransferDialog
@@ -322,7 +348,7 @@ export function TransactionsPage() {
 
       {transactions.isPending ? (
         <ListSkeleton rows={6} />
-      ) : transactions.error ? (
+      ) : transactions.data === undefined ? (
         <p role="alert" className="text-sm text-destructive">
           {transactions.error.message}
         </p>
@@ -356,6 +382,7 @@ export function TransactionsPage() {
               </ul>
             </section>
           ))}
+          <ListMore query={transactions} shown={transactions.data.length} />
         </div>
       )}
     </>

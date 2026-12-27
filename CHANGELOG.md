@@ -8,6 +8,41 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27
+
+### Added
+
+- **Every movement and transfer can be reached** (PR #188, #164) — **Daniel Cózar** (`@dcozargrafia`):
+  - Movements and Transfers show 100 rows, say when there are more, and bring the next ones with "See more". Before, the list stopped at 100 without a word.
+  - Rows ticked on Movements stay ticked when more load. A change of filter or search now clears them, so no action falls on a row out of sight.
+  - Over MCP, `list_transactions`, `search_transactions` and `list_transfers` return a `nextCursor` while there are more rows, and take it as `cursor`. Reconnect the assistant if it does not see the new field.
+  - `GET /api/transactions/page` and `GET /api/transfers/page` answer `{ items, nextCursor }`; the existing list routes do not change.
+- **Movements says how many bank movements wait for review** (PR #194, #165) — **Daniel Cózar** (`@dcozargrafia`):
+  - A link under the title gives the number and opens the inbox, whatever the filters. With none waiting, nothing shows.
+
+### Fixed
+
+- **The category filter on Movements shows and can be removed** (PR #192, #163) — **Daniel Cózar** (`@dcozargrafia`):
+  - Opening a month's amount from Spending names the category among the filters, on a phone and on a computer. Removing it keeps the type, the dates and the rest.
+  - The filters have a category field, so a category can be chosen on Movements too. It offers the ones of the type on screen.
+  - A link to a category deleted or merged since says so instead of showing an empty list without a reason.
+- **The setup wizard proposes the currency of your country** (PR #190, #166) — **Daniel Cózar** (`@dcozargrafia`):
+  - Spain proposes EUR and Colombia COP, instead of Colombian pesos for everyone. Changing the country changes the proposal, unless you already chose a currency.
+  - A country without a clear currency leaves the field empty, and the wizard cannot finish until you choose one.
+- **Undoing a converted transfer works after its category or recurring expense is gone** (PR #189, #167) — **Daniel Cózar** (`@dcozargrafia`):
+  - After merging its category, the movement returns in the category it was merged into. After deleting it, in "Other expenses" or "Other income", and the message says so. Both used to fail every time.
+  - After deleting its recurring expense or recurring transfer, it returns without that link instead of failing.
+  - A movement that came from the bank returns linked to its inbox row, so category suggestions keep learning from it.
+- **The calendar's Spent matches the overview and Spending** (PR #193, #168) — **Daniel Cózar** (`@dcozargrafia`):
+  - A purchase in installments counts only the month's share, in the month it was made and in each one that still pays for it. A day still shows the whole purchase, and a month with installments says so under the figures.
+  - Over MCP, `summarize_transactions` and `get_calendar` now say that they count whole purchases, and point to `spending_by_category` for what a month spent.
+
+### Development
+
+- **The web's features no longer import each other in a cycle** (PR #162, #63) — **Daniel Cózar** (`@dcozargrafia`):
+  - The accounts page moved to `balances/`, the new pocket page to `transfers/`, and the balance queries to `accounts/`. No screen or URL changes.
+  - `boundaries.test.ts` has no allowed cycles left, and it now fails on an import that goes back along a documented exception.
+
 ## [0.12.1] - 2026-12-26
 
 ### Changed

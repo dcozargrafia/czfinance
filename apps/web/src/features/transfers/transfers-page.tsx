@@ -1,6 +1,7 @@
 import { m } from '#/shared/i18n';
 import { formatDate } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
+import { ListMore } from '#/shared/ui/list-more';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,7 +24,7 @@ import { transferSideLabel } from './transfer-side';
 import {
   useDeleteTransfer,
   useMarkTransferReceived,
-  useTransfers,
+  useTransferPages,
   useUndoInboxTransfer,
   useUndoTransferConversion,
   type Transfer,
@@ -38,6 +39,16 @@ const typeLabels: Record<Transfer['type'], () => string> = {
   card_payment: m.transfer_type_card_payment,
 };
 
+const fallbackLabels = { other_expense: m.category_other_expense, other_income: m.category_other_income };
+
+/** A movement whose category was deleted comes back in another one, so the message says which. */
+const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => {
+  if (fallbacks.length === 0) return m.toast_transfer_conversion_undone();
+  return m.toast_transfer_conversion_undone_category({
+    categories: fallbacks.map((key) => fallbackLabels[key]()).join(' / '),
+  });
+};
+
 /** The type tag and the in-transit tag. Beside the headlines on a wide row, on the metadata line on a narrow one. */
 function TransferBadges({ transfer }: { transfer: Transfer }) {
   return (
@@ -49,7 +60,7 @@ function TransferBadges({ transfer }: { transfer: Transfer }) {
 }
 
 export function TransfersPage() {
-  const transfers = useTransfers({ limit: 100 });
+  const transfers = useTransferPages({ limit: 100 });
   const markReceived = useMarkTransferReceived();
   const undoConversion = useUndoTransferConversion();
   const undoInbox = useUndoInboxTransfer();
@@ -59,9 +70,15 @@ export function TransfersPage() {
    * Undo depends on where the transfer came from: a converted one puts its movements back in the
    * table, and one booked from the inbox puts its rows back to waiting there (S5).
    */
-  const undoOf = (transfer: Transfer) => (transfer.converted ? undoConversion : undoInbox);
-  const toastOf = (transfer: Transfer) =>
-    transfer.converted ? m.toast_transfer_conversion_undone() : m.toast_transfer_inbox_undone();
+  const undo = (transfer: Transfer) => {
+    if (transfer.converted) {
+      undoConversion.mutate(transfer.id, {
+        onSuccess: ({ fallbackCategories }) => toast.success(conversionUndoneMessage(fallbackCategories)),
+      });
+    } else {
+      undoInbox.mutate(transfer.id, { onSuccess: () => toast.success(m.toast_transfer_inbox_undone()) });
+    }
+  };
 
   return (
     <Sections>
@@ -73,7 +90,7 @@ export function TransfersPage() {
       <Section label={m.transfers_all()}>
         {transfers.isPending ? (
           <ListSkeleton rows={5} />
-        ) : transfers.error ? (
+        ) : transfers.data === undefined ? (
           <p role="alert" className="text-sm text-destructive">
             {transfers.error.message}
           </p>
@@ -85,120 +102,119 @@ export function TransfersPage() {
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className={rowsClass}>
-            {transfers.data.map((transfer) => {
-              const from = transferSideLabel(transfer.from);
-              const to = transferSideLabel(transfer.to);
-              return (
-                <li key={transfer.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-4">
-                  {/* Line 1: the bank on each side, the tags and the amount. */}
-                  <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:basis-0 sm:flex-1">
-                    <span className="break-words font-medium text-ink">{from.headline}</span>
-                    <span aria-hidden className="text-faint">
-                      →
-                    </span>
-                    <span className="sr-only">{` ${m.label_to()} `}</span>
-                    <span className="break-words font-medium text-ink">{to.headline}</span>
-                    <span className="hidden flex-wrap items-center gap-2 sm:flex">
-                      <TransferBadges transfer={transfer} />
-                    </span>
-                  </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-3">
-                    <p className="text-right tabular-nums">
-                      <span className="block font-medium text-ink">
-                        {formatMoney(transfer.sentAmount, transfer.sentCurrency)}
+          <div className="grid gap-8">
+            <ul className={rowsClass}>
+              {transfers.data.map((transfer) => {
+                const from = transferSideLabel(transfer.from);
+                const to = transferSideLabel(transfer.to);
+                return (
+                  <li key={transfer.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-4">
+                    {/* Line 1: the bank on each side, the tags and the amount. */}
+                    <div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:basis-0 sm:flex-1">
+                      <span className="break-words font-medium text-ink">{from.headline}</span>
+                      <span aria-hidden className="text-faint">
+                        →
                       </span>
-                      {transfer.receivedCurrency !== transfer.sentCurrency && (
-                        <span className="label-mono block text-muted-foreground">
-                          {formatMoney(transfer.receivedAmount, transfer.receivedCurrency)}
+                      <span className="sr-only">{` ${m.label_to()} `}</span>
+                      <span className="break-words font-medium text-ink">{to.headline}</span>
+                      <span className="hidden flex-wrap items-center gap-2 sm:flex">
+                        <TransferBadges transfer={transfer} />
+                      </span>
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-3">
+                      <p className="text-right tabular-nums">
+                        <span className="block font-medium text-ink">
+                          {formatMoney(transfer.sentAmount, transfer.sentCurrency)}
                         </span>
-                      )}
-                    </p>
-                    {!transfer.receivedAt && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={markReceived.isPending}
-                        onClick={() => markReceived.mutate(transfer.id)}
-                      >
-                        {m.transfers_mark_received()}
-                      </Button>
-                    )}
-                    {/* Undo puts back what the transfer absorbed: its movements, or its inbox rows (S5). */}
-                    {(transfer.converted || transfer.fromInbox) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={undoConversion.isPending || undoInbox.isPending}
-                        onClick={() =>
-                          undoOf(transfer).mutate(transfer.id, {
-                            onSuccess: () => toast.success(toastOf(transfer)),
-                          })
-                        }
-                      >
-                        {m.transfers_undo()}
-                      </Button>
-                    )}
-                    {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
-                    {!transfer.fromInbox && (
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" disabled={remove.isPending}>
-                            {m.action_delete()}
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-                            <AlertDialogDescription>{m.transfers_delete_hint()}</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-                            <AlertDialogAction
-                              variant="destructive"
-                              onClick={() =>
-                                remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
-                              }
-                            >
-                              {m.action_delete()}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    )}
-                  </div>
-                  {/* Line 2: the account behind each side. */}
-                  {(from.detail || to.detail) && (
-                    <p className="label-mono basis-full text-muted-foreground">
-                      {from.detail}
-                      {from.detail && to.detail && (
-                        <>
-                          <span aria-hidden className="mx-2 text-faint">
-                            →
+                        {transfer.receivedCurrency !== transfer.sentCurrency && (
+                          <span className="label-mono block text-muted-foreground">
+                            {formatMoney(transfer.receivedAmount, transfer.receivedCurrency)}
                           </span>
-                          <span className="sr-only">{` ${m.label_to()} `}</span>
-                        </>
+                        )}
+                      </p>
+                      {!transfer.receivedAt && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={markReceived.isPending}
+                          onClick={() => markReceived.mutate(transfer.id)}
+                        >
+                          {m.transfers_mark_received()}
+                        </Button>
                       )}
-                      {to.detail}
+                      {/* Undo puts back what the transfer absorbed: its movements, or its inbox rows (S5). */}
+                      {(transfer.converted || transfer.fromInbox) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={undoConversion.isPending || undoInbox.isPending}
+                          onClick={() => undo(transfer)}
+                        >
+                          {m.transfers_undo()}
+                        </Button>
+                      )}
+                      {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
+                      {!transfer.fromInbox && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" disabled={remove.isPending}>
+                              {m.action_delete()}
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
+                              <AlertDialogDescription>{m.transfers_delete_hint()}</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                              <AlertDialogAction
+                                variant="destructive"
+                                onClick={() =>
+                                  remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
+                                }
+                              >
+                                {m.action_delete()}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
+                    </div>
+                    {/* Line 2: the account behind each side. */}
+                    {(from.detail || to.detail) && (
+                      <p className="label-mono basis-full text-muted-foreground">
+                        {from.detail}
+                        {from.detail && to.detail && (
+                          <>
+                            <span aria-hidden className="mx-2 text-faint">
+                              →
+                            </span>
+                            <span className="sr-only">{` ${m.label_to()} `}</span>
+                          </>
+                        )}
+                        {to.detail}
+                      </p>
+                    )}
+                    {/* Line 3: the date and the notes. */}
+                    <p className="label-mono basis-full text-muted-foreground">
+                      <time dateTime={transfer.sentAt}>{formatDate(transfer.sentAt)}</time>
+                      {transfer.fee !== null &&
+                        ` / ${m.transfers_fee_note({ amount: formatMoney(transfer.fee, transfer.sentCurrency) })}`}
+                      {transfer.fxDifference !== null &&
+                        ` / ${m.transfers_fx_note({ amount: formatMoney(transfer.fxDifference, transfer.sentCurrency) })}`}
+                      {transfer.note && ` / ${transfer.note}`}
+                      <span className="sm:hidden"> / </span>
+                      <span className="inline-flex flex-wrap items-center gap-2 align-middle sm:hidden">
+                        <TransferBadges transfer={transfer} />
+                      </span>
                     </p>
-                  )}
-                  {/* Line 3: the date and the notes. */}
-                  <p className="label-mono basis-full text-muted-foreground">
-                    <time dateTime={transfer.sentAt}>{formatDate(transfer.sentAt)}</time>
-                    {transfer.fee !== null &&
-                      ` / ${m.transfers_fee_note({ amount: formatMoney(transfer.fee, transfer.sentCurrency) })}`}
-                    {transfer.fxDifference !== null &&
-                      ` / ${m.transfers_fx_note({ amount: formatMoney(transfer.fxDifference, transfer.sentCurrency) })}`}
-                    {transfer.note && ` / ${transfer.note}`}
-                    <span className="sm:hidden"> / </span>
-                    <span className="inline-flex flex-wrap items-center gap-2 align-middle sm:hidden">
-                      <TransferBadges transfer={transfer} />
-                    </span>
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+            <ListMore query={transfers} shown={transfers.data.length} />
+          </div>
         )}
       </Section>
     </Sections>

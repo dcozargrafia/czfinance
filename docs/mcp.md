@@ -46,6 +46,9 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 - `/mcp` requires every scope in `MCP_SCOPES`.
 - Mark read-only tools with `metadata.annotations.readOnlyHint`.
 - Wrap a returned list in an object, so the response is a JSON object with `structuredContent`.
+- A list with a page limit takes a `cursor` and returns `nextCursor` only while rows are left
+  (`list_transactions`, `search_transactions`, `list_transfers`). The cursor lives in
+  `shared/page-cursor.ts`; the filters must stay the same from one page to the next.
 - **A description is a fixed cost.** Every client pays for the whole `tools/list` payload the moment
   it connects, so a tool description says in one sentence what the tool does, and a field
   description says only what the schema cannot: not the type, not the name, not a fact the schema
@@ -88,7 +91,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 | `list_recurring_transfers`, `create_recurring_transfer`, `delete_recurring_transfer` | Move money between the user's own sources on a schedule; the origin is never a card |
 | `confirm_recurring_transfer`, `skip_recurring_transfer` | Book or skip a due recurring transfer |
 | `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
-| `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back exactly as they were |
+| `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories` |
 | `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |

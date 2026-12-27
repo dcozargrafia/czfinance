@@ -6,7 +6,7 @@ import { httpPushEffects } from '../push/send-push';
 import { createTransfer, createTransferInput } from './create-transfer';
 import { convertToTransfer, convertToTransferInput } from './convert-to-transfer';
 import { deleteTransfer } from './delete-transfer';
-import { listTransfers, listTransfersInput } from './list-transfers';
+import { listTransfers, listTransfersInput, listTransfersPage } from './list-transfers';
 import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received';
 import { undoTransferConversion } from './undo-transfer-conversion';
 import { updateTransfer, updateTransferInput } from './update-transfer';
@@ -15,6 +15,9 @@ export const transfersRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', queryParams(listTransfersInput), async (c) =>
     c.json(await listTransfers(c.var.db, c.var.userId, c.req.valid('query'))),
+  )
+  .get('/page', queryParams(listTransfersInput), async (c) =>
+    c.json(await listTransfersPage(c.var.db, c.var.userId, c.req.valid('query'))),
   )
   .post('/', jsonBody(createTransferInput), async (c) =>
     c.json(await createTransfer(c.var.db, c.var.userId, c.req.valid('json'), httpPushEffects(c)), 201),

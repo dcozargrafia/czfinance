@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { AccountsPage } from '#/features/accounts/accounts-page';
+import { AccountsPage } from '#/features/balances/accounts-page';
 
 // The bank callback redirects here with how the authorization ended; nothing else travels in the URL.
 const accountsSearch = z.object({

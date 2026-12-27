@@ -9,13 +9,14 @@ import { useSettings } from '#/features/settings/settings-api';
 import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
 import { useInboxCount } from '#/features/bank-sync/inbox-api';
+import { InboxNotice } from '#/features/bank-sync/inbox-notice';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Skeleton } from '@dqfinance/ui/skeleton';
-import { useBalances } from './balances-api';
+import { useBalances } from '#/features/accounts/balances-api';
 import { OverviewPeriod } from './overview-period';
 import { OverviewWatch } from './overview-watch';
 import { netWorth } from './totals';
@@ -148,14 +149,7 @@ export function OverviewPage() {
                 {inbox.error.message}
               </p>
             ) : (
-              inbox.data &&
-              inbox.data.pending > 0 && (
-                <p>
-                  <Link to="/inbox" className="label-mono link-draw text-ink">
-                    {m.inbox_count({ count: inbox.data.pending })}
-                  </Link>
-                </p>
-              )
+              <InboxNotice />
             )}
             {inTransit.length > 0 && (
               <div className="grid gap-3">

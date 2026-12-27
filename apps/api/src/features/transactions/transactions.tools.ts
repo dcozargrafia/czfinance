@@ -4,7 +4,7 @@ import { mcpPushEffects } from '../push/send-push';
 import { createTransaction, createTransactionInput } from './create-transaction';
 import { deleteTransaction, deleteTransactionInput } from './delete-transaction';
 import { importTransactions, importTransactionsInput } from './import-transactions';
-import { listTransactions, listTransactionsInput } from './list-transactions';
+import { listTransactionsInput, listTransactionsPage } from './list-transactions';
 import { searchTransactions, searchTransactionsInput } from './search-transactions';
 import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
 import { updateTransaction, updateTransactionToolInput } from './update-transaction';
@@ -35,9 +35,11 @@ export const transactionTools = [
       "List the user's income and expenses, newest first, with optional filters. q searches the title, the description and the category.",
     inputSchema: listTransactionsInput,
     metadata: { annotations: { readOnlyHint: true } },
-  }).server<McpContext>(async (input, ctx) => ({
-    transactions: await listTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
-  })),
+  }).server<McpContext>(async (input, ctx) => {
+    const { db, userId, locale } = ctx.context;
+    const { items, nextCursor } = await listTransactionsPage(db, userId, locale, input);
+    return { transactions: items, ...(nextCursor && { nextCursor }) };
+  }),
 
   toolDefinition({
     name: 'search_transactions',
@@ -45,14 +47,16 @@ export const transactionTools = [
       "Find the user's movements by what they were: the title, the description or the category. Every word of the query must appear. Returns one line per movement, newest first; there is no lookup by id, so call list_transactions with the same filters to read one in full.",
     inputSchema: searchTransactionsInput,
     metadata: { annotations: { readOnlyHint: true } },
-  }).server<McpContext>(async (input, ctx) => ({
-    results: await searchTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input),
-  })),
+  }).server<McpContext>(async (input, ctx) => {
+    const { db, userId, locale } = ctx.context;
+    const { results, nextCursor } = await searchTransactions(db, userId, locale, input);
+    return { results, ...(nextCursor && { nextCursor }) };
+  }),
 
   toolDefinition({
     name: 'summarize_transactions',
     description:
-      'Total income and expense per currency for the same filters as list_transactions. Use it instead of paging through list_transactions.',
+      'Total income and expense per currency for the same filters as list_transactions. Use it instead of paging through list_transactions. A purchase in installments counts whole; for what a month spent, use spending_by_category.',
     inputSchema: summarizeTransactionsInput,
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (input, ctx) => ({
