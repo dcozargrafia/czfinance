@@ -121,6 +121,7 @@ The API's dependency order and explicit cross-order exceptions are enforced in C
 - **The web `balances/` reads `card-statements/` one way.** A credit card's page (`balances/source-page.tsx`) renders its statement section, so `balances → card-statements`; nothing in `card-statements/` reads the balances slice.
 - **The web `calendar/` slice reads `spending/` one way.** The calendar screen presents the month forecast, and its month's spent comes from `useCategorySpending`, so `calendar → spending`. Both only read the spending API, and nothing in `spending/` reads the calendar slice.
 - **The web `balances/` names how many bank movements wait for review.** The overview (`balances/`) shows the review count with a link to `/inbox`, so `balances → bank-sync`. Nothing in `bank-sync/` reads the balances slice.
+- **The web `transactions/` never imports `bank-sync/`,** which takes its title field from it. `/transactions` shows the same review count because its route file passes `bank-sync/inbox-notice.tsx` to the page as `notice`.
 
 The web has the same check in `apps/web/src/features/boundaries.test.ts`: every web exception above is one line of its `ALLOWED_EDGES`, and it fails on an import that goes back along one, since both directions together are a cycle.
 
