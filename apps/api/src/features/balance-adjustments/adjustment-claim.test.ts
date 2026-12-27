@@ -18,6 +18,7 @@ const table = () => {
     currency text not null,
     observed_balance_cents integer not null,
     delta_cents integer not null,
+    is_opening integer not null,
     note text,
     adjusted_at integer not null,
     created_at integer not null
@@ -32,6 +33,7 @@ const claim = (over: Partial<AdjustmentClaim> = {}): AdjustmentClaim => ({
   currency: 'COP',
   observedCents: 15_000,
   deltaCents: 5_000,
+  isOpening: false,
   note: null,
   adjustedAt: 1_000,
   createdAt: 1_000,
