@@ -292,6 +292,7 @@
   "toast_transfer_created": "Transfer saved.",
   "toast_transfer_converted": "Movements converted into one transfer.",
   "toast_transfer_conversion_undone": "Conversion undone: the movements are back.",
+  "toast_transfer_conversion_undone_category": "Conversion undone. The category no longer exists, so it went to {categories}.",
   "toast_balance_adjusted": "Balance adjusted.",
   "toast_recurring_confirmed": "Recurring expense confirmed.",
   "toast_recurring_created": "Recurring expense created.",

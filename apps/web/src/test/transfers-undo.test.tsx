@@ -71,13 +71,26 @@ describe('undoing a transfer by the origin it came from', () => {
   it('undoes a converted transfer through the conversion route, with its own toast', async () => {
     renderPage([transfer({ id: 'converted-1', converted: true })]);
 
-    respond('undo-conversion.$post', { id: 'converted-1', restored: 1 });
+    respond('undo-conversion.$post', { id: 'converted-1', restored: 1, fallbackCategories: [] });
     fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
 
     await waitFor(() => expect(call('undo-conversion.$post')).toBeTruthy());
     expect(call('undo-conversion.$post')?.args[0]).toEqual({ param: { id: 'converted-1' } });
     expect(call('bank-sync.inbox.transfer.$post')).toBeUndefined();
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_transfer_conversion_undone()));
+  });
+
+  it('names the category a movement went to when its own was deleted', async () => {
+    renderPage([transfer({ id: 'converted-1', converted: true })]);
+
+    respond('undo-conversion.$post', { id: 'converted-1', restored: 1, fallbackCategories: ['other_expense'] });
+    fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
+        m.toast_transfer_conversion_undone_category({ categories: m.category_other_expense() }),
+      ),
+    );
   });
 
   it('undoes a transfer that came from the inbox through the inbox route, and offers no Delete (S5)', async () => {

@@ -39,6 +39,16 @@ const typeLabels: Record<Transfer['type'], () => string> = {
   card_payment: m.transfer_type_card_payment,
 };
 
+const fallbackLabels = { other_expense: m.category_other_expense, other_income: m.category_other_income };
+
+/** A movement whose category was deleted comes back in another one, so the message says which. */
+const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => {
+  if (fallbacks.length === 0) return m.toast_transfer_conversion_undone();
+  return m.toast_transfer_conversion_undone_category({
+    categories: fallbacks.map((key) => fallbackLabels[key]()).join(' / '),
+  });
+};
+
 /** The type tag and the in-transit tag. Beside the headlines on a wide row, on the metadata line on a narrow one. */
 function TransferBadges({ transfer }: { transfer: Transfer }) {
   return (
@@ -60,9 +70,15 @@ export function TransfersPage() {
    * Undo depends on where the transfer came from: a converted one puts its movements back in the
    * table, and one booked from the inbox puts its rows back to waiting there (S5).
    */
-  const undoOf = (transfer: Transfer) => (transfer.converted ? undoConversion : undoInbox);
-  const toastOf = (transfer: Transfer) =>
-    transfer.converted ? m.toast_transfer_conversion_undone() : m.toast_transfer_inbox_undone();
+  const undo = (transfer: Transfer) => {
+    if (transfer.converted) {
+      undoConversion.mutate(transfer.id, {
+        onSuccess: ({ fallbackCategories }) => toast.success(conversionUndoneMessage(fallbackCategories)),
+      });
+    } else {
+      undoInbox.mutate(transfer.id, { onSuccess: () => toast.success(m.toast_transfer_inbox_undone()) });
+    }
+  };
 
   return (
     <Sections>
@@ -132,11 +148,7 @@ export function TransfersPage() {
                           variant="outline"
                           size="sm"
                           disabled={undoConversion.isPending || undoInbox.isPending}
-                          onClick={() =>
-                            undoOf(transfer).mutate(transfer.id, {
-                              onSuccess: () => toast.success(toastOf(transfer)),
-                            })
-                          }
+                          onClick={() => undo(transfer)}
                         >
                           {m.transfers_undo()}
                         </Button>

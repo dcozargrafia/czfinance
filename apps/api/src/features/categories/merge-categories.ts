@@ -1,10 +1,11 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { budget } from '../budgets/budget.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { transaction } from '../transactions/transaction.schema';
+import { transfer } from '../transfers/transfer.schema';
 import { budgetMerge, mergeBlock, type MergeBlock } from './category-merge-rules';
 import { category } from './category.schema';
 
@@ -14,8 +15,21 @@ export const mergeCategoriesInput = z.object({
 });
 
 /**
- * Merges a category into another one of the same kind: its movements, its recurring expenses and its
- * budget move over and it disappears. There is one budget per category, so when the target already
+ * Moves the category inside the movements kept by the conversions, so their Undo books them in the
+ * target (#167). `converted_from` is compact JSON, where a quote inside a title is escaped, so this text
+ * can only match the field itself.
+ */
+function moveConvertedMovements(db: Db, userId: string, sourceId: string, targetId: string) {
+  const field = (id: string) => `"categoryId":${JSON.stringify(id)}`;
+  return db
+    .update(transfer)
+    .set({ convertedFrom: sql`replace(${transfer.convertedFrom}, ${field(sourceId)}, ${field(targetId)})` })
+    .where(and(eq(transfer.userId, userId), sql`instr(${transfer.convertedFrom}, ${field(sourceId)}) > 0`));
+}
+
+/**
+ * Merges a category into another one of the same kind: its movements (those kept by a conversion too),
+ * its recurring expenses and its budget move over and it disappears. There is one budget per category, so when the target already
  * has one, the target's limit wins and the source's is dropped. A system category is booked
  * automatically, so it stays: it never merges, as source or as target. A category of another user is
  * not found.
@@ -69,6 +83,7 @@ export async function mergeCategories(db: Db, userId: string, input: z.infer<typ
       .update(recurringExpense)
       .set({ categoryId: target.id })
       .where(and(eq(recurringExpense.categoryId, source.id), eq(recurringExpense.userId, userId))),
+    moveConvertedMovements(db, userId, source.id, target.id),
     budgetAction === 'drop'
       ? db.delete(budget).where(sourceBudget)
       : db.update(budget).set({ categoryId: target.id }).where(sourceBudget),
