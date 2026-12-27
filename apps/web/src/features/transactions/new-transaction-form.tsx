@@ -6,7 +6,7 @@ import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories } from '#/features/categories/categories-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { useSettings } from '#/features/settings/settings-api';
-import { dayToIso, isoToDay, movementDayToIso, today } from '#/shared/dates';
+import { isoToDay, movementDayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { AmountField } from '@dqfinance/ui/amount-field';
 import { Button } from '@dqfinance/ui/button';
@@ -133,7 +133,7 @@ export default function TransactionForm({
             // puts the expense back in one payment.
             installmentMonths: months ?? null,
             // An unchanged day keeps the original time, and with it the order within the day.
-            occurredAt: day === originalDay ? undefined : dayToIso(day),
+            occurredAt: day === originalDay ? undefined : movementDayToIso(day),
           },
         },
         {

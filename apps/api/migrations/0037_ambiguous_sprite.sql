@@ -1,0 +1,1 @@
+ALTER TABLE `balance_adjustment` ADD `is_opening` integer DEFAULT false NOT NULL;

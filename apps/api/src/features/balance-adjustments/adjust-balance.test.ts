@@ -94,10 +94,11 @@ for (const ref of [source, cardSource]) {
       adjustedAt: '2026-10-05T12:00:00Z',
     });
 
-    assert.deepEqual(result, { delta: 150, balance: 200 });
+    // The first balance is the opening, so the history held 200 on the 5th too (#170).
+    assert.deepEqual(result, { delta: -50, balance: 200 });
     assert.deepEqual(adjustmentRows(sqlite), [
       { delta: 20_000, observed: 20_000 },
-      { delta: 15_000, observed: 15_000 },
+      { delta: -5_000, observed: 15_000 },
     ]);
   });
 }

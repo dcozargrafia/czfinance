@@ -8,6 +8,7 @@ export type AdjustmentClaim = {
   currency: string;
   observedCents: number;
   deltaCents: number;
+  isOpening: boolean;
   note: string | null;
   /** Instant of the adjustment, in milliseconds. */
   adjustedAt: number;
@@ -29,7 +30,7 @@ const sourceColumn = (ref: SourceRef) =>
 export const claimAdjustment = (claim: AdjustmentClaim, readAt: number): SQL => sql`
   insert into balance_adjustment (
     id, user_id, product_id, card_id, cash_wallet_id, currency,
-    observed_balance_cents, delta_cents, note, adjusted_at, created_at
+    observed_balance_cents, delta_cents, is_opening, note, adjusted_at, created_at
   )
   select
     ${claim.id},
@@ -40,6 +41,7 @@ export const claimAdjustment = (claim: AdjustmentClaim, readAt: number): SQL => 
     ${claim.currency},
     ${claim.observedCents},
     ${claim.deltaCents},
+    ${claim.isOpening ? 1 : 0},
     ${claim.note},
     ${claim.adjustedAt},
     ${claim.createdAt}

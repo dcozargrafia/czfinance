@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import type { Db } from '../../db';
-import { isoDateTime } from '../../shared/dates';
+import { isoDateTime, todayIn } from '../../shared/dates';
+import { startOfDayIn } from '../../shared/day-range.ts';
 import { AppError } from '../../shared/errors';
 import { currencyCode, fromCents, toCents } from '../../shared/money';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
-import { computeBalances, computeBalancesAt, currentBalanceOf } from '../balances/compute-balances';
+import { computeBalancesAt, currentBalanceOf, type Ledger } from '../balances/compute-balances';
 import { getLedger } from '../balances/get-balances';
-import { assertCurrencyEnabled } from '../settings/get-settings';
+import { isOpening, workBackOpenings } from '../balances/openings';
+import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings';
 import type { PushEffects } from '../push/send-push';
 import { claimAdjustment } from './adjustment-claim';
 
@@ -29,7 +31,12 @@ export const adjustBalanceInput = z.object({
     .optional()
     .describe('The balance the user saw (decimal, not cents); the adjustment is refused when it moved'),
   note: z.string().trim().max(200).optional(),
-  adjustedAt: isoDateTime.optional(),
+  // A balance is observed, so its instant has passed. A future one would reset the balance on that
+  // date and swallow every movement recorded until then.
+  adjustedAt: isoDateTime
+    .refine((value) => new Date(value).getTime() <= Date.now(), { message: 'Must not be in the future' })
+    .optional()
+    .describe('When the balance was observed (ISO 8601 datetime, not in the future); defaults to now'),
 });
 
 /** Sets the real balance by recording the difference; movements stay untouched (design D2). */
@@ -46,25 +53,33 @@ export async function adjustBalance(
   // The source's own currency is enabled already; a debt currency the caller names must be too.
   if (currency !== source.currency) await assertCurrencyEnabled(db, userId, currency);
 
-  // The instant the balance is read, so the write can refuse a correction that read the same one.
-  const readAt = Date.now();
+  // One instant for the whole call. The write refuses a correction that read the same balance; the
+  // balance compared and the one returned stop here, like the screen's, so a movement dated later is
+  // in neither; and the adjustment is dated here by default, so the returned balance includes it.
+  const readAt = new Date();
   const ledger = await getLedger(db, userId);
-  const now = currentBalanceOf(computeBalances(ledger), source.ref, currency);
+  const balanceAt = (at: Date, from: Ledger = ledger) =>
+    currentBalanceOf(computeBalancesAt({ ...from, at }), source.ref, currency);
+  const now = balanceAt(readAt);
   // The balance the user saw is the one the adjustment was made against. When it has moved, the
   // difference would be wrong, so the adjustment waits for the user to see the new balance.
   if (input.expectedBalance !== undefined && toCents(input.expectedBalance) !== now) {
     throw new AppError('balance_changed', 409);
   }
   // The observed balance belongs to the adjustment's own instant (design D2), so a backdated one is
-  // compared with the balance at that date; the movements after it still count on top.
-  const adjustedAt = input.adjustedAt ? new Date(input.adjustedAt) : new Date();
-  const current = input.adjustedAt
-    ? currentBalanceOf(computeBalancesAt({ ...ledger, at: adjustedAt }), source.ref, currency)
-    : now;
+  // compared with the balance at that date, as the history shows it; the movements after it still
+  // count on top.
+  const adjustedAt = input.adjustedAt ? new Date(input.adjustedAt) : readAt;
+  const current = input.adjustedAt ? balanceAt(adjustedAt, workBackOpenings(ledger)) : now;
   const observed = toCents(input.observedBalance);
   const delta = observed - current;
   if (delta === 0) return { delta: 0, balance: fromCents(now) };
 
+  // By day, because an import dates a movement at noon: one from the day the source was added is not
+  // older than it.
+  const { timezone } = await requireSettings(db, userId);
+  const addedOn = startOfDayIn(timezone, todayIn(timezone, source.createdAt));
+  const opening = isOpening(ledger, { ...sourceColumns(source.ref), currency, adjustedAt }, addedOn);
   const result = await db.run(
     claimAdjustment(
       {
@@ -74,11 +89,12 @@ export async function adjustBalance(
         currency,
         observedCents: observed,
         deltaCents: delta,
+        isOpening: opening,
         note: input.note || null,
         adjustedAt: adjustedAt.getTime(),
         createdAt: Date.now(),
       },
-      readAt,
+      readAt.getTime(),
     ),
   );
   // The row is written only when nothing adjusted this balance after the read, so two tabs that
@@ -89,9 +105,10 @@ export async function adjustBalance(
     currency,
     observedBalanceCents: observed,
     deltaCents: delta,
+    isOpening: opening,
     adjustedAt,
   });
-  const balance = currentBalanceOf(computeBalances(ledger), source.ref, currency);
+  const balance = balanceAt(readAt);
   // A zero delta already returned early above, so only real adjustments are announced.
   await effects?.notify('balance_adjustment');
   return { delta: fromCents(delta), balance: fromCents(balance) };

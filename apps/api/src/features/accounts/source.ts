@@ -28,6 +28,8 @@ export type ResolvedSource = {
   /** The product itself, or the card's product; null for cash. */
   productId: string | null;
   cardKind: 'debit' | 'credit' | null;
+  /** When the user added it to the app, which is not when the bank opened it. */
+  createdAt: Date;
 };
 
 export type SourceColumns = { productId: string | null; cashWalletId: string | null; cardId: string | null };
@@ -46,11 +48,25 @@ async function findSource(db: Db, userId: string, ref: SourceRef) {
       .from(cashWallet)
       .where(and(eq(cashWallet.id, ref.id), eq(cashWallet.userId, userId)))
       .get();
-    return wallet && { name: wallet.name, currency: wallet.currency, bankId: null, productId: null, cardKind: null };
+    return (
+      wallet && {
+        name: wallet.name,
+        currency: wallet.currency,
+        bankId: null,
+        productId: null,
+        cardKind: null,
+        createdAt: wallet.createdAt,
+      }
+    );
   }
   if (ref.type === 'product') {
     const row = await db
-      .select({ name: product.name, currency: product.currency, bankId: bankAccount.bankId })
+      .select({
+        name: product.name,
+        currency: product.currency,
+        bankId: bankAccount.bankId,
+        createdAt: product.createdAt,
+      })
       .from(product)
       .innerJoin(bankAccount, eq(bankAccount.id, product.bankAccountId))
       .where(and(eq(product.id, ref.id), eq(product.userId, userId)))
@@ -64,6 +80,7 @@ async function findSource(db: Db, userId: string, ref: SourceRef) {
       bankId: bankAccount.bankId,
       productId: card.productId,
       cardKind: card.kind,
+      createdAt: card.createdAt,
     })
     .from(card)
     .innerJoin(product, eq(product.id, card.productId))

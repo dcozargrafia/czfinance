@@ -1,3 +1,5 @@
+// `with` is what Node needs to load it in the tests, and Node only gives a JSON file a default export.
+import packageJson from '../../../package.json' with { type: 'json' };
 import { requireMcpAuth } from '@better-auth/mcp';
 import { createMCPServer } from '@tanstack/ai-mcp/server';
 import { Hono } from 'hono';
@@ -47,7 +49,7 @@ export const mcpTools = [
   ...budgetTools,
 ];
 
-const mcpServer = createMCPServer({ name: 'czfinance', version: '0.2.0', tools: wrapMcpTools(mcpTools) });
+const mcpServer = createMCPServer({ name: 'czfinance', version: packageJson.version, tools: wrapMcpTools(mcpTools) });
 
 export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>
   requireMcpAuth(

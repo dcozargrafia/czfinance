@@ -591,6 +591,7 @@
   "push_server_hint": "Quien administra esta instancia tiene que cargar los secretos VAPID del Worker: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y VAPID_SUBJECT.",
   "push_brave_hint": "En Brave, activa «Usar los servicios de Google para la mensajería push» en brave://settings/privacy para recibir notificaciones.",
   "settings_session": "Sesión",
+  "settings_version": "Versión {version}",
   "settings_password": "Contraseña",
   "label_current_password": "Contraseña actual",
   "label_new_password": "Contraseña nueva",
