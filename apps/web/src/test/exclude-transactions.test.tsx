@@ -267,6 +267,7 @@ describe('marking a movement as not counting', () => {
 
   it('marks three selected movements as not counting in one write and clears the selection (S6)', async () => {
     respond('accounts.$get', TREE);
+    respond('categories.$get', []);
     respond('balances.$get', BALANCES);
     respond('transactions.page.$get', {
       nextCursor: null,
@@ -297,6 +298,7 @@ describe('marking a movement as not counting', () => {
 
   it('offers counting again only when a selected movement is excluded, and sends only those ids (S6)', async () => {
     respond('accounts.$get', TREE);
+    respond('categories.$get', []);
     respond('balances.$get', BALANCES);
     respond('transactions.page.$get', {
       nextCursor: null,
