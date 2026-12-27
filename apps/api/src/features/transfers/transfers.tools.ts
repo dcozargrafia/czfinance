@@ -4,7 +4,7 @@ import { mcpPushEffects } from '../push/send-push';
 import { createTransfer, createTransferInput } from './create-transfer';
 import { convertToTransfer, convertToTransferInput } from './convert-to-transfer';
 import { deleteTransfer, deleteTransferInput } from './delete-transfer';
-import { listTransfers, listTransfersInput } from './list-transfers';
+import { listTransfersInput, listTransfersPage } from './list-transfers';
 import { markTransferReceived, markTransferReceivedInput } from './mark-transfer-received';
 import { undoTransferConversion, undoTransferConversionInput } from './undo-transfer-conversion';
 import { updateTransfer, updateTransferToolInput } from './update-transfer';
@@ -24,9 +24,10 @@ export const transferTools = [
     description: 'List transfers, newest first. Each has a derived type (own_same_bank, withdrawal, card_payment, …).',
     inputSchema: listTransfersInput,
     metadata: { annotations: { readOnlyHint: true } },
-  }).server<McpContext>(async (input, ctx) => ({
-    transfers: await listTransfers(ctx.context.db, ctx.context.userId, input),
-  })),
+  }).server<McpContext>(async (input, ctx) => {
+    const { items, nextCursor } = await listTransfersPage(ctx.context.db, ctx.context.userId, input);
+    return { transfers: items, ...(nextCursor && { nextCursor }) };
+  }),
 
   toolDefinition({
     name: 'convert_to_transfer',

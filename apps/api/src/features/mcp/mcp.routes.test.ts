@@ -138,3 +138,41 @@ test('MCP create_transaction responds before its scheduled push finishes', { tim
   release();
   await Promise.all(tasks);
 });
+
+test('MCP: an agent follows nextCursor to the end of each list, and the last page has none', async (t) => {
+  const { sqlite, d1 } = openTestDb();
+  t.after(() => sqlite.close());
+  seedCardUser(sqlite);
+  for (let index = 0; index < 5; index += 1) {
+    sqlite.exec(`
+      INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at, created_at)
+      VALUES ('movement-${index}', 'user-1', 'expense', 100, 'COP', 'product-1', 'category-1', 'Coffee', 1000, 1);
+      INSERT INTO transfer (id, user_id, from_product_id, to_card_id, sent_amount_cents, sent_currency,
+        received_amount_cents, received_currency, sent_at, created_at)
+      VALUES ('transfer-${index}', 'user-1', 'product-1', 'card-1', 100, 'COP', 100, 'COP', 1000, 1);
+    `);
+  }
+  const app = setup(d1);
+
+  for (const [name, list, filters] of [
+    ['list_transactions', 'transactions', {}],
+    ['search_transactions', 'results', { q: 'coffee' }],
+    ['list_transfers', 'transfers', {}],
+  ] as const) {
+    const pages: number[] = [];
+    let cursor: string | undefined;
+    do {
+      const call = { name, arguments: { ...filters, limit: 2, cursor } };
+      const response = await app.request(request(USER_ID, 'tools/call', call), {}, {});
+      const text = await response.text();
+      const { result } = JSON.parse(text.replace(/^[\s\S]*?data: /, '')) as {
+        result: { structuredContent: Record<string, unknown> };
+      };
+      const content = result.structuredContent;
+      pages.push((content[list] as unknown[]).length);
+      cursor = content.nextCursor as string | undefined;
+      assert.equal('nextCursor' in content, pages.length < 3, name);
+    } while (cursor && pages.length < 5);
+    assert.deepEqual(pages, [2, 2, 1], name);
+  }
+});
