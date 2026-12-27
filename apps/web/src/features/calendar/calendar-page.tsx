@@ -1,9 +1,12 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { isSettled } from '#/features/balances/partial';
+import { countsInstallments } from '#/features/balances/totals';
 import { ViewAll } from '#/features/balances/view-all';
 import { useSettings } from '#/features/settings/settings-api';
 import { ForecastChart } from '#/features/spending/forecast-chart';
+import { useCategorySpending } from '#/features/spending/spending-api';
 import { sourceLabel } from '#/shared/source-label';
 import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
@@ -50,7 +53,6 @@ export function CalendarPage() {
   const selected = search.day ?? (offset === 0 ? todayDay : undefined);
   const days = calendar.data?.days ?? [];
   const due = calendar.data?.due ?? [];
-  const totals = monthTotals(days, due, currency);
 
   const go = (patch: { month?: number; day?: string }) =>
     void navigate({ to: '/calendar', search: (previous) => ({ ...previous, ...patch }), replace: true });
@@ -82,39 +84,7 @@ export function CalendarPage() {
           </div>
         }
       >
-        <dl className={`${rowsClass} sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0`}>
-          {[
-            { label: m.overview_spent(), amount: totals.spent, tone: 'text-ink' },
-            {
-              label: m.overview_received(),
-              amount: totals.received,
-              tone: totals.received > 0 ? 'text-income' : 'text-ink',
-            },
-            { label: m.calendar_due(), amount: totals.due, tone: 'text-muted-foreground' },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="flex items-baseline justify-between gap-4 py-4 sm:block sm:px-5 sm:py-6 sm:first:pl-0"
-            >
-              <dt className="label-mono text-muted-foreground">{item.label}</dt>
-              <dd
-                className={cn(
-                  'font-medium tabular-nums sm:mt-3 sm:type-heading-sm',
-                  item.tone,
-                  calendar.isPending && 'opacity-0',
-                )}
-              >
-                {formatMoney(item.amount, currency)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        {calendar.error && (
-          <p role="alert" className="mt-6 text-sm text-destructive">
-            {calendar.error.message}
-          </p>
-        )}
+        <MonthFigures month={grid.from.slice(0, 7)} calendar={calendar} currency={currency} />
 
         <div aria-hidden className="mt-8 grid grid-cols-7 pb-2">
           {weekdays('short').map((name, i) => (
@@ -157,6 +127,73 @@ export function CalendarPage() {
 
       {selected && <DaySection day={selected} due={due.filter((item) => item.day === selected)} />}
     </Sections>
+  );
+}
+
+/** The month's spent, received and due in one currency, and why its days may not add up to the spent. */
+function MonthFigures({
+  month,
+  calendar,
+  currency,
+}: {
+  month: string;
+  calendar: ReturnType<typeof useCalendar>;
+  currency: string;
+}) {
+  // The month's spent comes from the spending read, not from the days: a purchase in installments
+  // weighs only its month's share, and the ones of earlier months have no day here.
+  const spending = useCategorySpending(month);
+  const totals = monthTotals(calendar.data?.days ?? [], calendar.data?.due ?? [], currency);
+  const spentBlocks = spending.data?.currencies.filter((entry) => entry.currency === currency) ?? [];
+  const movedOut = [{ type: 'expense' as const, currency, amount: totals.movedOut }];
+  // Both reads must be this month's own: one of each month would differ without any installment.
+  const hasInstallments = isSettled(calendar) && isSettled(spending) && countsInstallments(movedOut, spentBlocks);
+  const error = calendar.error ?? spending.error;
+
+  return (
+    <>
+      <dl className={`${rowsClass} sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0`}>
+        {[
+          {
+            label: m.overview_spent(),
+            amount: spentBlocks[0]?.total ?? 0,
+            tone: 'text-ink',
+            query: spending,
+          },
+          {
+            label: m.overview_received(),
+            amount: totals.received,
+            tone: totals.received > 0 ? 'text-income' : 'text-ink',
+            query: calendar,
+          },
+          { label: m.calendar_due(), amount: totals.due, tone: 'text-muted-foreground', query: calendar },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="flex items-baseline justify-between gap-4 py-4 sm:block sm:px-5 sm:py-6 sm:first:pl-0"
+          >
+            <dt className="label-mono text-muted-foreground">{item.label}</dt>
+            <dd
+              className={cn(
+                'font-medium tabular-nums transition-opacity sm:mt-3 sm:type-heading-sm',
+                item.tone,
+                item.query.isPlaceholderData && 'opacity-50',
+                item.query.isPending && 'opacity-0',
+              )}
+            >
+              {item.query.error ? '—' : formatMoney(item.amount, currency)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {hasInstallments && <p className="mt-6 text-sm text-muted-foreground">{m.calendar_installments_note()}</p>}
+
+      {error && (
+        <p role="alert" className="mt-6 text-sm text-destructive">
+          {error.message}
+        </p>
+      )}
+    </>
   );
 }
 

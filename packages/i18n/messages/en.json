@@ -553,6 +553,7 @@
   "calendar_due": "Due",
   "calendar_day_empty": "Nothing on this day.",
   "calendar_forecast": "Month forecast",
+  "calendar_installments_note": "Spent counts only the month's share of each purchase in installments; the day shows the whole purchase.",
   "settings_title": "Settings",
   "settings_preferences": "Preferences",
   "settings_timezone_hint": "Days (movements, budgets, calendar) are counted in this zone.",
