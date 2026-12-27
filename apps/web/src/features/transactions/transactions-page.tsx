@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSources, type SourceOption } from '#/features/accounts/sources';
@@ -125,7 +125,8 @@ function groupByDay(transactions: Transaction[]) {
   return [...days];
 }
 
-export function TransactionsPage() {
+/** `notice` sits under the title, above the filters: it is about more than the movements they list. */
+export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   // Filters are search params (see routes/_app/transactions.tsx), so they survive a reload.
   const search = useSearch({ from: '/_app/transactions' });
   const navigate = useNavigate();
@@ -237,7 +238,9 @@ export function TransactionsPage() {
             <NewTransactionDialog trigger={<Button variant="outline">{m.transactions_new()}</Button>} />
           </>
         }
-      />
+      >
+        {notice}
+      </PageHeader>
 
       <section aria-label={m.transactions_filters()} className="grid gap-3 pb-8 lg:grid-cols-12 lg:items-end lg:gap-4">
         <div className="lg:col-span-8">
