@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { api, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
@@ -19,6 +19,18 @@ export const transactionsQuery = (filters: TransactionFilters = { limit: 20 }) =
 
 export function useTransactions(filters?: TransactionFilters) {
   return useQuery(transactionsQuery(filters));
+}
+
+/** The whole list, a page at a time. A write refreshes every loaded page in order, each from the new end of the one before. */
+export function useTransactionPages(filters: Omit<TransactionFilters, 'cursor'>) {
+  return useInfiniteQuery({
+    queryKey: [queryKeys.transactions, 'pages', filters],
+    queryFn: async ({ pageParam }) =>
+      unwrap(api.api.transactions.page.$get({ query: { ...filters, cursor: pageParam } })),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor,
+    select: (data) => data.pages.flatMap((page) => page.items),
+  });
 }
 
 export type SummaryFilters = InferRequestType<typeof api.api.transactions.summary.$get>['query'];

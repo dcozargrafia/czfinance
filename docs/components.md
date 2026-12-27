@@ -30,6 +30,7 @@ These stay in `apps/web/src/shared/ui/`, because each one is CZFinance:
 | `logo.tsx`, `brand/` | The CZFinance lockup, a trademark ([TRADEMARKS.md](../TRADEMARKS.md)). |
 | `focus-layout.tsx` | The signed-out layout: it carries the logo and the app's tagline. |
 | `theme-switch.tsx` | The theme cookie and its labels. It also tells the package's `Toaster` which theme is on screen. |
+| `list-more.tsx` | The end of a list read page by page ("See more"): bound to its query and to the catalog. |
 | `app-ui-strings.tsx` | Hands the package its words from the app's catalog. |
 
 ## Adding a component

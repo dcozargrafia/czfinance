@@ -6,6 +6,7 @@ import { SourceSelect } from '#/features/accounts/source-select';
 import { formatDay, isoToDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { dayAfter } from '#/shared/periods';
+import { ListMore } from '#/shared/ui/list-more';
 import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
@@ -20,7 +21,12 @@ import { mergeProblem, type MergeProblem } from './convertible';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
-import { useSetTransactionsExcluded, useTransactions, type NewTransaction, type Transaction } from './transactions-api';
+import {
+  useSetTransactionsExcluded,
+  useTransactionPages,
+  type NewTransaction,
+  type Transaction,
+} from './transactions-api';
 
 type TypeFilter = NewTransaction['type'] | 'all';
 type Filters = { source: string; from: string; to: string };
@@ -157,7 +163,7 @@ export function TransactionsPage() {
     return () => clearTimeout(timer);
   }, [query, q]);
 
-  const transactions = useTransactions({
+  const listed = {
     limit: 100,
     type: type === 'all' ? undefined : type,
     sourceType: source?.type,
@@ -167,7 +173,8 @@ export function TransactionsPage() {
     to: filters.to ? dayAfter(filters.to) : undefined,
     categoryId: categoryId || undefined,
     q: q || undefined,
-  });
+  };
+  const transactions = useTransactionPages(listed);
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
@@ -179,6 +186,13 @@ export function TransactionsPage() {
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
   const [ticked, setTicked] = useState<string[]>([]);
+  // Another filter or search is another list: a tick left on a row out of sight would act unseen.
+  const view = JSON.stringify(listed);
+  const [tickedView, setTickedView] = useState(view);
+  if (view !== tickedView) {
+    setTickedView(view);
+    setTicked([]);
+  }
   const tickedIds = new Set(ticked);
   const pick = (id: string) =>
     setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
@@ -274,7 +288,7 @@ export function TransactionsPage() {
         </div>
       </section>
 
-      {ticked.length > 0 && (
+      {picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 pb-8">
           {picked[0] && (
             <ConvertToTransferDialog
@@ -322,7 +336,7 @@ export function TransactionsPage() {
 
       {transactions.isPending ? (
         <ListSkeleton rows={6} />
-      ) : transactions.error ? (
+      ) : transactions.data === undefined ? (
         <p role="alert" className="text-sm text-destructive">
           {transactions.error.message}
         </p>
@@ -356,6 +370,7 @@ export function TransactionsPage() {
               </ul>
             </section>
           ))}
+          <ListMore query={transactions} shown={transactions.data.length} />
         </div>
       )}
     </>

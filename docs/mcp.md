@@ -46,6 +46,9 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 - `/mcp` requires every scope in `MCP_SCOPES`.
 - Mark read-only tools with `metadata.annotations.readOnlyHint`.
 - Wrap a returned list in an object, so the response is a JSON object with `structuredContent`.
+- A list with a page limit takes a `cursor` and returns `nextCursor` only while rows are left
+  (`list_transactions`, `search_transactions`, `list_transfers`). The cursor lives in
+  `shared/page-cursor.ts`; the filters must stay the same from one page to the next.
 - **A description is a fixed cost.** Every client pays for the whole `tools/list` payload the moment
   it connects, so a tool description says in one sentence what the tool does, and a field
   description says only what the schema cannot: not the type, not the name, not a fact the schema

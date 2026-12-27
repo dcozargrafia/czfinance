@@ -66,7 +66,7 @@ test('list and search keep an excluded movement and mark it, while the summary l
       ['counted', false],
     ],
   );
-  const found = await searchTransactions(db, USER_ID, 'en', { q: 'Shop' });
+  const { results: found } = await searchTransactions(db, USER_ID, 'en', { q: 'Shop' });
   assert.equal(found.length, 1);
   assert.match(found[0]!, / \| excluded$/);
   assert.deepEqual(await summarizeTransactions(db, USER_ID, 'en', summarizeTransactionsInput.parse({})), [

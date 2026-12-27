@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { fromCents } from '../../shared/money';
+import { afterCursor, cutPage, pageCursor, rowIdOf } from '../../shared/page-cursor';
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
@@ -14,6 +15,7 @@ export const listTransfersInput = z.object({
   inTransit: z.boolean().optional().describe('Only transfers not yet arrived'),
   type: z.enum(TRANSFER_TYPES).optional(),
   limit: z.number().int().min(1).max(200).optional().describe('Defaults to 50'),
+  cursor: pageCursor.optional(),
 });
 
 const fromProduct = alias(product, 'from_product');
@@ -38,10 +40,13 @@ const typeFilter = sql`case
   else 'own_other_bank'
 end`;
 
-export async function listTransfers(db: Db, userId: string, input: z.infer<typeof listTransfersInput>) {
+/** One page, newest first, and the cursor of the next one: null when there are no more rows. */
+export async function listTransfersPage(db: Db, userId: string, input: z.infer<typeof listTransfersInput>) {
+  const limit = input.limit ?? 50;
   const rows = await db
     .select({
       transfer,
+      rowId: rowIdOf(transfer),
       fromName: fromProduct.name,
       fromWalletName: fromWallet.name,
       fromBankId: fromAccount.bankId,
@@ -77,15 +82,18 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
         eq(transfer.userId, userId),
         input.inTransit ? isNull(transfer.receivedAt) : undefined,
         input.type ? eq(typeFilter, input.type) : undefined,
+        afterCursor(transfer.sentAt, transfer, input.cursor),
       ),
     )
-    .orderBy(desc(transfer.sentAt))
-    .limit(input.limit ?? 50);
-  if (rows.length === 0) return [];
+    .orderBy(desc(transfer.sentAt), desc(rowIdOf(transfer)))
+    .limit(limit + 1);
+  if (rows.length === 0) return { items: [], nextCursor: null };
+
+  const { page, nextCursor } = cutPage(rows, limit, (row) => ({ at: row.transfer.sentAt, rowId: row.rowId }));
 
   // FX differences live as linked transactions; add them back to show what was actually paid.
   // Bind the entire page as one JSON array to stay under D1's 100-parameter limit.
-  const pageIds = JSON.stringify(rows.map(({ transfer }) => transfer.id));
+  const pageIds = JSON.stringify(page.map(({ transfer }) => transfer.id));
   const fxRows = await db
     .select({ transferId: transaction.transferId, type: transaction.type, amountCents: transaction.amountCents })
     .from(transaction)
@@ -114,7 +122,7 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
     );
   const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])));
 
-  return rows.map(({ transfer: t, ...j }) => {
+  const items = page.map(({ transfer: t, ...j }) => {
     const fx = fxByTransfer.get(t.id) ?? 0;
     const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const);
     const toType = t.toProductId
@@ -159,4 +167,11 @@ export async function listTransfers(db: Db, userId: string, input: z.infer<typeo
       receivedAt: t.receivedAt?.toISOString() ?? null,
     };
   });
+  return { items, nextCursor };
+}
+
+/** The rows of one page alone, for the callers that show a fixed number of them. */
+export async function listTransfers(...args: Parameters<typeof listTransfersPage>) {
+  const { items } = await listTransfersPage(...args);
+  return items;
 }
