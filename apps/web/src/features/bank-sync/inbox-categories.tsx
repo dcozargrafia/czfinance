@@ -7,6 +7,7 @@ import { formatSignedAmount } from '#/shared/money';
 import { Badge } from '@dqfinance/ui/badge';
 import { Checkbox } from '@dqfinance/ui/checkbox';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
+import { BillField, type BillPick } from '#/features/transactions/bill-pick';
 import type { InboxRow } from './inbox-api';
 
 /** The visible name of a staged movement: its text, else the kind in the reader's language. */
@@ -75,20 +76,24 @@ export function InboxMovement({
   onToggle,
   categories,
   titles,
+  bills,
 }: {
   row: InboxRow;
   checked: boolean;
   onToggle: () => void;
   categories: InboxCategories;
   titles: TitlePick;
+  bills: BillPick;
 }) {
   const title = titleOf(row);
+  // A charge that is a bill takes the bill's name and category, so it has neither field.
+  const editable = categorizable(row) && !bills.billOf(row.id);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <Checkbox checked={checked} onChange={onToggle} aria-label={m.inbox_select_row({ title })} />
       {/* One shrinkable column, so a long bank text truncates instead of widening the row. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-        {categorizable(row) ? (
+        {editable ? (
           <TitleField
             id={`inbox-title-${row.id}`}
             rowKey={row.id}
@@ -105,7 +110,17 @@ export function InboxMovement({
           {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
           {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
         </p>
-        {categorizable(row) && (
+        {row.bills.length > 0 && (
+          <BillField
+            id={`inbox-bill-${row.id}`}
+            row={{ rowKey: row.id, bills: row.bills }}
+            title={title}
+            amount={row.amountCents / 100}
+            currency={row.currency}
+            picks={bills}
+          />
+        )}
+        {editable && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <CategorySelect
               id={`inbox-category-${row.id}`}

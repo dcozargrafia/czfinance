@@ -56,6 +56,8 @@ export function useAcceptRows() {
   return useMutation({
     mutationFn: async (json: AcceptInput) => unwrap(api.api['bank-sync'].inbox.accept.$post({ json })),
     onSuccess: invalidate,
+    // A refused accept means the inbox is out of date: a bill it offered was paid meanwhile (#171).
+    onError: invalidate,
   });
 }
 
