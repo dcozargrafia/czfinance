@@ -50,10 +50,22 @@ const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => 
   });
 };
 
-/** What deleting the transfer does, to its recurring transfer too. */
-function deleteHint({ recurringTransferId, reopensDueOn }: Transfer) {
-  if (reopensDueOn) return `${m.transfers_delete_hint()} ${m.delete_reopens_due({ date: formatDay(reopensDueOn) })}`;
-  return recurringTransferId ? `${m.transfers_delete_hint()} ${m.delete_keeps_due()}` : m.transfers_delete_hint();
+/** Where the bank charges of a converted transfer go: back to the inbox, or nowhere without their bank (#211). */
+function bankChargesHint({ inbox, lost }: Transfer['bankCharges']) {
+  if (inbox && lost) return m.transfers_delete_to_inbox_one();
+  if (inbox) return inbox > 1 ? m.transfers_delete_to_inbox_both() : m.transactions_delete_to_inbox();
+  if (lost) return lost > 1 ? m.transfers_delete_bank_gone_both() : m.transfers_delete_bank_gone();
+  return null;
+}
+
+/** What deleting the transfer does beyond the balances: to its recurring transfer, and to the bank's charges. */
+function deleteHint({ recurringTransferId, reopensDueOn, bankCharges }: Transfer) {
+  const hints = [m.transfers_delete_hint()];
+  if (reopensDueOn) hints.push(m.delete_reopens_due({ date: formatDay(reopensDueOn) }));
+  else if (recurringTransferId) hints.push(m.delete_keeps_due());
+  const charges = bankChargesHint(bankCharges);
+  if (charges) hints.push(charges);
+  return hints.join(' ');
 }
 
 /** The type tag and the in-transit tag. Beside the headlines on a wide row, on the metadata line on a narrow one. */

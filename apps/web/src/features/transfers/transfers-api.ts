@@ -51,10 +51,13 @@ export function useMarkTransferReceived() {
 }
 
 export function useDeleteTransfer() {
-  const invalidate = useInvalidateTransfers();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transfers[':id'].$delete({ param: { id } })),
-    onSuccess: invalidate,
+    onSuccess: ({ backInInbox }) => {
+      void invalidateFor(queryClient, 'money');
+      if (backInInbox) void invalidateFor(queryClient, 'bankSync');
+    },
   });
 }
 

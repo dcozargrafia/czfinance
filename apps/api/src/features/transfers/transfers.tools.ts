@@ -63,7 +63,7 @@ export const transferTools = [
   toolDefinition({
     name: 'delete_transfer',
     description:
-      'Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. When it settled a recurring transfer, that due date waits again (`reopenedOn`) unless a later one was settled. Confirm with the user first.',
+      "Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. When it settled a recurring transfer, that due date waits again (`reopenedOn`) unless a later one was settled. One converted from movements accepted from the bank inbox sends their charges back there (`backInInbox`), with the bank's own title and amount: tell the user before deleting, and that a charge they do not want is dismissed in the web app's inbox, for good. `bankCharges` in list_transfers says it beforehand: how many go back to the `inbox`, and how many are `lost` because their bank is no longer connected. To get the movements themselves back, use undo_transfer_conversion instead. Confirm with the user first.",
     inputSchema: deleteTransferInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransfer(ctx.context.db, ctx.context.userId, input.id)),

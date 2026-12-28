@@ -45,6 +45,7 @@ const transfer = (over: Record<string, unknown>) => ({
   note: null,
   converted: false,
   fromInbox: false,
+  bankCharges: { inbox: 0, lost: 0 },
   sentAt: '2026-11-20T00:00:00.000Z',
   receivedAt: '2026-11-21T00:00:00.000Z',
   ...over,
