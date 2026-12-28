@@ -15,8 +15,6 @@ import { listProducts, useAccounts, useCreateProduct } from '#/features/accounts
 import { percentToBps } from '#/features/accounts/rates';
 import { useCreateTransfer } from './transfers-api';
 
-const FORM_ID = 'new-pocket-form';
-
 /**
  * A pocket as a page: the money set aside inside an account, with its own rate (design D14).
  * The amount is recorded as a transfer from the parent, never as an adjustment.
@@ -125,28 +123,18 @@ export function NewPocketPage({ productId }: { productId?: string }) {
 
   return (
     <Sections>
-      <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
-        <div className="grid gap-4 lg:col-span-8">
-          {backLink}
-          <h1 className="type-title font-medium text-ink">{m.accounts_new_pocket_title()}</h1>
-          {/* The pocket lives inside this account, so it is shown read-only. */}
-          <p className="text-sm text-muted-foreground">
-            {m.label_account()}: {valid.name}
-            {valid.last4 && <span className="label-mono ml-2 text-muted-foreground">•••• {valid.last4}</span>}
-          </p>
-        </div>
-        {/* Reachable at the top on mobile; the form repeats it at the end. */}
-        <div className="lg:col-span-4 lg:justify-self-end">
-          <Button type="submit" form={FORM_ID} className="w-full lg:w-auto" disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
-            {m.action_create()}
-          </Button>
-        </div>
+      <header className="grid gap-4 pt-6 pb-8 md:pt-10 md:pb-12">
+        {backLink}
+        <h1 className="type-title font-medium text-ink">{m.accounts_new_pocket_title()}</h1>
+        {/* The pocket lives inside this account, so it is shown read-only. */}
+        <p className="text-sm text-muted-foreground">
+          {m.label_account()}: {valid.name}
+          {valid.last4 && <span className="label-mono ml-2 text-muted-foreground">•••• {valid.last4}</span>}
+        </p>
       </header>
 
       {/* onSubmit, not action: React clears an action form after it runs, losing a failed create's fields. */}
       <form
-        id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
           event.preventDefault();

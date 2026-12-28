@@ -16,8 +16,6 @@ import { CardFace, type CardBrand, type CardColor } from './card-face';
 import { CardDetailsFields } from './card-fields';
 import { percentToBps } from './rates';
 
-const FORM_ID = 'new-card-form';
-
 /**
  * #7: a card as a page, with the face it will have in the wallet drawn above the fields as they are
  * typed. A card always belongs to a product, so the product is picked here instead of the dialog's.
@@ -120,22 +118,13 @@ export function NewCardPage({ productId }: { productId?: string }) {
 
   return (
     <Sections>
-      <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
-        <div className="grid gap-4 lg:col-span-8">
-          {backLink}
-          <h1 className="type-title font-medium text-ink">{m.accounts_new_card_title()}</h1>
-        </div>
-        <div className="lg:col-span-4 lg:justify-self-end">
-          <Button type="submit" form={FORM_ID} className="w-full lg:w-auto" disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
-            {m.action_create()}
-          </Button>
-        </div>
+      <header className="grid gap-4 pt-6 pb-8 md:pt-10 md:pb-12">
+        {backLink}
+        <h1 className="type-title font-medium text-ink">{m.accounts_new_card_title()}</h1>
       </header>
 
       {/* onSubmit, not action: React clears an action form after it runs, losing a failed create's fields. */}
       <form
-        id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
           event.preventDefault();
