@@ -3,7 +3,7 @@ import { TransactionForm } from '#/features/transactions/new-transaction-dialog'
 import { m } from '#/shared/i18n';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
-import { NewTransferForm } from './new-transfer-dialog';
+import { TransferForm } from './new-transfer-dialog';
 
 export function NewOperationDialog({ trigger }: { trigger: ReactNode }) {
   return (
@@ -31,7 +31,7 @@ function QuickOperationForm({ close }: { close: () => void }) {
         <ToggleGroupItem value="income">{m.label_income()}</ToggleGroupItem>
         <ToggleGroupItem value="transfer">{m.label_transfer()}</ToggleGroupItem>
       </ToggleGroup>
-      {kind === 'transfer' ? <NewTransferForm close={close} /> : <TransactionForm close={close} fixedType={kind} />}
+      {kind === 'transfer' ? <TransferForm close={close} /> : <TransactionForm close={close} fixedType={kind} />}
     </div>
   );
 }

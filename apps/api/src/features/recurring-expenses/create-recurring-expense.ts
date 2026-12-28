@@ -26,6 +26,19 @@ export const createRecurringExpenseInput = z.object({
     .describe('Past movements to link to the new expense, as when turning a detected subscription into one'),
 });
 
+/** A recurring expense takes one of the user's own expense categories. */
+export async function assertExpenseCategory(db: Db, userId: string, categoryId: string) {
+  const row = found(
+    await db
+      .select({ kind: category.kind })
+      .from(category)
+      .where(and(eq(category.id, categoryId), eq(category.userId, userId)))
+      .get(),
+    'category_not_found',
+  );
+  if (row.kind !== 'expense') throw new AppError('category_kind_mismatch');
+}
+
 export async function createRecurringExpense(
   db: Db,
   userId: string,
@@ -35,15 +48,7 @@ export async function createRecurringExpense(
   const currency = chargeCurrency(source, input.currency);
   if (currency !== source.currency) await assertCurrencyEnabled(db, userId, currency);
 
-  const categoryRow = found(
-    await db
-      .select({ kind: category.kind })
-      .from(category)
-      .where(and(eq(category.id, input.categoryId), eq(category.userId, userId)))
-      .get(),
-    'category_not_found',
-  );
-  if (categoryRow.kind !== 'expense') throw new AppError('category_kind_mismatch');
+  await assertExpenseCategory(db, userId, input.categoryId);
 
   const startsOn = input.startsOn ?? todayIn(settings.timezone);
   const insertedId = crypto.randomUUID();

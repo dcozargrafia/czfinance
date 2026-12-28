@@ -49,6 +49,8 @@ export const ERROR_CODES = [
   'guest_not_allowed',
   'recurring_already_confirmed',
   'recurring_skip_not_undoable',
+  'recurring_date_settled',
+  'recurring_changed',
   'bill_changed',
   'bill_paid_twice',
   'bill_earlier_due',

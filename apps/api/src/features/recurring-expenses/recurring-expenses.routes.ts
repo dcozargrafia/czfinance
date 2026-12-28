@@ -15,6 +15,7 @@ import { createRecurringExpense, createRecurringExpenseInput } from './create-re
 import { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } from './dismiss-subscription-suggestion';
 import { listSubscriptionSuggestions } from './list-subscription-suggestions';
 import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
+import { updateRecurringExpense, updateRecurringExpenseInput } from './update-recurring-expense';
 
 export const recurringExpensesRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -27,6 +28,9 @@ export const recurringExpensesRoutes = new Hono<AppEnv>()
   )
   .post('/', jsonBody(createRecurringExpenseInput), async (c) =>
     c.json(await createRecurringExpense(c.var.db, c.var.userId, c.req.valid('json')), 201),
+  )
+  .patch('/:id', jsonBody(updateRecurringExpenseInput), async (c) =>
+    c.json(await updateRecurringExpense(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'))),
   )
   .post('/:id/confirm', jsonBody(confirmRecurringExpenseInput.omit({ id: true })), async (c) =>
     c.json(

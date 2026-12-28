@@ -25,6 +25,7 @@ vi.mock('@dqfinance/ui/alert-dialog', () => ({
     </button>
   ),
 }));
+vi.mock('#/features/transfers/edit-transfer-dialog', () => ({ EditTransferDialog: () => null }));
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({
   NewTransferDialog: ({ trigger }: { trigger: React.ReactNode }) => <>{trigger}</>,
 }));

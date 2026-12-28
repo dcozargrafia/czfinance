@@ -14,6 +14,7 @@ import { convertRecurringExpense, convertRecurringExpenseInput } from './convert
 import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
 import { deleteRecurringTransfer } from './delete-recurring-transfer';
 import { listRecurringTransfers } from './list-recurring-transfers';
+import { updateRecurringTransfer, updateRecurringTransferInput } from './update-recurring-transfer';
 
 export const recurringTransfersRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -31,6 +32,9 @@ export const recurringTransfersRoutes = new Hono<AppEnv>()
     // A preview answers what the conversion would write, so it creates nothing.
     return c.json(result, 'preview' in result ? 200 : 201);
   })
+  .patch('/:id', jsonBody(updateRecurringTransferInput), async (c) =>
+    c.json(await updateRecurringTransfer(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'))),
+  )
   .post('/:id/confirm', jsonBody(confirmRecurringTransferInput.omit({ id: true })), async (c) =>
     c.json(
       await confirmRecurringTransfer(

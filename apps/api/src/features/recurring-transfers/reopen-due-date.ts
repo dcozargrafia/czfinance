@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
+import { sameSchedule } from '../recurring-expenses/same-schedule';
 import { transfer } from '../transfers/transfer.schema';
 import { recurringTransfer } from './recurring-transfer.schema';
 
@@ -25,7 +26,7 @@ export async function reopenTransferDueDate(
     .where(
       and(
         owned,
-        eq(recurringTransfer.nextDueOn, item.nextDueOn),
+        sameSchedule(recurringTransfer, item),
         sql`exists (select 1 from ${transfer} where ${transfer.id} = ${settled.id} and ${transfer.userId} = ${userId})`,
       ),
     )

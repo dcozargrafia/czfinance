@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { changedFields } from '#/shared/changed-fields';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
+import { PlanRow } from '#/shared/ui/plan-row';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,10 +21,12 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 import { Spinner } from '@dqfinance/ui/spinner';
+import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { toast } from 'sonner';
 import {
   useCreateExpectedIncome,
   useDeleteExpectedIncome,
+  useUpdateExpectedIncome,
   type ExpectedIncome,
   type NewExpectedIncome,
 } from './expected-incomes-api';
@@ -38,28 +43,36 @@ function frequencyLabel(frequency: string) {
   return frequencies.find((option) => option.value === frequency)?.label() ?? frequency;
 }
 
-/** What the money is coming from, how much, and when the next one lands. */
-export function NewIncomeForm({ close }: { close: () => void }) {
+/** What the money is coming from, how much, and when the next one lands. Corrects the one in `income`. */
+export function IncomeForm({ close, income: openedOn }: { close: () => void; income?: ExpectedIncome }) {
   const create = useCreateExpectedIncome();
+  const update = useUpdateExpectedIncome();
+  const save = openedOn ? update : create;
+  // The list can refresh behind the open form; what the user changed is measured from what they saw.
+  const [income] = useState(openedOn);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const nextOn = String(form.get('nextOn') ?? '');
-    create.mutate(
-      {
-        name: String(form.get('name')),
-        amount: Number(form.get('amount')),
-        frequency: String(form.get('frequency')) as NewExpectedIncome['frequency'],
-        nextOn: nextOn || undefined,
+    const values = {
+      name: String(form.get('name')),
+      amount: Number(form.get('amount')),
+      frequency: String(form.get('frequency')) as NewExpectedIncome['frequency'],
+    };
+    const done = (message: string) => ({
+      onSuccess: () => {
+        close();
+        toast.success(message);
       },
-      {
-        onSuccess: () => {
-          close();
-          toast.success(m.incomes_created());
-        },
-      },
-    );
+    });
+    if (!income) {
+      create.mutate({ ...values, nextOn: nextOn || undefined }, done(m.incomes_created()));
+      return;
+    }
+    const { name, amount, frequency } = income;
+    const json = changedFields({ name, amount, frequency, nextOn: income.nextOn }, { ...values, nextOn });
+    update.mutate({ id: income.id, json }, done(m.toast_recurring_updated()));
   }
 
   return (
@@ -67,14 +80,17 @@ export function NewIncomeForm({ close }: { close: () => void }) {
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="incomes-name">{m.incomes_name()}</FieldLabel>
-          <Input id="incomes-name" name="name" required maxLength={60} autoFocus />
+          <Input id="incomes-name" name="name" defaultValue={income?.name} required maxLength={60} autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field>
-            <FieldLabel htmlFor="incomes-amount">{m.incomes_amount()}</FieldLabel>
+            <FieldLabel htmlFor="incomes-amount">
+              {income ? `${m.incomes_amount()} (${income.currency})` : m.incomes_amount()}
+            </FieldLabel>
             <Input
               id="incomes-amount"
               name="amount"
+              defaultValue={income?.amount}
               type="number"
               step="0.01"
               min="0.01"
@@ -85,7 +101,7 @@ export function NewIncomeForm({ close }: { close: () => void }) {
           </Field>
           <Field>
             <FieldLabel htmlFor="incomes-frequency">{m.incomes_frequency()}</FieldLabel>
-            <Select name="frequency" defaultValue="monthly">
+            <Select name="frequency" defaultValue={income?.frequency ?? 'monthly'}>
               <SelectTrigger id="incomes-frequency">
                 <SelectValue />
               </SelectTrigger>
@@ -101,15 +117,21 @@ export function NewIncomeForm({ close }: { close: () => void }) {
         </div>
         <Field>
           <FieldLabel htmlFor="incomes-next-on">{m.incomes_next_on()}</FieldLabel>
-          <Input id="incomes-next-on" name="nextOn" type="date" />
+          <Input
+            id="incomes-next-on"
+            name="nextOn"
+            type="date"
+            defaultValue={income?.nextOn}
+            required={Boolean(income)}
+          />
         </Field>
-        <FieldError>{create.error?.message}</FieldError>
+        <FieldError>{save.error?.message}</FieldError>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}
           </Button>
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending && <Spinner data-icon="inline-start" />}
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending && <Spinner data-icon="inline-start" />}
             {m.action_save()}
           </Button>
         </div>
@@ -123,41 +145,51 @@ export function IncomeRow({ income }: { income: ExpectedIncome }) {
   const remove = useDeleteExpectedIncome();
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
-      <div className="grid gap-1">
-        <p className="flex flex-wrap items-center gap-2 text-ink">
-          {income.name}
-          <Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>
-        </p>
-        <p className="label-mono text-muted-foreground">
+    <PlanRow
+      title={income.name}
+      badges={<Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>}
+      amount={formatMoney(income.amount, income.currency)}
+      detail={
+        <>
           {m.incomes_arrives()} <span className="text-ink">{formatDay(income.nextOn)}</span>
-        </p>
-      </div>
-      <div className="ml-auto flex items-center gap-3">
-        <span className="font-medium text-ink tabular-nums">{formatMoney(income.amount, income.currency)}</span>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="sm" disabled={remove.isPending}>
-              {m.action_delete()}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-              <AlertDialogDescription>{m.incomes_delete_hint()}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => remove.mutate(income.id, { onSuccess: () => toast.success(m.incomes_deleted()) })}
-              >
+        </>
+      }
+      actions={
+        <>
+          <DialogPanel
+            trigger={
+              <Button variant="ghost" size="sm">
+                {m.action_edit()}
+              </Button>
+            }
+            title={m.incomes_edit()}
+          >
+            {(close) => <IncomeForm close={close} income={income} />}
+          </DialogPanel>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="sm" disabled={remove.isPending}>
                 {m.action_delete()}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
-    </li>
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
+                <AlertDialogDescription>{m.incomes_delete_hint()}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => remove.mutate(income.id, { onSuccess: () => toast.success(m.incomes_deleted()) })}
+                >
+                  {m.action_delete()}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      }
+    />
   );
 }

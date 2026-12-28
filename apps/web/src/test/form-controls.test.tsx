@@ -8,7 +8,7 @@ import { NewAccountPage } from '#/features/accounts/new-account-page';
 import { NewCardPage } from '#/features/accounts/new-card-page';
 import { NewPocketPage } from '#/features/transfers/new-pocket-page';
 import TransactionForm from '#/features/transactions/new-transaction-form';
-import { NewTransferForm } from '#/features/transfers/new-transfer-dialog';
+import { TransferForm } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
 import { AppUiStrings } from '#/shared/ui/app-ui-strings';
@@ -77,7 +77,7 @@ describe('the in-transit checkbox of a transfer', () => {
 
   function openTransfer() {
     show(
-      <NewTransferForm
+      <TransferForm
         close={() => {}}
         defaultFrom={{ type: 'product', id: 'p1' }}
         defaultTo={{ type: 'product', id: 'p2' }}
@@ -122,11 +122,11 @@ describe('the in-transit checkbox of a transfer', () => {
 describe('the amount label of a transfer', () => {
   it.each(['en', 'es'] as const)('names a currency only once a source is chosen (%s)', async (locale) => {
     setLocale(locale, { reload: false });
-    show(<NewTransferForm close={() => {}} />);
+    show(<TransferForm close={() => {}} />);
     expect((await amountField(m.label_amount())).name).toBe('amount');
     cleanup();
 
-    show(<NewTransferForm close={() => {}} defaultFrom={{ type: 'product', id: 'p1' }} />);
+    show(<TransferForm close={() => {}} defaultFrom={{ type: 'product', id: 'p1' }} />);
     expect((await amountField(`${m.label_amount()} (EUR)`)).name).toBe('amount');
   });
 });

@@ -81,6 +81,17 @@ const movesMoney = (merged: CreateTransferInput, current: CreateTransferInput, c
   !sameSource(merged.to, current.to);
 
 /**
+ * When the money arrives after an edit. An arrival recorded apart keeps its date; one that arrived the
+ * moment it left moves with the sending, or a new date would leave it days in transit.
+ */
+function editedArrival(row: typeof transfer.$inferSelect, inTransit: boolean | undefined, sentAt: Date) {
+  if (inTransit === true) return null;
+  const arrivedAtOnce = row.receivedAt?.getTime() === row.sentAt.getTime();
+  if (arrivedAtOnce || (!row.receivedAt && inTransit === false)) return sentAt;
+  return row.receivedAt;
+}
+
+/**
  * Changes a transfer. A field that moves money rewrites the transfer from the merged values, so the
  * fee and the FX difference follow the new amount and the balances read the payment as if the old
  * one had never existed. Fee, note and date edits preserve the original cost basis and FX entry.
@@ -102,8 +113,7 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
 
   const merged = mergeTransferUpdate(current, effective as TransferPatch);
   const sentAt = merged.sentAt ? new Date(merged.sentAt) : row.sentAt;
-  const receivedAt =
-    merged.inTransit === true ? null : (row.receivedAt ?? (merged.inTransit === false ? sentAt : null));
+  const receivedAt = editedArrival(row, merged.inTransit, sentAt);
   if (receivedAt && receivedAt < sentAt) throw new AppError('invalid_input', 400);
   if (movesMoney(merged, current, row.sentCurrency !== row.receivedCurrency)) {
     return rewrite(db, userId, id, receivedAt, merged);

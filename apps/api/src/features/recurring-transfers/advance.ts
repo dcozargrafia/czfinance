@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { AppError } from '../../shared/errors';
 import { nextDueDate } from '../recurring-expenses/next-due-date';
+import { sameSchedule } from '../recurring-expenses/same-schedule';
 import { recurringTransfer } from './recurring-transfer.schema';
 
 /**
@@ -23,7 +24,7 @@ export async function advanceRecurringTransfer(
       and(
         eq(recurringTransfer.id, item.id),
         eq(recurringTransfer.userId, userId),
-        eq(recurringTransfer.nextDueOn, item.nextDueOn),
+        sameSchedule(recurringTransfer, item),
       ),
     )
     .returning({ nextDueOn: recurringTransfer.nextDueOn });

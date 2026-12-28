@@ -10,6 +10,7 @@ import { transaction } from '../transactions/transaction.schema';
 import { BILL_WINDOW_DAYS, shiftDay, type Bill, type BillCandidate } from './bill-match';
 import { nextDueDate } from './next-due-date';
 import { recurringExpense } from './recurring-expense.schema';
+import { sameSchedule } from './same-schedule';
 
 type LinkedMovement = Pick<
   typeof transaction.$inferSelect,
@@ -126,7 +127,7 @@ export const toBillMatchView = (candidate: BillCandidate): BillMatchView => ({
 export type BillPlan = {
   picks: (BillCandidate | undefined)[];
   /** Each bill paid, with the date it was on and the one after its last payment. */
-  advances: { id: string; from: string; to: string }[];
+  advances: (Pick<Bill, 'id' | 'startsOn' | 'frequency'> & { from: string; to: string })[];
 };
 
 /**
@@ -155,20 +156,26 @@ export function planBills(chosen: (string | undefined)[], candidates: BillCandid
       if (!dates.has(to)) throw new AppError('bill_earlier_due');
       to = nextDueDate(bill.startsOn, to, bill.frequency);
     }
-    return { id: bill.id, from: bill.nextDueOn, to };
+    return { id: bill.id, startsOn: bill.startsOn, frequency: bill.frequency, from: bill.nextDueOn, to };
   });
   return { picks, advances };
 }
 
 /**
- * Moves a paid bill to its next date. When somebody moved it first the CASE is null, which the
+ * Moves a paid bill to its next date. When somebody moved or edited it first the CASE is null, which the
  * column refuses, so the whole batch fails and no expense is left without its bill: an UPDATE that
  * matched no row would let the rest of the batch through.
  */
-export const advanceBill = (db: Db, userId: string, { id, from, to }: BillPlan['advances'][number]) =>
+export const advanceBill = (
+  db: Db,
+  userId: string,
+  { id, startsOn, frequency, from, to }: BillPlan['advances'][number],
+) =>
   db
     .update(recurringExpense)
-    .set({ nextDueOn: sql`case when ${recurringExpense.nextDueOn} = ${from} then ${to} end` })
+    .set({
+      nextDueOn: sql`case when ${sameSchedule(recurringExpense, { startsOn, frequency, nextDueOn: from })} then ${to} end`,
+    })
     .where(and(eq(recurringExpense.id, id), eq(recurringExpense.userId, userId)));
 
 /**

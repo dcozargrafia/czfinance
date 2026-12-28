@@ -219,8 +219,9 @@ test('a bill moved between the check and the write fails the whole batch', async
   const { advanceBill, isBillGuard } = await import('../recurring-expenses/bill-payments.ts');
   const { recurringExpense } = await import('../recurring-expenses/recurring-expense.schema.ts');
   const rename = s.db.update(recurringExpense).set({ name: 'Changed' });
+  const schedule = { startsOn: DAY, frequency: 'monthly' as const };
   await assert.rejects(
-    async () => s.db.batch([rename, advanceBill(s.db, s.userId, { id, from: '2026-10-10', to: DAY })]),
+    async () => s.db.batch([rename, advanceBill(s.db, s.userId, { id, ...schedule, from: '2026-10-10', to: DAY })]),
     (error) => isBillGuard(error),
   );
   assert.equal(s.dueOn(id), DAY);
