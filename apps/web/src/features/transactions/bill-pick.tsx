@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { useState } from 'react';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -82,7 +81,6 @@ export function BillField({
   amount,
   currency,
   picks,
-  className,
 }: {
   id: string;
   row: BillRow;
@@ -90,12 +88,11 @@ export function BillField({
   amount: number;
   currency: string;
   picks: BillPick;
-  className?: string;
 }) {
   const value = picks.billOf(row.rowKey);
   const picked = row.bills.find((bill) => bill.key === value);
   return (
-    <div className={cn('grid w-full max-w-96 min-w-0 grid-cols-[minmax(0,1fr)] gap-1', className)}>
+    <div className="grid w-full max-w-96 min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <Select value={value} onValueChange={(key) => picks.setBill(row.rowKey, key)}>
         <SelectTrigger id={id} aria-label={m.bill_row({ title })} className={triggerClass}>
           <SelectValue placeholder={m.bill_none()} />
