@@ -10,7 +10,7 @@ import { dayAfter } from '#/shared/periods';
 import { ListMore } from '#/shared/ui/list-more';
 import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { Field, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
@@ -89,6 +89,30 @@ function FilterFields({ idPrefix, sources, categories, type, filters, onChange }
         />
       </Field>
     </>
+  );
+}
+
+/** Nothing to list: the search or the filters match nothing, or there is nothing recorded yet. */
+function NoTransactions({ searched, onClearFilters }: { searched: boolean; onClearFilters?: () => void }) {
+  const [title, description] = searched
+    ? [m.transactions_search_empty(), m.transactions_search_empty_description()]
+    : onClearFilters
+      ? [m.transactions_filters_empty(), m.transactions_filters_empty_description()]
+      : [m.transactions_empty(), m.transactions_empty_description()];
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {onClearFilters && (
+        <EmptyContent>
+          <Button variant="outline" onClick={onClearFilters}>
+            {m.transactions_clear_filters()}
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
   );
 }
 
@@ -181,6 +205,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
     q: q || undefined,
   };
   const transactions = useTransactionPages(listed);
+  const isFiltered = Boolean(source || filters.categoryId || filters.from || filters.to || type !== 'all');
+  // The words stay: they have their own field to clear, with its own message.
+  const clearFilters = () =>
+    setFilters({ type: undefined, source: undefined, categoryId: undefined, from: undefined, to: undefined });
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
@@ -353,14 +381,7 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           {transactions.error.message}
         </p>
       ) : transactions.data.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{q ? m.transactions_search_empty() : m.transactions_empty()}</EmptyTitle>
-            <EmptyDescription>
-              {q ? m.transactions_search_empty_description() : m.transactions_empty_description()}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <NoTransactions searched={Boolean(q)} onClearFilters={isFiltered ? clearFilters : undefined} />
       ) : (
         <div className="grid gap-8">
           {groupByDay(transactions.data).map(([day, dayTransactions]) => (

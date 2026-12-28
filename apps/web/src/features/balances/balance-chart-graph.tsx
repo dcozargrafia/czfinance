@@ -135,8 +135,9 @@ export default function BalanceChartGraph({ currency, source, className }: Balan
         {/* The container is the labeled image and the table under it is the data, so the SVG stays presentational. */}
         <LineChart data={points} accessibilityLayer={false} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" />
+          {/* The labels change with the language, the currency and the amount: a fixed width cuts the long ones. */}
           <YAxis
-            width={56}
+            width="auto"
             tickCount={4}
             tickLine={false}
             axisLine={false}

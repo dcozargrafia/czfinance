@@ -6,7 +6,6 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
 import { Checkbox } from '@dqfinance/ui/checkbox';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
@@ -18,6 +17,7 @@ import {
   type PairProblem,
 } from './inbox-conversion';
 import { ConvertRowDialog } from './inbox-convert-dialog';
+import { InboxEmpty } from './inbox-empty';
 import {
   useAcceptIntoTransfer,
   useAcceptPair,
@@ -285,12 +285,7 @@ export function InboxPage() {
       </PageHeader>
 
       {pending === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{m.inbox_empty()}</EmptyTitle>
-            <EmptyDescription>{m.inbox_empty_hint()}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <InboxEmpty />
       ) : (
         <Sections>
           {pairs.length > 0 && (

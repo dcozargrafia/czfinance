@@ -28,7 +28,6 @@ import { suggestedBanks } from './suggested-banks';
 
 /** The sentinel of the existing-account select: it reveals the field that creates the row instead. */
 const NEW = 'new';
-const FORM_ID = 'new-account-form';
 
 /**
  * #7: a whole account as a page. The opening balance is the first and largest field, and it is
@@ -157,30 +156,20 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
 
   return (
     <Sections>
-      <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
-        <div className="grid gap-4 lg:col-span-8">
-          <nav aria-label={m.nav_accounts()}>
-            <Link to="/accounts" className="label-mono group inline-flex gap-2 text-muted-foreground hover:text-ink">
-              <span aria-hidden className="transition-transform duration-500 group-hover:-translate-x-1">
-                ←
-              </span>
-              {m.nav_accounts()}
-            </Link>
-          </nav>
-          <h1 className="type-title font-medium text-ink">{m.accounts_new_title()}</h1>
-        </div>
-        {/* Reachable at the top on mobile; the form repeats it at the end. */}
-        <div className="lg:col-span-4 lg:justify-self-end">
-          <Button type="submit" form={FORM_ID} className="w-full lg:w-auto" disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
-            {m.action_create()}
-          </Button>
-        </div>
+      <header className="grid gap-4 pt-6 pb-8 md:pt-10 md:pb-12">
+        <nav aria-label={m.nav_accounts()}>
+          <Link to="/accounts" className="label-mono group inline-flex gap-2 text-muted-foreground hover:text-ink">
+            <span aria-hidden className="transition-transform duration-500 group-hover:-translate-x-1">
+              ←
+            </span>
+            {m.nav_accounts()}
+          </Link>
+        </nav>
+        <h1 className="type-title font-medium text-ink">{m.accounts_new_title()}</h1>
       </header>
 
       {/* onSubmit, not action: React clears an action form after it runs, losing a failed create's fields. */}
       <form
-        id={FORM_ID}
         className="grid"
         onSubmit={(event) => {
           event.preventDefault();

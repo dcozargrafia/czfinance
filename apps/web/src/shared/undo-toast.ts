@@ -18,8 +18,6 @@ export function undoToast(message: string, undo: () => Promise<string>) {
   };
   toast.success(message, {
     duration: UNDO_TOAST_MS,
-    // Sonner draws a small rounded button; the app's are square, and this one is pressed in a hurry.
-    actionButtonStyle: { borderRadius: 0, height: 36, paddingInline: 12 },
     action: { label: m.action_undo(), onClick: () => void run() },
   });
 }

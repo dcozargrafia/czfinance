@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { NewAccountPage } from '#/features/accounts/new-account-page';
+import { NewCardPage } from '#/features/accounts/new-card-page';
 import { NewPocketPage } from '#/features/transfers/new-pocket-page';
 import TransactionForm from '#/features/transactions/new-transaction-form';
 import { NewTransferForm } from '#/features/transfers/new-transfer-dialog';
@@ -127,6 +128,19 @@ describe('the amount label of a transfer', () => {
 
     show(<NewTransferForm close={() => {}} defaultFrom={{ type: 'product', id: 'p1' }} />);
     expect((await amountField(`${m.label_amount()} (EUR)`)).name).toBe('amount');
+  });
+});
+
+describe('the pages that create an account, a card or a pocket', () => {
+  it.each([
+    ['account', () => <NewAccountPage />],
+    ['card', () => <NewCardPage />],
+    ['pocket', () => <NewPocketPage productId="p1" />],
+  ])('have one Create button, inside the form so Enter submits it: %s (#182)', async (_name, page) => {
+    show(page());
+    const create = (await screen.findByRole('button', { name: m.action_create() })) as HTMLButtonElement;
+    expect(create.type).toBe('submit');
+    expect(create.closest('form')).not.toBeNull();
   });
 });
 
