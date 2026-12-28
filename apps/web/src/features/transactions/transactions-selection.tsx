@@ -3,9 +3,10 @@ import type { RowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { ExplainedAction, SelectionActions, SelectionMore } from '#/shared/ui/selection-actions';
 import { Button } from '@dqfinance/ui/button';
+import { BulkCategoryDialog } from './category-pick';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { mergeProblem, type MergeProblem } from './convertible';
-import { useSetTransactionsExcluded, type Transaction } from './transactions-api';
+import { useSetTransactionsCategory, useSetTransactionsExcluded, type Transaction } from './transactions-api';
 
 /** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
 const mergeProblems: Record<MergeProblem, () => string> = {
@@ -16,7 +17,7 @@ const mergeProblems: Record<MergeProblem, () => string> = {
   currency: m.transactions_merge_currency,
 };
 
-/** What the ticked movements can become: one transfer (S1d), or movements that do not count (S6). */
+/** What the ticked movements can become: one transfer (S1d), movements of another category (#175), or ones that do not count (S6). */
 export function TransactionsSelection({
   selection,
   picked,
@@ -27,7 +28,10 @@ export function TransactionsSelection({
   listRef: RefObject<HTMLElement | null>;
 }) {
   const setExcluded = useSetTransactionsExcluded();
+  const setCategory = useSetTransactionsCategory();
   const problem = mergeProblem(picked);
+  // A transfer's fee and FX difference belong to it, so their category is not the user's to change.
+  const own = picked.filter((transaction) => !transaction.transferId);
   const idsWhere = (excluded: boolean) =>
     picked.filter((transaction) => transaction.excluded === excluded).map((transaction) => transaction.id);
 
@@ -69,6 +73,23 @@ export function TransactionsSelection({
         )}
         {second}
       </SelectionMore>
+      <BulkCategoryDialog
+        kinds={own.map((transaction) => transaction.type)}
+        note={own.length < picked.length ? m.category_change_transfer() : undefined}
+        isPending={setCategory.isPending}
+        error={setCategory.error?.message}
+        onApply={(chosen, close) =>
+          setCategory.mutate(
+            { ids: own.map((transaction) => transaction.id), ...chosen },
+            {
+              onSuccess: () => {
+                close();
+                selection.clear();
+              },
+            },
+          )
+        }
+      />
       {main}
     </SelectionActions>
   );

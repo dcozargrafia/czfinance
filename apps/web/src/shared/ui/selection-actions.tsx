@@ -35,7 +35,7 @@ export function SelectionSlot({ className }: { className?: string }) {
 function reveal(tick: HTMLElement) {
   const area = tick.closest('[data-page-scroll]');
   if (!area) return;
-  const row = (tick.closest('li') ?? tick).getBoundingClientRect();
+  const row = (tick.closest('li, tr') ?? tick).getBoundingClientRect();
   const view = area.getBoundingClientRect();
   const covered = row.bottom - view.bottom;
   // A row taller than the page shows its start.

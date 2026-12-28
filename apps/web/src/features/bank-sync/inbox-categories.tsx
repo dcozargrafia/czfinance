@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { useCategories, type Category } from '#/features/categories/categories-api';
 import { CategorySelect } from '#/features/categories/category-select';
 import { formatDay } from '#/shared/dates';
 import type { RowSelection } from '#/shared/hooks/use-row-selection';
@@ -8,6 +6,7 @@ import { formatSignedAmount } from '#/shared/money';
 import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
+import { CategoryField, useCategoryPick, type CategoryRow } from '#/features/transactions/category-pick';
 import { BillField, type BillPick } from '#/features/transactions/bill-pick';
 import type { InboxRow } from './inbox-api';
 
@@ -32,30 +31,18 @@ export function categorizableRows(picked: { id: string }[], rows: Map<string, In
   });
 }
 
-/**
- * Category choices for the inbox: the user's categories by kind, the screen-only override per row
- * (S8), the per-row and bulk writes, and the accept payload they feed (S1, S6, S9).
- */
+const categoryRow = (row: InboxRow): CategoryRow => ({
+  rowKey: row.id,
+  type: row.type,
+  suggested: row.suggestedCategoryId,
+});
+
+/** The category choices of the inbox (S8), read by its rows, and the accept payload they feed (S1, S6, S9). */
 export function useInboxCategories() {
-  const query = useCategories();
-  // Category choices live only on screen (S8): absent means the row still shows its suggestion.
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const allCategories = Array.isArray(query.data) ? query.data : [];
-  const categoriesOf = (kind: InboxRow['type']): Category[] =>
-    allCategories.filter((category) => category.kind === kind);
-  const categoryOf = (row: InboxRow) =>
-    Object.hasOwn(overrides, row.id) ? overrides[row.id]! : (row.suggestedCategoryId ?? '');
-  const isSuggested = (row: InboxRow) => row.suggestedCategoryId !== null && !Object.hasOwn(overrides, row.id);
-  const setCategory = (rowId: string, categoryId: string) =>
-    setOverrides((current) => ({ ...current, [rowId]: categoryId }));
-  const assignBulk = (kind: InboxRow['type'], categoryId: string, rows: InboxRow[]) => {
-    if (!categoryId) return;
-    setOverrides((current) => {
-      const next = { ...current };
-      for (const row of rows) if (row.type === kind) next[row.id] = categoryId;
-      return next;
-    });
-  };
+  const pick = useCategoryPick();
+  const categoryOf = (row: InboxRow) => pick.categoryOf(categoryRow(row));
+  const assignBulk = (kind: InboxRow['type'], categoryId: string, rows: InboxRow[]) =>
+    pick.assignBulk(rows.map(categoryRow), { [kind]: categoryId });
   /** What accept sends for these rows: only the rows with a chosen or suggested category. */
   const categoryIdsFor = (rows: InboxRow[]) => {
     const categoryIds: Record<string, string> = {};
@@ -65,7 +52,7 @@ export function useInboxCategories() {
     }
     return Object.keys(categoryIds).length > 0 ? categoryIds : undefined;
   };
-  return { categoriesOf, categoryOf, isSuggested, setCategory, assignBulk, categoryIdsFor };
+  return { pick, categoriesOf: pick.categoriesOf, categoryOf, assignBulk, categoryIdsFor };
 }
 
 export type InboxCategories = ReturnType<typeof useInboxCategories>;
@@ -126,17 +113,13 @@ export function InboxMovement({
           />
         )}
         {editable && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <CategorySelect
+          <div className="pt-1">
+            <CategoryField
               id={`inbox-category-${row.id}`}
-              label={m.inbox_category_row({ title })}
-              categories={categories.categoriesOf(row.type)}
-              value={categories.categoryOf(row)}
-              onChange={(categoryId) => categories.setCategory(row.id, categoryId)}
-              emptyLabel={row.type === 'income' ? m.category_other_income() : m.category_other_expense()}
-              className="max-w-72"
+              row={categoryRow(row)}
+              title={title}
+              categories={categories.pick}
             />
-            {categories.isSuggested(row) && <Badge variant="outline">{m.inbox_suggested()}</Badge>}
           </div>
         )}
       </div>

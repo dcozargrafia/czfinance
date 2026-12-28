@@ -9,6 +9,7 @@ export type NewTransaction = InferRequestType<typeof api.api.transactions.$post>
 export type TransactionFilters = InferRequestType<typeof api.api.transactions.$get>['query'];
 export type TransactionPatch = InferRequestType<(typeof api.api.transactions)[':id']['$patch']>['json'];
 export type ConvertToTransferInput = InferRequestType<typeof api.api.transfers.convert.$post>['json'];
+export type SetTransactionsCategoryInput = InferRequestType<typeof api.api.transactions.category.$post>['json'];
 export type SetTransactionsExcludedInput = InferRequestType<typeof api.api.transactions.exclusion.$post>['json'];
 
 export const transactionsQuery = (filters: TransactionFilters = { limit: 20 }) =>
@@ -84,6 +85,15 @@ export function useSetTransactionsExcluded() {
   const invalidate = useInvalidateTransactions();
   return useMutation({
     mutationFn: async (json: SetTransactionsExcludedInput) => unwrap(api.api.transactions.exclusion.$post({ json })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Moves many movements to another category in one write, one category per kind (#175). */
+export function useSetTransactionsCategory() {
+  const invalidate = useInvalidateTransactions();
+  return useMutation({
+    mutationFn: async (json: SetTransactionsCategoryInput) => unwrap(api.api.transactions.category.$post({ json })),
     onSuccess: invalidate,
   });
 }
