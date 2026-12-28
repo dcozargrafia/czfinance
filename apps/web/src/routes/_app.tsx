@@ -111,7 +111,7 @@ function AppLayout() {
 
         {/* The page scrolls above the bottom bar instead of behind it, so its "+" never covers
             content. `relative` keeps absolutely positioned descendants clipped inside. */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div data-page-scroll className="relative min-h-0 flex-1 overflow-y-auto">
           {isGuest && (
             <div className="border-b border-line bg-surface">
               <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
