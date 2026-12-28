@@ -276,7 +276,7 @@ export function ImportPage() {
             <Table aria-label={m.import_preview()}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{m.label_date()}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{m.label_date()}</TableHead>
                   <TableHead>{m.label_title()}</TableHead>
                   <TableHead className="hidden sm:table-cell">{m.label_category()}</TableHead>
                   <TableHead className="text-right">{m.label_amount()}</TableHead>
@@ -285,11 +285,12 @@ export function ImportPage() {
               <TableBody>
                 {previewRows.map((row, index) => (
                   <TableRow key={index} className={row.duplicate ? 'text-muted-foreground' : undefined}>
-                    <TableCell className="label-mono whitespace-nowrap tabular-nums">
+                    <TableCell className="hidden label-mono whitespace-nowrap tabular-nums sm:table-cell">
                       <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
                     </TableCell>
-                    <TableCell className="text-ink md:min-w-48">
-                      <span className="flex flex-wrap items-center gap-2">
+                    {/* On a phone the title takes what the amount leaves (max-w-0 lets it shrink), so the table never scrolls. */}
+                    <TableCell className="text-ink max-sm:w-full max-sm:max-w-0 max-sm:align-baseline max-sm:wrap-anywhere md:min-w-48">
+                      <span className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center">
                         {row.duplicate || bills.billOf(String(index)) ? (
                           row.title || row.categoryName
                         ) : (
@@ -302,12 +303,17 @@ export function ImportPage() {
                             titles={titles}
                           />
                         )}
-                        {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
-                        {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
-                        {/* The category column drops below sm so four columns fit a phone. */}
-                        {!bills.billOf(String(index)) && (
-                          <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
-                        )}
+                        {/* The date and category columns drop below sm: their text goes under the title, as in the inbox. */}
+                        <span className="flex flex-wrap items-center gap-2 sm:contents">
+                          <time dateTime={row.occurredAt} className="label-mono text-muted-foreground sm:hidden">
+                            {formatDay(row.occurredAt.slice(0, 10))}
+                          </time>
+                          {!bills.billOf(String(index)) && (
+                            <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
+                          )}
+                          {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
+                          {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
+                        </span>
                         {row.bills.length > 0 && (
                           <BillField
                             id={`import-bill-${index}`}
@@ -316,8 +322,6 @@ export function ImportPage() {
                             amount={row.amount}
                             currency={source.currency}
                             picks={bills}
-                            // A wider one pushes the amount out of a phone.
-                            className="max-sm:w-48"
                           />
                         )}
                       </span>
@@ -328,8 +332,8 @@ export function ImportPage() {
                     <TableCell
                       className={
                         row.type === 'income'
-                          ? 'text-right font-medium text-income tabular-nums'
-                          : 'text-right font-medium tabular-nums'
+                          ? 'text-right font-medium text-income tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
+                          : 'text-right font-medium tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
                       }
                     >
                       <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
