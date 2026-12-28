@@ -11,6 +11,7 @@ import { cardProduct } from './card-currency';
 import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
 import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
+import { bankAccountLink } from '../bank-sync/bank-account-link.schema';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
@@ -65,6 +66,27 @@ const searchableCategoryName = (locale: Locale) => {
   );
   return sql`coalesce(${category.name}, case ${category.systemKey} ${systemNames} end)`;
 };
+
+/**
+ * Whether the inbox row with this movement's bank id is booked as it: null when no row has that id.
+ * Read through the links so each movement seeks the row's unique key. `cross join` keeps SQLite in that
+ * order: left to choose, it scans every inbox row of the user for each movement of the page.
+ */
+const inboxRowOf = sql<number | null>`(
+  select max(${bankSyncRow.transactionId} is ${transaction.id})
+  from ${bankAccountLink}
+  cross join ${bankSyncRow} on ${bankSyncRow.userId} = ${bankAccountLink.userId}
+    and ${bankSyncRow.linkId} = ${bankAccountLink.id}
+    and ${bankSyncRow.externalId} = ${transaction.externalId}
+  where ${bankAccountLink.userId} = ${transaction.userId}
+)`;
+
+function bankChargeOf(externalId: string | null, inboxRow: number | null): 'inbox' | 'lost' | null {
+  if (!externalId) return null;
+  // The inbox rows go with the bank's connection, so an id without a row is a bank that left.
+  if (inboxRow === null) return 'lost';
+  return inboxRow === 1 ? 'inbox' : null;
+}
 
 /**
  * The WHERE of a movement query. The query must left-join `card` on `transaction.cardId`.
@@ -124,10 +146,7 @@ export async function listTransactionsPage(
       cardBankName: cardBank.name,
       cardLast4: card.last4,
       bill: recurringExpense,
-      fromInbox: sql<number>`case when ${transaction.recurringExpenseId} is null then 0 else exists (
-        select 1 from ${bankSyncRow}
-        where ${bankSyncRow.userId} = ${transaction.userId} and ${bankSyncRow.transactionId} = ${transaction.id}
-      ) end`,
+      inboxRow: inboxRowOf,
     })
     .from(transaction)
     .leftJoin(product, eq(product.id, transaction.productId))
@@ -181,8 +200,11 @@ export async function listTransactionsPage(
     recurringExpenseId: t.recurringExpenseId,
     /** The due date of its recurring expense that waits again if this movement is deleted; null when none does. */
     reopensDueOn: reopenedDueDate(joined.bill, t.paidDueOn),
-    /** Deleting it sends the bank's charge back to the inbox. */
-    returnsToInbox: joined.fromInbox === 1,
+    /**
+     * Where the bank's charge goes if this movement is deleted: back to the `inbox`, or `lost` because its
+     * bank is no longer connected. Null when it did not come from the inbox.
+     */
+    bankCharge: bankChargeOf(t.externalId, joined.inboxRow),
     occurredAt: t.occurredAt.toISOString(),
   }));
   return { items, nextCursor };
