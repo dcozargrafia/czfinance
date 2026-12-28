@@ -52,11 +52,13 @@ All tables have `id` (text UUID, except where noted), `user_id` (FK → `user`, 
 | `budget` | `category_id`, `amount_cents`, `currency` | One limit per category: `user_id` + `category_id` is unique. What the category may spend in a month; the spent is read from that month's expenses. |
 | `savings_goal` | `name`, `target_cents`, `currency`, `target_date?`, `active` | What the user is saving for. With a `target_date`, the goal also asks for a share of what is left every month. |
 | `savings_contribution` | `goal_id`, `amount_cents`, `contributed_on` | What the user put into a goal; the goal's progress is their sum. `contributed_on` is a calendar date in the user's timezone. |
-| `expected_income` | `name`, `amount_cents`, `currency`, `frequency` (`weekly` \| `biweekly` \| `monthly` \| `irregular`), `next_on`, `active` | The money the user expects. `next_on` is the anchor the occurrences count from (`YYYY-MM-DD`), and the forecast adds each one on its day. |
+| `expected_income` | `name`, `amount_cents`, `currency`, `frequency` (`weekly` \| `biweekly` \| `monthly` \| `irregular`), `next_on`, `active` | The money the user expects. `next_on` is the anchor the occurrences count from (`YYYY-MM-DD`): an edit moves it only with a new date or frequency, and the forecast adds each one on its day. |
 | `webhook` | `url`, `secret`, `active` | A public https endpoint the app posts to when a bill falls due. The `X-DQFinance-Signature` header is `t=<unix seconds>,v1=<hex>`, where `<hex>` is the HMAC-SHA256 of `${t}.${body}` made with `secret` (the receiver recomputes it, compares in constant time, and refuses a `t` older than five minutes); the secret is never returned, only its last 4 characters; `X-DQFinance-Delivery` carries `${billId}:${dueOn}` so a receiver can drop a repeated announcement. |
 | `document` | **source**, `name`, `content_type`, `size_bytes`, `r2_key` | A file attached to a source (contract, terms, fee table), stored in the R2 bucket `DOCUMENTS` under a key namespaced by `user_id`. PDF or image, up to 10 MB. |
 
 **Source columns.** A source is stored as three nullable foreign keys plus a `CHECK` that exactly one is set. This keeps referential integrity in the database (no "type + id" text pairs).
+
+**Editing a transfer.** One that arrived the moment it left moves whole to its new date; an arrival recorded apart keeps its own, and the money cannot leave after it.
 
 **Currency rules.**
 
@@ -138,6 +140,13 @@ difference        = sent_amount − released_basis
   - **A charge accepted from the inbox** goes back there when its expense is deleted, also when it had joined an expense recorded by hand. One from a statement is imported again.
   - The reminder already sent for that date is not sent again: the announced dates only move forward.
   - **Recurring transfers** follow the same rule, by deleting the transfer or undoing it to the inbox.
+- **Edit** (#172): name, amount, source, currency (credit cards), category, frequency and the next due date. Only what is still to come changes: past movements keep their amount and their link. The rule for the dates is `recurring-expenses/edit-schedule.ts`, and a recurring transfer follows it too:
+  - **A new date is the new day.** `starts_on` moves to it, so the later ones repeat from there. With the date untouched it stays (a Feb 28 may stand for the 31st), except when leaving weekly.
+  - **Never a date already settled:** the next due date stays after the last one paid or skipped, or it would be asked for twice.
+  - **Undo still works** when paying that date again leads to the same next due date; otherwise the schedule stays, and the user corrects the date by hand.
+  - **Reminders:** a date earlier than the announced one is announced too; a new price alone announces nothing. A date moved away and back may be announced twice.
+  - **Two devices:** a date or a frequency edited over a due date settled elsewhere is refused (`recurring_changed`); any other field goes in.
+  - **Another currency** needs the amount again.
 - **A bank charge may be the bill** (#171). The import preview and the inbox say so, and the row is that bill only when the user leaves it picked:
   - **Match:** the same account (a debit card's bill counts as its account's, where the bank brings the charge) and currency, at most 3 days away, and the exact amount or up to 15% off. An expense already recorded is measured from its own day and from the due date it paid (`paid_due_on`), since a late confirmation carries the day it was made. A bill in another currency than its account is not matched.
   - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
