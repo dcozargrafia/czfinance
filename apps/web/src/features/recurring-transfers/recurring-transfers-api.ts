@@ -7,6 +7,7 @@ import { queryKeys } from '#/shared/query-keys';
 
 export type RecurringTransfer = InferResponseType<(typeof api.api)['recurring-transfers']['$get'], 200>[number];
 export type NewRecurringTransfer = InferRequestType<(typeof api.api)['recurring-transfers']['$post']>['json'];
+export type RecurringTransferPatch = InferRequestType<(typeof api.api)['recurring-transfers'][':id']['$patch']>['json'];
 export type NewRecurringConversion = InferRequestType<
   (typeof api.api)['recurring-transfers']['from-expense'][':id']['$post']
 >['json'];
@@ -78,6 +79,19 @@ export function useCreateRecurringTransfer() {
   return useMutation({
     mutationFn: async (json: NewRecurringTransfer) => unwrap(api.api['recurring-transfers'].$post({ json })),
     onSuccess: invalidate,
+  });
+}
+
+export function useUpdateRecurringTransfer() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: RecurringTransferPatch }) =>
+      unwrap(api.api['recurring-transfers'][':id'].$patch({ param: { id }, json })),
+    onSuccess: invalidate,
+    // Another device settled or moved the date first: the list is stale, so read what it holds now.
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'recurring_changed') invalidate();
+    },
   });
 }
 

@@ -9,8 +9,9 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
+import { EditRecurringDialog } from './edit-recurring-dialog';
 import { useRecurringExpenses } from './recurring-expenses-api';
-import { NewRecurringForm } from './new-recurring-form';
+import { RecurringExpenseForm } from './new-recurring-form';
 
 /**
  * The costs of one source, for its detail page: the recurring expenses paid with it, and the same
@@ -35,7 +36,11 @@ export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRe
         )}
         <DialogPanel trigger={<Button variant="link">{m.source_cost_add()}</Button>} title={m.source_cost_add()}>
           {(close) => (
-            <NewRecurringForm close={close} defaultSourceKey={sourceKey(sourceRef)} defaultCategoryId={bankFees?.id} />
+            <RecurringExpenseForm
+              close={close}
+              defaultSourceKey={sourceKey(sourceRef)}
+              defaultCategoryId={bankFees?.id}
+            />
           )}
         </DialogPanel>
       </div>
@@ -63,7 +68,10 @@ export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRe
                 </Badge>
                 {!cost.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
               </p>
-              <span className="font-medium text-ink tabular-nums">{formatMoney(cost.amount, cost.currency)}</span>
+              <div className="-mr-3 ml-auto flex items-center gap-1">
+                <span className="font-medium text-ink tabular-nums">{formatMoney(cost.amount, cost.currency)}</span>
+                <EditRecurringDialog expense={cost} />
+              </div>
             </li>
           ))}
         </ul>

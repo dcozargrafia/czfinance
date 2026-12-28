@@ -9,7 +9,7 @@ import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { FieldError } from '@dqfinance/ui/field';
 import { rowsClass } from '@dqfinance/ui/page';
-import { NewRecurringForm } from './new-recurring-form';
+import { RecurringExpenseForm } from './new-recurring-form';
 import { useDismissSubscriptionSuggestion, type SubscriptionSuggestion } from './recurring-expenses-api';
 
 /**
@@ -62,7 +62,7 @@ function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSugges
           title={m.recurring_suggestions_convert()}
         >
           {(close) => (
-            <NewRecurringForm
+            <RecurringExpenseForm
               close={close}
               defaultSourceKey={sourceKey(item.source)}
               defaultCategoryId={item.categoryId}

@@ -2,6 +2,7 @@ import { m } from '#/shared/i18n';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
+import { PlanRow } from '#/shared/ui/plan-row';
 import { SkippedDue } from '#/shared/ui/skipped-due';
 import {
   AlertDialog,
@@ -20,7 +21,7 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
-import { NewRecurringTransferForm } from './new-recurring-transfer-form';
+import { RecurringTransferForm } from './new-recurring-transfer-form';
 import {
   useDeleteRecurringTransfer,
   useUndoSkipRecurringTransfer,
@@ -54,7 +55,7 @@ export function RecurringTransfersList({
           }
           title={m.recurring_transfer_new()}
         >
-          {(close) => <NewRecurringTransferForm close={close} />}
+          {(close) => <RecurringTransferForm close={close} />}
         </DialogPanel>
       </div>
       {isPending ? (
@@ -73,51 +74,67 @@ export function RecurringTransfersList({
       ) : (
         <ul className={rowsClass}>
           {items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="grid gap-1">
-                <p className="flex flex-wrap items-center gap-2 text-ink">
-                  {item.name}
+            <PlanRow
+              key={item.id}
+              title={item.name}
+              badges={
+                <>
                   <Badge variant="secondary">
                     {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ?? item.frequency}
                   </Badge>
                   {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
-                </p>
-                <p className="label-mono text-muted-foreground">
+                </>
+              }
+              amount={formatMoney(item.amount, item.currency)}
+              detail={
+                <>
                   {item.from.name} → {item.to.name}
                   {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
-                </p>
-                {item.undoableSkip && (
-                  <SkippedDue
-                    name={item.name}
-                    skippedOn={item.undoableSkip}
-                    pending={undoSkip.isPending}
-                    undo={() => undoSkip.mutateAsync({ id: item.id, dueOn: item.undoableSkip! })}
-                  />
-                )}
-              </div>
-              <div className="ml-auto flex items-center gap-3">
-                <span className="font-medium text-ink tabular-nums">{formatMoney(item.amount, item.currency)}</span>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="sm" disabled={remove.isPending}>
-                      {m.action_delete()}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{m.recurring_transfer_delete_title()}</AlertDialogTitle>
-                      <AlertDialogDescription>{m.recurring_transfer_delete_description()}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" onClick={() => remove.mutate(item.id)}>
+                </>
+              }
+              actions={
+                <>
+                  <DialogPanel
+                    trigger={
+                      <Button variant="ghost" size="sm">
+                        {m.action_edit()}
+                      </Button>
+                    }
+                    title={m.recurring_transfer_edit()}
+                  >
+                    {(close) => <RecurringTransferForm close={close} transfer={item} />}
+                  </DialogPanel>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="sm" disabled={remove.isPending}>
                         {m.action_delete()}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </li>
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{m.recurring_transfer_delete_title()}</AlertDialogTitle>
+                        <AlertDialogDescription>{m.recurring_transfer_delete_description()}</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                        <AlertDialogAction variant="destructive" onClick={() => remove.mutate(item.id)}>
+                          {m.action_delete()}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </>
+              }
+            >
+              {item.undoableSkip && (
+                <SkippedDue
+                  name={item.name}
+                  skippedOn={item.undoableSkip}
+                  pending={undoSkip.isPending}
+                  undo={() => undoSkip.mutateAsync({ id: item.id, dueOn: item.undoableSkip! })}
+                />
+              )}
+            </PlanRow>
           ))}
         </ul>
       )}

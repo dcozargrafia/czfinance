@@ -19,6 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { toast } from 'sonner';
+import { EditTransferDialog } from './edit-transfer-dialog';
 import { NewTransferDialog } from './new-transfer-dialog';
 import { transferSideLabel } from './transfer-side';
 import {
@@ -127,7 +128,7 @@ export function TransfersPage() {
                         <TransferBadges transfer={transfer} />
                       </span>
                     </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-3">
+                    <div className="ml-auto shrink-0">
                       <p className="text-right tabular-nums">
                         <span className="block font-medium text-ink">
                           {formatMoney(transfer.sentAmount, transfer.sentCurrency)}
@@ -138,6 +139,9 @@ export function TransfersPage() {
                           </span>
                         )}
                       </p>
+                    </div>
+                    {/* The actions: on a phone they take the last line and wrap, so none leaves the screen. */}
+                    <div className="order-last -mr-3 flex basis-[calc(100%+0.75rem)] flex-wrap items-center justify-end gap-y-2 sm:order-none sm:basis-auto">
                       {!transfer.receivedAt && (
                         <Button
                           variant="outline"
@@ -159,6 +163,7 @@ export function TransfersPage() {
                           {m.transfers_undo()}
                         </Button>
                       )}
+                      <EditTransferDialog transfer={transfer} />
                       {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
                       {!transfer.fromInbox && (
                         <AlertDialog>
