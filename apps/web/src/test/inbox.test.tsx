@@ -142,9 +142,6 @@ function renderPage(inbox: unknown = ROWS) {
 
 const call = (path: string) => calls.find((entry) => entry.path.endsWith(path));
 
-/** The Tailwind classes of an element, as a set a test can ask questions about. */
-const classes = (element: Element) => element.className.split(/\s+/);
-
 describe('review inbox', () => {
   beforeEach(resetApi);
   afterEach(() => {
@@ -277,24 +274,18 @@ describe('review inbox', () => {
     expect(screen.queryByRole('button', { name: m.inbox_pair_split() })).toBeNull();
   });
 
-  it('keeps both actions on one row beside the numbered heading, never a column above it (D-A)', async () => {
+  it('shows the actions only with a row ticked, and says how many (#174)', async () => {
     renderPage();
+    const box = await screen.findByRole('checkbox', { name: m.inbox_select_row({ title: 'Compra' }) });
+    expect(screen.queryByRole('group', { name: m.selection_label() })).toBeNull();
+    fireEvent.click(box);
 
-    const accept = await screen.findByRole('button', { name: m.inbox_accept({ count: 0 }) });
-    const dismiss = screen.getByRole('button', { name: m.inbox_dismiss({ count: 0 }) });
-    const actions = accept.parentElement as HTMLElement;
-
-    // One row container: at phone widths the two buttons wrap neither inside nor above the heading.
-    expect(dismiss.parentElement).toBe(actions);
-    expect(classes(actions)).toContain('flex');
-    expect(classes(actions)).not.toContain('flex-wrap');
-
-    // The heading row beside them takes them under the label when they cannot fit on its line,
-    // instead of squeezing the label into a break.
-    const headingRow = screen.getByRole('heading', { level: 2, name: m.inbox_movements() })
-      .parentElement as HTMLElement;
-    expect(headingRow.contains(actions)).toBe(true);
-    expect(classes(headingRow)).toContain('flex-wrap');
+    const bar = screen.getByRole('group', { name: m.selection_label() });
+    expect(bar.textContent).toContain(m.selection_count({ count: 1 }));
+    expect(bar.contains(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }))).toBe(true);
+    expect(bar.contains(screen.getByRole('button', { name: m.inbox_dismiss({ count: 1 }) }))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: m.selection_clear() }));
+    expect(screen.queryByRole('group', { name: m.selection_label() })).toBeNull();
   });
 
   it('explains an account with no product instead of reusing the skip reason (D-C)', async () => {

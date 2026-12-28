@@ -223,10 +223,11 @@ describe('a charge that may be a recurring expense, in the inbox (#171)', () => 
     );
   });
 
-  it('says beside the button what accepting does to the bills, for the ticked rows only', async () => {
+  it('says over the button what accepting does to the bills, for the ticked rows only', async () => {
     openInbox();
     await screen.findByLabelText(m.bill_row({ title: 'RECIBO' }));
-    const summary = () => screen.getByRole('status').textContent;
+    // The first live region counts the ticked rows; the second only speaks when the bills change.
+    const summary = () => screen.getAllByRole('status')[1]!.textContent;
     expect(summary()).toBe('');
     tick('CENA');
     expect(summary()).toBe('');

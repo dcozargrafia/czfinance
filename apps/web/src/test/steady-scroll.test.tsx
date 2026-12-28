@@ -32,6 +32,11 @@ function open() {
       area.scrollTop = value;
       area.dispatchEvent(new Event('scroll'));
     },
+    /** The area grows and the page is pulled, but the observer has not run yet. */
+    grow: (value: number) => {
+      height = value;
+      clamp();
+    },
     resize: (value: number) => {
       height = value;
       resized();
@@ -70,6 +75,18 @@ describe('the page while a notice takes its row (#182)', () => {
     expect(page.spacerHeight()).toBe(50);
     page.scrollTo(300);
     expect(page.spacerHeight()).toBe(0);
+  });
+
+  it('stays too when the browser says it scrolled before it says the area grew (#174)', () => {
+    const page = open();
+    page.resize(400);
+    page.scrollTo(600);
+    page.grow(500);
+    page.area.dispatchEvent(new Event('scroll'));
+    expect(page.area.scrollTop).toBe(600);
+    page.resize(500);
+    expect(page.area.scrollTop).toBe(600);
+    expect(page.spacerHeight()).toBe(100);
   });
 
   it('adds nothing when the reader is not past the end', () => {

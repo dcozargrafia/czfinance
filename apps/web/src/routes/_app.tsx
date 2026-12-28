@@ -24,6 +24,7 @@ import { Button } from '@dqfinance/ui/button';
 import { AppSidebar } from '#/shared/ui/app-sidebar';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@dqfinance/ui/sidebar';
 import { useSteadyScroll } from '#/shared/hooks/use-steady-scroll';
+import { SelectionSlot, SelectionSlotProvider } from '#/shared/ui/selection-actions';
 import { ThemeToggle, useResolvedTheme } from '#/shared/ui/theme-switch';
 import { Toaster } from '@dqfinance/ui/sonner';
 import {
@@ -119,21 +120,27 @@ function AppLayout() {
 
         {/* The page scrolls above the bottom bar instead of behind it, so its "+" never covers
             content. `relative` keeps absolutely positioned descendants clipped inside. */}
-        <PageScroll>
-          {isGuest && (
-            <div className="border-b border-line bg-surface">
-              <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
-                <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
-                <Link to="/sign-up" className="label-mono link-draw text-ink">
-                  {m.auth_link_sign_up()}
-                </Link>
+        <SelectionSlotProvider>
+          <PageScroll>
+            {isGuest && (
+              <div className="border-b border-line bg-surface">
+                <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+                  <p className="text-sm text-muted-foreground">{m.guest_banner()}</p>
+                  <Link to="/sign-up" className="label-mono link-draw text-ink">
+                    {m.auth_link_sign_up()}
+                  </Link>
+                </div>
               </div>
+            )}
+            <div className="container-page pb-16 xl:pb-24">
+              <Outlet />
             </div>
-          )}
-          <div className="container-page pb-16 xl:pb-24">
-            <Outlet />
-          </div>
-        </PageScroll>
+          </PageScroll>
+
+          {/* The actions for the ticked rows of a page: a row under the notice, so its buttons stay put
+            when the notice leaves. `z-10`, as the bar below: the notice slides behind it. */}
+          <SelectionSlot className="relative z-10 order-1 shrink-0" />
+        </SelectionSlotProvider>
 
         {/* `z-10`: a notice slides in and out from behind the bar. */}
         <nav

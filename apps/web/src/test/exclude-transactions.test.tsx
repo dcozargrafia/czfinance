@@ -319,6 +319,8 @@ describe('marking a movement as not counting', () => {
     );
     fireEvent.click(screen.getByRole('checkbox', { name: m.transactions_merge_select({ title: 'Compra 2' }) }));
     expect(screen.getByRole('button', { name: m.transactions_excluded_action() })).toBeTruthy();
+    // Both apply to a mixed selection, so the second waits in the sheet.
+    fireEvent.click(screen.getByRole('button', { name: m.selection_more() }));
     fireEvent.click(screen.getByRole('button', { name: m.transactions_included_action() }));
 
     await waitFor(() => expect(callTo('transactions.exclusion.$post')).toBeTruthy());
