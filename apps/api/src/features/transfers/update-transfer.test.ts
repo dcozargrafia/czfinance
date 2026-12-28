@@ -379,6 +379,7 @@ test('fee and date edits preserve the foreign cost basis and the same linked FX 
 test('an edit cannot move the send after an existing receipt, with or without monetary changes', async () => {
   const { sqlite, db } = setup();
   const id = await foreignCardPayment(db);
+  sqlite.prepare('UPDATE transfer SET received_at = ? WHERE id = ?').run(Date.parse('2026-10-05T18:00:00.000Z'), id);
   const before = await foreignSnapshot(db, sqlite, id);
   const sentAt = '2026-10-06T12:00:00.000Z';
 
@@ -386,6 +387,21 @@ test('an edit cannot move the send after an existing receipt, with or without mo
     await assert.rejects(updateTransfer(db, USER_ID, id, patch), { code: 'invalid_input', status: 400 });
   }
   assert.deepEqual(await foreignSnapshot(db, sqlite, id), before);
+});
+
+test('a transfer that arrived at once moves whole to its new date, earlier or later', async () => {
+  const { db } = setup();
+  const { id } = await createTransfer(db, USER_ID, {
+    from: { type: 'product', id: 'product-1' },
+    to: { type: 'cash_wallet', id: 'wallet-1' },
+    amount: 100,
+    sentAt: '2026-10-05T12:00:00.000Z',
+  });
+  for (const sentAt of ['2026-10-02T12:00:00.000Z', '2026-10-08T12:00:00.000Z']) {
+    await updateTransfer(db, USER_ID, id, { sentAt });
+    const [listed] = await listTransfers(db, USER_ID, {});
+    assert.deepEqual([listed!.sentAt, listed!.receivedAt], [sentAt, sentAt]);
+  }
 });
 
 test('marking a transfer received rejects a receipt before sending but allows equality', async () => {
