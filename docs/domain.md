@@ -152,6 +152,10 @@ difference        = sent_amount − released_basis
   - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
   - **Pays a due date:** the charge is booked with the bill's name, category and link, and `next_due_on` advances. A due date takes one charge, and an earlier one still waiting has to be paid or skipped first.
   - **Joins an expense already recorded:** no second expense. It takes the bank's amount, day, statement text and id, and keeps its title and category, so importing again finds a duplicate.
+- **Detected subscriptions** (#59): unlinked charges of one merchant, at a similar amount and a monthly or yearly rhythm, are suggested in `/recurring`. Dismissing or converting one is an answer, and it is about one plan (#215, `recurring-expenses/answered-subscriptions.ts`):
+  - **Two plans of one merchant** are told apart by being charged side by side: at least twice closer together than one plan would charge. Answering one leaves the other.
+  - **A price change** brings nothing back, however large. An answer hides the suggestion nearest in amount unless that one is proven to be another plan, so a plan that replaces the answered one, or shares a single period with it, counts as its new price.
+  - **A converted one** is known by its linked charges, so renaming it brings nothing back either.
 - Monthly and yearly advances keep the day of `starts_on`, clamped to the month's last day (Jan 31 → Feb 28 → Mar 31).
 
 ## Statement import

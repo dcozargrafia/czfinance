@@ -8,7 +8,8 @@ export const subscriptionDismissal = sqliteTable(
   {
     id: id(),
     userId: ownerId(),
-    // The suggestion key: counterparty key, currency and cadence. Not the amount, so a price change stays dismissed.
+    // The suggestion key: counterparty key, currency, cadence and the amount on that day. The amount only tells
+    // two plans of one merchant apart; a price change stays dismissed (answered-subscriptions.ts, #215).
     suggestionKey: text('key').notNull(),
     createdAt: createdAt(),
   },
