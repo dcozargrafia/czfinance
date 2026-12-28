@@ -572,6 +572,7 @@
   "recurring_convert_preview_loading": "Counting the movements already recorded…",
   "recurring_suggestions_title": "Is this a subscription?",
   "recurring_suggestions_note": "Suggested from your recent charges; nothing is created until you confirm.",
+  "recurring_suggestions_view_all": "View all ({count})",
   "recurring_suggestions_convert": "Turn into a recurring expense",
   "recurring_suggestions_charges": "{count} charges · last on {date}",
   "calendar_title": "Calendar",

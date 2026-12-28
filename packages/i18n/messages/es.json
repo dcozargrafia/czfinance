@@ -581,6 +581,7 @@
   "recurring_convert_preview_loading": "Contando los movimientos ya registrados…",
   "recurring_suggestions_title": "¿Es esto una suscripción?",
   "recurring_suggestions_note": "Sugerido a partir de tus cargos recientes; nada se crea hasta que tú lo confirmas.",
+  "recurring_suggestions_view_all": "Ver todas ({count})",
   "recurring_suggestions_convert": "Convertir en gasto recurrente",
   "recurring_suggestions_charges": [
     {
