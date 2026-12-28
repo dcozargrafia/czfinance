@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isSettled } from '#/features/balances/partial';
 import { countsInstallments } from '#/features/balances/totals';
@@ -19,6 +20,7 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { useCalendar, type Calendar } from './calendar-api';
 import { monthGrid, monthTotals, shiftDay } from './calendar-month';
+import { revealDetail } from './reveal-detail';
 
 type Due = Calendar['due'][number];
 
@@ -56,6 +58,23 @@ export function CalendarPage() {
 
   const go = (patch: { month?: number; day?: string }) =>
     void navigate({ to: '/calendar', search: (previous) => ({ ...previous, ...patch }), replace: true });
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tappedCell = useRef<HTMLElement | null>(null);
+  const revealTapped = () => {
+    if (tappedCell.current && gridRef.current) revealDetail(tappedCell.current, gridRef.current);
+    tappedCell.current = null;
+  };
+  // After the detail renders, so the page is already tall enough to scroll. Only a tap leaves a cell
+  // here: a day that comes from the URL, or today by default, never moves the page.
+  useEffect(revealTapped, [selected]);
+
+  const choose = (day: string, cell: HTMLElement) => {
+    tappedCell.current = cell;
+    // The day on screen is already rendered (today, on entering): no change will run the effect.
+    if (day === selected) revealTapped();
+    else go({ day });
+  };
 
   return (
     <Sections>
@@ -95,6 +114,7 @@ export function CalendarPage() {
           ))}
         </div>
         <div
+          ref={gridRef}
           aria-busy={calendar.isPending || calendar.isPlaceholderData}
           className={cn(
             'grid grid-cols-7 border-t border-l border-line transition-opacity',
@@ -111,7 +131,7 @@ export function CalendarPage() {
                 due={due.filter((item) => item.day === day)}
                 isToday={day === todayDay}
                 selected={day === selected}
-                onSelect={() => go({ day })}
+                onSelect={(cell) => choose(day, cell)}
               />
             ) : (
               <div key={`pad-${i}`} aria-hidden className="border-r border-b border-line" />
@@ -120,12 +140,12 @@ export function CalendarPage() {
         </div>
       </Section>
 
+      {selected && <DaySection day={selected} due={due.filter((item) => item.day === selected)} />}
+
       <Section label={m.calendar_forecast()}>
         <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
         <ForecastChart />
       </Section>
-
-      {selected && <DaySection day={selected} due={due.filter((item) => item.day === selected)} />}
     </Sections>
   );
 }
@@ -212,7 +232,7 @@ function DayCell({
   due: Due[];
   isToday: boolean;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (cell: HTMLElement) => void;
 }) {
   const spent = totals?.spent ?? 0;
   const received = totals?.received ?? 0;
@@ -231,7 +251,7 @@ function DayCell({
       type="button"
       aria-pressed={selected}
       aria-label={label}
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
       className={cn(
         'flex min-h-14 flex-col items-start gap-1 border-r border-b border-line p-1.5 text-left transition-colors hover:bg-surface sm:min-h-24 sm:p-2',
         selected && 'bg-surface',

@@ -49,7 +49,7 @@ Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rule
 - `transfers/`: also the new pocket page (`/accounts/new-pocket`, `new-pocket-page.tsx`), because the money set aside is recorded as a transfer from the parent product.
 - `documents/`: the file section on the source detail page, which `balances/source-page.tsx` renders. No page of its own, and it imports only the `SourceRef` type from `accounts/`.
 - `card-statements/`: the statement section of a credit card's page (its cycle, what the last statement still asks for), the dialog that records or corrects the statement, and their query hooks. `balances/source-page.tsx` renders it.
-- `spending/`: the forecast of the balance day by day that `/calendar` shows as its 02, and the spending page (`/spending`): the history query, its bar chart and its table (the average comes from the API's pure `spending-history.ts`). The by-category query of one month serves the overview's spent figure, and the history its average and To watch.
+- `spending/`: the forecast of the balance day by day that `/calendar` shows under the chosen day, and the spending page (`/spending`): the history query, its bar chart and its table (the average comes from the API's pure `spending-history.ts`). The by-category query of one month serves the overview's spent figure, and the history its average and To watch.
 - `savings-goals/`: the savings goals page (`/savings`) and its query hooks.
 - `expected-incomes/`: the expected-income form, row and query hooks used by Recurrentes (`/recurring`).
 - `budgets/`: the budgets page (`/budgets`) and its query hooks.
