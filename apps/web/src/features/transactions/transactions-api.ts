@@ -67,11 +67,15 @@ export function useUpdateTransaction() {
   });
 }
 
+/** Deleting the expense a bank charge paid sends the charge back to the inbox, so that is read again too. */
 export function useDeleteTransaction() {
-  const invalidate = useInvalidateTransactions();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transactions[':id'].$delete({ param: { id } })),
-    onSuccess: invalidate,
+    onSuccess: ({ backInInbox }) => {
+      void invalidateFor(queryClient, 'money');
+      if (backInInbox) void invalidateFor(queryClient, 'bankSync');
+    },
   });
 }
 

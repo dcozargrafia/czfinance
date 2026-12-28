@@ -43,6 +43,8 @@ const movement = (id: string): Transaction => ({
   installmentMonths: null,
   transferId: null,
   recurringExpenseId: null,
+  reopensDueOn: null,
+  returnsToInbox: false,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
 });
@@ -61,6 +63,8 @@ const transfer = (id: string): Transfer => ({
   note: `Note ${id}`,
   converted: false,
   fromInbox: false,
+  recurringTransferId: null,
+  reopensDueOn: null,
   sentAt: '2026-12-01T10:00:00.000Z',
   receivedAt: '2026-12-01T10:00:00.000Z',
 });

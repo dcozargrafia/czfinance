@@ -11,6 +11,7 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { sourceLabel } from '#/shared/source-label';
+import { SkippedDue } from '#/shared/ui/skipped-due';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +31,12 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { NewRecurringForm } from './new-recurring-form';
 import { PendingRecurringExpenses } from './pending-recurring-expenses';
-import { useDeleteRecurring, useRecurringExpenses, useSubscriptionSuggestions } from './recurring-expenses-api';
+import {
+  useDeleteRecurring,
+  useRecurringExpenses,
+  useSubscriptionSuggestions,
+  useUndoSkipRecurring,
+} from './recurring-expenses-api';
 import { SubscriptionSuggestions } from './subscription-suggestions';
 import { firstRecurringError } from './recurring-outcome';
 import { monthlyTotal } from './monthly-total';
@@ -52,6 +58,7 @@ export function RecurringPage() {
   const incomes = useExpectedIncomes();
   const transfers = useRecurringTransfers();
   const remove = useDeleteRecurring();
+  const undoSkip = useUndoSkipRecurring();
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const pendingExpenses = pending.data ?? [];
   // Nothing is due only once both lists answered and neither has anything: the transfers list has no
@@ -133,6 +140,14 @@ export function RecurringPage() {
                         {sourceLabel(item.source)} / {item.category.name}
                         {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
                       </p>
+                      {item.undoableSkip && (
+                        <SkippedDue
+                          name={item.name}
+                          skippedOn={item.undoableSkip}
+                          pending={undoSkip.isPending}
+                          undo={() => undoSkip.mutateAsync({ id: item.id, dueOn: item.undoableSkip! })}
+                        />
+                      )}
                     </div>
                     <div className="ml-auto flex items-center gap-3">
                       <span className="font-medium text-ink tabular-nums">

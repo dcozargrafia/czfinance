@@ -51,6 +51,7 @@ export async function loadBills(
       .select({
         id: transaction.id,
         recurringExpenseId: transaction.recurringExpenseId,
+        paidDueOn: transaction.paidDueOn,
         amountCents: transaction.amountCents,
         occurredAt: transaction.occurredAt,
         title: transaction.title,
@@ -88,6 +89,7 @@ export async function loadBills(
         .map((movement) => ({
           id: movement.id,
           day: todayIn(timeZone, movement.occurredAt),
+          paidDueOn: movement.paidDueOn,
           amountCents: movement.amountCents,
           fromStatement: movement.statementTitle !== null || movement.externalId !== null,
         })),

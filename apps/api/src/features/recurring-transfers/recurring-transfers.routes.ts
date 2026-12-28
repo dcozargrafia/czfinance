@@ -7,6 +7,8 @@ import {
   confirmRecurringTransfer,
   confirmRecurringTransferInput,
   skipRecurringTransfer,
+  undoSkipRecurringTransfer,
+  undoSkipRecurringTransferInput,
 } from './confirm-recurring-transfer';
 import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense';
 import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
@@ -41,5 +43,8 @@ export const recurringTransfersRoutes = new Hono<AppEnv>()
   )
   .post('/:id/skip', async (c) =>
     c.json(await skipRecurringTransfer(c.var.db, c.var.userId, { id: c.req.param('id') })),
+  )
+  .post('/:id/undo-skip', jsonBody(undoSkipRecurringTransferInput.omit({ id: true })), async (c) =>
+    c.json(await undoSkipRecurringTransfer(c.var.db, c.var.userId, { ...c.req.valid('json'), id: c.req.param('id') })),
   )
   .delete('/:id', async (c) => c.json(await deleteRecurringTransfer(c.var.db, c.var.userId, c.req.param('id'))));

@@ -10,8 +10,17 @@ import { nextDueDate, type Frequency } from './next-due-date.ts';
 /** A charge of a statement or of the inbox; `text` is everything the bank wrote about it. */
 export type BillCharge = { day: string; amountCents: number; text: string };
 
-/** An expense already recorded from a bill. `fromStatement`: the bank's charge is already in it. */
-export type BillMovement = { id: string; day: string; amountCents: number; fromStatement: boolean };
+/**
+ * An expense already recorded from a bill. `paidDueOn` is the due date it paid, null for one linked
+ * to the bill afterwards; `fromStatement`: the bank's charge is already in it.
+ */
+export type BillMovement = {
+  id: string;
+  day: string;
+  paidDueOn: string | null;
+  amountCents: number;
+  fromStatement: boolean;
+};
 
 export type Bill = {
   id: string;
@@ -65,39 +74,21 @@ const namesBill = (charge: BillCharge, bill: Bill) => {
   return name.trim() !== '' && words(charge.text).includes(name);
 };
 
-/** The last due date up to `limit`, or undefined when the bill starts later. */
-function lastDueDate(bill: Bill, limit: string): string | undefined {
-  let last: string | undefined;
-  for (let day = bill.startsOn; day <= limit; day = nextDueDate(bill.startsOn, day, bill.frequency)) last = day;
-  return last;
-}
-
 /**
  * The expenses recorded by hand that a charge may be. A bill confirmed late carries the day of the
- * confirmation, so the due date it paid counts too. That date is not stored: the newest movement
- * paid the last due date before it, and each older one a due date before that.
+ * confirmation, so the due date it paid counts too.
  */
-function recordedTargets(bill: Bill): BillTarget[] {
-  let limit: string | undefined;
-  return [...bill.movements]
-    .sort((a, b) => b.day.localeCompare(a.day))
-    .flatMap((movement) => {
-      const reach = shiftDay(movement.day, BILL_WINDOW_DAYS);
-      const paid = lastDueDate(bill, limit !== undefined && limit < reach ? limit : reach);
-      if (paid) limit = shiftDay(paid, -1);
-      if (movement.fromStatement) return [];
-      return [
-        {
-          key: `movement:${movement.id}`,
-          bill,
-          dueOn: null,
-          movement,
-          amountCents: movement.amountCents,
-          days: paid ? [movement.day, paid] : [movement.day],
-        },
-      ];
-    });
-}
+const recordedTargets = (bill: Bill): BillTarget[] =>
+  bill.movements
+    .filter((movement) => !movement.fromStatement)
+    .map((movement) => ({
+      key: `movement:${movement.id}`,
+      bill,
+      dueOn: null,
+      movement,
+      amountCents: movement.amountCents,
+      days: movement.paidDueOn ? [movement.day, movement.paidDueOn] : [movement.day],
+    }));
 
 /** Every due date still unpaid up to `limit`: a statement of three months can pay three. */
 function dueTargets(bill: Bill, limit: string): BillTarget[] {

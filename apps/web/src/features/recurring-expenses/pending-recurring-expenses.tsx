@@ -1,15 +1,21 @@
 import { findSource, sourceKey, useSources, type SourceOption } from '#/features/accounts/sources';
+import { useDeleteTransaction } from '#/features/transactions/transactions-api';
 import { m } from '#/shared/i18n';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { amountInput } from '#/shared/recurring-form';
+import { undoToast } from '#/shared/undo-toast';
 import { Button } from '@dqfinance/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { rowsClass } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
-import { toast } from 'sonner';
-import { useConfirmRecurring, useSkipRecurring, type RecurringExpense } from './recurring-expenses-api';
+import {
+  useConfirmRecurring,
+  useSkipRecurring,
+  useUndoSkipRecurring,
+  type RecurringExpense,
+} from './recurring-expenses-api';
 
 export function PendingRecurringExpenses({ items }: { items: RecurringExpense[] }) {
   const { sources, error } = useSources();
@@ -29,6 +35,8 @@ function PendingItem({ item, source }: { item: RecurringExpense; source?: Source
   const { id, name, amount, currency, nextDueOn } = item;
   const confirm = useConfirmRecurring();
   const skip = useSkipRecurring();
+  const undoSkip = useUndoSkipRecurring();
+  const removeExpense = useDeleteTransaction();
   const cardCurrency = source?.cardKind === 'credit' && source.currency !== currency ? source.currency : undefined;
   const busy = confirm.isPending || skip.isPending;
   const canConfirm = !busy && (item.source.type !== 'card' || source);
@@ -43,9 +51,24 @@ function PendingItem({ item, source }: { item: RecurringExpense; source?: Source
         amount: Number(form.get('amount')),
         primaryAmount: cardCurrency ? Number(form.get('primaryAmount')) : undefined,
       },
-      { onSuccess: () => toast.success(m.toast_recurring_confirmed()) },
+      {
+        onSuccess: ({ transaction }) =>
+          undoToast(m.toast_recurring_confirmed(), async () => {
+            const { reopenedOn } = await removeExpense.mutateAsync(transaction.id);
+            return reopenedOn ? m.toast_recurring_undone() : m.toast_transaction_deleted();
+          }),
+      },
     );
   }
+
+  const skipDue = () =>
+    skip.mutate(id, {
+      onSuccess: ({ skippedOn }) =>
+        undoToast(m.toast_recurring_skipped({ date: formatDay(skippedOn) }), async () => {
+          await undoSkip.mutateAsync({ id, dueOn: skippedOn });
+          return m.toast_recurring_undone();
+        }),
+    });
 
   return (
     <li className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -73,7 +96,7 @@ function PendingItem({ item, source }: { item: RecurringExpense; source?: Source
           {confirm.isPending && <Spinner data-icon="inline-start" />}
           {m.action_confirm()}
         </Button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => skip.mutate(id)}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={skipDue}>
           {m.action_skip()}
         </Button>
       </form>
