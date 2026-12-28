@@ -170,7 +170,7 @@ const movement = (over: Partial<Transaction> = {}): Transaction => ({
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
-  returnsToInbox: false,
+  bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
   ...over,

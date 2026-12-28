@@ -151,11 +151,12 @@ function TransactionDetails({
 }
 
 /** What deleting the movement does beyond the ledger: to its recurring expense, and to the bank's charge. */
-function deleteHint({ recurringExpenseId, reopensDueOn, returnsToInbox }: Transaction) {
+function deleteHint({ recurringExpenseId, reopensDueOn, bankCharge }: Transaction) {
   const hints = [m.transactions_delete_hint()];
   if (reopensDueOn) hints.push(m.delete_reopens_due({ date: formatDay(reopensDueOn) }));
   else if (recurringExpenseId) hints.push(m.delete_keeps_due());
-  if (returnsToInbox) hints.push(m.transactions_delete_to_inbox());
+  if (bankCharge === 'inbox') hints.push(m.transactions_delete_to_inbox());
+  if (bankCharge === 'lost') hints.push(m.transactions_delete_bank_gone());
   return hints.join(' ');
 }
 
