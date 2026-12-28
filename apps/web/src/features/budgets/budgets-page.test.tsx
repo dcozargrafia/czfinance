@@ -54,6 +54,13 @@ describe('budgets page', () => {
     expect(headings()).toEqual([`01${m.budgets_limits()}`]);
   });
 
+  it('names what is left as the overview does, in both languages (#182)', () => {
+    for (const locale of ['en', 'es'] as const) {
+      const overview = m.overview_watch_left({ amount: '' }, { locale }).trim().toLowerCase();
+      expect(m.budgets_left({}, { locale }).toLowerCase()).toBe(overview);
+    }
+  });
+
   it('explains how to start when there are no limits', async () => {
     answer({ budgets: [] });
     renderPage();
