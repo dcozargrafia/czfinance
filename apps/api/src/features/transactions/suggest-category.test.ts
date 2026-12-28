@@ -7,15 +7,16 @@ const { suggestCategories } = await import('./suggest-category.ts');
 type Learned = Parameters<typeof suggestCategories>[0][number];
 type Row = Parameters<ReturnType<typeof suggestCategories>>[0];
 
-/** An accepted bank movement from Mercadona, booked under Groceries, unless the test says otherwise. */
+/** A bank movement from Mercadona, booked under Groceries, unless the test says otherwise. */
 const learned = (overrides: Partial<Learned> = {}): Learned => ({
   type: 'expense',
   title: 'COMPRA TARJ 1234 MERCADONA 12/03',
+  statementTitle: 'COMPRA TARJ 1234 MERCADONA 12/03',
   description: 'Mercadona S.A.',
+  externalId: 'ref-1',
   bookedOn: '2026-11-10',
   categoryId: 'groceries',
   categoryKind: 'expense',
-  system: false,
   ...overrides,
 });
 
@@ -73,14 +74,17 @@ test('an income row never gets an expense category learned from the same counter
   assert.equal(suggestCategories([learned()])(row({ type: 'income' })), undefined);
 });
 
-test('the system "Other" categories are never suggested nor counted (S5)', () => {
-  const suggest = suggestCategories([
-    learned({ categoryId: 'other-expense', system: true }),
-    learned({ categoryId: 'other-expense', system: true }),
-    learned({ categoryId: 'groceries' }),
-  ]);
-  assert.equal(suggest(row()), 'groceries');
-  assert.equal(suggestCategories([learned({ categoryId: 'other-expense', system: true })])(row()), undefined);
+test('a renamed movement still teaches with what its statement said (#175)', () => {
+  const suggest = suggestCategories([learned({ title: 'Súper', description: null })]);
+  assert.equal(suggest(row({ description: null })), 'groceries');
+  assert.equal(suggest(row({ description: null, title: 'Súper' })), undefined);
+});
+
+test('a movement recorded by hand teaches with its title, and its description is only a note (#175)', () => {
+  const byHand = learned({ title: 'Mercadona', statementTitle: null, externalId: null, description: 'Compra semanal' });
+  const suggest = suggestCategories([byHand]);
+  assert.equal(suggest(row({ title: 'MERCADONA', description: null })), 'groceries');
+  assert.equal(suggest(row({ description: 'Compra semanal' })), undefined);
 });
 
 test('a new counterparty, or a row with neither counterparty nor concept, gets no suggestion (S9)', () => {

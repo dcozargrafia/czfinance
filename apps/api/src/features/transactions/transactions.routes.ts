@@ -7,6 +7,7 @@ import { createTransaction, createTransactionInput } from './create-transaction'
 import { deleteTransaction } from './delete-transaction';
 import { importTransactions, importTransactionsInput } from './import-transactions';
 import { listTransactions, listTransactionsInput, listTransactionsPage } from './list-transactions';
+import { setTransactionsCategory, setTransactionsCategoryInput } from './set-transactions-category';
 import { setTransactionsExcluded, setTransactionsExcludedInput } from './set-transactions-excluded';
 import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
 import { updateTransaction, updateTransactionInput } from './update-transaction';
@@ -30,6 +31,9 @@ export const transactionsRoutes = new Hono<AppEnv>()
   )
   .post('/exclusion', jsonBody(setTransactionsExcludedInput), async (c) =>
     c.json(await setTransactionsExcluded(c.var.db, c.var.userId, c.req.valid('json'))),
+  )
+  .post('/category', jsonBody(setTransactionsCategoryInput), async (c) =>
+    c.json(await setTransactionsCategory(c.var.db, c.var.userId, c.req.valid('json'), httpPushEffects(c))),
   )
   .patch('/:id', jsonBody(updateTransactionInput), async (c) =>
     c.json(await updateTransaction(c.var.db, c.var.userId, c.req.param('id'), c.req.valid('json'), httpPushEffects(c))),
