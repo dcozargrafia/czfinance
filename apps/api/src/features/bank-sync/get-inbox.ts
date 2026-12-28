@@ -4,7 +4,7 @@ import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
-import { importTransactions } from '../transactions/import-transactions';
+import { importTransactions, type ImportRowView } from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
 import { absorbedLegs } from './absorbed-leg';
 import { bankAccountLink } from './bank-account-link.schema';
@@ -43,6 +43,8 @@ export type InboxRowView = {
    * not mapped so it books nowhere.
    */
   suggestedTitle: string | null;
+  /** The recurring expenses this charge may be: one that waits, or one already recorded (#171). */
+  bills: ImportRowView['bills'];
 };
 
 export type InboxGroupView = {
@@ -150,6 +152,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       absorbedInto: null,
       suggestedCategoryId: null,
       suggestedTitle: null,
+      bills: [],
     });
   }
   return [...groups.values()];
@@ -261,6 +264,8 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
           duplicate: row.duplicate,
           possibleDuplicate: row.possibleDuplicate,
           suggestedTitle: transferLeg ? null : row.suggestedTitle,
+          // Money between own accounts is never a bill (D3).
+          bills: transferLeg ? [] : row.bills,
         };
       });
     }),

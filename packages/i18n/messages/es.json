@@ -1088,5 +1088,45 @@
   "account_delete_export_hint": "Exporta tus datos antes si quieres conservar una copia.",
   "account_delete_email_label": "Escribe tu correo para confirmar",
   "account_delete_email_hint": "El correo de tu cuenta es {email}.",
-  "auth_account_deleted": "Tu cuenta y todos sus datos se borraron."
+  "auth_account_deleted": "Tu cuenta y todos sus datos se borraron.",
+  "error_bill_changed": "Un gasto recurrente cambió mientras tanto; revisa de nuevo esos cargos.",
+  "error_bill_paid_twice": "Dos cargos no pueden ser el mismo pago de un gasto recurrente. Marca uno como otro gasto.",
+  "error_bill_earlier_due": "Ese gasto recurrente tiene un vencimiento anterior pendiente. Acepta su cargo junto con este, u omite esa fecha en Recurrentes.",
+  "bill_row": "Gasto recurrente de {title}",
+  "bill_pays": "Paga {name}, vence el {day}",
+  "bill_recorded": "Es {name}, ya apuntado el {day}",
+  "bill_none": "Es otro gasto",
+  "bill_maybe": "¿Recurrente?",
+  "bill_amount": "Previsto {amount}",
+  "bill_amount_recorded": "Apuntado {amount}; se queda el importe del banco",
+  "import_joined": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} unido a un gasto ya apuntado.",
+        "countPlural=other": "{count} unidos a gastos ya apuntados."
+      }
+    }
+  ],
+  "bill_summary_joins": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} cargo se une a un gasto ya apuntado.",
+        "countPlural=other": "{count} cargos se unen a gastos ya apuntados."
+      }
+    }
+  ],
+  "bill_summary_pays": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} cargo paga un gasto recurrente.",
+        "countPlural=other": "{count} cargos pagan gastos recurrentes."
+      }
+    }
+  ]
 }
