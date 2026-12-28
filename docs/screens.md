@@ -8,7 +8,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 - **Empty or failed:** a block hides only when its query succeeded with nothing. A failed query keeps its section with an inline `role="alert"` error, and never shows a zero that looks like real data.
 - **Columns:** paired blocks sit 5 and 7 of 12 columns; when one half has no rows, the other takes the full width.
 - **Creating** is a link to a full page, on every screen size, and the new item's detail opens after it.
-- **A movement row**, in every list, opens its detail sheet: Edit swaps in the prefilled form, Delete asks first.
+- **A movement row**, in every list, opens its detail sheet: Edit swaps in the prefilled form, Delete asks first and says what happens to the bank's charge: back to the inbox, or nowhere when its bank is no longer connected.
 - **Unknown URL or a page that throws:** the not-found or error state, an `Empty` with a way home or a retry (`shared/ui/route-state.tsx`), so no URL ends in a blank document.
 
 ## Signed out

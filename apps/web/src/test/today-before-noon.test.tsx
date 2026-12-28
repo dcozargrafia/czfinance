@@ -54,7 +54,7 @@ const movement = (occurredAt: string): Transaction => ({
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
-  returnsToInbox: false,
+  bankCharge: null,
   occurredAt,
   excluded: false,
 });
