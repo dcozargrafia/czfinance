@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router';
 import { Plus, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Locale } from '#/shared/i18n';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
 import { useSignOut } from '#/features/settings/sign-out';
@@ -23,7 +23,9 @@ import { Logo } from '#/shared/ui/logo';
 import { Button } from '@dqfinance/ui/button';
 import { AppSidebar } from '#/shared/ui/app-sidebar';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@dqfinance/ui/sidebar';
-import { ThemeToggle } from '#/shared/ui/theme-switch';
+import { useSteadyScroll } from '#/shared/hooks/use-steady-scroll';
+import { ThemeToggle, useResolvedTheme } from '#/shared/ui/theme-switch';
+import { Toaster } from '@dqfinance/ui/sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,9 +111,15 @@ function AppLayout() {
           </div>
         </header>
 
+        {/* Before the page, so it already listens when a page announces something as it mounts; on
+            screen it is the row between the page and the bottom bar. */}
+        <div className="order-1 shrink-0">
+          <ThemedToaster />
+        </div>
+
         {/* The page scrolls above the bottom bar instead of behind it, so its "+" never covers
             content. `relative` keeps absolutely positioned descendants clipped inside. */}
-        <div data-page-scroll className="relative min-h-0 flex-1 overflow-y-auto">
+        <PageScroll>
           {isGuest && (
             <div className="border-b border-line bg-surface">
               <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
@@ -125,11 +133,12 @@ function AppLayout() {
           <div className="container-page pb-16 xl:pb-24">
             <Outlet />
           </div>
-        </div>
+        </PageScroll>
 
+        {/* `z-10`: a notice slides in and out from behind the bar. */}
         <nav
           aria-label={m.nav_main()}
-          className="shrink-0 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] xl:hidden"
+          className="relative z-10 order-2 shrink-0 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] xl:hidden"
         >
           <ul className="grid h-16 grid-cols-5">
             {tabs.map(({ to, label, icon: Icon }) => (
@@ -175,6 +184,22 @@ function AppLayout() {
       </SidebarInset>
       <GoalCelebration />
     </SidebarProvider>
+  );
+}
+
+/** Its own component, so a theme change re-renders the toaster and not the whole shell. */
+function ThemedToaster() {
+  return <Toaster theme={useResolvedTheme()} />;
+}
+
+/** The part of the shell that scrolls. */
+function PageScroll({ children }: { children: ReactNode }) {
+  const { areaRef, spacerRef } = useSteadyScroll<HTMLDivElement, HTMLDivElement>();
+  return (
+    <div ref={areaRef} data-page-scroll className="relative min-h-0 flex-1 overflow-y-auto">
+      {children}
+      <div ref={spacerRef} aria-hidden />
+    </div>
   );
 }
 
