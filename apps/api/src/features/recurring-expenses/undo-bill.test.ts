@@ -178,8 +178,8 @@ test('two deletes at once put the date back one time', async () => {
 test('a charge that paid the bill goes back to the inbox and can pay it again', async () => {
   const s = await setup();
   const id = await s.acceptCharge();
-  const [listed] = (await s.get('/transactions')) as { returnsToInbox: boolean }[];
-  assert.equal(listed!.returnsToInbox, true);
+  const [listed] = (await s.get('/transactions')) as { bankCharge: string | null }[];
+  assert.equal(listed!.bankCharge, 'inbox');
 
   const { body } = await s.remove(id);
   assert.deepEqual([body.reopenedOn, body.backInInbox], [DUE, true]);

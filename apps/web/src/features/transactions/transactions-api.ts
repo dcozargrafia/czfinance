@@ -67,7 +67,7 @@ export function useUpdateTransaction() {
   });
 }
 
-/** Deleting the expense a bank charge paid sends the charge back to the inbox, so that is read again too. */
+/** Deleting a movement accepted from the inbox sends its charge back there, so that is read again too. */
 export function useDeleteTransaction() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -75,7 +75,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'delete_transaction',
     description:
-      'Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted. When it paid a recurring expense, that due date waits again (`reopenedOn`) unless a later one was settled, and a charge accepted from the bank inbox goes back there (`backInInbox`).',
+      "Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted. When it paid a recurring expense, that due date waits again (`reopenedOn`) unless a later one was settled. A charge accepted from the bank inbox goes back there (`backInInbox`), with the bank's own title and amount: tell the user before deleting, and that a charge they do not want is dismissed in the web app's inbox, for good. `bankCharge` in list_transactions says it beforehand: `inbox` when it goes back, `lost` when its bank is no longer connected.",
     inputSchema: deleteTransactionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransaction(ctx.context.db, ctx.context.userId, input.id)),

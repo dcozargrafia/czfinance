@@ -14,23 +14,22 @@ type Movement = typeof transaction.$inferSelect;
 /**
  * Deletes a movement recorded by mistake. A movement of another user is not found.
  *
- * One that paid a recurring expense undoes that payment (#173): the due date waits again when it is
- * the last one settled, and a charge accepted from the inbox goes back there, or it would be lost
- * from both.
+ * A charge accepted from the inbox goes back there (#207), or it would be lost from both: the sync
+ * never offers again a bank id it already stored. A user who does not want it dismisses it there.
+ * One that paid a recurring expense undoes that payment too (#173): the due date waits again when it
+ * is the last one settled.
  */
 export async function deleteTransaction(db: Db, userId: string, id: string) {
   const movement = await editableTransaction(db, userId, id);
   const remove = db.delete(transaction).where(and(eq(transaction.id, id), eq(transaction.userId, userId)));
-  if (!movement.recurringExpenseId) {
-    await remove;
-    return { id, deleted: true, reopenedOn: null, backInInbox: false };
-  }
   const chargeAgain = db
     .update(bankSyncRow)
     .set({ status: 'pending', transactionId: null })
     .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transactionId, id)))
     .returning({ id: bankSyncRow.id });
-  const reopen = await reopenBill(db, userId, movement, movement.recurringExpenseId);
+  const reopen = movement.recurringExpenseId
+    ? await reopenBill(db, userId, movement, movement.recurringExpenseId)
+    : null;
   // One batch, the removal last: the other two only apply while the movement is there.
   const [charges, reopened] = reopen
     ? await db.batch([chargeAgain, reopen.statement, remove])
