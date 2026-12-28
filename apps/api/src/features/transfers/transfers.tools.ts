@@ -39,7 +39,7 @@ export const transferTools = [
   toolDefinition({
     name: 'undo_transfer_conversion',
     description:
-      'Undo a conversion: delete the transfer and put back the movements it replaced, as they were, ids included. A movement whose category was deleted since goes to the system category listed in `fallbackCategories` (other_expense or other_income): tell the user, who may want to recategorize it. Any change made to the transfer since is discarded. Confirm with the user first.',
+      'Undo a conversion: delete the transfer and put back the movements it replaced, as they were, ids included. A movement whose category was deleted since goes to the system category listed in `fallbackCategories` (other_expense or other_income): tell the user, who may want to recategorize it. A bank movement recorded again since (its bank was reconnected and the charge accepted a second time) is not restored, so it never counts twice: `alreadyRecorded` says how many, and the one they have now stays; tell the user. Any change made to the transfer since is discarded. Confirm with the user first.',
     inputSchema: undoTransferConversionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => undoTransferConversion(ctx.context.db, ctx.context.userId, input.id)),
@@ -63,7 +63,7 @@ export const transferTools = [
   toolDefinition({
     name: 'delete_transfer',
     description:
-      'Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. When it settled a recurring transfer, that due date waits again (`reopenedOn`) unless a later one was settled. Confirm with the user first.',
+      "Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. When it settled a recurring transfer, that due date waits again (`reopenedOn`) unless a later one was settled. One converted from movements accepted from the bank inbox sends their charges back there (`backInInbox`), with the bank's own title and amount: tell the user before deleting, and that a charge they do not want is dismissed in the web app's inbox, for good. `bankCharges` in list_transfers says it beforehand: how many go back to the `inbox`, and how many are `lost` because their bank is no longer connected. To get the movements themselves back, use undo_transfer_conversion instead. Confirm with the user first.",
     inputSchema: deleteTransferInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransfer(ctx.context.db, ctx.context.userId, input.id)),

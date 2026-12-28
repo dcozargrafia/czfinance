@@ -45,6 +45,7 @@ const transfer = (over: Record<string, unknown>) => ({
   note: null,
   converted: false,
   fromInbox: false,
+  bankCharges: { inbox: 0, lost: 0 },
   sentAt: '2026-11-20T00:00:00.000Z',
   receivedAt: '2026-11-21T00:00:00.000Z',
   ...over,
@@ -72,7 +73,7 @@ describe('undoing a transfer by the origin it came from', () => {
   it('undoes a converted transfer through the conversion route, with its own toast', async () => {
     renderPage([transfer({ id: 'converted-1', converted: true })]);
 
-    respond('undo-conversion.$post', { id: 'converted-1', restored: 1, fallbackCategories: [] });
+    respond('undo-conversion.$post', { id: 'converted-1', restored: 1, alreadyRecorded: 0, fallbackCategories: [] });
     fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
 
     await waitFor(() => expect(call('undo-conversion.$post')).toBeTruthy());
@@ -84,12 +85,35 @@ describe('undoing a transfer by the origin it came from', () => {
   it('names the category a movement went to when its own was deleted', async () => {
     renderPage([transfer({ id: 'converted-1', converted: true })]);
 
-    respond('undo-conversion.$post', { id: 'converted-1', restored: 1, fallbackCategories: ['other_expense'] });
+    respond('undo-conversion.$post', {
+      id: 'converted-1',
+      restored: 1,
+      alreadyRecorded: 0,
+      fallbackCategories: ['other_expense'],
+    });
     fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
 
     await waitFor(() =>
       expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
         m.toast_transfer_conversion_undone_category({ categories: m.category_other_expense() }),
+      ),
+    );
+  });
+
+  it('says why a movement recorded again since does not come back (#191)', async () => {
+    renderPage([transfer({ id: 'converted-1', converted: true })]);
+
+    respond('undo-conversion.$post', {
+      id: 'converted-1',
+      restored: 0,
+      alreadyRecorded: 1,
+      fallbackCategories: [],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
+        `${m.toast_transfer_conversion_undone_none()} ${m.toast_transfer_conversion_already_recorded()}`,
       ),
     );
   });

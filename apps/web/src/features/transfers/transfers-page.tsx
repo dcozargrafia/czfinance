@@ -42,18 +42,43 @@ const typeLabels: Record<Transfer['type'], () => string> = {
 
 const fallbackLabels = { other_expense: m.category_other_expense, other_income: m.category_other_income };
 
-/** A movement whose category was deleted comes back in another one, so the message says which. */
-const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => {
-  if (fallbacks.length === 0) return m.toast_transfer_conversion_undone();
-  return m.toast_transfer_conversion_undone_category({
-    categories: fallbacks.map((key) => fallbackLabels[key]()).join(' / '),
-  });
+type ConversionUndone = {
+  restored: number;
+  alreadyRecorded: number;
+  fallbackCategories: (keyof typeof fallbackLabels)[];
 };
 
-/** What deleting the transfer does, to its recurring transfer too. */
-function deleteHint({ recurringTransferId, reopensDueOn }: Transfer) {
-  if (reopensDueOn) return `${m.transfers_delete_hint()} ${m.delete_reopens_due({ date: formatDay(reopensDueOn) })}`;
-  return recurringTransferId ? `${m.transfers_delete_hint()} ${m.delete_keeps_due()}` : m.transfers_delete_hint();
+/** A movement whose category was deleted comes back in another one, so the message says which. */
+function restoredMessage({ restored, fallbackCategories }: ConversionUndone) {
+  if (restored === 0) return m.toast_transfer_conversion_undone_none();
+  if (fallbackCategories.length === 0) return m.toast_transfer_conversion_undone();
+  return m.toast_transfer_conversion_undone_category({
+    categories: fallbackCategories.map((key) => fallbackLabels[key]()).join(' / '),
+  });
+}
+
+/** A bank charge recorded again since is not restored, so the message says why a movement is missing (#191). */
+const conversionUndoneMessage = (undone: ConversionUndone) =>
+  undone.alreadyRecorded === 0
+    ? restoredMessage(undone)
+    : `${restoredMessage(undone)} ${m.toast_transfer_conversion_already_recorded()}`;
+
+/** Where the bank charges of a converted transfer go: back to the inbox, or nowhere without their bank (#211). */
+function bankChargesHint({ inbox, lost }: Transfer['bankCharges']) {
+  if (inbox && lost) return m.transfers_delete_to_inbox_one();
+  if (inbox) return inbox > 1 ? m.transfers_delete_to_inbox_both() : m.transactions_delete_to_inbox();
+  if (lost) return lost > 1 ? m.transfers_delete_bank_gone_both() : m.transfers_delete_bank_gone();
+  return null;
+}
+
+/** What deleting the transfer does beyond the balances: to its recurring transfer, and to the bank's charges. */
+function deleteHint({ recurringTransferId, reopensDueOn, bankCharges }: Transfer) {
+  const hints = [m.transfers_delete_hint()];
+  if (reopensDueOn) hints.push(m.delete_reopens_due({ date: formatDay(reopensDueOn) }));
+  else if (recurringTransferId) hints.push(m.delete_keeps_due());
+  const charges = bankChargesHint(bankCharges);
+  if (charges) hints.push(charges);
+  return hints.join(' ');
 }
 
 /** The type tag and the in-transit tag. Beside the headlines on a wide row, on the metadata line on a narrow one. */
@@ -80,7 +105,7 @@ export function TransfersPage() {
   const undo = (transfer: Transfer) => {
     if (transfer.converted) {
       undoConversion.mutate(transfer.id, {
-        onSuccess: ({ fallbackCategories }) => toast.success(conversionUndoneMessage(fallbackCategories)),
+        onSuccess: (undone) => toast.success(conversionUndoneMessage(undone)),
       });
     } else {
       undoInbox.mutate(transfer.id, { onSuccess: () => toast.success(m.toast_transfer_inbox_undone()) });

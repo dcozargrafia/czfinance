@@ -10,6 +10,7 @@ import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
+import { bankChargesOf, type BankCharges } from './bank-charges';
 import { transferType, TRANSFER_TYPES } from './transfer-type';
 import { transfer } from './transfer.schema';
 
@@ -129,6 +130,10 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
     );
   const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])));
 
+  // Most pages have no conversion, and they skip the query.
+  const converted = page.filter(({ transfer: t }) => t.convertedFrom !== null).map(({ transfer: t }) => t.id);
+  const charges = converted.length ? await bankChargesOf(db, userId, converted) : new Map<string, BankCharges>();
+
   const items = page.map(({ transfer: t, ...j }) => {
     const fx = fxByTransfer.get(t.id) ?? 0;
     const fromType = t.fromProductId ? ('product' as const) : ('cash_wallet' as const);
@@ -170,6 +175,11 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
       converted: t.convertedFrom !== null,
       // The other origin: a transfer the inbox booked, whose rows go back to waiting when it is undone.
       fromInbox: fromInboxIds.has(t.id),
+      /**
+       * The bank charges of the movements it was converted from, and where they go if it is deleted: back to
+       * the `inbox`, or `lost` because their bank is no longer connected. One recorded elsewhere is in neither.
+       */
+      bankCharges: charges.get(t.id) ?? { inbox: 0, lost: 0 },
       recurringTransferId: t.recurringTransferId,
       /** The due date that waits again if this transfer is deleted or undone; null when none does. */
       reopensDueOn: reopenedDueDate(j.schedule, t.paidDueOn),

@@ -171,7 +171,7 @@ test('the route deletes by id, answers 404 for a foreign one and 401 without a s
   assert.equal(((await foreign.json()) as { code: string }).code, 'transfer_not_found');
 
   const own = await remove(`/api/transfers/${id}`, USER_ID);
-  assert.deepEqual(await own.json(), { id, deleted: true, reopenedOn: null });
+  assert.deepEqual(await own.json(), { id, deleted: true, reopenedOn: null, backInInbox: false });
   assert.deepEqual(await (await app.request('/api/transfers', { headers: { 'x-test-user': USER_ID } })).json(), []);
 });
 
