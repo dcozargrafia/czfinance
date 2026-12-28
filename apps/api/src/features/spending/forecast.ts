@@ -4,13 +4,6 @@ export type ForecastDay = { day: string; incomeCents: number; expenseCents: numb
 export type ForecastPoint = { day: string; balanceCents: number };
 
 /**
- * What the user spends each day at their pace: this month's variable spending so far, divided by
- * the days elapsed (today included, so day 1 divides by 1). Rounded down, never negative.
- */
-export const dailyPaceCents = (spentCents: number, daysElapsed: number): number =>
-  Math.max(0, Math.floor(spentCents / daysElapsed));
-
-/**
  * The balance at the end of each day, and the day it is lowest. The lowest point is the answer to
  * "will I run out of money before the month ends". With a pace, it is spent on every day after
  * `today`: today's spending is already in the balance.
