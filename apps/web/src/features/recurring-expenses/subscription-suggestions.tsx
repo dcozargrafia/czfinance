@@ -1,3 +1,5 @@
+import { useRef, useState, type Ref } from 'react';
+import { flushSync } from 'react-dom';
 import { findSource, sourceKey, useSources, type SourceOption } from '#/features/accounts/sources';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -12,25 +14,56 @@ import { rowsClass } from '@dqfinance/ui/page';
 import { RecurringExpenseForm } from './new-recurring-form';
 import { useDismissSubscriptionSuggestion, type SubscriptionSuggestion } from './recurring-expenses-api';
 
+/** The rest wait behind "View all", so the monthly plan below stays within reach on a phone (#180). */
+const SHOWN_FIRST = 3;
+
 /**
  * Unlinked charges that repeat on a cadence: nothing is created until the user turns one into a
  * recurring expense, and Dismiss remembers the answer for good.
  */
 export function SubscriptionSuggestions({ items }: { items: SubscriptionSuggestion[] }) {
   const { sources } = useSources();
+  const [showsAll, setShowsAll] = useState(false);
+  const firstHiddenRow = useRef<HTMLLIElement>(null);
+  const shown = showsAll ? items : items.slice(0, SHOWN_FIRST);
+
+  const showAll = () => {
+    flushSync(() => setShowsAll(true));
+    // The button is gone, so the keyboard goes on from the first row it brought.
+    firstHiddenRow.current?.focus();
+  };
+
   return (
     <div className="grid content-start gap-5">
       <p className="text-sm text-muted-foreground">{m.recurring_suggestions_note()}</p>
       <ul className={rowsClass}>
-        {items.map((item) => (
-          <SubscriptionSuggestionRow key={item.key} item={item} sources={sources} />
+        {shown.map((item, index) => (
+          <SubscriptionSuggestionRow
+            key={item.key}
+            ref={index === SHOWN_FIRST ? firstHiddenRow : undefined}
+            item={item}
+            sources={sources}
+          />
         ))}
       </ul>
+      {shown.length < items.length && (
+        <Button variant="outline" className="justify-self-start" onClick={showAll}>
+          {m.recurring_suggestions_view_all({ count: items.length })}
+        </Button>
+      )}
     </div>
   );
 }
 
-function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSuggestion; sources: SourceOption[] }) {
+function SubscriptionSuggestionRow({
+  ref,
+  item,
+  sources,
+}: {
+  ref?: Ref<HTMLLIElement>;
+  item: SubscriptionSuggestion;
+  sources: SourceOption[];
+}) {
   const dismiss = useDismissSubscriptionSuggestion();
   const source = findSource(sources, sourceKey(item.source));
   const sourceName = source
@@ -38,7 +71,7 @@ function SubscriptionSuggestionRow({ item, sources }: { item: SubscriptionSugges
     : undefined;
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
+    <li ref={ref} tabIndex={-1} className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div className="grid min-w-0 gap-1">
         <p className="flex flex-wrap items-center gap-2 text-ink">
           {item.name}

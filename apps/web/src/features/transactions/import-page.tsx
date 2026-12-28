@@ -1,11 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useSources } from '#/features/accounts/sources';
 import { formatDay } from '#/shared/dates';
+import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
+import { SelectionActions, SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
@@ -18,6 +20,7 @@ import { Spinner } from '@dqfinance/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import { Textarea } from '@dqfinance/ui/textarea';
 import { BillField, BillSummary, useBillPick } from './bill-pick';
+import { BulkCategoryDialog, CategoryField, useCategoryPick, type CategoryRow } from './category-pick';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
 import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
 import { useImportPreview, useImportTransactions, type ImportInput } from './transactions-api';
@@ -95,6 +98,24 @@ export function ImportPage() {
     previewRows.map((row, index) => ({ rowKey: String(index), bills: row.bills })),
     statementKey,
   );
+  const categories = useCategoryPick(statementKey);
+  const categoryRow = (index: number): CategoryRow => ({
+    rowKey: String(index),
+    type: previewRows[index]!.type,
+    suggested: previewRows[index]!.suggestedCategoryId,
+  });
+  // The ticks only give categories: a duplicate is not imported, and a bill's charge takes the bill's.
+  const tickable = previewRows.flatMap((row, index) =>
+    row.duplicate || bills.billOf(String(index)) ? [] : [String(index)],
+  );
+  const selection = useRowSelection();
+  const tableRef = useRef<HTMLElement>(null);
+  const [tickedStatement, setTickedStatement] = useState(statementKey);
+  if (statementKey !== tickedStatement) {
+    setTickedStatement(statementKey);
+    selection.finish();
+  }
+  const ticked = tickable.filter((key) => selection.ids.includes(key));
   const duplicates = previewRows.filter((row) => row.duplicate).length;
   const possible = previewRows.filter((row) => row.possibleDuplicate).length;
   // Duplicates stay visible but out of the import.
@@ -127,9 +148,11 @@ export function ImportPage() {
       if (bill) return [{ ...row, bill }];
       // A renamed row keeps the statement's text beside its title, so it is still recognised (#131).
       const title = titles.chosenTitle(String(index), titleCandidate(index));
+      const categoryId = categories.categoryOf(categoryRow(index));
       return [
         {
           ...row,
+          ...(categoryId ? { categoryId } : {}),
           ...(title ? { title, statementTitle: row.title ?? '' } : {}),
         },
       ];
@@ -267,7 +290,13 @@ export function ImportPage() {
             {preview.error.message}
           </p>
         ) : (
-          <div className="grid gap-4" aria-busy={preview.isFetching}>
+          <section
+            ref={tableRef}
+            tabIndex={-1}
+            aria-label={m.import_preview()}
+            className="grid grid-cols-[minmax(0,1fr)] gap-4"
+            aria-busy={preview.isFetching}
+          >
             {importRows.error && (
               <p role="alert" className="text-sm text-destructive">
                 {importRows.error.message}
@@ -276,71 +305,104 @@ export function ImportPage() {
             <Table aria-label={m.import_preview()}>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-px">
+                    {tickable.length > 0 && (
+                      <SelectionTick
+                        tickKey="all"
+                        selection={selection}
+                        checked={ticked.length === tickable.length}
+                        onChange={() => selection.toggleAll('all', tickable)}
+                        aria-label={m.import_select_all()}
+                      />
+                    )}
+                  </TableHead>
                   <TableHead className="hidden sm:table-cell">{m.label_date()}</TableHead>
-                  <TableHead>{m.label_title()}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{m.label_category()}</TableHead>
+                  <TableHead>
+                    {m.label_title()} / {m.label_category()}
+                  </TableHead>
                   <TableHead className="text-right">{m.label_amount()}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {previewRows.map((row, index) => (
-                  <TableRow key={index} className={row.duplicate ? 'text-muted-foreground' : undefined}>
-                    <TableCell className="hidden label-mono whitespace-nowrap tabular-nums sm:table-cell">
-                      <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
-                    </TableCell>
-                    {/* On a phone the title takes what the amount leaves (max-w-0 lets it shrink), so the table never scrolls. */}
-                    <TableCell className="text-ink max-sm:w-full max-sm:max-w-0 max-sm:align-baseline max-sm:wrap-anywhere md:min-w-48">
-                      <span className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center">
-                        {row.duplicate || bills.billOf(String(index)) ? (
-                          row.title || row.categoryName
-                        ) : (
-                          <TitleField
-                            id={`import-title-${index}`}
-                            rowKey={String(index)}
-                            row={titleCandidate(index)}
-                            label={m.title_row({ title: row.title || row.categoryName })}
-                            placeholder={row.categoryName}
-                            titles={titles}
+                {previewRows.map((row, index) => {
+                  const key = String(index);
+                  const title = row.title || row.categoryName;
+                  // A charge that is a bill takes the bill's name and category, so it has neither field.
+                  const editable = tickable.includes(key);
+                  return (
+                    <TableRow key={key} className={row.duplicate ? 'text-muted-foreground' : undefined}>
+                      <TableCell className="align-baseline">
+                        {editable && (
+                          <SelectionTick
+                            tickKey={key}
+                            selection={selection}
+                            checked={selection.ids.includes(key)}
+                            onChange={() => selection.toggle(key)}
+                            aria-label={m.inbox_select_row({ title })}
                           />
                         )}
-                        {/* The date and category columns drop below sm: their text goes under the title, as in the inbox. */}
-                        <span className="flex flex-wrap items-center gap-2 sm:contents">
-                          <time dateTime={row.occurredAt} className="label-mono text-muted-foreground sm:hidden">
-                            {formatDay(row.occurredAt.slice(0, 10))}
-                          </time>
-                          {!bills.billOf(String(index)) && (
-                            <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
+                      </TableCell>
+                      <TableCell className="hidden label-mono align-baseline whitespace-nowrap tabular-nums sm:table-cell">
+                        <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
+                      </TableCell>
+                      {/* The title takes what the other columns leave (max-w-0 lets it shrink), so the table never scrolls. */}
+                      <TableCell className="w-full max-w-0 align-baseline wrap-anywhere text-ink">
+                        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                          {editable ? (
+                            <TitleField
+                              id={`import-title-${index}`}
+                              rowKey={key}
+                              row={titleCandidate(index)}
+                              label={m.title_row({ title })}
+                              placeholder={row.categoryName}
+                              titles={titles}
+                            />
+                          ) : (
+                            title
                           )}
-                          {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
-                          {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
+                          {/* The date column drops below sm: it goes under the title, as in the inbox. */}
+                          <span className="flex flex-wrap items-center gap-2 empty:hidden">
+                            <time dateTime={row.occurredAt} className="label-mono text-muted-foreground sm:hidden">
+                              {formatDay(row.occurredAt.slice(0, 10))}
+                            </time>
+                            {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
+                            {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
+                          </span>
+                          {row.bills.length > 0 && (
+                            <BillField
+                              id={`import-bill-${index}`}
+                              row={{ rowKey: key, bills: row.bills }}
+                              title={title}
+                              amount={row.amount}
+                              currency={source.currency}
+                              picks={bills}
+                            />
+                          )}
+                          {editable && (
+                            <CategoryField
+                              id={`import-category-${index}`}
+                              row={categoryRow(index)}
+                              title={title}
+                              categories={categories}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell
+                        className={
+                          row.type === 'income'
+                            ? 'text-right align-baseline font-medium whitespace-nowrap text-income tabular-nums'
+                            : 'text-right align-baseline font-medium whitespace-nowrap tabular-nums'
+                        }
+                      >
+                        <span className="sr-only">
+                          {row.type === 'income' ? m.label_income() : m.label_expense()}:{' '}
                         </span>
-                        {row.bills.length > 0 && (
-                          <BillField
-                            id={`import-bill-${index}`}
-                            row={{ rowKey: String(index), bills: row.bills }}
-                            title={row.title || row.categoryName}
-                            amount={row.amount}
-                            currency={source.currency}
-                            picks={bills}
-                          />
-                        )}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden label-mono text-muted-foreground sm:table-cell">
-                      {!bills.billOf(String(index)) && row.categoryName}
-                    </TableCell>
-                    <TableCell
-                      className={
-                        row.type === 'income'
-                          ? 'text-right font-medium text-income tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
-                          : 'text-right font-medium tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
-                      }
-                    >
-                      <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
-                      {formatSignedAmount(row.type, row.amount, source.currency)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                        {formatSignedAmount(row.type, row.amount, source.currency)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             <p className="text-sm text-muted-foreground">
@@ -348,9 +410,22 @@ export function ImportPage() {
               {duplicates > 0 && <span>{m.import_duplicates({ count: duplicates })} </span>}
               {possible > 0 && <span>{m.import_possible_duplicates({ count: possible })}</span>}
             </p>
-          </div>
+          </section>
         )}
       </Section>
+      <SelectionActions selection={selection} count={ticked.length} listRef={tableRef}>
+        <BulkCategoryDialog
+          kinds={ticked.map((key) => previewRows[Number(key)]!.type)}
+          onApply={(chosen, close) => {
+            categories.assignBulk(
+              ticked.map((key) => categoryRow(Number(key))),
+              chosen,
+            );
+            close();
+            selection.clear();
+          }}
+        />
+      </SelectionActions>
     </Sections>
   );
 }

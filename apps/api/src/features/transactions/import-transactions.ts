@@ -24,6 +24,7 @@ import {
 import { convertedCharges } from './converted-charges';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts';
+import { categorySuggestion } from './suggest-category';
 import { statementText } from './suggest-key';
 import { titleSuggestion } from './suggest-title';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
@@ -98,6 +99,11 @@ export type ImportRowView = {
    * statement text. Null when nothing was learned, and on a real import: only the dry run learns.
    */
   suggestedTitle: string | null;
+  /**
+   * The category the user gave earlier movements of the same counterparty, to propose instead of
+   * "Other". Null when nothing was learned, when the row names its category, and on a real import.
+   */
+  suggestedCategoryId: string | null;
   /** The movement is already recorded: it is not imported. */
   duplicate: boolean;
   /** Nothing says it is the same movement, so it is imported and only shown as a possible one. */
@@ -171,6 +177,9 @@ export async function importTransactions(
   ]);
   const existing = [...recorded, ...joinedOnCards(sourceBills, source.ref)];
   const suggestTitle = input.dryRun ? await titleSuggestion(db, userId) : undefined;
+  // The inbox names every row's category and brings its own suggestion, so its dry runs skip this read.
+  const suggestCategory =
+    input.dryRun && rows.some((row) => !row.categoryId) ? await categorySuggestion(db, userId) : undefined;
   // Every rule that recognises a movement reads its statement text, whatever title it is booked with.
   const statements = rows.map(statementText);
   const verdicts = duplicateFlags(
@@ -212,6 +221,7 @@ export async function importTransactions(
     categoryId: categories[index]!.id,
     categoryName: categories[index]!.name,
     suggestedTitle: suggestTitle?.(statements[index]!) ?? null,
+    suggestedCategoryId: row.categoryId ? null : (suggestCategory?.(statements[index]!) ?? null),
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
     bills: billsOfRow[index]!.map(toBillMatchView),

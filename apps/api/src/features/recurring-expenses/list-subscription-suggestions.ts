@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
 import { fromCents } from '../../shared/money';
@@ -36,6 +36,7 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
       productId: transaction.productId,
       cashWalletId: transaction.cashWalletId,
       cardId: transaction.cardId,
+      recurringExpenseId: transaction.recurringExpenseId,
     })
     .from(transaction)
     .where(
@@ -43,12 +44,17 @@ export async function listSubscriptionSuggestions(db: Db, userId: string, now = 
         eq(transaction.userId, userId),
         eq(transaction.type, 'expense'),
         eq(transaction.excluded, false),
-        isNull(transaction.recurringExpenseId),
         gte(transaction.occurredAt, since),
       ),
     );
   const activeRecurring = await db
-    .select({ name: recurringExpense.name })
+    .select({
+      id: recurringExpense.id,
+      name: recurringExpense.name,
+      amountCents: recurringExpense.amountCents,
+      currency: recurringExpense.currency,
+      frequency: recurringExpense.frequency,
+    })
     .from(recurringExpense)
     .where(and(eq(recurringExpense.userId, userId), eq(recurringExpense.active, true)));
   const dismissed = await db

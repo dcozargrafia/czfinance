@@ -293,6 +293,45 @@ describe('detected subscription suggestions', () => {
     expect(json.linkMovements).toBeUndefined();
   });
 
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...SUGGESTION,
+      key: `${SUGGESTION.key}|${index + 1}`,
+      name: `Plan ${index + 1}`,
+    }));
+  // The badge shares the paragraph, so the name is its first text node.
+  const shownPlans = () => screen.getAllByText(/^Plan \d+$/).map((element) => element.firstChild?.textContent);
+
+  it('shows the first three and, on View all, the rest with the focus on the first new one (#180)', async () => {
+    respondForPage({ suggestions: many(11) });
+    renderPage();
+
+    const viewAll = await screen.findByRole('button', { name: m.recurring_suggestions_view_all({ count: 11 }) });
+    expect(shownPlans()).toEqual(['Plan 1', 'Plan 2', 'Plan 3']);
+
+    fireEvent.click(viewAll);
+
+    expect(shownPlans()).toHaveLength(11);
+    expect(screen.queryByRole('button', { name: /View all/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('Plan 4').closest('li'));
+    expect(screen.getAllByRole('button', { name: m.recurring_suggestions_convert() })).toHaveLength(11);
+    expect(screen.getAllByRole('button', { name: m.action_dismiss() })).toHaveLength(11);
+  });
+
+  it('brings the next suggestion in when a shown one is dismissed, and needs no button for three (#180)', async () => {
+    respondForPage({ suggestions: many(4) });
+    respond('recurring-expenses.suggestions.$get', many(4).slice(1), () =>
+      calls.some((entry) => entry.path.endsWith('recurring-expenses.suggestions.dismiss.$post')),
+    );
+    renderPage();
+
+    await screen.findByRole('button', { name: m.recurring_suggestions_view_all({ count: 4 }) });
+    fireEvent.click(screen.getAllByRole('button', { name: m.action_dismiss() })[0]!);
+
+    await waitFor(() => expect(shownPlans()).toEqual(['Plan 2', 'Plan 3', 'Plan 4']));
+    expect(screen.queryByRole('button', { name: /View all/ })).toBeNull();
+  });
+
   it('renders no suggestions section when there is nothing to suggest', async () => {
     respondForPage({ suggestions: [] });
     renderPage();

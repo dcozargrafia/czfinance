@@ -152,6 +152,10 @@ difference        = sent_amount − released_basis
   - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
   - **Pays a due date:** the charge is booked with the bill's name, category and link, and `next_due_on` advances. A due date takes one charge, and an earlier one still waiting has to be paid or skipped first.
   - **Joins an expense already recorded:** no second expense. It takes the bank's amount, day, statement text and id, and keeps its title and category, so importing again finds a duplicate.
+- **Detected subscriptions** (#59): unlinked charges of one merchant, at a similar amount and a monthly or yearly rhythm, are suggested in `/recurring`. Dismissing or converting one is an answer, and it is about one plan (#215, `recurring-expenses/answered-subscriptions.ts`):
+  - **Two plans of one merchant** are told apart by being charged side by side: at least twice closer together than one plan would charge. Answering one leaves the other.
+  - **A price change** brings nothing back, however large. An answer hides the suggestion nearest in amount unless that one is proven to be another plan, so a plan that replaces the answered one, or shares a single period with it, counts as its new price.
+  - **A converted one** is known by its linked charges, so renaming it brings nothing back either.
 - Monthly and yearly advances keep the day of `starts_on`, clamped to the month's last day (Jan 31 → Feb 28 → Mar 31).
 
 ## Statement import
@@ -161,7 +165,7 @@ One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, oc
 - **Statement text:** `statementTitle` is the statement's own text when `title` is a name given to it; without it, the title is the statement text. Every imported movement stores it in `statement_title`, and the duplicate check reads it (for a recorded movement, `statement_title`, else its title), so a renamed row is still recognised.
 - **Duplicate:** same source, same type, same amount in cents, the same calendar day in the user's timezone (`user_settings.timezone`), and a statement text or a description both rows carry matches. Existing movements on those days and earlier rows of the same batch both count; the first occurrence wins.
 - **Category:** the row's `categoryId` when given (its kind must match the type), else the system `other_expense` / `other_income`, translated on read.
-- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), and `bills`, the recurring expenses it may be, each with the `key` a row's `bill` takes ([Recurring expenses](#recurring-expenses-d11)). It writes nothing.
+- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), `suggestedCategoryId`, the category the user gave them (`transactions/suggest-category.ts`; null when the row names its own), and `bills`, the recurring expenses it may be, each with the `key` a row's `bill` takes ([Recurring expenses](#recurring-expenses-d11)). It writes nothing.
 - **Write:** the non-duplicate rows in one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement), with the bills it pays or joins, so it applies entirely or not at all. Returns `{ created, joined, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
 
 Agents parse the statement themselves and always preview first (`docs/mcp.md#importing-a-statement`).
