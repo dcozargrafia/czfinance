@@ -22,11 +22,11 @@ vi.mock('#/features/transactions/transaction-detail-dialog', () => ({
 vi.mock('#/features/accounts/source-select', () => ({ SourceSelect: () => null }));
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({ NewTransferDialog: () => null }));
 
-const router = vi.hoisted(() => ({ search: {} as Record<string, string | undefined> }));
+const router = vi.hoisted(() => ({ search: {} as Record<string, string | undefined>, navigate: vi.fn() }));
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useSearch: () => router.search,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => router.navigate,
 }));
 
 const movement = (id: string): Transaction => ({
@@ -151,6 +151,44 @@ describe('lists read page by page', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Broken');
     expect(screen.getByText('Purchase 1')).toBeTruthy();
     await waitFor(async () => expect(((await seeMore()) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  describe('with nothing to list (#182)', () => {
+    const clear = () => screen.queryByRole('button', { name: m.transactions_clear_filters() });
+    beforeEach(() => {
+      router.navigate.mockClear();
+      respond('transactions.page.$get', { items: [], nextCursor: null });
+    });
+
+    it('asks for the first movement only without filters', async () => {
+      router.search = { type: 'all', from: '' };
+      renderPage(() => <TransactionsPage />);
+      expect(await screen.findByText(m.transactions_empty())).toBeTruthy();
+      expect(clear()).toBeNull();
+    });
+
+    it.each([{ type: 'income' }, { source: 'product:p1' }, { categoryId: 'c1' }, { from: '2026-01-01' }])(
+      'says the filters match nothing and removes them: %o',
+      async (search) => {
+        router.search = search;
+        renderPage(() => <TransactionsPage />);
+        expect(await screen.findByText(m.transactions_filters_empty())).toBeTruthy();
+        expect(screen.queryByText(m.transactions_empty())).toBeNull();
+
+        fireEvent.click(clear()!);
+        const [{ search: next }] = router.navigate.mock.calls[0] as [{ search: (previous: object) => object }];
+        expect(Object.values(next(search)).filter(Boolean)).toEqual([]);
+      },
+    );
+
+    it('keeps the words when a search with filters clears them', async () => {
+      router.search = { q: 'gym', type: 'income' };
+      renderPage(() => <TransactionsPage />);
+      expect(await screen.findByText(m.transactions_search_empty())).toBeTruthy();
+      fireEvent.click(clear()!);
+      const [{ search: next }] = router.navigate.mock.calls[0] as [{ search: (previous: object) => object }];
+      expect(next(router.search)).toMatchObject({ q: 'gym', type: undefined });
+    });
   });
 
   it('reaches every transfer too', async () => {

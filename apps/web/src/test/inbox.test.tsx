@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxPage } from '#/features/bank-sync/inbox-page';
 import { m } from '#/shared/i18n';
@@ -9,6 +10,9 @@ import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
 
 /** A staged movement, in the shape the inbox answers with. */
 const row = (over: Record<string, unknown>) => ({
@@ -315,11 +319,26 @@ describe('review inbox', () => {
     expect(screen.queryByText(m.inbox_skip_unmapped())).toBeNull();
   });
 
-  it('says there is nothing to review', async () => {
+  it('says everything was reviewed to someone with a bank', async () => {
+    respond('connections.$get', [{ id: 'connection-1', status: 'expired', links: [] }]);
     renderPage({ pending: 0, groups: [], pairs: [] });
 
     expect(await screen.findByText(m.inbox_empty())).toBeTruthy();
-    expect(screen.getByText(m.inbox_empty_hint())).toBeTruthy();
+    expect(await screen.findByText(m.inbox_empty_hint())).toBeTruthy();
+    expect(screen.queryByRole('link', { name: m.bank_connections_connect() })).toBeNull();
+  });
+
+  it.each([
+    ['never started one', []],
+    ['never finished one', [{ id: 'connection-1', status: 'failed', links: [] }]],
+  ])('says what the inbox is for to someone who %s (#182)', async (_case, connections) => {
+    respond('connections.$get', connections);
+    renderPage({ pending: 0, groups: [], pairs: [] });
+
+    expect(await screen.findByText(m.inbox_empty_no_bank_hint())).toBeTruthy();
+    expect(screen.queryByText(m.inbox_empty_hint())).toBeNull();
+    const link = screen.getByRole('link', { name: m.bank_connections_connect() });
+    expect(link.getAttribute('href')).toBe('/accounts');
   });
 
   it('counts one movement in the singular in the toasts (D-B)', () => {
