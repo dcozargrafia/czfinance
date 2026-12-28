@@ -58,6 +58,7 @@ const row = (over: Record<string, unknown>) => ({
   description: null,
   duplicate: false,
   possibleDuplicate: false,
+  bills: [],
   pairRowId: null,
   absorbedInto: null,
   suggestedCategoryId: null,

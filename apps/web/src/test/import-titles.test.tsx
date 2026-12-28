@@ -69,6 +69,7 @@ const previewRow = (over: Record<string, unknown>) => ({
   suggestedTitle: null,
   duplicate: false,
   possibleDuplicate: false,
+  bills: [],
   ...over,
 });
 

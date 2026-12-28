@@ -112,6 +112,7 @@ test('the inbox lists the pending movements of each account with the day, the am
     description: null,
     duplicate: false,
     possibleDuplicate: false,
+    bills: [],
     pairRowId: null,
     absorbedInto: null,
     suggestedCategoryId: null,

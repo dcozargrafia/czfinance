@@ -26,6 +26,10 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().trim().min(1).max(TITLE_MAX))
     .optional()
     .describe('The title to book a row with, by row id; a row without one keeps the bank text'),
+  bills: z
+    .record(z.string().min(1), z.string().min(1).max(200))
+    .optional()
+    .describe('The recurring expense a row is, by row id: the key of one of its bills in the inbox'),
 });
 
 export type AcceptRowsInput = z.infer<typeof acceptRowsInput>;
@@ -177,24 +181,32 @@ export async function acceptRows(
     else byProduct.set(row.productId, [...(byProduct.get(row.productId) ?? []), row]);
   }
 
+  const commandOf = (productId: string, rows: AcceptedCandidate[], dryRun: boolean): ImportTransactionsCommand => ({
+    source: { type: 'product', id: productId },
+    dryRun,
+    rows: rows.map((row) => ({
+      type: row.type,
+      amount: fromCents(row.amountCents),
+      occurredAt: row.bookedOn,
+      title: input.titles?.[row.id] ?? row.title ?? undefined,
+      // The bank's text stays the movement's statement text, renamed or not (#131).
+      statementTitle: row.title ?? '',
+      description: row.description ?? undefined,
+      externalId: row.externalId,
+      categoryId: categoryOf.get(row.id),
+      bill: input.bills?.[row.id],
+    })),
+  });
+  // A bill that changed since the inbox was read refuses the whole accept, so with several accounts
+  // every one is checked before the first is booked. One account is checked by its own import.
+  if (byProduct.size > 1)
+    for (const [productId, rows] of byProduct)
+      if (rows.some((row) => input.bills?.[row.id]))
+        await importTransactions(db, userId, locale, commandOf(productId, rows, true));
+
   let accepted = 0;
   for (const [productId, rows] of byProduct) {
-    const command: ImportTransactionsCommand = {
-      source: { type: 'product', id: productId },
-      dryRun: false,
-      rows: rows.map((row) => ({
-        type: row.type,
-        amount: fromCents(row.amountCents),
-        occurredAt: row.bookedOn,
-        title: input.titles?.[row.id] ?? row.title ?? undefined,
-        // The bank's text stays the movement's statement text, renamed or not (#131).
-        statementTitle: row.title ?? '',
-        description: row.description ?? undefined,
-        externalId: row.externalId,
-        categoryId: categoryOf.get(row.id),
-      })),
-    };
-    const preview = await importTransactions(db, userId, locale, command, effects);
+    const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects);
     const booked: string[] = [];
     const duplicated: string[] = [];
     preview.rows.forEach((row, index) => {
@@ -207,7 +219,7 @@ export async function acceptRows(
     const toMark = [...booked, ...duplicated];
     const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>();
     for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate');
-    accepted += preview.created;
+    accepted += preview.created + preview.joined;
   }
 
   return {

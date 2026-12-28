@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { BillSummary, useBillPick } from '#/features/transactions/bill-pick';
 import { useTitlePick } from '#/features/transactions/title-pick';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
@@ -113,6 +114,9 @@ export function InboxPage() {
   const inbox = useInbox();
   const categories = useInboxCategories();
   const titles = useTitlePick();
+  const bills = useBillPick(
+    inbox.data?.groups.flatMap((group) => group.rows.map((row) => ({ rowKey: row.id, bills: row.bills }))) ?? [],
+  );
   const accept = useAcceptRows();
   const dismiss = useDismissRows();
   const acceptPair = useAcceptPair();
@@ -181,7 +185,8 @@ export function InboxPage() {
   );
   const convertIssue = convertProblem(picked);
   const pairIssue = pairProblem(picked);
-  const categoryPicked = categorizableRows(picked, rows);
+  // A row that is a bill takes the bill's category, so the bulk picker and the accept leave it out.
+  const categoryPicked = categorizableRows(picked, rows).filter((row) => !bills.billOf(row.id));
 
   const toggle = (id: string) =>
     setSelected((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
@@ -202,9 +207,16 @@ export function InboxPage() {
         return title ? [[row.id, title]] : [];
       }),
     );
+    const chosenBills = Object.fromEntries(
+      picked.flatMap((row) => {
+        const bill = bills.billOf(row.id);
+        return bill ? [[row.id, bill]] : [];
+      }),
+    );
     accept.mutate(
       {
         rowIds: selected,
+        ...(Object.keys(chosenBills).length > 0 ? { bills: chosenBills } : {}),
         ...(Object.keys(chosenTitles).length > 0 ? { titles: chosenTitles } : {}),
         ...(categoryIds ? { categoryIds } : {}),
       },
@@ -322,20 +334,23 @@ export function InboxPage() {
                 // One row at every width: two buttons that wrap inside this box stack into a column
                 // above the heading. Tighter padding below lg keeps both inside a 390px phone and
                 // the 44px height keeps them a thumb target.
-                <div className="flex gap-2">
-                  <Button
-                    className="max-lg:px-3"
-                    variant="outline"
-                    disabled={!selected.length || dismiss.isPending}
-                    onClick={onDismiss}
-                  >
-                    {m.inbox_dismiss({ count: selected.length })}
-                  </Button>
-                  <Button className="max-lg:px-3" disabled={!selected.length || accept.isPending} onClick={onAccept}>
-                    {accept.isPending && <Spinner data-icon="inline-start" />}
-                    {m.inbox_accept({ count: selected.length })}
-                  </Button>
-                </div>
+                <>
+                  <div className="flex gap-2">
+                    <Button
+                      className="max-lg:px-3"
+                      variant="outline"
+                      disabled={!selected.length || dismiss.isPending}
+                      onClick={onDismiss}
+                    >
+                      {m.inbox_dismiss({ count: selected.length })}
+                    </Button>
+                    <Button className="max-lg:px-3" disabled={!selected.length || accept.isPending} onClick={onAccept}>
+                      {accept.isPending && <Spinner data-icon="inline-start" />}
+                      {m.inbox_accept({ count: selected.length })}
+                    </Button>
+                  </div>
+                  <BillSummary bills={bills.pickedBills(selected)} />
+                </>
               }
             >
               <div className="grid gap-8">
@@ -398,6 +413,7 @@ export function InboxPage() {
                             onToggle={() => toggle(row.id)}
                             categories={categories}
                             titles={titles}
+                            bills={bills}
                           />
                         ))}
                       </ul>

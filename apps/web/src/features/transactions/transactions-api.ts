@@ -112,8 +112,11 @@ export function useImportPreview(input: ImportInput | null) {
 /** The real import: the same rows with `dryRun: false`. */
 export function useImportTransactions() {
   const invalidate = useInvalidateTransactions();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (json: ImportInput) => unwrap(api.api.transactions.import.$post({ json })),
     onSuccess: invalidate,
+    // A refused import means the preview is out of date: a bill it offered was paid meanwhile (#171).
+    onError: () => queryClient.invalidateQueries({ queryKey: [queryKeys.importPreview] }),
   });
 }
