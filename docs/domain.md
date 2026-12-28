@@ -124,17 +124,23 @@ difference        = sent_amount − released_basis
 - Pending = `active` and `next_due_on ≤ today` (in the user's timezone).
 - **Confirm** creates a transaction (amount and date editable, defaults from the recurring expense), links it, and advances `next_due_on`.
 - **Skip** only advances `next_due_on`.
+- **A bank charge may be the bill** (#171). The import preview and the inbox say so, and the row is that bill only when the user leaves it picked:
+  - **Match:** the same account (a debit card's bill counts as its account's, where the bank brings the charge) and currency, at most 3 days away, and the exact amount or up to 15% off. An expense already recorded is measured from its own day and from the due date it paid, since a late confirmation carries the day it was made. A bill in another currency than its account is not matched.
+  - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
+  - **Pays a due date:** the charge is booked with the bill's name, category and link, and `next_due_on` advances. A due date takes one charge, and an earlier one still waiting has to be paid or skipped first.
+  - **Joins an expense already recorded:** no second expense. It takes the bank's amount, day, statement text and id, and keeps its title and category, so importing again finds a duplicate.
+  - Deleting the expense, or turning it into a transfer, leaves the bill on its next date, as after a confirmation.
 - Monthly and yearly advances keep the day of `starts_on`, clamped to the month's last day (Jan 31 → Feb 28 → Mar 31).
 
 ## Statement import
 
-One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, occurredAt, title?, statementTitle?, description?, categoryId? }`; `occurredAt` is a calendar date or an ISO datetime.
+One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, occurredAt, title?, statementTitle?, description?, categoryId?, bill? }`; `occurredAt` is a calendar date or an ISO datetime.
 
 - **Statement text:** `statementTitle` is the statement's own text when `title` is a name given to it; without it, the title is the statement text. Every imported movement stores it in `statement_title`, and the duplicate check reads it (for a recorded movement, `statement_title`, else its title), so a renamed row is still recognised.
 - **Duplicate:** same source, same type, same amount in cents, the same calendar day in the user's timezone (`user_settings.timezone`), and a statement text or a description both rows carry matches. Existing movements on those days and earlier rows of the same batch both count; the first occurrence wins.
 - **Category:** the row's `categoryId` when given (its kind must match the type), else the system `other_expense` / `other_income`, translated on read.
-- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), and writes nothing.
-- **Write:** the non-duplicate rows in one atomic `db.batch` of 8-row INSERTs (D1 allows 100 bound parameters per statement), so it applies entirely or not at all. Returns `{ created, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
+- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), and `bills`, the recurring expenses it may be, each with the `key` a row's `bill` takes ([Recurring expenses](#recurring-expenses-d11)). It writes nothing.
+- **Write:** the non-duplicate rows in one atomic `db.batch` of 6-row INSERTs (D1 allows 100 bound parameters per statement), with the bills it pays or joins, so it applies entirely or not at all. Returns `{ created, joined, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
 
 Agents parse the statement themselves and always preview first (`docs/mcp.md#importing-a-statement`).
 
