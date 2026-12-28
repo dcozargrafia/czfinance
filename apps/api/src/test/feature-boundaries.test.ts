@@ -67,6 +67,7 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'transactions/delete-transaction.ts -> bank-sync/bank-sync-row.schema',
   'transactions/delete-transaction.ts -> recurring-expenses/next-due-date',
   'transactions/delete-transaction.ts -> recurring-expenses/recurring-expense.schema',
+  'transactions/delete-transaction.ts -> recurring-expenses/same-schedule',
   'transactions/list-transactions.ts -> bank-sync/bank-account-link.schema',
   'transactions/list-transactions.ts -> bank-sync/bank-sync-row.schema',
   'transactions/list-transactions.ts -> recurring-expenses/next-due-date',

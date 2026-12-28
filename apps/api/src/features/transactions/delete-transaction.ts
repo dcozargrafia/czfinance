@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { sameSchedule } from '../recurring-expenses/same-schedule';
 import { transaction } from './transaction.schema';
 import { editableTransaction } from './update-transaction';
 
@@ -52,7 +53,7 @@ async function reopenBill(db: Db, userId: string, movement: Movement, billId: st
     .where(
       and(
         owned,
-        eq(recurringExpense.nextDueOn, bill.nextDueOn),
+        sameSchedule(recurringExpense, bill),
         sql`exists (select 1 from ${transaction} where ${transaction.id} = ${movement.id} and ${transaction.userId} = ${userId})`,
       ),
     )
