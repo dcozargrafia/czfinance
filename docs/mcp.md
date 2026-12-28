@@ -69,7 +69,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 
 ## Importing a statement
 
-`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 6-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
+`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
 
 A row's `bills` are the recurring expenses the charge may be. The agent asks the user and sends the `key` as the row's `bill`; without it the charge is a separate expense, since nothing settles a bill on its own (D11). The rule is `features/recurring-expenses/bill-match.ts` (pure, tested).
 
@@ -89,9 +89,9 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `create_transfer`, `list_transfers`, `mark_transfer_received`, `update_transfer`, `delete_transfer` | Move money between the user's own sources; editing rewrites the fee and FX entries it owns, and deleting one puts both balances back |
 | `adjust_balance`, `list_balance_adjustments` | Set the real balance of a source; the last 100 corrections |
 | `list_recurring`, `create_recurring`, `delete_recurring` | Manage subscriptions and bills; `pending: true` is the "to confirm" inbox |
-| `confirm_recurring`, `skip_recurring` | Work the "to confirm" inbox |
+| `confirm_recurring`, `skip_recurring`, `undo_skip_recurring` | Work the "to confirm" inbox; a confirmation is undone with `delete_transaction` |
 | `list_recurring_transfers`, `create_recurring_transfer`, `delete_recurring_transfer` | Move money between the user's own sources on a schedule; the origin is never a card |
-| `confirm_recurring_transfer`, `skip_recurring_transfer` | Book or skip a due recurring transfer |
+| `confirm_recurring_transfer`, `skip_recurring_transfer`, `undo_skip_recurring_transfer` | Book or skip a due recurring transfer; a confirmation is undone with `delete_transfer` |
 | `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
 | `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories` |
 | `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
