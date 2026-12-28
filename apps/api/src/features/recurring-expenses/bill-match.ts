@@ -1,6 +1,6 @@
 import { normalize } from '../transactions/suggest-key.ts';
-import { isSimilarAmount } from './detect-subscriptions.ts';
 import { nextDueDate, type Frequency } from './next-due-date.ts';
+import { isSimilarAmount } from './similar-amount.ts';
 
 /**
  * Which recurring expense a bank charge may be (#171). It only proposes: a bill is never settled

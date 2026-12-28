@@ -11,7 +11,7 @@ const { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } =
 const { listSubscriptionSuggestions } = await import('./list-subscription-suggestions.ts');
 
 const NOW = new Date('2026-12-18T12:00:00.000Z');
-const SUGGESTION_KEY = 'expense|name|netflix|COP|monthly';
+const SUGGESTION_KEY = 'expense|name|netflix|COP|monthly|50000';
 
 type Sqlite = ReturnType<typeof openTestDb>['sqlite'];
 
@@ -264,6 +264,45 @@ test('renaming the charges changes no suggestion: the statement text keys them (
 
   const plain = await suggestionsWith(false);
   assert.equal(plain.length, 1);
-  assert.equal(plain[0]!.key, 'expense|concept|recibo netflix tx-|COP|monthly');
+  assert.equal(plain[0]!.key, 'expense|concept|recibo netflix tx-|COP|monthly|50000');
   assert.deepEqual(await suggestionsWith(true), plain);
+});
+
+/** Two plans of one merchant: 'tx-1' to 'tx-3' at 500 and 'family-1' to 'family-3' at 2,000. */
+const seedTwoPlans = (sqlite: Sqlite) => {
+  seedMonthly(sqlite);
+  addCharge(sqlite, 'family-1', '2026-09-05T15:00:00.000Z', { cents: 200_000 });
+  addCharge(sqlite, 'family-2', '2026-10-05T15:00:00.000Z', { cents: 200_000 });
+  addCharge(sqlite, 'family-3', '2026-11-05T15:00:00.000Z', { cents: 200_000 });
+};
+
+test('dismissing one of two plans of a merchant leaves the other (issue #215)', async () => {
+  const { sqlite, d1 } = openTestDb();
+  seedTwoPlans(sqlite);
+  const db = createDb(d1);
+  assert.equal((await listSubscriptionSuggestions(db, USER_ID, NOW)).length, 2);
+
+  await dismissSubscriptionSuggestion(db, USER_ID, { key: SUGGESTION_KEY });
+
+  const left = await listSubscriptionSuggestions(db, USER_ID, NOW);
+  assert.deepEqual(
+    left.map((suggestion) => suggestion.movementIds),
+    [['family-1', 'family-2', 'family-3']],
+  );
+});
+
+test('converting one of two plans leaves the other, and renaming it brings nothing back (issue #215)', async () => {
+  const { sqlite, d1 } = openTestDb();
+  seedTwoPlans(sqlite);
+  const db = createDb(d1);
+
+  const created = await createRecurringExpense(db, USER_ID, {
+    ...newRecurring,
+    linkMovements: ['tx-1', 'tx-2', 'tx-3'],
+  });
+
+  const keysLeft = async () => (await listSubscriptionSuggestions(db, USER_ID, NOW)).map((row) => row.key);
+  assert.deepEqual(await keysLeft(), ['expense|name|netflix|COP|monthly|200000']);
+  sqlite.prepare("UPDATE recurring_expense SET name = 'Series' WHERE id = ?").run(created.id);
+  assert.deepEqual(await keysLeft(), ['expense|name|netflix|COP|monthly|200000']);
 });

@@ -112,7 +112,7 @@ test('after deleting its category, the movement returns in Other expenses and th
 
   const result = await undoTransferConversion(db, USER_ID, transferId);
 
-  assert.deepEqual(result, { id: transferId, restored: 1, fallbackCategories: ['other_expense'] });
+  assert.deepEqual(result, { id: transferId, restored: 1, alreadyRecorded: 0, fallbackCategories: ['other_expense'] });
   assert.equal(systemKeyOf(sqlite, 'tx-1'), 'other_expense');
   assert.equal(count(sqlite, 'transfer'), 0);
 });

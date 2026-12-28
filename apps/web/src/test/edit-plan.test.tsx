@@ -90,6 +90,7 @@ const TRANSFER: Transfer = {
   note: 'Colchón',
   converted: false,
   fromInbox: false,
+  bankCharges: { inbox: 0, lost: 0 },
   recurringTransferId: null,
   reopensDueOn: null,
   sentAt: '2026-11-20T12:00:00.000Z',

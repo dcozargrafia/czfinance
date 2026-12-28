@@ -7,6 +7,7 @@ import { fromCents } from '../../shared/money';
 import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
+import { convertedCharges } from '../transactions/converted-charges';
 import { TITLE_MAX } from '../transactions/create-transaction';
 import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
@@ -122,7 +123,8 @@ function pendingRowsPage(db: Db, userId: string, ids: string[]) {
 
 /**
  * Marks the rows the import booked as accepted, each pointing at the movement its bank id became.
- * One statement, and only while the row waits and its bank id is a movement of the user's. A row the
+ * One statement, and only while the row waits and its bank id is a movement of the user's, or is inside a
+ * converted transfer: that row points at nothing, as it did when its movement was converted. A row the
  * import skipped because that movement is already in the ledger was booked by an attempt that stopped
  * before this mark, so it is accepted here and a retry converges; a row whose duplicate has no bank id
  * gets no movement, stays pending, and only the user can dismiss it.
@@ -142,9 +144,12 @@ async function markAccepted(db: Db, userId: string, rowIds: string[]) {
         eq(bankSyncRow.userId, userId),
         eq(bankSyncRow.status, 'pending'),
         sql`${bankSyncRow.id} in (select value from json_each(${JSON.stringify(rowIds)}))`,
-        sql`exists (
-          select 1 from ${transaction}
-          where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
+        sql`(
+          exists (
+            select 1 from ${transaction}
+            where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
+          )
+          or ${bankSyncRow.externalId} in (select external_id from ${convertedCharges(userId)})
         )`,
       ),
     )

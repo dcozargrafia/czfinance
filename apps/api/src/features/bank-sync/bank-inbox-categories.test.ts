@@ -31,17 +31,28 @@ function seedAccepted(
 ) {
   const transactionId = crypto.randomUUID();
   const type = movement.type ?? 'expense';
+  const title = movement.title ?? 'COMPRA TARJ 1234';
   sqlite
     .prepare(
-      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at) VALUES (?, ?, ?, 1000, 'EUR', 'product-eur', ?, ?, ?)`,
+      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, statement_title, description, external_id, occurred_at) VALUES (?, ?, ?, 1000, 'EUR', 'product-eur', ?, ?, ?, ?, ?, ?)`,
     )
-    .run(transactionId, userId, type, movement.categoryId, movement.title ?? null, Date.parse('2026-11-01T12:00:00Z'));
+    .run(
+      transactionId,
+      userId,
+      type,
+      movement.categoryId,
+      title,
+      title,
+      movement.description,
+      `ref-${transactionId}`,
+      Date.parse('2026-11-01T12:00:00Z'),
+    );
   seedSyncRow(sqlite, userId, {
     linkId,
     externalId: `ref-${transactionId}`,
     type,
     bookedOn: movement.bookedOn ?? '2026-11-01',
-    title: movement.title ?? 'COMPRA TARJ 1234',
+    title,
     description: movement.description,
     status: 'accepted',
     transactionId,
@@ -83,6 +94,23 @@ test('a pending row gets the category of earlier accepted movements of the same 
   const rows = await inboxRows(request, cookie);
   assert.equal(rows.get(known), 'groceries');
   assert.equal(rows.get(unknown), null, 'a new counterparty gets no suggestion (S9)');
+});
+
+test('a movement that never came from the bank teaches the inbox too (#175)', async () => {
+  const { request, cookie, sqlite, userId } = await user();
+  sqlite
+    .prepare(
+      `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at) VALUES ('mine', ?, 'expense', 900, 'EUR', 'product-eur', 'eating-out', 'Bar Pepe', 1)`,
+    )
+    .run(userId);
+  const pending = seedSyncRow(sqlite, userId, {
+    linkId: 'link-main',
+    externalId: 'ref-new',
+    title: 'BAR PEPE 1211',
+    description: null,
+  });
+
+  assert.equal((await inboxRows(request, cookie)).get(pending), 'eating-out');
 });
 
 test('the suggestion follows the category the movement carries today, after a recategorization (S3)', async () => {

@@ -1,5 +1,13 @@
 import { normalize } from '../transactions/suggest-key.ts';
 import type { SourceRef } from '../accounts/source.ts';
+import {
+  subscriptionKey,
+  unansweredSubscriptions,
+  type ActiveRecurring,
+  type DetectedSubscription,
+  type SubscriptionFrequency,
+} from './answered-subscriptions.ts';
+import { isSimilarAmount } from './similar-amount.ts';
 
 /**
  * Subscriptions the ledger already has but no recurring row owns: a normalized counterparty,
@@ -15,13 +23,17 @@ export type SubscriptionCharge = {
   occurredAt: string;
   categoryId: string;
   source: SourceRef;
+  /** The recurring expense it is linked to: never suggested again, but it tells two plans apart. */
+  recurringExpenseId: string | null;
 };
 
+type KeyedCharge = SubscriptionCharge & { party: string };
+
 export type SubscriptionSuggestion = {
-  /** Stable identity of the suggestion: counterparty key, currency and cadence. */
+  /** Counterparty key, currency, cadence and amount: two plans of one merchant have two keys. */
   key: string;
   name: string;
-  frequency: 'monthly' | 'yearly';
+  frequency: SubscriptionFrequency;
   amountCents: number;
   currency: string;
   source: SourceRef;
@@ -34,7 +46,7 @@ export type SubscriptionSuggestion = {
 export type DetectionInput = {
   charges: readonly SubscriptionCharge[];
   /** Active recurring expenses of the user: a subscription already tracked is not suggested. */
-  activeRecurring: readonly { name: string }[];
+  activeRecurring: readonly ActiveRecurring[];
   /** Suggestion keys the user dismissed. */
   dismissed: readonly string[];
   now: string;
@@ -48,25 +60,14 @@ const BANDS = {
   monthly: { min: 24, max: 36, stale: 45 },
   yearly: { min: 330, max: 400, stale: 410 },
 } as const;
-/** Amount tolerance: 15% of the cluster's median, with a 50-cent floor for cheap charges. */
-const TOLERANCE_RATE = 0.15;
-const TOLERANCE_FLOOR_CENTS = 50;
 const NAME_MAX = 80;
 const KEY_TEXT_MAX = 200;
-
-type Group = { key: string; currency: string; charges: SubscriptionCharge[] };
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? Math.round((sorted[middle - 1]! + sorted[middle]!) / 2) : sorted[middle]!;
 };
-
-const toleranceFor = (anchor: number) => Math.max(TOLERANCE_FLOOR_CENTS, Math.round(anchor * TOLERANCE_RATE));
-
-/** Whether a charge is close enough to what a bill usually costs: electricity never repeats to the cent. */
-export const isSimilarAmount = (amountCents: number, usualCents: number) =>
-  Math.abs(amountCents - usualCents) <= toleranceFor(usualCents);
 
 const dayGap = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
@@ -77,21 +78,21 @@ function chargeKey(charge: SubscriptionCharge): string | undefined {
   // Capped so a suggestion key always fits the dismiss endpoint's 300-character limit.
   const name = charge.description ? normalize(charge.description).slice(0, KEY_TEXT_MAX) : '';
   if (name) return `expense|name|${name}`;
-  const concept = charge.title ? normalize(charge.title.replace(/\d/g, ' ')) : '';
+  const concept = charge.title ? normalize(charge.title.replace(/\d/g, ' ')).slice(0, KEY_TEXT_MAX) : '';
   if (/\p{L}/u.test(concept)) return `expense|concept|${concept}`;
   return undefined;
 }
 
 /** Splits a group into amount tiers: a charge joins the cluster whose median it is near. */
-function clusters(charges: SubscriptionCharge[]): SubscriptionCharge[][] {
-  const result: SubscriptionCharge[][] = [];
+function clusters(charges: KeyedCharge[]): KeyedCharge[][] {
+  const result: KeyedCharge[][] = [];
   for (const charge of charges) {
-    let best: SubscriptionCharge[] | undefined;
+    let best: KeyedCharge[] | undefined;
     let bestDistance = Infinity;
     for (const cluster of result) {
       const anchor = median(cluster.map((member) => member.amountCents));
       const distance = Math.abs(charge.amountCents - anchor);
-      if (distance <= toleranceFor(anchor) && distance < bestDistance) {
+      if (isSimilarAmount(charge.amountCents, anchor) && distance < bestDistance) {
         best = cluster;
         bestDistance = distance;
       }
@@ -103,7 +104,7 @@ function clusters(charges: SubscriptionCharge[]): SubscriptionCharge[][] {
 }
 
 /** The newest run of charges whose consecutive gaps all fit the cadence band. */
-function streak(charges: SubscriptionCharge[], band: { min: number; max: number }): SubscriptionCharge[] {
+function streak(charges: KeyedCharge[], band: { min: number; max: number }): KeyedCharge[] {
   let start = charges.length - 1;
   while (start > 0) {
     const gap = dayGap(charges[start - 1]!.occurredAt, charges[start]!.occurredAt);
@@ -115,9 +116,9 @@ function streak(charges: SubscriptionCharge[], band: { min: number; max: number 
 
 /** Cadence of the newest streak, or none when it is not a monthly or yearly pattern. */
 function cadence(
-  charges: SubscriptionCharge[],
+  charges: KeyedCharge[],
   now: string,
-): { frequency: 'monthly' | 'yearly'; run: SubscriptionCharge[] } | undefined {
+): { frequency: SubscriptionFrequency; run: KeyedCharge[] } | undefined {
   for (const frequency of ['monthly', 'yearly'] as const) {
     const band = BANDS[frequency];
     const run = streak(charges, band);
@@ -129,7 +130,7 @@ function cadence(
 }
 
 /** The most used category among the charges, the most recent on a tie. */
-function mostUsedCategory(charges: SubscriptionCharge[]): string {
+function mostUsedCategory(charges: KeyedCharge[]): string {
   const counts = new Map<string, number>();
   for (const charge of charges) counts.set(charge.categoryId, (counts.get(charge.categoryId) ?? 0) + 1);
   let best = charges[charges.length - 1]!.categoryId;
@@ -145,47 +146,59 @@ function mostUsedCategory(charges: SubscriptionCharge[]): string {
   return best;
 }
 
+type Detected = DetectedSubscription & { charges: KeyedCharge[] };
+
+/** Every subscription a group of charges of one party and currency holds, answered or not. */
+function detectInGroup(group: KeyedCharge[], now: string): Detected[] {
+  const ordered = [...group].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  return clusters(ordered).flatMap((cluster) => {
+    const pattern = cadence(cluster, now);
+    if (!pattern) return [];
+    const { frequency, run } = pattern;
+    const last = run[run.length - 1]!;
+    return {
+      party: last.party,
+      currency: last.currency,
+      frequency,
+      amountCents: median(run.map((charge) => charge.amountCents)),
+      name: text(last).slice(0, NAME_MAX),
+      charges: run,
+    };
+  });
+}
+
+function toSuggestion(item: Detected): SubscriptionSuggestion {
+  const last = item.charges[item.charges.length - 1]!;
+  return {
+    key: subscriptionKey(item),
+    name: item.name,
+    frequency: item.frequency,
+    amountCents: item.amountCents,
+    currency: item.currency,
+    source: last.source,
+    categoryId: mostUsedCategory(item.charges),
+    lastChargeOn: last.occurredAt,
+    chargeCount: item.charges.length,
+    movementIds: item.charges.map((charge) => charge.id),
+  };
+}
+
 export function detectSubscriptions(input: DetectionInput): SubscriptionSuggestion[] {
-  const groups = new Map<string, Group>();
-  for (const charge of input.charges) {
-    const key = chargeKey(charge);
-    if (!key) continue;
-    const groupKey = `${key}|${charge.currency}`;
-    const group = groups.get(groupKey) ?? { key, currency: charge.currency, charges: [] };
-    group.charges.push(charge);
+  const charges = input.charges.flatMap((charge) => {
+    const party = chargeKey(charge);
+    return party ? [{ ...charge, party }] : [];
+  });
+  const groups = new Map<string, KeyedCharge[]>();
+  for (const charge of charges) {
+    if (charge.recurringExpenseId) continue;
+    const groupKey = `${charge.party}|${charge.currency}`;
+    const group = groups.get(groupKey) ?? [];
+    group.push(charge);
     groups.set(groupKey, group);
   }
+  const detected = [...groups.values()].flatMap((group) => detectInGroup(group, input.now));
 
-  const dismissed = new Set(input.dismissed);
-  const tracked = new Set(input.activeRecurring.map((row) => normalize(row.name)));
-  const suggestions: SubscriptionSuggestion[] = [];
-
-  for (const group of groups.values()) {
-    const ordered = [...group.charges].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-    for (const cluster of clusters(ordered)) {
-      if (cluster.length < MIN_CHARGES) continue;
-      const pattern = cadence(cluster, input.now);
-      if (!pattern) continue;
-      const { frequency, run } = pattern;
-      const last = run[run.length - 1]!;
-      const name = text(last).slice(0, NAME_MAX);
-      const key = `${group.key}|${group.currency}|${frequency}`;
-      if (dismissed.has(key)) continue;
-      if (tracked.has(normalize(name))) continue;
-      suggestions.push({
-        key,
-        name,
-        frequency,
-        amountCents: median(run.map((charge) => charge.amountCents)),
-        currency: group.currency,
-        source: last.source,
-        categoryId: mostUsedCategory(run),
-        lastChargeOn: last.occurredAt,
-        chargeCount: run.length,
-        movementIds: run.map((charge) => charge.id),
-      });
-    }
-  }
-
-  return suggestions.sort((a, b) => b.lastChargeOn.localeCompare(a.lastChargeOn) || a.name.localeCompare(b.name));
+  return unansweredSubscriptions(detected, { ...input, charges })
+    .map(toSuggestion)
+    .sort((a, b) => b.lastChargeOn.localeCompare(a.lastChargeOn) || a.name.localeCompare(b.name));
 }

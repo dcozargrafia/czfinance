@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { isoDate, isoDateTime } from '../../shared/dates';
@@ -21,8 +21,10 @@ import {
   type BillMatchView,
   type SourceBills,
 } from '../recurring-expenses/bill-payments';
+import { convertedCharges } from './converted-charges';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts';
+import { categorySuggestion } from './suggest-category';
 import { statementText } from './suggest-key';
 import { titleSuggestion } from './suggest-title';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
@@ -97,6 +99,11 @@ export type ImportRowView = {
    * statement text. Null when nothing was learned, and on a real import: only the dry run learns.
    */
   suggestedTitle: string | null;
+  /**
+   * The category the user gave earlier movements of the same counterparty, to propose instead of
+   * "Other". Null when nothing was learned, when the row names its category, and on a real import.
+   */
+  suggestedCategoryId: string | null;
   /** The movement is already recorded: it is not imported. */
   duplicate: boolean;
   /** Nothing says it is the same movement, so it is imported and only shown as a possible one. */
@@ -170,6 +177,9 @@ export async function importTransactions(
   ]);
   const existing = [...recorded, ...joinedOnCards(sourceBills, source.ref)];
   const suggestTitle = input.dryRun ? await titleSuggestion(db, userId) : undefined;
+  // The inbox names every row's category and brings its own suggestion, so its dry runs skip this read.
+  const suggestCategory =
+    input.dryRun && rows.some((row) => !row.categoryId) ? await categorySuggestion(db, userId) : undefined;
   // Every rule that recognises a movement reads its statement text, whatever title it is booked with.
   const statements = rows.map(statementText);
   const verdicts = duplicateFlags(
@@ -211,6 +221,7 @@ export async function importTransactions(
     categoryId: categories[index]!.id,
     categoryName: categories[index]!.name,
     suggestedTitle: suggestTitle?.(statements[index]!) ?? null,
+    suggestedCategoryId: row.categoryId ? null : (suggestCategory?.(statements[index]!) ?? null),
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
     bills: billsOfRow[index]!.map(toBillMatchView),
@@ -351,21 +362,26 @@ async function existingMovements(
 
 /**
  * The bank ids of this batch that the user already has recorded, on any source and any day: a bank
- * id identifies the movement on its own, so the fingerprint day window cannot narrow it.
+ * id identifies the movement on its own, so the fingerprint day window cannot narrow it. A charge
+ * inside a converted transfer is recorded too, although its movement is gone (#191).
  */
 async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Promise<string[]> {
   const ids = [...new Set(rows.flatMap((row) => (row.externalId ? [row.externalId] : [])))];
   if (!ids.length) return [];
   // One of D1's 100 binds is reserved for the owner.
-  const found = await Promise.all(
-    chunks(ids, 99).map((chunk) =>
+  const [converted, ...found] = await Promise.all([
+    db.all<{ externalId: string }>(sql`
+      select value as externalId from json_each(${JSON.stringify(ids)})
+      where value in (select external_id from ${convertedCharges(userId)})
+    `),
+    ...chunks(ids, 99).map((chunk) =>
       db
         .select({ externalId: transaction.externalId })
         .from(transaction)
         .where(and(eq(transaction.userId, userId), inArray(transaction.externalId, chunk))),
     ),
-  );
-  return found.flat().flatMap((row) => (row.externalId ? [row.externalId] : []));
+  ]);
+  return [...converted, ...found.flat()].flatMap((row) => (row.externalId ? [row.externalId] : []));
 }
 
 type ResolvedCategory = { id: string; name: string };

@@ -39,8 +39,8 @@ export const invalidationGraph = {
   savingsGoals: [k.savingsGoals],
   settings: [k.settings],
   webhooks: [k.webhooks],
-  /** A movement says whether its bank charge can go back to the inbox, which ends when its bank is removed. */
-  bankSync: [k.bankSync, k.transactions],
+  /** A movement or a transfer says whether its bank charge can go back to the inbox, which ends when its bank is removed. */
+  bankSync: [k.bankSync, k.transactions, k.transfers],
   /** Every date the server returns is in the user's time zone; onboarding and the demo write a whole ledger. */
   allUserData: userData,
 } satisfies Record<string, readonly QueryRoot[]>;

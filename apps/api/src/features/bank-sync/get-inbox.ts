@@ -2,15 +2,13 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
-import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
 import { importTransactions, type ImportRowView } from '../transactions/import-transactions';
-import { transaction } from '../transactions/transaction.schema';
+import { categorySuggestion } from '../transactions/suggest-category';
 import { absorbedLegs } from './absorbed-leg';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankConnection } from './bank-connection.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
-import { suggestCategories } from './suggest-category';
 import { suggestPairs } from './suggest-pairs';
 
 export type InboxRowView = {
@@ -33,7 +31,7 @@ export type InboxRowView = {
    */
   absorbedInto: { transferId: string; bank: string } | null;
   /**
-   * The category the user gave earlier bank movements of the same counterparty, to preselect.
+   * The category the user gave earlier movements of the same counterparty, to preselect.
    * Null when there is none, or when the row is a transfer leg, which carries no category (D3).
    */
   suggestedCategoryId: string | null;
@@ -158,27 +156,6 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
   return [...groups.values()];
 }
 
-/**
- * Every bank row the user accepted, with the category its movement carries today, so a later
- * recategorization is what the suggestion learns: one statement.
- */
-function learnedMovements(db: Db, userId: string) {
-  return db
-    .select({
-      type: bankSyncRow.type,
-      title: bankSyncRow.title,
-      description: bankSyncRow.description,
-      bookedOn: bankSyncRow.bookedOn,
-      categoryId: category.id,
-      categoryKind: category.kind,
-      system: sql<boolean>`${category.systemKey} is not null`.mapWith(Boolean),
-    })
-    .from(bankSyncRow)
-    .innerJoin(transaction, and(eq(transaction.id, bankSyncRow.transactionId), eq(transaction.userId, userId)))
-    .innerJoin(category, and(eq(category.id, transaction.categoryId), eq(category.userId, userId)))
-    .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'accepted')));
-}
-
 /** The suggested pairs, with the accounts a transfer would run between. */
 function pairsOf(rows: PendingRow[]): InboxPairView[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -215,7 +192,7 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
   );
   const groups = groupsOf(rows);
   const absorbed = await absorbedLegs(db, userId);
-  const suggest = suggestCategories(await learnedMovements(db, userId));
+  const suggest = await categorySuggestion(db, userId);
   for (const { view } of groups)
     view.rows = view.rows.map((row) => {
       const pairRowId = pairOfRow.get(row.id) ?? null;
