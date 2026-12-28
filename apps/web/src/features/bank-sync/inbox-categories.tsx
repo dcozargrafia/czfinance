@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useCategories, type Category } from '#/features/categories/categories-api';
 import { CategorySelect } from '#/features/categories/category-select';
 import { formatDay } from '#/shared/dates';
+import type { RowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { formatSignedAmount } from '#/shared/money';
+import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
-import { Checkbox } from '@dqfinance/ui/checkbox';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import { BillField, type BillPick } from '#/features/transactions/bill-pick';
 import type { InboxRow } from './inbox-api';
@@ -72,15 +73,13 @@ export type InboxCategories = ReturnType<typeof useInboxCategories>;
 /** One staged movement: a tick, its title (what the bank said, renameable), the category picker, and the amount. */
 export function InboxMovement({
   row,
-  checked,
-  onToggle,
+  selection,
   categories,
   titles,
   bills,
 }: {
   row: InboxRow;
-  checked: boolean;
-  onToggle: () => void;
+  selection: RowSelection;
   categories: InboxCategories;
   titles: TitlePick;
   bills: BillPick;
@@ -90,7 +89,13 @@ export function InboxMovement({
   const editable = categorizable(row) && !bills.billOf(row.id);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
-      <Checkbox checked={checked} onChange={onToggle} aria-label={m.inbox_select_row({ title })} />
+      <SelectionTick
+        tickKey={row.id}
+        selection={selection}
+        checked={selection.ids.includes(row.id)}
+        onChange={() => selection.toggle(row.id)}
+        aria-label={m.inbox_select_row({ title })}
+      />
       {/* One shrinkable column, so a long bank text truncates instead of widening the row. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {editable ? (
@@ -149,25 +154,31 @@ export function InboxMovement({
   );
 }
 
-/** One bulk picker per kind among the ticked rows, so an expense category never lands on income. */
+/**
+ * One bulk picker per kind among the ticked rows, so an expense category never lands on income. It
+ * shows the category they all have, so a choice is seen without closing the sheet.
+ */
 export function InboxBulkCategories({ rows, categories }: { rows: InboxRow[]; categories: InboxCategories }) {
   if (rows.length === 0) return null;
+  const sharedCategory = (kind: InboxRow['type']) => {
+    const chosen = new Set(rows.filter((row) => row.type === kind).map((row) => categories.categoryOf(row)));
+    return chosen.size === 1 ? [...chosen][0]! : '';
+  };
   return (
-    <div className="flex basis-full flex-wrap items-end gap-3">
+    <div className="grid gap-5">
       {(['expense', 'income'] as const).map((kind) =>
         rows.some((row) => row.type === kind) ? (
           <div key={kind} className="grid gap-1">
             <label htmlFor={`inbox-bulk-${kind}`} className="label-mono text-muted-foreground">
-              {kind === 'expense' ? m.label_expense() : m.label_income()}
+              {kind === 'expense' ? m.inbox_bulk_expense_label() : m.inbox_bulk_income_label()}
             </label>
             <CategorySelect
               id={`inbox-bulk-${kind}`}
               label={kind === 'expense' ? m.inbox_bulk_expense() : m.inbox_bulk_income()}
               categories={categories.categoriesOf(kind)}
-              value=""
+              value={sharedCategory(kind)}
               onChange={(categoryId) => categories.assignBulk(kind, categoryId, rows)}
               emptyLabel={m.inbox_bulk_pick()}
-              className="max-w-72"
             />
           </div>
         ) : null,

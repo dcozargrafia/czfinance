@@ -1,22 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BillSummary, useBillPick } from '#/features/transactions/bill-pick';
+import { useBillPick } from '#/features/transactions/bill-pick';
 import { useTitlePick } from '#/features/transactions/title-pick';
+import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
+import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Button } from '@dqfinance/ui/button';
-import { Checkbox } from '@dqfinance/ui/checkbox';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
-import {
-  convertProblem,
-  pairProblem,
-  type ConvertProblem,
-  type ConvertibleRow,
-  type PairProblem,
-} from './inbox-conversion';
-import { ConvertRowDialog } from './inbox-convert-dialog';
+import type { ConvertibleRow } from './inbox-conversion';
 import { InboxEmpty } from './inbox-empty';
 import {
   useAcceptIntoTransfer,
@@ -29,14 +23,8 @@ import {
   type InboxPair,
   type SkipReason,
 } from './inbox-api';
-import {
-  categorizableRows,
-  InboxBulkCategories,
-  InboxMovement,
-  titleCandidate,
-  titleOf,
-  useInboxCategories,
-} from './inbox-categories';
+import { categorizableRows, InboxMovement, titleCandidate, titleOf, useInboxCategories } from './inbox-categories';
+import { InboxSelection } from './inbox-selection';
 
 /** The reason a row the user sent was left alone, in the reader's language. */
 const reasonLabel: Record<SkipReason, () => string> = {
@@ -91,24 +79,6 @@ type AbsorbedRow = {
   currency: string;
 };
 
-/** Why "Convert to a transfer" is still off: the rule the ticked rows miss. */
-const convertProblems: Record<ConvertProblem, () => string> = {
-  count: m.inbox_convert_pick_one,
-  unmapped: m.inbox_convert_unmapped,
-  duplicate: m.inbox_convert_duplicate,
-};
-
-/** Why "Pair into one transfer" is still off: the rule the two ticked rows miss (S1b). */
-const pairProblems: Record<PairProblem, () => string> = {
-  count: m.transactions_merge_pick_two,
-  types: m.transactions_merge_types,
-  amount: m.transactions_merge_amount,
-  currency: m.transactions_merge_currency,
-  same_account: m.inbox_pair_same_account,
-  unmapped: m.inbox_convert_unmapped,
-  duplicate: m.inbox_convert_duplicate,
-};
-
 /** #S12: what the banks sent, per account, waiting for the user to accept, dismiss or pair it. */
 export function InboxPage() {
   const inbox = useInbox();
@@ -121,7 +91,9 @@ export function InboxPage() {
   const dismiss = useDismissRows();
   const acceptPair = useAcceptPair();
   const acceptInto = useAcceptIntoTransfer();
-  const [selected, setSelected] = useState<string[]>([]);
+  const selection = useRowSelection();
+  const selected = selection.ids;
+  const pageRef = useRef<HTMLElement>(null);
   const [split, setSplit] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<AcceptResult['skipped']>([]);
 
@@ -183,19 +155,8 @@ export function InboxPage() {
       // The inbox keeps a recorded movement out of "select all", so it is never converted either.
       .map((row) => ({ ...row, linkId: group.linkId, productId: group.productId, duplicate: row.duplicate })),
   );
-  const convertIssue = convertProblem(picked);
-  const pairIssue = pairProblem(picked);
   // A row that is a bill takes the bill's category, so the bulk picker and the accept leave it out.
   const categoryPicked = categorizableRows(picked, rows).filter((row) => !bills.billOf(row.id));
-
-  const toggle = (id: string) =>
-    setSelected((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
-  /** Select all of one account: the duplicates stay out, so accepting never doubles a movement. */
-  const toggleGroup = (group: InboxGroup) => {
-    const ids = group.rows.filter((row) => !row.duplicate).map((row) => row.id);
-    const all = ids.length > 0 && ids.every((id) => selected.includes(id));
-    setSelected((current) => (all ? current.filter((id) => !ids.includes(id)) : [...new Set([...current, ...ids])]));
-  };
 
   function onAccept() {
     setSkipped([]);
@@ -223,7 +184,7 @@ export function InboxPage() {
       {
         onSuccess: (result) => {
           setSkipped(result.skipped);
-          setSelected([]);
+          selection.finish();
           if (result.accepted) toast.success(m.toast_inbox_accepted({ count: result.accepted }));
         },
       },
@@ -236,7 +197,7 @@ export function InboxPage() {
       {
         onSuccess: ({ dismissed }) => {
           setSkipped([]);
-          setSelected([]);
+          selection.finish();
           if (dismissed) toast.success(m.toast_inbox_dismissed({ count: dismissed }));
         },
       },
@@ -258,25 +219,6 @@ export function InboxPage() {
     );
   }
 
-  /** Two rows the suggestion missed become one transfer between their two accounts (S1b). */
-  function onPair() {
-    const [first, second] = picked;
-    if (!first || !second) return;
-    acceptPair.mutate(
-      {
-        expenseRowId: first.type === 'expense' ? first.id : second.id,
-        incomeRowId: first.type === 'expense' ? second.id : first.id,
-        manual: true,
-      },
-      {
-        onSuccess: () => {
-          setSelected([]);
-          toast.success(m.toast_inbox_pair());
-        },
-      },
-    );
-  }
-
   return (
     <>
       <PageHeader title={m.inbox_title()}>
@@ -284,159 +226,120 @@ export function InboxPage() {
         {pending > 0 && <p className="label-mono text-ink tabular-nums">{m.inbox_count({ count: pending })}</p>}
       </PageHeader>
 
-      {pending === 0 ? (
-        <InboxEmpty />
-      ) : (
-        <Sections>
-          {pairs.length > 0 && (
-            <Section label={m.inbox_pairs()}>
-              <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_pair_hint()}</p>
-              <ul className={rowsClass}>
-                {pairs.map((pair) => (
-                  <TransferCard
-                    key={pair.expenseRowId}
-                    label={transferLabel(pair.from.bank, pair.to.bank, pair.amountCents, pair.currency)}
-                    busy={acceptPair.isPending}
-                    onAccept={() => onAcceptPair(pair)}
-                    onSplit={() => setSplit((current) => [...current, pair.expenseRowId])}
-                  />
-                ))}
-              </ul>
-            </Section>
-          )}
+      <section ref={pageRef} tabIndex={-1} aria-label={m.inbox_title()}>
+        {pending === 0 ? (
+          <InboxEmpty />
+        ) : (
+          <Sections>
+            {pairs.length > 0 && (
+              <Section label={m.inbox_pairs()}>
+                <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_pair_hint()}</p>
+                <ul className={rowsClass}>
+                  {pairs.map((pair) => (
+                    <TransferCard
+                      key={pair.expenseRowId}
+                      label={transferLabel(pair.from.bank, pair.to.bank, pair.amountCents, pair.currency)}
+                      busy={acceptPair.isPending}
+                      onAccept={() => onAcceptPair(pair)}
+                      onSplit={() => setSplit((current) => [...current, pair.expenseRowId])}
+                    />
+                  ))}
+                </ul>
+              </Section>
+            )}
 
-          {absorbed.length > 0 && (
-            <Section label={m.inbox_absorbed()}>
-              <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_absorbed_hint()}</p>
-              <ul className={rowsClass}>
-                {absorbed.map((entry) => (
-                  <TransferCard
-                    key={entry.rowId}
-                    label={transferLabel(entry.from, entry.to, entry.amountCents, entry.currency)}
-                    busy={acceptInto.isPending}
-                    onAccept={() => onAbsorb(entry)}
-                    onSplit={() => setSplit((current) => [...current, entry.rowId])}
-                  />
-                ))}
-              </ul>
-            </Section>
-          )}
+            {absorbed.length > 0 && (
+              <Section label={m.inbox_absorbed()}>
+                <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_absorbed_hint()}</p>
+                <ul className={rowsClass}>
+                  {absorbed.map((entry) => (
+                    <TransferCard
+                      key={entry.rowId}
+                      label={transferLabel(entry.from, entry.to, entry.amountCents, entry.currency)}
+                      busy={acceptInto.isPending}
+                      onAccept={() => onAbsorb(entry)}
+                      onSplit={() => setSplit((current) => [...current, entry.rowId])}
+                    />
+                  ))}
+                </ul>
+              </Section>
+            )}
 
-          {groups.length > 0 && (
-            <Section
-              label={m.inbox_movements()}
-              action={
-                // One row at every width: two buttons that wrap inside this box stack into a column
-                // above the heading. Tighter padding below lg keeps both inside a 390px phone and
-                // the 44px height keeps them a thumb target.
-                <>
-                  <div className="flex gap-2">
-                    <Button
-                      className="max-lg:px-3"
-                      variant="outline"
-                      disabled={!selected.length || dismiss.isPending}
-                      onClick={onDismiss}
-                    >
-                      {m.inbox_dismiss({ count: selected.length })}
-                    </Button>
-                    <Button className="max-lg:px-3" disabled={!selected.length || accept.isPending} onClick={onAccept}>
-                      {accept.isPending && <Spinner data-icon="inline-start" />}
-                      {m.inbox_accept({ count: selected.length })}
-                    </Button>
-                  </div>
-                  <BillSummary bills={bills.pickedBills(selected)} />
-                </>
-              }
-            >
-              <div className="grid gap-8">
-                {accept.error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {accept.error.message}
-                  </p>
-                )}
-                {picked.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {convertIssue === null ? (
-                      <ConvertRowDialog
-                        row={rows.get(picked[0]!.id)!}
-                        ownProductId={picked[0]!.productId}
-                        trigger={<Button variant="outline">{m.inbox_convert()}</Button>}
-                        onConverted={() => setSelected([])}
-                      />
-                    ) : (
-                      <Button
-                        variant="outline"
-                        disabled
-                        title={convertIssue ? convertProblems[convertIssue]() : undefined}
-                      >
-                        {m.inbox_convert()}
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      disabled={pairIssue !== null || acceptPair.isPending}
-                      title={pairIssue ? pairProblems[pairIssue]() : undefined}
-                      onClick={onPair}
-                    >
-                      {m.inbox_pair_manual()}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
-                      {m.action_clear()}
-                    </Button>
-                    <InboxBulkCategories rows={categoryPicked} categories={categories} />
-                  </div>
-                )}
-                {groups.map((group) => {
-                  const selectable = group.rows.filter((row) => !row.duplicate);
-                  const allSelected = selectable.length > 0 && selectable.every((row) => selected.includes(row.id));
-                  return (
-                    <section key={group.linkId} className="grid gap-2">
-                      <div className="flex items-center justify-between gap-4">
-                        <h3 className="label-mono text-muted-foreground">{accountOf(group)}</h3>
-                        <Checkbox
-                          checked={allSelected}
-                          onChange={() => toggleGroup(group)}
-                          aria-label={m.inbox_select_all({ account: accountOf(group) })}
-                        />
-                      </div>
-                      <ul className={rowsClass}>
-                        {group.rows.map((row) => (
-                          <InboxMovement
-                            key={row.id}
-                            row={row}
-                            checked={selected.includes(row.id)}
-                            onToggle={() => toggle(row.id)}
-                            categories={categories}
-                            titles={titles}
-                            bills={bills}
+            {groups.length > 0 && (
+              <Section label={m.inbox_movements()}>
+                <div className="grid gap-8">
+                  <p className="text-sm text-muted-foreground">{m.inbox_tick_hint()}</p>
+                  {groups.map((group) => {
+                    const selectable = group.rows.filter((row) => !row.duplicate);
+                    const allSelected = selectable.length > 0 && selectable.every((row) => selected.includes(row.id));
+                    return (
+                      <section key={group.linkId} className="grid gap-2">
+                        <div className="flex items-center justify-between gap-4">
+                          <h3 className="label-mono text-muted-foreground">{accountOf(group)}</h3>
+                          {/* The duplicates stay out, so accepting never doubles a movement. */}
+                          <SelectionTick
+                            tickKey={group.linkId}
+                            selection={selection}
+                            checked={allSelected}
+                            onChange={() =>
+                              selection.toggleAll(
+                                group.linkId,
+                                selectable.map((row) => row.id),
+                              )
+                            }
+                            aria-label={m.inbox_select_all({ account: accountOf(group) })}
                           />
-                        ))}
-                      </ul>
-                      {!group.productId && (
-                        <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_unmapped_note()}</p>
-                      )}
-                    </section>
-                  );
-                })}
-              </div>
-
-              {skipped.length > 0 && (
-                <div role="status" className="pt-6 text-sm text-muted-foreground">
-                  <p>{m.inbox_skipped()}</p>
-                  <ul>
-                    {skipped.map((row) => (
-                      <li key={row.id}>
-                        {titleById(row.id)} / {reasonLabel[row.reason]()}
-                      </li>
-                    ))}
-                  </ul>
+                        </div>
+                        <ul className={rowsClass}>
+                          {group.rows.map((row) => (
+                            <InboxMovement
+                              key={row.id}
+                              row={row}
+                              selection={selection}
+                              categories={categories}
+                              titles={titles}
+                              bills={bills}
+                            />
+                          ))}
+                        </ul>
+                        {!group.productId && (
+                          <p className="max-w-prose text-sm text-muted-foreground">{m.inbox_unmapped_note()}</p>
+                        )}
+                      </section>
+                    );
+                  })}
                 </div>
-              )}
-              <p className="max-w-prose pt-6 text-sm text-muted-foreground">{m.inbox_duplicate_note()}</p>
-            </Section>
-          )}
-        </Sections>
-      )}
+
+                {skipped.length > 0 && (
+                  <div role="status" className="pt-6 text-sm text-muted-foreground">
+                    <p>{m.inbox_skipped()}</p>
+                    <ul>
+                      {skipped.map((row) => (
+                        <li key={row.id}>
+                          {titleById(row.id)} / {reasonLabel[row.reason]()}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <p className="max-w-prose pt-6 text-sm text-muted-foreground">{m.inbox_duplicate_note()}</p>
+              </Section>
+            )}
+          </Sections>
+        )}
+      </section>
+      <InboxSelection
+        selection={selection}
+        picked={picked}
+        rows={rows}
+        categoryPicked={categoryPicked}
+        categories={categories}
+        bills={bills.pickedBills(selected)}
+        listRef={pageRef}
+        accept={{ run: onAccept, isPending: accept.isPending, error: accept.error }}
+        dismiss={{ run: onDismiss, isPending: dismiss.isPending, error: dismiss.error }}
+        acceptPair={acceptPair}
+      />
     </>
   );
 }

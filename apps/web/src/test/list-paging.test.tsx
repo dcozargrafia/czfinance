@@ -106,7 +106,7 @@ describe('lists read page by page', () => {
   it('says that there are more movements, and adds them under the ones on screen, ticks kept', async () => {
     renderPage(() => <TransactionsPage />);
     const more = await seeMore();
-    expect(screen.getByRole('status').textContent).toBe(m.list_more_shown({ count: 2 }));
+    expect(screen.getByText(m.list_more_shown({ count: 2 }))).toBeTruthy();
     fireEvent.click(tick('1'));
     fireEvent.click(more);
 
