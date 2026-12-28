@@ -8,6 +8,7 @@ import { fromCents } from '../../shared/money';
 import { resolveSource } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
+import { sameSchedule } from '../recurring-expenses/same-schedule';
 import { requireSettings } from '../settings/get-settings';
 import { transaction } from '../transactions/transaction.schema';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
@@ -32,7 +33,7 @@ export const undoSkipRecurringTransferInput = z.object({
   dueOn: isoDate.describe('The skipped due date to bring back: `undoableSkip` in the list'),
 });
 
-async function loadOwned(db: Db, userId: string, id: string) {
+export async function loadRecurringTransfer(db: Db, userId: string, id: string) {
   return found(
     await db
       .select()
@@ -44,7 +45,7 @@ async function loadOwned(db: Db, userId: string, id: string) {
 }
 
 /** One side of the row as the transfer writer reads it; a card is never a side (S3). */
-const sideOf = (productId: string | null, cashWalletId: string | null) =>
+export const sideOf = (productId: string | null, cashWalletId: string | null) =>
   productId ? ({ type: 'product', id: productId } as const) : ({ type: 'cash_wallet', id: cashWalletId! } as const);
 
 /**
@@ -80,7 +81,7 @@ export async function confirmRecurringTransfer(
   input: z.infer<typeof confirmRecurringTransferInput>,
   effects?: PushEffects,
 ) {
-  const item = await loadOwned(db, userId, input.id);
+  const item = await loadRecurringTransfer(db, userId, input.id);
   const id = crypto.randomUUID();
   const { values, linked } = await transferRows(
     db,
@@ -110,7 +111,7 @@ export async function confirmRecurringTransfer(
 }
 
 export async function skipRecurringTransfer(db: Db, userId: string, input: z.infer<typeof skipRecurringTransferInput>) {
-  const item = await loadOwned(db, userId, input.id);
+  const item = await loadRecurringTransfer(db, userId, input.id);
   const nextDueOn = await advanceRecurringTransfer(db, userId, item, { skippedOn: item.nextDueOn });
   return { nextDueOn, skippedOn: item.nextDueOn };
 }
@@ -121,7 +122,7 @@ export async function undoSkipRecurringTransfer(
   userId: string,
   input: z.infer<typeof undoSkipRecurringTransferInput>,
 ) {
-  const item = await loadOwned(db, userId, input.id);
+  const item = await loadRecurringTransfer(db, userId, input.id);
   if (item.skippedOn !== input.dueOn || !reopenedDueDate(item, input.dueOn))
     throw new AppError('recurring_skip_not_undoable', 409);
   const restored = await db
@@ -131,7 +132,7 @@ export async function undoSkipRecurringTransfer(
       and(
         eq(recurringTransfer.id, item.id),
         eq(recurringTransfer.userId, userId),
-        eq(recurringTransfer.nextDueOn, item.nextDueOn),
+        sameSchedule(recurringTransfer, item),
         eq(recurringTransfer.skippedOn, input.dueOn),
       ),
     )

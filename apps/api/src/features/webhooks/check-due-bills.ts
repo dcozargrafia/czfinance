@@ -255,7 +255,7 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
 /**
  * Writes both channels' stamps for both tables in one db.batch() (one D1 query): one update per
  * table with a JSON flag per row for the two columns, and nothing at all when there is nothing to
- * stamp.
+ * stamp. A row edited to an earlier date while the calls ran is left unstamped: that date is still owed.
  */
 async function writeStamps(db: Db, userId: string, stamps: Record<DueRow['kind'], Map<string, Stamp>>) {
   const statements: ReturnType<D1Database['prepare']>[] = [];
@@ -279,7 +279,8 @@ async function writeStamps(db: Db, userId: string, stamps: Record<DueRow['kind']
                end
            from json_each(?) as delivered
            where "${tableName}"."${table.id.name}" = (delivered.value ->> 0)
-             and "${tableName}"."${table.userId.name}" = ?`,
+             and "${tableName}"."${table.userId.name}" = ?
+             and "${tableName}"."${table.nextDueOn.name}" >= (delivered.value ->> 1)`,
         )
         .bind(JSON.stringify(values), userId),
     );

@@ -13,6 +13,7 @@ import {
 } from './confirm-recurring-expense';
 import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
 import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
+import { updateRecurringExpense, updateRecurringExpenseToolInput } from './update-recurring-expense';
 
 export const recurringExpenseTools = [
   toolDefinition({
@@ -31,6 +32,15 @@ export const recurringExpenseTools = [
       'Track a subscription or bill that repeats. It records nothing now: each due date appears in the inbox to confirm or skip.',
     inputSchema: createRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => createRecurringExpense(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'update_recurring',
+    description:
+      'Correct a recurring expense: only the given fields change, and past expenses keep their amount and link. A source in another currency needs the amount too.',
+    inputSchema: updateRecurringExpenseToolInput,
+  }).server<McpContext>(({ id, ...patch }, ctx) =>
+    updateRecurringExpense(ctx.context.db, ctx.context.userId, id, patch),
+  ),
 
   toolDefinition({
     name: 'delete_recurring',

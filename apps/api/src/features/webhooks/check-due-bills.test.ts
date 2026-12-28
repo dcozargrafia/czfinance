@@ -519,3 +519,22 @@ test('a bill and a transfer due in the same pass are two events with two deliver
   assert.equal(notifiedOn(sqlite, 'due-1'), '2026-10-15');
   assert.equal(transferNotifiedOn(sqlite, 'due-1'), '2026-10-15');
 });
+
+test('a bill moved to an earlier date while the call ran is still owed that date', async () => {
+  pinClock();
+  const { sqlite, d1 } = openTestDb();
+  seedUser(sqlite, USER);
+  addHook(sqlite, 'hook-a', USER, HOOK_A);
+  addBill(sqlite, 'bill-1', USER, '2026-10-17');
+  const db = createDb(d1);
+  const calls = stubFetch(() => {
+    if (calls.length === 1) sqlite.exec("UPDATE recurring_expense SET next_due_on = '2026-10-16'");
+    return 200;
+  });
+
+  await checkDueBills(db, USER);
+  await checkDueBills(db, USER);
+  await checkDueBills(db, USER);
+  const announced = calls.map((call) => JSON.parse(String(call.init.body)).bill.dueOn);
+  assert.deepEqual(announced, ['2026-10-17', '2026-10-16']);
+});

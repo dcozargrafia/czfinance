@@ -22,6 +22,10 @@ const { deleteTransfer } = await import('../features/transfers/delete-transfer.t
 const { confirmRecurringExpense, deleteRecurringExpense, skipRecurringExpense } =
   await import('../features/recurring-expenses/confirm-recurring-expense.ts');
 const { listRecurringExpenses } = await import('../features/recurring-expenses/list-recurring-expenses.ts');
+const { updateRecurringExpense } = await import('../features/recurring-expenses/update-recurring-expense.ts');
+const { updateRecurringTransfer } = await import('../features/recurring-transfers/update-recurring-transfer.ts');
+const { updateExpectedIncome } = await import('../features/expected-incomes/update-expected-income.ts');
+const { updateTransfer } = await import('../features/transfers/update-transfer.ts');
 const { listGoals } = await import('../features/savings-goals/list-goals.ts');
 const { addContribution } = await import('../features/savings-goals/add-contribution.ts');
 const { deleteGoal } = await import('../features/savings-goals/delete-goal.ts');
@@ -50,6 +54,8 @@ function seedTwoUsers() {
     values ('tr-a', '${USER_A}', 'product-1', 'wallet-a', 1000, 'COP', 1000, 'COP', 1700000000000, null);
     insert into recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at)
     values ('rec-a', '${USER_A}', 'Rent', 100000, 'COP', 'product-1', 'category-1', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
+    insert into recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_cash_wallet_id, frequency, starts_on, next_due_on, active, created_at)
+    values ('rtr-a', '${USER_A}', 'Cash', 1000, 'COP', 'product-1', 'wallet-a', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
     insert into savings_goal (id, user_id, name, target_cents, currency, created_at)
     values ('goal-a', '${USER_A}', 'Trip', 500000, 'COP', 1);
     insert into expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
@@ -133,6 +139,48 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     code: 'recurring_not_found',
     status: 404,
   });
+  await assert.rejects(updateRecurringExpense(db, USER_B, 'rec-a', { name: 'Hacked' }), {
+    code: 'recurring_not_found',
+    status: 404,
+  });
+  await assert.rejects(updateRecurringTransfer(db, USER_B, 'rtr-a', { name: 'Hacked' }), {
+    code: 'recurring_transfer_not_found',
+    status: 404,
+  });
+  await assert.rejects(updateExpectedIncome(db, USER_B, 'inc-a', { name: 'Hacked' }), {
+    code: 'expected_income_not_found',
+    status: 404,
+  });
+  await assert.rejects(updateTransfer(db, USER_B, 'tr-a', { note: 'Hacked' }), {
+    code: 'transfer_not_found',
+    status: 404,
+  });
+  // User B's own rows cannot be pointed at what User A owns.
+  sqlite.exec(`
+    insert into cash_wallet (id, user_id, name, currency, created_at)
+    values ('wallet-b', '${USER_B}', 'Wallet B', 'COP', 1), ('wallet-b2', '${USER_B}', 'Box B', 'COP', 1);
+    insert into category (id, user_id, name, kind, created_at) values ('category-b', '${USER_B}', 'Food', 'expense', 1);
+    insert into recurring_expense (id, user_id, name, amount_cents, currency, cash_wallet_id, category_id, frequency, starts_on, next_due_on, active, created_at)
+    values ('rec-b', '${USER_B}', 'Gym', 1000, 'COP', 'wallet-b', 'category-b', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
+    insert into recurring_transfer (id, user_id, name, amount_cents, currency, from_cash_wallet_id, to_cash_wallet_id, frequency, starts_on, next_due_on, active, created_at)
+    values ('rtr-b', '${USER_B}', 'Box', 1000, 'COP', 'wallet-b', 'wallet-b2', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
+  `);
+  await assert.rejects(updateRecurringExpense(db, USER_B, 'rec-b', { source: { type: 'product', id: 'product-1' } }), {
+    code: 'source_not_found',
+    status: 404,
+  });
+  await assert.rejects(updateRecurringExpense(db, USER_B, 'rec-b', { categoryId: 'category-1' }), {
+    code: 'category_not_found',
+    status: 404,
+  });
+  for (const patch of [
+    { from: { type: 'product' as const, id: 'product-1' } },
+    { to: { type: 'cash_wallet' as const, id: 'wallet-a' } },
+  ])
+    await assert.rejects(updateRecurringTransfer(db, USER_B, 'rtr-b', patch), {
+      code: 'source_not_found',
+      status: 404,
+    });
   await assert.rejects(addContribution(db, USER_B, { goalId: 'goal-a', amount: 100 }), {
     code: 'savings_goal_not_found',
     status: 404,
@@ -167,6 +215,7 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     ['"transaction"', 'tx-a'],
     ['transfer', 'tr-a'],
     ['recurring_expense', 'rec-a'],
+    ['recurring_transfer', 'rtr-a'],
     ['savings_goal', 'goal-a'],
     ['expected_income', 'inc-a'],
     ['webhook', 'wh-a'],
