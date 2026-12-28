@@ -22,12 +22,14 @@ import { toast } from 'sonner';
 import { arrivedApart, transferPatch } from './transfer-patch';
 import { useCreateTransfer, useUpdateTransfer, type Transfer } from './transfers-api';
 
+const sideKey = (ref: SourceRef | undefined) => (ref ? sourceKey(ref) : '');
+
 /** Records a transfer, or corrects the one in `transfer`. */
 export function TransferForm({
   close,
   transfer: openedOn,
-  defaultFrom = openedOn?.from,
-  defaultTo = openedOn?.to,
+  defaultFrom,
+  defaultTo,
 }: {
   close: () => void;
   transfer?: Transfer;
@@ -41,8 +43,8 @@ export function TransferForm({
   const save = openedOn ? update : create;
   // The list can refresh behind the open form; what the user changed is measured from what they saw.
   const [transfer] = useState(openedOn);
-  const [fromKey, setFromKey] = useState(defaultFrom ? sourceKey(defaultFrom) : '');
-  const [toKey, setToKey] = useState(defaultTo ? sourceKey(defaultTo) : '');
+  const [fromKey, setFromKey] = useState(sideKey(transfer?.from ?? defaultFrom));
+  const [toKey, setToKey] = useState(sideKey(transfer?.to ?? defaultTo));
   const [debtCurrency, setDebtCurrency] = useState(transfer?.to.type === 'card' ? transfer.receivedCurrency : '');
 
   const from = findSource(sources, fromKey);

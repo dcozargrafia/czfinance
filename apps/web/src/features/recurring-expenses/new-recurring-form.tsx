@@ -48,13 +48,13 @@ type EditedExpense = Omit<RecurringExpensePatch, 'expectedDueOn'>;
 export function RecurringExpenseForm({
   close,
   expense: openedOn,
-  defaultSourceKey = openedOn ? keyOf(openedOn.source) : '',
-  defaultCategoryId = openedOn?.category.id,
-  name = openedOn?.name,
-  amount = openedOn?.amount,
-  frequency = openedOn?.frequency,
+  defaultSourceKey = '',
+  defaultCategoryId: prefilledCategoryId,
+  name,
+  amount,
+  frequency,
   startsOn,
-  defaultCurrency = openedOn?.currency,
+  defaultCurrency = '',
   linkMovements,
 }: {
   close: () => void;
@@ -72,20 +72,23 @@ export function RecurringExpenseForm({
   const { sources } = useSources();
   const settings = useSettings();
   // A prefilled cost needs its system category, which the picker hides by default.
-  const categories = useCategories('expense', Boolean(defaultCategoryId));
+  const categories = useCategories('expense', Boolean(prefilledCategoryId ?? openedOn));
   const create = useCreateRecurringExpense();
   const update = useUpdateRecurringExpense();
   const save = openedOn ? update : create;
   // The list can refresh behind the open form; what the user changed is measured from what they saw.
   const [expense] = useState(openedOn);
-  const [sourceKey, setSourceKey] = useState(defaultSourceKey);
-  const [currency, setCurrency] = useState(defaultCurrency ?? '');
+  const defaultCategoryId = expense?.category.id ?? prefilledCategoryId;
+  const [sourceKey, setSourceKey] = useState(expense ? keyOf(expense.source) : defaultSourceKey);
+  const [currency, setCurrency] = useState(expense?.currency ?? defaultCurrency);
 
   const source = findSource(sources, sourceKey);
   const isCreditCard = source?.cardKind === 'credit';
   const chargeCurrency = (isCreditCard && currency) || source?.currency || '';
   // The accounts may still be loading.
   const amountCurrency = chargeCurrency || expense?.currency;
+  const keepsCurrency = amountCurrency === expense?.currency;
+  const editedAmount = keepsCurrency ? expense?.amount : undefined;
   const pickableCategories = (categories.data ?? []).filter(
     (category) => !category.systemKey || category.id === defaultCategoryId,
   );
@@ -136,7 +139,14 @@ export function RecurringExpenseForm({
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="recurring-name">{m.label_name()}</FieldLabel>
-          <Input id="recurring-name" name="name" defaultValue={name} required maxLength={80} autoFocus />
+          <Input
+            id="recurring-name"
+            name="name"
+            defaultValue={expense?.name ?? name}
+            required
+            maxLength={80}
+            autoFocus
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field>
@@ -148,13 +158,13 @@ export function RecurringExpenseForm({
               key={expense ? amountCurrency : undefined}
               id="recurring-amount"
               name="amount"
-              defaultValue={expense && amountCurrency !== expense.currency ? undefined : amount}
+              defaultValue={expense ? editedAmount : amount}
               {...amountInput}
             />
           </Field>
           <Field>
             <FieldLabel htmlFor="recurring-frequency">{m.label_frequency()}</FieldLabel>
-            <Select name="frequency" defaultValue={frequency ?? 'monthly'}>
+            <Select name="frequency" defaultValue={expense?.frequency ?? frequency ?? 'monthly'}>
               <SelectTrigger id="recurring-frequency">
                 <SelectValue />
               </SelectTrigger>
