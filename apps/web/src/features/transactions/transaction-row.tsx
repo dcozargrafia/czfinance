@@ -1,8 +1,9 @@
 import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
+import type { RowSelection } from '#/shared/hooks/use-row-selection';
+import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
-import { Checkbox } from '@dqfinance/ui/checkbox';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 import type { Transaction } from './transactions-api';
 
@@ -22,16 +23,18 @@ export function TransactionRow({
   showDate?: boolean;
   showSource?: boolean;
   /** The tick that picks the row, on the movements page for merging or marking many at once. */
-  selection?: { checked: boolean; onToggle: () => void };
+  selection?: RowSelection;
 }) {
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
   const title = transaction.title || transaction.category.name;
   return (
     <li className={selection ? 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4' : undefined}>
       {selection && (
-        <Checkbox
-          checked={selection.checked}
-          onChange={selection.onToggle}
+        <SelectionTick
+          tickKey={transaction.id}
+          selection={selection}
+          checked={selection.ids.includes(transaction.id)}
+          onChange={() => selection.toggle(transaction.id)}
           aria-label={m.transactions_merge_select({ title })}
         />
       )}

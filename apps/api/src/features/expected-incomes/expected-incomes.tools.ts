@@ -4,6 +4,7 @@ import type { McpContext } from '../../shared/mcp-context';
 import { createExpectedIncome, createExpectedIncomeInput } from './create-expected-income';
 import { deleteExpectedIncome } from './delete-expected-income';
 import { listExpectedIncomes } from './list-expected-incomes';
+import { updateExpectedIncome, updateExpectedIncomeToolInput } from './update-expected-income';
 
 export const expectedIncomeTools = [
   toolDefinition({
@@ -21,6 +22,12 @@ export const expectedIncomeTools = [
       'Add an income the user expects: what it is, how much it brings and how often it arrives. The currency defaults to the primary one.',
     inputSchema: createExpectedIncomeInput,
   }).server<McpContext>((input, ctx) => createExpectedIncome(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'update_expected_income',
+    description: 'Correct an expected income: only the given fields change. Its currency stays.',
+    inputSchema: updateExpectedIncomeToolInput,
+  }).server<McpContext>(({ id, ...patch }, ctx) => updateExpectedIncome(ctx.context.db, ctx.context.userId, id, patch)),
 
   toolDefinition({
     name: 'delete_expected_income',

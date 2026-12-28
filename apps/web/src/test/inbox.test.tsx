@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxPage } from '#/features/bank-sync/inbox-page';
 import { m } from '#/shared/i18n';
@@ -9,6 +10,9 @@ import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
 
 /** A staged movement, in the shape the inbox answers with. */
 const row = (over: Record<string, unknown>) => ({
@@ -20,6 +24,7 @@ const row = (over: Record<string, unknown>) => ({
   description: null,
   duplicate: false,
   possibleDuplicate: false,
+  bills: [],
   pairRowId: null,
   absorbedInto: null,
   suggestedCategoryId: null,
@@ -136,9 +141,6 @@ function renderPage(inbox: unknown = ROWS) {
 }
 
 const call = (path: string) => calls.find((entry) => entry.path.endsWith(path));
-
-/** The Tailwind classes of an element, as a set a test can ask questions about. */
-const classes = (element: Element) => element.className.split(/\s+/);
 
 describe('review inbox', () => {
   beforeEach(resetApi);
@@ -272,24 +274,18 @@ describe('review inbox', () => {
     expect(screen.queryByRole('button', { name: m.inbox_pair_split() })).toBeNull();
   });
 
-  it('keeps both actions on one row beside the numbered heading, never a column above it (D-A)', async () => {
+  it('shows the actions only with a row ticked, and says how many (#174)', async () => {
     renderPage();
+    const box = await screen.findByRole('checkbox', { name: m.inbox_select_row({ title: 'Compra' }) });
+    expect(screen.queryByRole('group', { name: m.selection_label() })).toBeNull();
+    fireEvent.click(box);
 
-    const accept = await screen.findByRole('button', { name: m.inbox_accept({ count: 0 }) });
-    const dismiss = screen.getByRole('button', { name: m.inbox_dismiss({ count: 0 }) });
-    const actions = accept.parentElement as HTMLElement;
-
-    // One row container: at phone widths the two buttons wrap neither inside nor above the heading.
-    expect(dismiss.parentElement).toBe(actions);
-    expect(classes(actions)).toContain('flex');
-    expect(classes(actions)).not.toContain('flex-wrap');
-
-    // The heading row beside them takes them under the label when they cannot fit on its line,
-    // instead of squeezing the label into a break.
-    const headingRow = screen.getByRole('heading', { level: 2, name: m.inbox_movements() })
-      .parentElement as HTMLElement;
-    expect(headingRow.contains(actions)).toBe(true);
-    expect(classes(headingRow)).toContain('flex-wrap');
+    const bar = screen.getByRole('group', { name: m.selection_label() });
+    expect(bar.textContent).toContain(m.selection_count({ count: 1 }));
+    expect(bar.contains(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }))).toBe(true);
+    expect(bar.contains(screen.getByRole('button', { name: m.inbox_dismiss({ count: 1 }) }))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: m.selection_clear() }));
+    expect(screen.queryByRole('group', { name: m.selection_label() })).toBeNull();
   });
 
   it('explains an account with no product instead of reusing the skip reason (D-C)', async () => {
@@ -314,11 +310,26 @@ describe('review inbox', () => {
     expect(screen.queryByText(m.inbox_skip_unmapped())).toBeNull();
   });
 
-  it('says there is nothing to review', async () => {
+  it('says everything was reviewed to someone with a bank', async () => {
+    respond('connections.$get', [{ id: 'connection-1', status: 'expired', links: [] }]);
     renderPage({ pending: 0, groups: [], pairs: [] });
 
     expect(await screen.findByText(m.inbox_empty())).toBeTruthy();
-    expect(screen.getByText(m.inbox_empty_hint())).toBeTruthy();
+    expect(await screen.findByText(m.inbox_empty_hint())).toBeTruthy();
+    expect(screen.queryByRole('link', { name: m.bank_connections_connect() })).toBeNull();
+  });
+
+  it.each([
+    ['never started one', []],
+    ['never finished one', [{ id: 'connection-1', status: 'failed', links: [] }]],
+  ])('says what the inbox is for to someone who %s (#182)', async (_case, connections) => {
+    respond('connections.$get', connections);
+    renderPage({ pending: 0, groups: [], pairs: [] });
+
+    expect(await screen.findByText(m.inbox_empty_no_bank_hint())).toBeTruthy();
+    expect(screen.queryByText(m.inbox_empty_hint())).toBeNull();
+    const link = screen.getByRole('link', { name: m.bank_connections_connect() });
+    expect(link.getAttribute('href')).toBe('/accounts');
   });
 
   it('counts one movement in the singular in the toasts (D-B)', () => {

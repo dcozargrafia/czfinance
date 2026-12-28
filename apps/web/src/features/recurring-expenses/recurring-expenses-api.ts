@@ -1,11 +1,12 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
-import { api, unwrap } from '#/shared/api';
+import { ApiError, api, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
 export type RecurringExpense = InferResponseType<(typeof api.api)['recurring-expenses']['$get'], 200>[number];
 export type NewRecurringExpense = InferRequestType<(typeof api.api)['recurring-expenses']['$post']>['json'];
+export type RecurringExpensePatch = InferRequestType<(typeof api.api)['recurring-expenses'][':id']['$patch']>['json'];
 export type SubscriptionSuggestion = InferResponseType<
   (typeof api.api)['recurring-expenses']['suggestions']['$get'],
   200
@@ -47,6 +48,19 @@ export function useCreateRecurringExpense() {
   });
 }
 
+export function useUpdateRecurringExpense() {
+  const invalidate = useInvalidateRecurring();
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: RecurringExpensePatch }) =>
+      unwrap(api.api['recurring-expenses'][':id'].$patch({ param: { id }, json })),
+    onSuccess: invalidate,
+    // Another device settled or moved the date first: the list is stale, so read what it holds now.
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'recurring_changed') invalidate();
+    },
+  });
+}
+
 /** Records this occurrence as a real expense (the "to confirm" inbox). */
 export function useConfirmRecurring() {
   const invalidate = useInvalidateRecurring();
@@ -63,6 +77,16 @@ export function useSkipRecurring() {
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api['recurring-expenses'][':id'].skip.$post({ param: { id } })),
     onSuccess: invalidate,
+  });
+}
+
+/** Brings the last skipped due date back. A refusal means the list is stale, so it is read again too. */
+export function useUndoSkipRecurring() {
+  const invalidate = useInvalidateRecurring();
+  return useMutation({
+    mutationFn: async ({ id, dueOn }: { id: string; dueOn: string }) =>
+      unwrap(api.api['recurring-expenses'][':id']['undo-skip'].$post({ param: { id }, json: { dueOn } })),
+    onSettled: invalidate,
   });
 }
 

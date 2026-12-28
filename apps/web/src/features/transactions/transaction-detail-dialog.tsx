@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { useState } from 'react';
-import { formatDate } from '#/shared/dates';
+import { formatDate, formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
 import {
@@ -150,6 +150,16 @@ function TransactionDetails({
   );
 }
 
+/** What deleting the movement does beyond the ledger: to its recurring expense, and to the bank's charge. */
+function deleteHint({ recurringExpenseId, reopensDueOn, bankCharge }: Transaction) {
+  const hints = [m.transactions_delete_hint()];
+  if (reopensDueOn) hints.push(m.delete_reopens_due({ date: formatDay(reopensDueOn) }));
+  else if (recurringExpenseId) hints.push(m.delete_keeps_due());
+  if (bankCharge === 'inbox') hints.push(m.transactions_delete_to_inbox());
+  if (bankCharge === 'lost') hints.push(m.transactions_delete_bank_gone());
+  return hints.join(' ');
+}
+
 /** Movements are the record: deleting one is for a mistake, so it asks first. */
 function DeleteTransactionButton({ transaction, onDeleted }: { transaction: Transaction; onDeleted: () => void }) {
   const remove = useDeleteTransaction();
@@ -161,7 +171,7 @@ function DeleteTransactionButton({ transaction, onDeleted }: { transaction: Tran
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{m.transactions_delete_title()}</AlertDialogTitle>
-          <AlertDialogDescription>{m.transactions_delete_hint()}</AlertDialogDescription>
+          <AlertDialogDescription>{deleteHint(transaction)}</AlertDialogDescription>
         </AlertDialogHeader>
         <FieldError>{remove.error?.message}</FieldError>
         <AlertDialogFooter>

@@ -49,7 +49,7 @@ export function SourceRow({
         <span className="truncate text-ink transition-transform duration-500 group-hover:translate-x-1 sm:type-heading-sm">
           {name}
         </span>
-        <span className="font-medium text-ink tabular-nums sm:type-heading-sm">{amount}</span>
+        <span className="text-right font-medium text-ink tabular-nums sm:type-heading-sm">{amount}</span>
         <span className="label-mono truncate text-muted-foreground">{meta}</span>
         <span className="label-mono text-right text-muted-foreground">
           {detail ?? (

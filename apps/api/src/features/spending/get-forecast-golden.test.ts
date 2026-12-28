@@ -13,8 +13,9 @@ const at = (iso: string) => Date.parse(iso);
 
 /**
  * Every input of the forecast at once: past movements, an overdue statement partly paid, one still
- * to come, one due next month, bills, incomes, and a pace made of ordinary, spread, foreign and
- * excluded expenses. The numbers were read before safe to spend was removed (#141).
+ * to come, one due next month, bills, incomes, and a pace that counts the everyday expenses and
+ * leaves out the credit card ones, spread or foreign, and the excluded one. The numbers were read
+ * before safe to spend was removed (#141); the pace is the normal week since #176.
  */
 test('a month with every kind of input keeps its exact numbers', async () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-20T15:00:00Z') });
@@ -29,6 +30,12 @@ test('a month with every kind of input keeps its exact numbers', async () => {
     INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, primary_amount_cents, product_id, card_id, category_id, installment_months, excluded, occurred_at, created_at) VALUES
       ('salary', 'user-1', 'income', 300000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-10-02T12:00:00Z')}, 1),
       ('saved', 'user-1', 'income', 50000000, 'COP', NULL, 'savings-1', NULL, 'category-1', NULL, 0, ${at('2026-09-02T12:00:00Z')}, 1),
+      ('before', 'user-1', 'income', 70000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-08-20T12:00:00Z')}, 1),
+      ('week-8', 'user-1', 'expense', 14000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-08-25T12:00:00Z')}, 1),
+      ('week-7', 'user-1', 'expense', 14000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-09-03T12:00:00Z')}, 1),
+      ('week-6', 'user-1', 'expense', 14000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-09-10T12:00:00Z')}, 1),
+      ('week-5', 'user-1', 'expense', 14000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-09-17T12:00:00Z')}, 1),
+      ('week-4', 'user-1', 'expense', 14000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-09-24T12:00:00Z')}, 1),
       ('food', 'user-1', 'expense', 12000000, 'COP', NULL, 'product-1', NULL, 'category-1', NULL, 0, ${at('2026-10-10T12:00:00Z')}, 1),
       ('spread', 'user-1', 'expense', 60000000, 'COP', NULL, NULL, 'card-1', 'category-1', 6, 0, ${at('2026-08-15T12:00:00Z')}, 1),
       ('foreign', 'user-1', 'expense', 10000, 'USD', 40000000, NULL, 'card-1', 'category-1', NULL, 0, ${at('2026-10-05T12:00:00Z')}, 1),
@@ -52,14 +59,13 @@ test('a month with every kind of input keeps its exact numbers', async () => {
   const result = await getForecast(createDb(d1), USER_ID);
   const { history, days, ...summary } = result;
 
-  // 620,000 COP over 20 days: 120,000 in food, 100,000 of the spread one, 400,000 of the foreign one.
+  // Eight weeks of 0, 120,000 (food), 0 and five of 140,000: the middle is 140,000, 20,000 a day.
   assert.deepEqual(summary, {
     currency: 'COP',
     day: '2026-10-20',
     periodEnd: '2026-10-31',
-    dailyAverage: 31_000,
-    daysElapsed: 20,
-    lowest: { day: '2026-10-29', balance: 1_741_000 },
+    dailyPace: 20_000,
+    lowest: { day: '2026-10-29', balance: 1_840_000 },
   });
   assert.deepEqual(
     history.map((point) => point.balance),
@@ -75,17 +81,17 @@ test('a month with every kind of input keeps its exact numbers', async () => {
     days.map((point) => [point.day, point.balance]),
     [
       ['2026-10-20', 3_010_000],
-      ['2026-10-21', 2_979_000],
-      ['2026-10-22', 2_928_000],
-      ['2026-10-23', 2_897_000],
-      ['2026-10-24', 2_866_000],
-      ['2026-10-25', 2_685_000],
-      ['2026-10-26', 2_654_000],
-      ['2026-10-27', 2_623_000],
-      ['2026-10-28', 1_792_000],
-      ['2026-10-29', 1_741_000],
-      ['2026-10-30', 1_960_000],
-      ['2026-10-31', 1_929_000],
+      ['2026-10-21', 2_990_000],
+      ['2026-10-22', 2_950_000],
+      ['2026-10-23', 2_930_000],
+      ['2026-10-24', 2_910_000],
+      ['2026-10-25', 2_740_000],
+      ['2026-10-26', 2_720_000],
+      ['2026-10-27', 2_700_000],
+      ['2026-10-28', 1_880_000],
+      ['2026-10-29', 1_840_000],
+      ['2026-10-30', 2_070_000],
+      ['2026-10-31', 2_050_000],
     ],
   );
 });

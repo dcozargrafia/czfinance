@@ -9,7 +9,7 @@ import {
 } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useSettings } from '#/features/settings/settings-api';
-import { movementDayToIso, today } from '#/shared/dates';
+import { isoToDay, movementDayToIso, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
 import { Checkbox } from '@dqfinance/ui/checkbox';
@@ -19,29 +19,48 @@ import { Input } from '@dqfinance/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
-import { useCreateTransfer } from './transfers-api';
+import { arrivedApart, transferPatch } from './transfer-patch';
+import { useCreateTransfer, useUpdateTransfer, type Transfer } from './transfers-api';
 
-export function NewTransferForm({
+const sideKey = (ref: SourceRef | undefined) => (ref ? sourceKey(ref) : '');
+
+/** Records a transfer, or corrects the one in `transfer`. */
+export function TransferForm({
   close,
+  transfer: openedOn,
   defaultFrom,
   defaultTo,
 }: {
   close: () => void;
+  transfer?: Transfer;
   defaultFrom?: SourceRef;
   defaultTo?: SourceRef;
 }) {
   const { sources } = useSources();
   const settings = useSettings();
   const create = useCreateTransfer();
-  const [fromKey, setFromKey] = useState(defaultFrom ? sourceKey(defaultFrom) : '');
-  const [toKey, setToKey] = useState(defaultTo ? sourceKey(defaultTo) : '');
-  const [debtCurrency, setDebtCurrency] = useState('');
+  const update = useUpdateTransfer();
+  const save = openedOn ? update : create;
+  // The list can refresh behind the open form; what the user changed is measured from what they saw.
+  const [transfer] = useState(openedOn);
+  const [fromKey, setFromKey] = useState(sideKey(transfer?.from ?? defaultFrom));
+  const [toKey, setToKey] = useState(sideKey(transfer?.to ?? defaultTo));
+  const [debtCurrency, setDebtCurrency] = useState(transfer?.to.type === 'card' ? transfer.receivedCurrency : '');
 
   const from = findSource(sources, fromKey);
   const to = findSource(sources, toKey);
   const sameSource = Boolean(from && to && from.key === to.key);
   const receivedCurrency = to?.cardKind === 'credit' ? debtCurrency || to.currency : (to?.currency ?? '');
   const needsReceivedAmount = Boolean(from && to && receivedCurrency && receivedCurrency !== from.currency);
+  // An edit into another currency empties the figures: the old ones mean something else there.
+  const sentCurrency = from?.currency ?? transfer?.sentCurrency;
+  const keepsSent = transfer !== undefined && sentCurrency === transfer.sentCurrency;
+  const keepsReceived = transfer !== undefined && receivedCurrency === transfer.receivedCurrency;
+  // One that arrived on its own day cannot leave after it.
+  const arrival = transfer && arrivedApart(transfer);
+  const lastDay = arrival ? isoToDay(arrival) : today();
+  // A currency removed from the settings since still names the debt this transfer paid.
+  const debtCurrencies = [...new Set([...(settings.data?.currencies ?? []), receivedCurrency])];
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,17 +68,35 @@ export function NewTransferForm({
     const form = new FormData(event.currentTarget);
     const received = String(form.get('receivedAmount'));
     const fee = String(form.get('fee'));
+    const values = {
+      from: from.ref as { type: 'product' | 'cash_wallet'; id: string },
+      to: to.ref,
+      amount: Number(form.get('amount')),
+      receivedAmount: needsReceivedAmount ? Number(received) : undefined,
+      debtCurrency: to.cardKind === 'credit' ? receivedCurrency : undefined,
+      inTransit: form.get('inTransit') === 'on',
+    };
+    const note = String(form.get('note')).trim();
+    const day = String(form.get('date'));
+    if (transfer) {
+      const json = transferPatch(transfer, { ...values, fee: Number(fee) || null, note: note || null, day });
+      update.mutate(
+        { id: transfer.id, json },
+        {
+          onSuccess: () => {
+            close();
+            toast.success(m.toast_recurring_updated());
+          },
+        },
+      );
+      return;
+    }
     create.mutate(
       {
-        from: from.ref as { type: 'product' | 'cash_wallet'; id: string },
-        to: to.ref,
-        amount: Number(form.get('amount')),
-        receivedAmount: needsReceivedAmount ? Number(received) : undefined,
-        debtCurrency: to.cardKind === 'credit' ? receivedCurrency : undefined,
+        ...values,
         fee: fee ? Number(fee) : undefined,
-        note: String(form.get('note')) || undefined,
-        sentAt: movementDayToIso(String(form.get('date'))),
-        inTransit: form.get('inTransit') === 'on',
+        note: note || undefined,
+        sentAt: movementDayToIso(day),
       },
       {
         onSuccess: () => {
@@ -110,8 +147,10 @@ export function NewTransferForm({
               {from ? `${m.label_amount()} (${from.currency})` : m.label_amount()}
             </FieldLabel>
             <Input
+              key={transfer ? sentCurrency : undefined}
               id="transfer-amount"
               name="amount"
+              defaultValue={keepsSent ? transfer.sentAmount : undefined}
               type="number"
               step="0.01"
               min="0.01"
@@ -122,7 +161,14 @@ export function NewTransferForm({
           </Field>
           <Field>
             <FieldLabel htmlFor="transfer-date">{m.label_date()}</FieldLabel>
-            <Input id="transfer-date" name="date" type="date" defaultValue={today()} max={today()} required />
+            <Input
+              id="transfer-date"
+              name="date"
+              type="date"
+              defaultValue={transfer ? isoToDay(transfer.sentAt) : today()}
+              max={lastDay}
+              required
+            />
           </Field>
         </div>
 
@@ -134,7 +180,7 @@ export function NewTransferForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(settings.data?.currencies ?? [to.currency]).map((code) => (
+                {debtCurrencies.map((code) => (
                   <SelectItem key={code} value={code}>
                     {code}
                   </SelectItem>
@@ -149,8 +195,10 @@ export function NewTransferForm({
           <Field>
             <FieldLabel htmlFor="transfer-received">{`${m.label_received_amount()} (${receivedCurrency})`}</FieldLabel>
             <Input
+              key={transfer ? receivedCurrency : undefined}
               id="transfer-received"
               name="receivedAmount"
+              defaultValue={keepsReceived ? transfer.receivedAmount : undefined}
               type="number"
               step="0.01"
               min="0.01"
@@ -165,8 +213,10 @@ export function NewTransferForm({
         <Field>
           <FieldLabel htmlFor="transfer-fee">{`${m.label_fee()} (${m.label_optional()})`}</FieldLabel>
           <Input
+            key={transfer ? sentCurrency : undefined}
             id="transfer-fee"
             name="fee"
+            defaultValue={keepsSent ? (transfer.fee ?? undefined) : undefined}
             type="number"
             step="0.01"
             min="0"
@@ -177,25 +227,25 @@ export function NewTransferForm({
 
         <Field>
           <FieldLabel htmlFor="transfer-note">{`${m.label_note()} (${m.label_optional()})`}</FieldLabel>
-          <Input id="transfer-note" name="note" maxLength={200} />
+          <Input id="transfer-note" name="note" defaultValue={transfer?.note ?? undefined} maxLength={200} />
         </Field>
 
         <label className="flex items-start gap-2 text-sm">
-          <Checkbox name="inTransit" className="mt-1" />
+          <Checkbox name="inTransit" className="mt-1" defaultChecked={transfer?.receivedAt === null} />
           <span>
             {m.transfers_in_transit()}
             <span className="block text-muted-foreground">{m.transfers_in_transit_hint()}</span>
           </span>
         </label>
 
-        <FieldError>{create.error?.message}</FieldError>
+        <FieldError>{save.error?.message}</FieldError>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}
           </Button>
-          <Button type="submit" disabled={create.isPending || !fromKey || !toKey || sameSource}>
-            {create.isPending && <Spinner data-icon="inline-start" />}
-            {m.transfers_submit()}
+          <Button type="submit" disabled={save.isPending || !from || !to || sameSource}>
+            {save.isPending && <Spinner data-icon="inline-start" />}
+            {transfer ? m.action_save() : m.transfers_submit()}
           </Button>
         </div>
       </FieldGroup>
@@ -215,7 +265,7 @@ export function NewTransferDialog({
 }) {
   return (
     <DialogPanel trigger={trigger} title={m.transfers_new()}>
-      {(close) => <NewTransferForm close={close} defaultFrom={defaultFrom} defaultTo={defaultTo} />}
+      {(close) => <TransferForm close={close} defaultFrom={defaultFrom} defaultTo={defaultTo} />}
     </DialogPanel>
   );
 }

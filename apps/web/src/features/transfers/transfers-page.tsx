@@ -1,5 +1,5 @@
 import { m } from '#/shared/i18n';
-import { formatDate } from '#/shared/dates';
+import { formatDate, formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { ListMore } from '#/shared/ui/list-more';
 import {
@@ -19,6 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { toast } from 'sonner';
+import { EditTransferDialog } from './edit-transfer-dialog';
 import { NewTransferDialog } from './new-transfer-dialog';
 import { transferSideLabel } from './transfer-side';
 import {
@@ -48,6 +49,12 @@ const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => 
     categories: fallbacks.map((key) => fallbackLabels[key]()).join(' / '),
   });
 };
+
+/** What deleting the transfer does, to its recurring transfer too. */
+function deleteHint({ recurringTransferId, reopensDueOn }: Transfer) {
+  if (reopensDueOn) return `${m.transfers_delete_hint()} ${m.delete_reopens_due({ date: formatDay(reopensDueOn) })}`;
+  return recurringTransferId ? `${m.transfers_delete_hint()} ${m.delete_keeps_due()}` : m.transfers_delete_hint();
+}
 
 /** The type tag and the in-transit tag. Beside the headlines on a wide row, on the metadata line on a narrow one. */
 function TransferBadges({ transfer }: { transfer: Transfer }) {
@@ -121,7 +128,7 @@ export function TransfersPage() {
                         <TransferBadges transfer={transfer} />
                       </span>
                     </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-3">
+                    <div className="ml-auto shrink-0">
                       <p className="text-right tabular-nums">
                         <span className="block font-medium text-ink">
                           {formatMoney(transfer.sentAmount, transfer.sentCurrency)}
@@ -132,6 +139,9 @@ export function TransfersPage() {
                           </span>
                         )}
                       </p>
+                    </div>
+                    {/* The actions: on a phone they take the last line and wrap, so none leaves the screen. */}
+                    <div className="order-last -mr-3 flex basis-[calc(100%+0.75rem)] flex-wrap items-center justify-end gap-y-2 sm:order-none sm:basis-auto">
                       {!transfer.receivedAt && (
                         <Button
                           variant="outline"
@@ -153,6 +163,7 @@ export function TransfersPage() {
                           {m.transfers_undo()}
                         </Button>
                       )}
+                      <EditTransferDialog transfer={transfer} />
                       {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
                       {!transfer.fromInbox && (
                         <AlertDialog>
@@ -164,7 +175,7 @@ export function TransfersPage() {
                           <AlertDialogContent>
                             <AlertDialogHeader>
                               <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-                              <AlertDialogDescription>{m.transfers_delete_hint()}</AlertDialogDescription>
+                              <AlertDialogDescription>{deleteHint(transfer)}</AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                               <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>

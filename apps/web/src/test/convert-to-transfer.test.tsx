@@ -112,6 +112,8 @@ const movement: Transaction = {
   installmentMonths: null,
   transferId: null,
   recurringExpenseId: null,
+  reopensDueOn: null,
+  bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
 };

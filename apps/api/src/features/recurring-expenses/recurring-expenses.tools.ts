@@ -8,9 +8,12 @@ import {
   deleteRecurringExpense,
   skipRecurringExpense,
   skipRecurringExpenseInput,
+  undoSkipRecurringExpense,
+  undoSkipRecurringExpenseInput,
 } from './confirm-recurring-expense';
 import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
 import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
+import { updateRecurringExpense, updateRecurringExpenseToolInput } from './update-recurring-expense';
 
 export const recurringExpenseTools = [
   toolDefinition({
@@ -29,6 +32,15 @@ export const recurringExpenseTools = [
       'Track a subscription or bill that repeats. It records nothing now: each due date appears in the inbox to confirm or skip.',
     inputSchema: createRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => createRecurringExpense(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'update_recurring',
+    description:
+      'Correct a recurring expense: only the given fields change, and past expenses keep their amount and link. A source in another currency needs the amount too.',
+    inputSchema: updateRecurringExpenseToolInput,
+  }).server<McpContext>(({ id, ...patch }, ctx) =>
+    updateRecurringExpense(ctx.context.db, ctx.context.userId, id, patch),
+  ),
 
   toolDefinition({
     name: 'delete_recurring',
@@ -50,4 +62,11 @@ export const recurringExpenseTools = [
     description: 'Skip this occurrence of a recurring expense without recording anything (it was not charged).',
     inputSchema: skipRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => skipRecurringExpense(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'undo_skip_recurring',
+    description:
+      'Bring back a due date of a recurring expense skipped by mistake. Only the last one, while no later one was confirmed or skipped. To undo a confirmation, delete its expense with delete_transaction.',
+    inputSchema: undoSkipRecurringExpenseInput,
+  }).server<McpContext>((input, ctx) => undoSkipRecurringExpense(ctx.context.db, ctx.context.userId, input)),
 ] as const;

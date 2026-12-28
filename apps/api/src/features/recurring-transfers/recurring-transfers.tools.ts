@@ -7,11 +7,14 @@ import {
   confirmRecurringTransferInput,
   skipRecurringTransfer,
   skipRecurringTransferInput,
+  undoSkipRecurringTransfer,
+  undoSkipRecurringTransferInput,
 } from './confirm-recurring-transfer';
 import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense';
 import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
 import { deleteRecurringTransfer } from './delete-recurring-transfer';
 import { listRecurringTransfers } from './list-recurring-transfers';
+import { updateRecurringTransfer, updateRecurringTransferToolInput } from './update-recurring-transfer';
 
 export const recurringTransferTools = [
   toolDefinition({
@@ -32,6 +35,15 @@ export const recurringTransferTools = [
   }).server<McpContext>((input, ctx) => createRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
 
   toolDefinition({
+    name: 'update_recurring_transfer',
+    description:
+      'Correct a recurring transfer: only the given fields change, and past transfers stay as they were. Both sides hold one currency, and a new one needs the amount too.',
+    inputSchema: updateRecurringTransferToolInput,
+  }).server<McpContext>(({ id, ...patch }, ctx) =>
+    updateRecurringTransfer(ctx.context.db, ctx.context.userId, id, patch),
+  ),
+
+  toolDefinition({
     name: 'confirm_recurring_transfer',
     description:
       "Book a due recurring transfer between the user's two accounts, optionally with a different amount for this one occurrence, and move it to its next due date. The definition keeps its own amount.",
@@ -46,6 +58,13 @@ export const recurringTransferTools = [
       'Skip this due date of a recurring transfer without moving any money, and move it to its next due date.',
     inputSchema: skipRecurringTransferInput,
   }).server<McpContext>((input, ctx) => skipRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'undo_skip_recurring_transfer',
+    description:
+      'Bring back a due date of a recurring transfer skipped by mistake. Only the last one, while no later one was confirmed or skipped. To undo a confirmation, delete its transfer with delete_transfer.',
+    inputSchema: undoSkipRecurringTransferInput,
+  }).server<McpContext>((input, ctx) => undoSkipRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
 
   toolDefinition({
     name: 'delete_recurring_transfer',

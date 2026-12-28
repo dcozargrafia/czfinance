@@ -23,7 +23,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'import_transactions',
     description:
-      'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
+      'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. A row with bills may be a recurring expense: one that waits (dueOn) or one already recorded (recordedOn). Ask the user, and when it is, send that key as bill in the row: it pays that due date, or joins the recorded expense instead of adding a second one. Without it the charge is a separate expense. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
     inputSchema: importTransactionsInput,
   }).server<McpContext>((input, ctx) =>
     importTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input, mcpPushEffects(ctx.context)),
@@ -75,7 +75,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'delete_transaction',
     description:
-      'Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted.',
+      "Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted. When it paid a recurring expense, that due date waits again (`reopenedOn`) unless a later one was settled. A charge accepted from the bank inbox goes back there (`backInInbox`), with the bank's own title and amount: tell the user before deleting, and that a charge they do not want is dismissed in the web app's inbox, for good. `bankCharge` in list_transactions says it beforehand: `inbox` when it goes back, `lost` when its bank is no longer connected.",
     inputSchema: deleteTransactionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransaction(ctx.context.db, ctx.context.userId, input.id)),

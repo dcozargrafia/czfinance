@@ -17,9 +17,10 @@ import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import { Textarea } from '@dqfinance/ui/textarea';
+import { BillField, BillSummary, useBillPick } from './bill-pick';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
 import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
-import { useImportPreview, useImportTransactions } from './transactions-api';
+import { useImportPreview, useImportTransactions, type ImportInput } from './transactions-api';
 
 /** One column picker; the type column may be "None", when the sign of the amount decides. */
 function ColumnField({
@@ -90,6 +91,10 @@ export function ImportPage() {
     statement: previewRows[index]?.title ?? null,
     suggested: previewRows[index]?.suggestedTitle ?? null,
   });
+  const bills = useBillPick(
+    previewRows.map((row, index) => ({ rowKey: String(index), bills: row.bills })),
+    statementKey,
+  );
   const duplicates = previewRows.filter((row) => row.duplicate).length;
   const possible = previewRows.filter((row) => row.possibleDuplicate).length;
   // Duplicates stay visible but out of the import.
@@ -115,8 +120,11 @@ export function ImportPage() {
   function submit() {
     if (!source || !fresh.length) return;
     // The title chosen in the preview rides with the row it was chosen for.
-    const picked = rows.flatMap((row, index) => {
+    const picked = rows.flatMap((row, index): ImportInput['rows'] => {
       if (previewRows[index]?.duplicate) return [];
+      // A charge that is a bill takes the bill's name.
+      const bill = bills.billOf(String(index));
+      if (bill) return [{ ...row, bill }];
       // A renamed row keeps the statement's text beside its title, so it is still recognised (#131).
       const title = titles.chosenTitle(String(index), titleCandidate(index));
       return [
@@ -130,7 +138,8 @@ export function ImportPage() {
       { source: source.ref, rows: picked, dryRun: false },
       {
         onSuccess: (result) => {
-          toast.success(m.import_done({ created: result.created, skipped: result.skipped }));
+          const done = m.import_done({ created: result.created, skipped: result.skipped });
+          toast.success(result.joined ? `${done} ${m.import_joined({ count: result.joined })}` : done);
           void navigate({ to: '/transactions' });
         },
       },
@@ -235,10 +244,13 @@ export function ImportPage() {
       <Section
         label={m.import_preview()}
         action={
-          <Button variant="outline" disabled={!ready || !fresh.length || importRows.isPending} onClick={submit}>
-            {importRows.isPending && <Spinner data-icon="inline-start" />}
-            {m.import_submit({ count: fresh.length })}
-          </Button>
+          <>
+            <Button variant="outline" disabled={!ready || !fresh.length || importRows.isPending} onClick={submit}>
+              {importRows.isPending && <Spinner data-icon="inline-start" />}
+              {m.import_submit({ count: fresh.length })}
+            </Button>
+            <BillSummary bills={bills.pickedBills(previewRows.map((_, index) => String(index)))} />
+          </>
         }
       >
         {!source || !rows.length ? (
@@ -256,10 +268,15 @@ export function ImportPage() {
           </p>
         ) : (
           <div className="grid gap-4" aria-busy={preview.isFetching}>
+            {importRows.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {importRows.error.message}
+              </p>
+            )}
             <Table aria-label={m.import_preview()}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{m.label_date()}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{m.label_date()}</TableHead>
                   <TableHead>{m.label_title()}</TableHead>
                   <TableHead className="hidden sm:table-cell">{m.label_category()}</TableHead>
                   <TableHead className="text-right">{m.label_amount()}</TableHead>
@@ -268,12 +285,13 @@ export function ImportPage() {
               <TableBody>
                 {previewRows.map((row, index) => (
                   <TableRow key={index} className={row.duplicate ? 'text-muted-foreground' : undefined}>
-                    <TableCell className="label-mono whitespace-nowrap tabular-nums">
+                    <TableCell className="hidden label-mono whitespace-nowrap tabular-nums sm:table-cell">
                       <time dateTime={row.occurredAt}>{formatDay(row.occurredAt.slice(0, 10))}</time>
                     </TableCell>
-                    <TableCell className="text-ink md:min-w-48">
-                      <span className="flex flex-wrap items-center gap-2">
-                        {row.duplicate ? (
+                    {/* On a phone the title takes what the amount leaves (max-w-0 lets it shrink), so the table never scrolls. */}
+                    <TableCell className="text-ink max-sm:w-full max-sm:max-w-0 max-sm:align-baseline max-sm:wrap-anywhere md:min-w-48">
+                      <span className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center">
+                        {row.duplicate || bills.billOf(String(index)) ? (
                           row.title || row.categoryName
                         ) : (
                           <TitleField
@@ -285,20 +303,37 @@ export function ImportPage() {
                             titles={titles}
                           />
                         )}
-                        {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
-                        {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
-                        {/* The category column drops below sm so four columns fit a phone. */}
-                        <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
+                        {/* The date and category columns drop below sm: their text goes under the title, as in the inbox. */}
+                        <span className="flex flex-wrap items-center gap-2 sm:contents">
+                          <time dateTime={row.occurredAt} className="label-mono text-muted-foreground sm:hidden">
+                            {formatDay(row.occurredAt.slice(0, 10))}
+                          </time>
+                          {!bills.billOf(String(index)) && (
+                            <span className="label-mono text-muted-foreground sm:hidden">{row.categoryName}</span>
+                          )}
+                          {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
+                          {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
+                        </span>
+                        {row.bills.length > 0 && (
+                          <BillField
+                            id={`import-bill-${index}`}
+                            row={{ rowKey: String(index), bills: row.bills }}
+                            title={row.title || row.categoryName}
+                            amount={row.amount}
+                            currency={source.currency}
+                            picks={bills}
+                          />
+                        )}
                       </span>
                     </TableCell>
                     <TableCell className="hidden label-mono text-muted-foreground sm:table-cell">
-                      {row.categoryName}
+                      {!bills.billOf(String(index)) && row.categoryName}
                     </TableCell>
                     <TableCell
                       className={
                         row.type === 'income'
-                          ? 'text-right font-medium text-income tabular-nums'
-                          : 'text-right font-medium tabular-nums'
+                          ? 'text-right font-medium text-income tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
+                          : 'text-right font-medium tabular-nums max-sm:align-baseline max-sm:whitespace-nowrap'
                       }
                     >
                       <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>

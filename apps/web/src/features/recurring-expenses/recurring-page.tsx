@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api';
-import { IncomeRow, NewIncomeForm } from '#/features/expected-incomes/income-management';
+import { IncomeForm, IncomeRow } from '#/features/expected-incomes/income-management';
 import { ConvertRecurringExpenseDialog } from '#/features/recurring-transfers/convert-recurring-expense-dialog';
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
@@ -11,6 +11,8 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { sourceLabel } from '#/shared/source-label';
+import { PlanRow } from '#/shared/ui/plan-row';
+import { SkippedDue } from '#/shared/ui/skipped-due';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,9 +30,15 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
-import { NewRecurringForm } from './new-recurring-form';
+import { EditRecurringDialog } from './edit-recurring-dialog';
+import { RecurringExpenseForm } from './new-recurring-form';
 import { PendingRecurringExpenses } from './pending-recurring-expenses';
-import { useDeleteRecurring, useRecurringExpenses, useSubscriptionSuggestions } from './recurring-expenses-api';
+import {
+  useDeleteRecurring,
+  useRecurringExpenses,
+  useSubscriptionSuggestions,
+  useUndoSkipRecurring,
+} from './recurring-expenses-api';
 import { SubscriptionSuggestions } from './subscription-suggestions';
 import { firstRecurringError } from './recurring-outcome';
 import { monthlyTotal } from './monthly-total';
@@ -52,6 +60,7 @@ export function RecurringPage() {
   const incomes = useExpectedIncomes();
   const transfers = useRecurringTransfers();
   const remove = useDeleteRecurring();
+  const undoSkip = useUndoSkipRecurring();
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const pendingExpenses = pending.data ?? [];
   // Nothing is due only once both lists answered and neither has anything: the transfers list has no
@@ -65,7 +74,7 @@ export function RecurringPage() {
         title={m.recurring_title()}
         actions={
           <DialogPanel trigger={<Button variant="outline">{m.recurring_new()}</Button>} title={m.recurring_new()}>
-            {(close) => <NewRecurringForm close={close} />}
+            {(close) => <RecurringExpenseForm close={close} />}
           </DialogPanel>
         }
       />
@@ -119,48 +128,61 @@ export function RecurringPage() {
             ) : (
               <ul className={rowsClass}>
                 {all.data.map((item) => (
-                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                    <div className="grid gap-1">
-                      <p className="flex flex-wrap items-center gap-2 text-ink">
-                        {item.name}
+                  <PlanRow
+                    key={item.id}
+                    title={item.name}
+                    badges={
+                      <>
                         <Badge variant="secondary">
                           {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ??
                             item.frequency}
                         </Badge>
                         {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
-                      </p>
-                      <p className="label-mono text-muted-foreground">
+                      </>
+                    }
+                    amount={formatMoney(item.amount, item.currency)}
+                    detail={
+                      <>
                         {sourceLabel(item.source)} / {item.category.name}
                         {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
-                      </p>
-                    </div>
-                    <div className="ml-auto flex items-center gap-3">
-                      <span className="font-medium text-ink tabular-nums">
-                        {formatMoney(item.amount, item.currency)}
-                      </span>
-                      {/* A card payment is debt the statement already books, so it cannot become a transfer. */}
-                      {item.source.type !== 'card' && <ConvertRecurringExpenseDialog item={item} />}
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" disabled={remove.isPending}>
-                            {m.action_delete()}
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{m.recurring_delete_title()}</AlertDialogTitle>
-                            <AlertDialogDescription>{m.recurring_delete_description()}</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-                            <AlertDialogAction variant="destructive" onClick={() => remove.mutate(item.id)}>
+                      </>
+                    }
+                    actions={
+                      <>
+                        <EditRecurringDialog expense={item} />
+                        {/* A card payment is debt the statement already books, so it cannot become a transfer. */}
+                        {item.source.type !== 'card' && <ConvertRecurringExpenseDialog item={item} />}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="sm" disabled={remove.isPending}>
                               {m.action_delete()}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </li>
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>{m.recurring_delete_title()}</AlertDialogTitle>
+                              <AlertDialogDescription>{m.recurring_delete_description()}</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+                              <AlertDialogAction variant="destructive" onClick={() => remove.mutate(item.id)}>
+                                {m.action_delete()}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </>
+                    }
+                  >
+                    {item.undoableSkip && (
+                      <SkippedDue
+                        name={item.name}
+                        skippedOn={item.undoableSkip}
+                        pending={undoSkip.isPending}
+                        undo={() => undoSkip.mutateAsync({ id: item.id, dueOn: item.undoableSkip! })}
+                      />
+                    )}
+                  </PlanRow>
                 ))}
               </ul>
             )}
@@ -184,7 +206,7 @@ export function RecurringPage() {
                 }
                 title={m.incomes_new()}
               >
-                {(close) => <NewIncomeForm close={close} />}
+                {(close) => <IncomeForm close={close} />}
               </DialogPanel>
             </div>
             <MonthlyTotalLabel totals={monthlyTotal(incomes.data ?? [])} />

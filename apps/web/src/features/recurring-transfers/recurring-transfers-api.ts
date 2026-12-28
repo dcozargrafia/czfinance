@@ -7,6 +7,7 @@ import { queryKeys } from '#/shared/query-keys';
 
 export type RecurringTransfer = InferResponseType<(typeof api.api)['recurring-transfers']['$get'], 200>[number];
 export type NewRecurringTransfer = InferRequestType<(typeof api.api)['recurring-transfers']['$post']>['json'];
+export type RecurringTransferPatch = InferRequestType<(typeof api.api)['recurring-transfers'][':id']['$patch']>['json'];
 export type NewRecurringConversion = InferRequestType<
   (typeof api.api)['recurring-transfers']['from-expense'][':id']['$post']
 >['json'];
@@ -81,6 +82,19 @@ export function useCreateRecurringTransfer() {
   });
 }
 
+export function useUpdateRecurringTransfer() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: RecurringTransferPatch }) =>
+      unwrap(api.api['recurring-transfers'][':id'].$patch({ param: { id }, json })),
+    onSuccess: invalidate,
+    // Another device settled or moved the date first: the list is stale, so read what it holds now.
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'recurring_changed') invalidate();
+    },
+  });
+}
+
 /** Books this due date's transfer (S4: the amount edited here is the one that moves). */
 export function useConfirmRecurringTransfer() {
   const invalidate = useInvalidateRecurringTransfers();
@@ -106,6 +120,28 @@ export function useSkipRecurringTransfer() {
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api['recurring-transfers'][':id'].skip.$post({ param: { id } })),
     onSuccess: invalidate,
+  });
+}
+
+/** Brings the last skipped due date back. A refusal means the list is stale, so it is read again too. */
+export function useUndoSkipRecurringTransfer() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async ({ id, dueOn }: { id: string; dueOn: string }) =>
+      unwrap(api.api['recurring-transfers'][':id']['undo-skip'].$post({ param: { id }, json: { dueOn } })),
+    onSettled: invalidate,
+  });
+}
+
+/**
+ * Undoes a confirmation by deleting the transfer it booked. The hook lives here because `transfers/`
+ * comes later in the dependency order.
+ */
+export function useUndoRecurringTransferConfirm() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async (transferId: string) => unwrap(api.api.transfers[':id'].$delete({ param: { id: transferId } })),
+    onSettled: invalidate,
   });
 }
 

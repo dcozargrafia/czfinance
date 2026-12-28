@@ -5,12 +5,13 @@ import { useSources, type SourceOption } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories, type Category } from '#/features/categories/categories-api';
 import { formatDay, isoToDay } from '#/shared/dates';
+import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { dayAfter } from '#/shared/periods';
 import { ListMore } from '#/shared/ui/list-more';
 import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { Field, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
@@ -18,18 +19,12 @@ import { PageHeader, rowsClass } from '@dqfinance/ui/page';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toggleVariants } from '@dqfinance/ui/toggle-variants';
 import { CategoryFilter } from './category-filter';
-import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
-import { mergeProblem, type MergeProblem } from './convertible';
 import { missingCategoryLabel } from './missing-category-label';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
-import {
-  useSetTransactionsExcluded,
-  useTransactionPages,
-  type NewTransaction,
-  type Transaction,
-} from './transactions-api';
+import { TransactionsSelection } from './transactions-selection';
+import { useTransactionPages, type NewTransaction, type Transaction } from './transactions-api';
 
 type TypeFilter = NewTransaction['type'] | 'all';
 type Filters = { source: string; categoryId: string; from: string; to: string };
@@ -40,15 +35,6 @@ type FilterProps = {
   type: TypeFilter;
   filters: Filters;
   onChange: (patch: Partial<Filters>) => void;
-};
-
-/** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
-const mergeProblems: Record<MergeProblem, () => string> = {
-  count: m.transactions_merge_pick_two,
-  not_convertible: m.transactions_merge_not_convertible,
-  types: m.transactions_merge_types,
-  amount: m.transactions_merge_amount,
-  currency: m.transactions_merge_currency,
 };
 
 /** Source, category and date range. Rendered inline on desktop and in a sheet on mobile, so the ids take a prefix. */
@@ -89,6 +75,30 @@ function FilterFields({ idPrefix, sources, categories, type, filters, onChange }
         />
       </Field>
     </>
+  );
+}
+
+/** Nothing to list: the search or the filters match nothing, or there is nothing recorded yet. */
+function NoTransactions({ searched, onClearFilters }: { searched: boolean; onClearFilters?: () => void }) {
+  const [title, description] = searched
+    ? [m.transactions_search_empty(), m.transactions_search_empty_description()]
+    : onClearFilters
+      ? [m.transactions_filters_empty(), m.transactions_filters_empty_description()]
+      : [m.transactions_empty(), m.transactions_empty_description()];
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {onClearFilters && (
+        <EmptyContent>
+          <Button variant="outline" onClick={onClearFilters}>
+            {m.transactions_clear_filters()}
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
   );
 }
 
@@ -181,6 +191,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
     q: q || undefined,
   };
   const transactions = useTransactionPages(listed);
+  const isFiltered = Boolean(source || filters.categoryId || filters.from || filters.to || type !== 'all');
+  // The words stay: they have their own field to clear, with its own message.
+  const clearFilters = () =>
+    setFilters({ type: undefined, source: undefined, categoryId: undefined, from: undefined, to: undefined });
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
   const chips = [
@@ -195,26 +209,16 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   ].filter((chip) => !!chip);
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
-  const [ticked, setTicked] = useState<string[]>([]);
+  const selection = useRowSelection();
+  const listRef = useRef<HTMLElement>(null);
   // Another filter or search is another list: a tick left on a row out of sight would act unseen.
   const view = JSON.stringify(listed);
   const [tickedView, setTickedView] = useState(view);
   if (view !== tickedView) {
     setTickedView(view);
-    setTicked([]);
+    selection.clear();
   }
-  const tickedIds = new Set(ticked);
-  const pick = (id: string) =>
-    setTicked((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
-  const picked = (transactions.data ?? []).filter((transaction) => tickedIds.has(transaction.id));
-  const problem = mergeProblem(picked);
-  const setExcluded = useSetTransactionsExcluded();
-  const toExclude = picked.filter((transaction) => !transaction.excluded).map((transaction) => transaction.id);
-  const toInclude = picked.filter((transaction) => transaction.excluded).map((transaction) => transaction.id);
-
-  function setSelectionExcluded(ids: string[], excluded: boolean) {
-    setExcluded.mutate({ ids, excluded }, { onSuccess: () => setTicked([]) });
-  }
+  const picked = (transactions.data ?? []).filter((transaction) => selection.ids.includes(transaction.id));
 
   return (
     <>
@@ -300,91 +304,41 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         </div>
       </section>
 
-      {picked.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 pb-8">
-          {picked[0] && (
-            <ConvertToTransferDialog
-              transaction={picked[0]}
-              counterpart={picked[1]}
-              trigger={
-                <Button
-                  variant="outline"
-                  disabled={problem !== null}
-                  title={problem ? mergeProblems[problem]() : undefined}
-                >
-                  {m.transactions_merge()}
-                </Button>
-              }
-            />
-          )}
-          {toExclude.length > 0 && (
-            <Button
-              variant="outline"
-              disabled={setExcluded.isPending}
-              onClick={() => setSelectionExcluded(toExclude, true)}
-            >
-              {m.transactions_excluded_action()}
-            </Button>
-          )}
-          {toInclude.length > 0 && (
-            <Button
-              variant="outline"
-              disabled={setExcluded.isPending}
-              onClick={() => setSelectionExcluded(toInclude, false)}
-            >
-              {m.transactions_included_action()}
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" onClick={() => setTicked([])}>
-            {m.action_clear()}
-          </Button>
-          {setExcluded.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {setExcluded.error.message}
-            </p>
-          )}
-        </div>
-      )}
-
-      {transactions.isPending ? (
-        <ListSkeleton rows={6} />
-      ) : transactions.data === undefined ? (
-        <p role="alert" className="text-sm text-destructive">
-          {transactions.error.message}
-        </p>
-      ) : transactions.data.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{q ? m.transactions_search_empty() : m.transactions_empty()}</EmptyTitle>
-            <EmptyDescription>
-              {q ? m.transactions_search_empty_description() : m.transactions_empty_description()}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <div className="grid gap-8">
-          {groupByDay(transactions.data).map(([day, dayTransactions]) => (
-            <section key={day} aria-labelledby={`day-${day}`}>
-              <h2 id={`day-${day}`} className="label-mono pb-3 text-muted-foreground">
-                <time dateTime={day}>{formatDay(day)}</time>
-              </h2>
-              <ul className={rowsClass}>
-                {dayTransactions.map((transaction) => (
-                  <TransactionRow
-                    key={transaction.id}
-                    transaction={transaction}
-                    showDate={false}
-                    // A source filter makes the source the same on every row.
-                    showSource={!source}
-                    selection={{ checked: tickedIds.has(transaction.id), onToggle: () => pick(transaction.id) }}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-          <ListMore query={transactions} shown={transactions.data.length} />
-        </div>
-      )}
+      <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
+        {transactions.isPending ? (
+          <ListSkeleton rows={6} />
+        ) : transactions.data === undefined ? (
+          <p role="alert" className="text-sm text-destructive">
+            {transactions.error.message}
+          </p>
+        ) : transactions.data.length === 0 ? (
+          <NoTransactions searched={Boolean(q)} onClearFilters={isFiltered ? clearFilters : undefined} />
+        ) : (
+          <div className="grid gap-8">
+            {groupByDay(transactions.data).map(([day, dayTransactions]) => (
+              <section key={day} aria-labelledby={`day-${day}`}>
+                <h2 id={`day-${day}`} className="label-mono pb-3 text-muted-foreground">
+                  <time dateTime={day}>{formatDay(day)}</time>
+                </h2>
+                <ul className={rowsClass}>
+                  {dayTransactions.map((transaction) => (
+                    <TransactionRow
+                      key={transaction.id}
+                      transaction={transaction}
+                      showDate={false}
+                      // A source filter makes the source the same on every row.
+                      showSource={!source}
+                      selection={selection}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <ListMore query={transactions} shown={transactions.data.length} />
+          </div>
+        )}
+      </section>
+      <TransactionsSelection selection={selection} picked={picked} listRef={listRef} />
     </>
   );
 }

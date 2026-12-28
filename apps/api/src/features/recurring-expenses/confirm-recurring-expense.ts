@@ -1,15 +1,16 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
-import { isoDateTime } from '../../shared/dates';
+import { isoDate, isoDateTime } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { fromCents, moneyAmount } from '../../shared/money';
 import { sourceRefOf } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
 import { toTransactionView, transactionValues } from '../transactions/create-transaction';
 import { transaction } from '../transactions/transaction.schema';
-import { nextDueDate } from './next-due-date';
+import { nextDueDate, reopenedDueDate } from './next-due-date';
 import { recurringExpense } from './recurring-expense.schema';
+import { sameSchedule } from './same-schedule';
 
 export const confirmRecurringExpenseInput = z.object({
   id: z.string().min(1),
@@ -20,7 +21,12 @@ export const confirmRecurringExpenseInput = z.object({
 
 export const skipRecurringExpenseInput = z.object({ id: z.string().min(1) });
 
-async function loadOwned(db: Db, userId: string, id: string) {
+export const undoSkipRecurringExpenseInput = z.object({
+  id: z.string().min(1),
+  dueOn: isoDate.describe('The skipped due date to bring back: `undoableSkip` in the list'),
+});
+
+export async function loadRecurringExpense(db: Db, userId: string, id: string) {
   return found(
     await db
       .select()
@@ -32,17 +38,18 @@ async function loadOwned(db: Db, userId: string, id: string) {
 }
 
 /** Advances the due date only if nobody else did it first (guards a double click). */
-async function advance(db: Db, userId: string, item: typeof recurringExpense.$inferSelect) {
+async function advance(
+  db: Db,
+  userId: string,
+  item: typeof recurringExpense.$inferSelect,
+  mark: { skippedOn?: string } = {},
+) {
   const next = nextDueDate(item.startsOn, item.nextDueOn, item.frequency);
   const advanced = await db
     .update(recurringExpense)
-    .set({ nextDueOn: next })
+    .set({ nextDueOn: next, ...mark })
     .where(
-      and(
-        eq(recurringExpense.id, item.id),
-        eq(recurringExpense.userId, userId),
-        eq(recurringExpense.nextDueOn, item.nextDueOn),
-      ),
+      and(eq(recurringExpense.id, item.id), eq(recurringExpense.userId, userId), sameSchedule(recurringExpense, item)),
     )
     .returning({ nextDueOn: recurringExpense.nextDueOn });
   // Somebody else moved it already: this confirmation (or skip) is not the one that counts.
@@ -57,7 +64,7 @@ export async function confirmRecurringExpense(
   input: z.infer<typeof confirmRecurringExpenseInput>,
   effects?: PushEffects,
 ) {
-  const item = await loadOwned(db, userId, input.id);
+  const item = await loadRecurringExpense(db, userId, input.id);
   const values = await transactionValues(db, userId, {
     type: 'expense',
     amount: input.amount ?? fromCents(item.amountCents),
@@ -74,7 +81,7 @@ export async function confirmRecurringExpense(
   try {
     const [row] = await db
       .insert(transaction)
-      .values({ userId, ...values, recurringExpenseId: item.id })
+      .values({ userId, ...values, recurringExpenseId: item.id, paidDueOn: item.nextDueOn })
       .returning();
     const result = { transaction: toTransactionView(row!), nextDueOn: next };
     await effects?.notify('expense');
@@ -90,11 +97,39 @@ export async function confirmRecurringExpense(
 }
 
 export async function skipRecurringExpense(db: Db, userId: string, input: z.infer<typeof skipRecurringExpenseInput>) {
-  return { nextDueOn: await advance(db, userId, await loadOwned(db, userId, input.id)) };
+  const item = await loadRecurringExpense(db, userId, input.id);
+  const nextDueOn = await advance(db, userId, item, { skippedOn: item.nextDueOn });
+  return { nextDueOn, skippedOn: item.nextDueOn };
+}
+
+/** Brings a skipped due date back, while it is still the last one settled. */
+export async function undoSkipRecurringExpense(
+  db: Db,
+  userId: string,
+  input: z.infer<typeof undoSkipRecurringExpenseInput>,
+) {
+  const item = await loadRecurringExpense(db, userId, input.id);
+  if (item.skippedOn !== input.dueOn || !reopenedDueDate(item, input.dueOn))
+    throw new AppError('recurring_skip_not_undoable', 409);
+  const restored = await db
+    .update(recurringExpense)
+    .set({ nextDueOn: input.dueOn, skippedOn: null })
+    .where(
+      and(
+        eq(recurringExpense.id, item.id),
+        eq(recurringExpense.userId, userId),
+        sameSchedule(recurringExpense, item),
+        eq(recurringExpense.skippedOn, input.dueOn),
+      ),
+    )
+    .returning({ nextDueOn: recurringExpense.nextDueOn });
+  // Another device undid it, or settled the next one, between the read and the write.
+  if (restored.length === 0) throw new AppError('recurring_skip_not_undoable', 409);
+  return { nextDueOn: input.dueOn };
 }
 
 export async function deleteRecurringExpense(db: Db, userId: string, id: string) {
-  await loadOwned(db, userId, id);
+  await loadRecurringExpense(db, userId, id);
   await db.delete(recurringExpense).where(eq(recurringExpense.id, id));
   return { id };
 }

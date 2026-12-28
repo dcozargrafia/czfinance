@@ -84,8 +84,9 @@ export default function ForecastChartGraph({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {m.forecast_pace({ amount: formatMoney(data.dailyAverage, data.currency) })}
-        {data.daysElapsed < 7 && ` ${m.forecast_pace_few_days()}`}
+        {data.dailyPace === null
+          ? m.forecast_no_pace()
+          : m.forecast_pace({ amount: formatMoney(data.dailyPace, data.currency) })}
       </p>
 
       <ChartContainer
@@ -101,9 +102,9 @@ export default function ForecastChartGraph({
             </pattern>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          {/* Wide enough for "-120 mil": a narrower axis clips the minus sign. */}
+          {/* The labels change with the language, the currency and the amount: a fixed width cuts the long ones. */}
           <YAxis
-            width={72}
+            width="auto"
             tickCount={TICK_COUNT}
             tickLine={false}
             axisLine={false}

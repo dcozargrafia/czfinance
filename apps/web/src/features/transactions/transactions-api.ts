@@ -67,11 +67,15 @@ export function useUpdateTransaction() {
   });
 }
 
+/** Deleting a movement accepted from the inbox sends its charge back there, so that is read again too. */
 export function useDeleteTransaction() {
-  const invalidate = useInvalidateTransactions();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => unwrap(api.api.transactions[':id'].$delete({ param: { id } })),
-    onSuccess: invalidate,
+    onSuccess: ({ backInInbox }) => {
+      void invalidateFor(queryClient, 'money');
+      if (backInInbox) void invalidateFor(queryClient, 'bankSync');
+    },
   });
 }
 
@@ -112,8 +116,11 @@ export function useImportPreview(input: ImportInput | null) {
 /** The real import: the same rows with `dryRun: false`. */
 export function useImportTransactions() {
   const invalidate = useInvalidateTransactions();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (json: ImportInput) => unwrap(api.api.transactions.import.$post({ json })),
     onSuccess: invalidate,
+    // A refused import means the preview is out of date: a bill it offered was paid meanwhile (#171).
+    onError: () => queryClient.invalidateQueries({ queryKey: [queryKeys.importPreview] }),
   });
 }

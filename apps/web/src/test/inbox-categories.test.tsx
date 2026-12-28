@@ -58,6 +58,7 @@ const row = (over: Record<string, unknown>) => ({
   description: null,
   duplicate: false,
   possibleDuplicate: false,
+  bills: [],
   pairRowId: null,
   absorbedInto: null,
   suggestedCategoryId: null,
@@ -161,12 +162,17 @@ describe('categories in the review inbox', () => {
     for (const title of ['Mercadona', 'Farmacia', 'Nomina'])
       fireEvent.click(screen.getByRole('checkbox', { name: m.inbox_select_row({ title }) }));
 
+    fireEvent.click(screen.getByRole('button', { name: m.selection_more() }));
     // Mixed kinds get one bulk picker per kind, so an expense category never lands on an income.
     const bulkExpense = screen.getByLabelText(m.inbox_bulk_expense()) as HTMLSelectElement;
     const bulkIncome = screen.getByLabelText(m.inbox_bulk_income()) as HTMLSelectElement;
     expect(within(bulkIncome).queryByRole('option', { name: 'Food' })).toBeNull();
     fireEvent.change(bulkExpense, { target: { value: 'cat-home' } });
     fireEvent.change(bulkIncome, { target: { value: 'cat-freelance' } });
+
+    expect(bulkExpense.value).toBe('cat-home');
+    // The open sheet hides the page from a screen reader, so it closes before the rest.
+    fireEvent.click(screen.getAllByRole('button', { name: m.action_close() })[0]!);
 
     // The bulk choice replaces the suggestion marks of the rows it covered.
     expect(

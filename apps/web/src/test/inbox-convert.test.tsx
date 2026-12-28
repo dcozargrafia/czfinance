@@ -110,6 +110,7 @@ const row = (over: Record<string, unknown>) => ({
   description: null,
   duplicate: false,
   possibleDuplicate: false,
+  bills: [],
   pairRowId: null,
   ...over,
 });
@@ -211,7 +212,9 @@ describe('converting waiting movements into transfers', () => {
 
     const convert = screen.getByRole('button', { name: m.inbox_convert() }) as HTMLButtonElement;
     expect(convert.disabled).toBe(true);
-    expect(convert.title).toBe(m.inbox_convert_duplicate());
+    expect(document.getElementById(convert.getAttribute('aria-describedby')!)?.textContent).toBe(
+      m.inbox_convert_duplicate(),
+    );
     // The sheet never opens, so there is no picker to book the double movement with.
     expect(screen.queryByLabelText(m.transactions_convert_to())).toBeNull();
   });
@@ -241,7 +244,7 @@ describe('pairing two waiting movements by hand', () => {
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_inbox_pair()));
   });
 
-  it('keeps the pair off, with the failing rule as its title, until the two rows match (S4)', async () => {
+  it('keeps the pair off, with the failing rule in words under it, until the two rows match (S4)', async () => {
     const differentAmounts = {
       ...TWO_ROWS,
       groups: [
@@ -261,6 +264,8 @@ describe('pairing two waiting movements by hand', () => {
 
     const pair = screen.getByRole('button', { name: m.inbox_pair_manual() }) as HTMLButtonElement;
     expect(pair.disabled).toBe(true);
-    expect(pair.title).toBe(m.transactions_merge_amount());
+    expect(document.getElementById(pair.getAttribute('aria-describedby')!)?.textContent).toBe(
+      m.transactions_merge_amount(),
+    );
   });
 });

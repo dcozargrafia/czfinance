@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import TransactionForm from '#/features/transactions/new-transaction-form';
 import type { Transaction } from '#/features/transactions/transactions-api';
-import { NewTransferForm } from '#/features/transfers/new-transfer-dialog';
+import { TransferForm } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';
 import { resetTimeZoneForTests, setUserTimeZone } from '#/shared/time-zone';
 import { calls, resetApi, respond } from '#/test/fake-api';
@@ -53,6 +53,8 @@ const movement = (occurredAt: string): Transaction => ({
   installmentMonths: null,
   transferId: null,
   recurringExpenseId: null,
+  reopensDueOn: null,
+  bankCharge: null,
   occurredAt,
   excluded: false,
 });
@@ -71,7 +73,7 @@ async function sentTo(path: string) {
 
 async function saveTransfer(day?: string) {
   wrap(
-    <NewTransferForm
+    <TransferForm
       close={() => {}}
       defaultFrom={{ type: 'product', id: 'p1' }}
       defaultTo={{ type: 'product', id: 'p2' }}

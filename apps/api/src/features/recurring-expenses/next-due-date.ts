@@ -22,3 +22,16 @@ export function nextDueDate(startsOn: string, current: string, frequency: Freque
   const targetMonth = target.getUTCMonth();
   return format(targetYear, targetMonth, Math.min(anchorDay, daysInMonth(targetYear, targetMonth)));
 }
+
+/** A recurring definition as far as its dates go. */
+export type Schedule = { startsOn: string; nextDueOn: string; frequency: Frequency; active: boolean };
+
+/**
+ * The due date that waits again when what settled it (a payment or a skip) is undone, or null when
+ * the schedule stays where it is. Only the last one settled goes back: with a later one settled,
+ * going back would ask for that one twice.
+ */
+export const reopenedDueDate = (schedule: Schedule | null | undefined, settledOn: string | null): string | null =>
+  schedule?.active && settledOn && nextDueDate(schedule.startsOn, settledOn, schedule.frequency) === schedule.nextDueOn
+    ? settledOn
+    : null;

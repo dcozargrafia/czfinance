@@ -63,7 +63,7 @@ export const transferTools = [
   toolDefinition({
     name: 'delete_transfer',
     description:
-      'Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. Confirm with the user first.',
+      'Delete a transfer recorded by mistake. Both balances go back as if it had never been recorded. When it settled a recurring transfer, that due date waits again (`reopenedOn`) unless a later one was settled. Confirm with the user first.',
     inputSchema: deleteTransferInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransfer(ctx.context.db, ctx.context.userId, input.id)),

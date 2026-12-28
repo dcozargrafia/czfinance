@@ -64,6 +64,10 @@ const median = (values: number[]) => {
 
 const toleranceFor = (anchor: number) => Math.max(TOLERANCE_FLOOR_CENTS, Math.round(anchor * TOLERANCE_RATE));
 
+/** Whether a charge is close enough to what a bill usually costs: electricity never repeats to the cent. */
+export const isSimilarAmount = (amountCents: number, usualCents: number) =>
+  Math.abs(amountCents - usualCents) <= toleranceFor(usualCents);
+
 const dayGap = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 const text = (charge: SubscriptionCharge) => charge.description?.trim() || charge.title?.trim() || '';

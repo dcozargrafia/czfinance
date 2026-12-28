@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { formatDay, today } from '#/shared/dates';
@@ -14,10 +14,26 @@ vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('#/features/spending/forecast-chart-graph', () => ({
   default: () => <p>{m.forecast_title()}</p>,
 }));
+// The search is a small store here, so choosing a day renders it as the router would.
+type Search = { month?: number; day?: string };
+const router = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    search: {} as Search,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    navigate: ({ search }: { search: (previous: Search) => Search }) => {
+      router.search = search(router.search);
+      listeners.forEach((listener) => listener());
+    },
+  };
+});
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
-  useSearch: () => ({}),
-  useNavigate: () => vi.fn(),
+  useSearch: () => useSyncExternalStore(router.subscribe, () => router.search),
+  useNavigate: () => router.navigate,
 }));
 
 const FORECAST = {
@@ -41,7 +57,9 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <CalendarPage />
+      <div data-page-scroll>
+        <CalendarPage />
+      </div>
     </QueryClientProvider>,
   );
 }
@@ -52,6 +70,7 @@ const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading
 describe('calendar page', () => {
   beforeEach(() => {
     resetApi();
+    router.search = {};
     setLocale('en', { reload: false });
   });
   afterEach(() => {
@@ -59,7 +78,7 @@ describe('calendar page', () => {
     vi.clearAllMocks();
   });
 
-  it('numbers the month forecast between the month and the chosen day (T3)', async () => {
+  it('numbers the chosen day between the month and its forecast (#179)', async () => {
     respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
     respond('calendar.$get', { days: [], due: [] });
     respond('spending.by-category.$get', { currencies: [] });
@@ -73,8 +92,8 @@ describe('calendar page', () => {
 
     const titles = headings();
     expect(titles[0]).toMatch(/^01/);
-    expect(titles[1]).toBe(`02${m.calendar_forecast()}`);
-    expect(titles[2]).toBe(`03${formatDay(today())}`);
+    expect(titles[1]).toBe(`02${formatDay(today())}`);
+    expect(titles[2]).toBe(`03${m.calendar_forecast()}`);
   });
 
   it('keeps the month totals and the chosen day due list (preserve)', async () => {
@@ -103,7 +122,7 @@ describe('calendar page', () => {
     expect(await screen.findByText('Internet')).toBeTruthy();
     expect(screen.getByText(formatMoney(12.5, 'EUR'))).toBeTruthy();
     expect(screen.getByText(formatSignedAmount('expense', 30, 'EUR'))).toBeTruthy();
-    expect(headings().at(-1)).toBe(`03${formatDay(today())}`);
+    expect(headings()[1]).toBe(`02${formatDay(today())}`);
   });
 
   it('counts only the month share of a purchase in installments, and says so (#168)', async () => {
@@ -155,5 +174,67 @@ describe('calendar page', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('Spending is down');
     expect(figure(m.overview_spent())).toBe('—');
+  });
+
+  describe('choosing a day on a phone (#179)', () => {
+    const scrollBy = vi.fn();
+    const cells = () => screen.getAllByRole('button', { pressed: false });
+    /** Only layout is faked: the page shows 65-779 and the grid ends at 820, as on a 390x844 phone. */
+    const onScreen = ({ phone = true, reducedMotion = false } = {}) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('motion') ? reducedMotion : phone }));
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const isPage = this.hasAttribute('data-page-scroll');
+        return { top: isPage ? 65 : 484, bottom: isPage ? 779 : 820 } as DOMRect;
+      });
+      Element.prototype.scrollBy = scrollBy;
+    };
+
+    beforeEach(() => {
+      respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
+      respond('calendar.$get', { days: [], due: [] });
+      respond('spending.by-category.$get', { currencies: [] });
+      respond('transactions.$get', []);
+      respond('spending.forecast.$get', FORECAST);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('scrolls to its detail once it is on the page', async () => {
+      onScreen();
+      router.search = { month: -1 };
+      renderPage();
+      expect(headings()).toHaveLength(2);
+      scrollBy.mockImplementation(() => expect(headings()).toHaveLength(3));
+
+      fireEvent.click(cells()[0]!);
+      await waitFor(() => expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 353, behavior: 'smooth' }));
+    });
+
+    it('scrolls to today too, chosen by default on entering', () => {
+      onScreen({ reducedMotion: true });
+      renderPage();
+      expect(scrollBy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { pressed: true }));
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 353, behavior: 'instant' });
+    });
+
+    it('does not move the page for a day that comes from the URL', async () => {
+      onScreen();
+      router.search = { day: `${today().slice(0, 7)}-01` };
+      renderPage();
+      await screen.findByText(m.calendar_day_empty());
+      expect(scrollBy).not.toHaveBeenCalled();
+    });
+
+    it('does not move the page on a wide screen, where the cells have the amounts', () => {
+      onScreen({ phone: false });
+      renderPage();
+      fireEvent.click(cells()[0]!);
+      expect(headings()[1]).not.toBe(`02${formatDay(today())}`);
+      expect(scrollBy).not.toHaveBeenCalled();
+    });
   });
 });

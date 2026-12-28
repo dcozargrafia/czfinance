@@ -6,6 +6,7 @@ import { queryKeys } from '#/shared/query-keys';
 
 export type Transfer = InferResponseType<typeof api.api.transfers.$get, 200>[number];
 export type NewTransfer = InferRequestType<typeof api.api.transfers.$post>['json'];
+export type TransferPatch = InferRequestType<(typeof api.api.transfers)[':id']['$patch']>['json'];
 export type TransferFilters = InferRequestType<typeof api.api.transfers.$get>['query'];
 
 /** The whole list, a page at a time. A write refreshes every loaded page in order, each from the new end of the one before. */
@@ -28,6 +29,15 @@ export function useCreateTransfer() {
   const invalidate = useInvalidateTransfers();
   return useMutation({
     mutationFn: async (json: NewTransfer) => unwrap(api.api.transfers.$post({ json })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateTransfer() {
+  const invalidate = useInvalidateTransfers();
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: TransferPatch }) =>
+      unwrap(api.api.transfers[':id'].$patch({ param: { id }, json })),
     onSuccess: invalidate,
   });
 }

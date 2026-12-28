@@ -110,12 +110,13 @@ function guardedRecurringInsert(
     sql: `with history (still_free) as (${stillFree})
     insert into recurring_transfer (
       id, user_id, name, amount_cents, currency, from_product_id, from_cash_wallet_id,
-      to_product_id, to_cash_wallet_id, frequency, starts_on, next_due_on, notified_on, push_notified_on, converted_from_id
+      to_product_id, to_cash_wallet_id, frequency, starts_on, next_due_on, notified_on, push_notified_on,
+      skipped_on, converted_from_id
     )
     select ?, ?, ?, ?, ?,
       case when (select still_free from history) then ? else null end,
       case when (select still_free from history) then ? else null end,
-      ?, ?, ?, ?, ?, ?, ?, ?`,
+      ?, ?, ?, ?, ?, ?, ?, ?, ?`,
     params: [
       movements,
       userId,
@@ -134,6 +135,7 @@ function guardedRecurringInsert(
       values.nextDueOn,
       values.notifiedOn ?? null,
       values.pushNotifiedOn ?? null,
+      values.skippedOn ?? null,
       values.convertedFromId ?? null,
     ],
   };
@@ -192,6 +194,7 @@ export async function convertRecurringExpense(
     // it, the transfer must not announce it again under its own event.
     notifiedOn: item.notifiedOn,
     pushNotifiedOn: item.pushNotifiedOn,
+    skippedOn: item.skippedOn,
     convertedFromId: item.id,
   };
   const stopExpense = db

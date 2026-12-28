@@ -45,18 +45,20 @@ All tables have `id` (text UUID, except where noted), `user_id` (FK → `user`, 
 | `card` | `product_id`, `kind` (`debit` \| `credit`), `name`, `last4?`, `credit_limit_cents?`, `statement_day?`, `due_day?`, `brand?`, `interest_rate_bps?`, `interest_rate_period?`, `color?` | A **source**. Currency = its product's currency. `brand` is `visa` \| `mastercard` \| `amex` \| `diners` \| `other`; `interest_rate_period` is `monthly` (MV) or `annual` (EA), and the rate belongs to a credit card. `color` is presentation only. |
 | `card_statement` | `card_id`, `closed_on`, `due_on`, `payment_cents` | What a credit card's statement asks for after one cut (D16), in the card's currency. `card_id` + `closed_on` is unique: recording the same cut again replaces the payment. |
 | `category` | `name?`, `kind` (`expense` \| `income`), `system_key?` | System categories (`fx_loss`, `fx_gain`, `bank_fees`, `other_expense`, `other_income`) have a key and no stored name; the name is translated on read. An import row without a category is booked in `other_expense` / `other_income`. |
-| `transaction` | `type` (`income` \| `expense`), `amount_cents`, `currency`, **source** (`product_id?` \| `cash_wallet_id?` \| `card_id?`), `primary_amount_cents?`, `category_id`, `recurring_expense_id?`, `transfer_id?`, `title?`, `statement_title?`, `description?`, `installment_months?`, `excluded`, `occurred_at` | `primary_amount_cents` only for a credit-card charge in a foreign currency. `transfer_id` links the fee and FX entries a transfer created. `title` names the transaction in a list, `description` holds the details (D15). `statement_title` is the statement text of an imported or bank movement, kept when the user renames its title (#131); null for one recorded by hand. `installment_months` spreads an expense over the months it belongs to: what a month spent counts only its share, while the movement keeps its date and its amount. |
+| `transaction` | `type` (`income` \| `expense`), `amount_cents`, `currency`, **source** (`product_id?` \| `cash_wallet_id?` \| `card_id?`), `primary_amount_cents?`, `category_id`, `recurring_expense_id?`, `paid_due_on?`, `transfer_id?`, `title?`, `statement_title?`, `description?`, `installment_months?`, `excluded`, `occurred_at` | `primary_amount_cents` only for a credit-card charge in a foreign currency. `transfer_id` links the fee and FX entries a transfer created. `paid_due_on` is the due date of the recurring expense it paid (#173); null when it paid none. `title` names the transaction in a list, `description` holds the details (D15). `statement_title` is the statement text of an imported or bank movement, kept when the user renames its title (#131); null for one recorded by hand. `installment_months` spreads an expense over the months it belongs to: what a month spent counts only its share, while the movement keeps its date and its amount. |
 | `transfer` | **from** (`from_product_id?` \| `from_cash_wallet_id?`), **to** (`to_product_id?` \| `to_cash_wallet_id?` \| `to_card_id?`), `sent_amount_cents`, `sent_currency`, `received_amount_cents`, `received_currency`, `fee_cents?`, `cost_basis_cents?`, `note?`, `sent_at`, `received_at?` | `cost_basis_cents` = purchase-day value released when paying foreign card debt. |
 | `balance_adjustment` | **source** (one of three), `currency`, `observed_balance_cents`, `delta_cents`, `is_opening`, `note?`, `adjusted_at` | For a card, the balance is the debt in that currency. `is_opening` is decided when the row is written (see Opening balances); a later import or edit would make it impossible to tell. |
-| `recurring_expense` | `name`, `amount_cents`, `currency`, **source**, `category_id`, `frequency` (`weekly` \| `monthly` \| `yearly`), `starts_on`, `next_due_on`, `active` | Dates are calendar dates (`YYYY-MM-DD`) in the user's timezone. |
+| `recurring_expense` | `name`, `amount_cents`, `currency`, **source**, `category_id`, `frequency` (`weekly` \| `monthly` \| `yearly`), `starts_on`, `next_due_on`, `skipped_on?`, `active` | Dates are calendar dates (`YYYY-MM-DD`) in the user's timezone. `skipped_on` is the last due date skipped, so the skip can be undone. |
 | `budget` | `category_id`, `amount_cents`, `currency` | One limit per category: `user_id` + `category_id` is unique. What the category may spend in a month; the spent is read from that month's expenses. |
 | `savings_goal` | `name`, `target_cents`, `currency`, `target_date?`, `active` | What the user is saving for. With a `target_date`, the goal also asks for a share of what is left every month. |
 | `savings_contribution` | `goal_id`, `amount_cents`, `contributed_on` | What the user put into a goal; the goal's progress is their sum. `contributed_on` is a calendar date in the user's timezone. |
-| `expected_income` | `name`, `amount_cents`, `currency`, `frequency` (`weekly` \| `biweekly` \| `monthly` \| `irregular`), `next_on`, `active` | The money the user expects. `next_on` is the anchor the occurrences count from (`YYYY-MM-DD`), and the forecast adds each one on its day. |
+| `expected_income` | `name`, `amount_cents`, `currency`, `frequency` (`weekly` \| `biweekly` \| `monthly` \| `irregular`), `next_on`, `active` | The money the user expects. `next_on` is the anchor the occurrences count from (`YYYY-MM-DD`): an edit moves it only with a new date or frequency, and the forecast adds each one on its day. |
 | `webhook` | `url`, `secret`, `active` | A public https endpoint the app posts to when a bill falls due. The `X-DQFinance-Signature` header is `t=<unix seconds>,v1=<hex>`, where `<hex>` is the HMAC-SHA256 of `${t}.${body}` made with `secret` (the receiver recomputes it, compares in constant time, and refuses a `t` older than five minutes); the secret is never returned, only its last 4 characters; `X-DQFinance-Delivery` carries `${billId}:${dueOn}` so a receiver can drop a repeated announcement. |
 | `document` | **source**, `name`, `content_type`, `size_bytes`, `r2_key` | A file attached to a source (contract, terms, fee table), stored in the R2 bucket `DOCUMENTS` under a key namespaced by `user_id`. PDF or image, up to 10 MB. |
 
 **Source columns.** A source is stored as three nullable foreign keys plus a `CHECK` that exactly one is set. This keeps referential integrity in the database (no "type + id" text pairs).
+
+**Editing a transfer.** One that arrived the moment it left moves whole to its new date; an arrival recorded apart keeps its own, and the money cannot leave after it.
 
 **Currency rules.**
 
@@ -93,6 +95,14 @@ Card total in its own currency = debt in its currency + Σ over foreign currenci
 
 **Yield estimate.** `balance × ((1 + rate)^(1/12) − 1)` a month and `balance × ((1 + rate)^(1/365) − 1)` a day, from `annual_rate_bps`. An estimate shown as "≈": the real interest arrives as an income or an adjustment (D2), never from this field.
 
+**Forecast pace.** What the forecast subtracts each day from tomorrow on, for the spending nobody can date (`normal-week.ts`): the **normal week** divided by 7. The normal week is the median of the last 8 complete weeks, counted back from yesterday in the user's timezone, and a week without spending is zero.
+
+- **Counts:** expenses in the primary currency paid from a product, a cash wallet or a debit card. One spread over months counts whole, in the week it was paid, because the money left then; budgets and spending still see it in parts.
+- **Does not count:** a recurring expense's movements (projected on their dates), credit card purchases (the statement carries them, D16), excluded transactions, transfers and adjustments (D3).
+- **A large payment** made by hand, a rent for example, makes its own week large and leaves the one in the middle nearly alone. It is not lost: today's balance already lacks it. The next one is only projected if it is a recurring expense.
+- **Fewer than 3 complete weeks** since the first expense paid that way: there is no pace (`null`), the screen says so, and the line moves by what is known alone.
+- **Known limit:** whoever spends in fewer than half of the weeks has a pace of 0.
+
 ## FX difference on card payments (D7)
 
 For a payment of `paid_units` of foreign currency `k` on card `C`, sent from a source in the card's currency:
@@ -123,18 +133,36 @@ difference        = sent_amount − released_basis
 
 - Pending = `active` and `next_due_on ≤ today` (in the user's timezone).
 - **Confirm** creates a transaction (amount and date editable, defaults from the recurring expense), links it, and advances `next_due_on`.
-- **Skip** only advances `next_due_on`.
+- **Skip** advances `next_due_on` and keeps the date in `skipped_on`.
+- **Undo** (#173): only the last due date settled goes back, whether it was paid or skipped (`reopenedDueDate` in `recurring-expenses/next-due-date.ts`). With a later one settled, going back would ask for that one twice, so the schedule stays.
+  - **A confirmation** is undone by deleting its movement, from the toast, its details or MCP. The movement knows the date it paid (`paid_due_on`); one linked to the bill afterwards, or recorded before #173, has none and moves nothing.
+  - **A skip** leaves no movement, so it is undone from the toast or from its row in `/recurring`, until the next due date is settled. Of several skips in a row only the last one comes back.
+  - **A charge accepted from the inbox** goes back there when its expense is deleted, also when it had joined an expense recorded by hand. One from a statement is imported again.
+  - The reminder already sent for that date is not sent again: the announced dates only move forward.
+  - **Recurring transfers** follow the same rule, by deleting the transfer or undoing it to the inbox.
+- **Edit** (#172): name, amount, source, currency (credit cards), category, frequency and the next due date. Only what is still to come changes: past movements keep their amount and their link. The rule for the dates is `recurring-expenses/edit-schedule.ts`, and a recurring transfer follows it too:
+  - **A new date is the new day.** `starts_on` moves to it, so the later ones repeat from there. With the date untouched it stays (a Feb 28 may stand for the 31st), except when leaving weekly.
+  - **Never a date already settled:** the next due date stays after the last one paid or skipped, or it would be asked for twice.
+  - **Undo still works** when paying that date again leads to the same next due date; otherwise the schedule stays, and the user corrects the date by hand.
+  - **Reminders:** a date earlier than the announced one is announced too; a new price alone announces nothing. A date moved away and back may be announced twice.
+  - **Two devices:** a date or a frequency edited over a due date settled elsewhere is refused (`recurring_changed`); any other field goes in.
+  - **Another currency** needs the amount again.
+- **A bank charge may be the bill** (#171). The import preview and the inbox say so, and the row is that bill only when the user leaves it picked:
+  - **Match:** the same account (a debit card's bill counts as its account's, where the bank brings the charge) and currency, at most 3 days away, and the exact amount or up to 15% off. An expense already recorded is measured from its own day and from the due date it paid (`paid_due_on`), since a late confirmation carries the day it was made. A bill in another currency than its account is not matched.
+  - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
+  - **Pays a due date:** the charge is booked with the bill's name, category and link, and `next_due_on` advances. A due date takes one charge, and an earlier one still waiting has to be paid or skipped first.
+  - **Joins an expense already recorded:** no second expense. It takes the bank's amount, day, statement text and id, and keeps its title and category, so importing again finds a duplicate.
 - Monthly and yearly advances keep the day of `starts_on`, clamped to the month's last day (Jan 31 → Feb 28 → Mar 31).
 
 ## Statement import
 
-One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, occurredAt, title?, statementTitle?, description?, categoryId? }`; `occurredAt` is a calendar date or an ISO datetime.
+One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, occurredAt, title?, statementTitle?, description?, categoryId?, bill? }`; `occurredAt` is a calendar date or an ISO datetime.
 
 - **Statement text:** `statementTitle` is the statement's own text when `title` is a name given to it; without it, the title is the statement text. Every imported movement stores it in `statement_title`, and the duplicate check reads it (for a recorded movement, `statement_title`, else its title), so a renamed row is still recognised.
 - **Duplicate:** same source, same type, same amount in cents, the same calendar day in the user's timezone (`user_settings.timezone`), and a statement text or a description both rows carry matches. Existing movements on those days and earlier rows of the same batch both count; the first occurrence wins.
 - **Category:** the row's `categoryId` when given (its kind must match the type), else the system `other_expense` / `other_income`, translated on read.
-- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), and writes nothing.
-- **Write:** the non-duplicate rows in one atomic `db.batch` of 8-row INSERTs (D1 allows 100 bound parameters per statement), so it applies entirely or not at all. Returns `{ created, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
+- **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), and `bills`, the recurring expenses it may be, each with the `key` a row's `bill` takes ([Recurring expenses](#recurring-expenses-d11)). It writes nothing.
+- **Write:** the non-duplicate rows in one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement), with the bills it pays or joins, so it applies entirely or not at all. Returns `{ created, joined, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
 
 Agents parse the statement themselves and always preview first (`docs/mcp.md#importing-a-statement`).
 
