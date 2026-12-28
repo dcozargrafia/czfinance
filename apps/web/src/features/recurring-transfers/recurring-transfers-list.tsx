@@ -2,6 +2,7 @@ import { m } from '#/shared/i18n';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
+import { SkippedDue } from '#/shared/ui/skipped-due';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +21,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
 import { NewRecurringTransferForm } from './new-recurring-transfer-form';
-import { useDeleteRecurringTransfer, type RecurringTransfer } from './recurring-transfers-api';
+import {
+  useDeleteRecurringTransfer,
+  useUndoSkipRecurringTransfer,
+  type RecurringTransfer,
+} from './recurring-transfers-api';
 
 /** The schedule of the recurring transfers: what repeats, where the money goes, and when it is next due. */
 export function RecurringTransfersList({
@@ -33,6 +38,7 @@ export function RecurringTransfersList({
   error: Error | null;
 }) {
   const remove = useDeleteRecurringTransfer();
+  const undoSkip = useUndoSkipRecurringTransfer();
 
   return (
     <div className="grid content-start min-w-0 gap-5">
@@ -80,6 +86,14 @@ export function RecurringTransfersList({
                   {item.from.name} → {item.to.name}
                   {` / ${m.recurring_next_due({ date: formatDay(item.nextDueOn) })}`}
                 </p>
+                {item.undoableSkip && (
+                  <SkippedDue
+                    name={item.name}
+                    skippedOn={item.undoableSkip}
+                    pending={undoSkip.isPending}
+                    undo={() => undoSkip.mutateAsync({ id: item.id, dueOn: item.undoableSkip! })}
+                  />
+                )}
               </div>
               <div className="ml-auto flex items-center gap-3">
                 <span className="font-medium text-ink tabular-nums">{formatMoney(item.amount, item.currency)}</span>
