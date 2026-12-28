@@ -1,6 +1,6 @@
 ### Fixed
 
-- **Small visual and wording faults** (PR #000, #182) — **Daniel Cózar** (`@dcozargrafia`):
+- **Small visual and wording faults** (PR #210, #182) — **Daniel Cózar** (`@dcozargrafia`):
   - The labels at the side of the balance charts show whole: "19.5K" no longer reads "9.5K".
   - A credit card's amount on the overview lines up on the right like the others.
   - A notice ("Movement saved") no longer covers the "+" and the bottom bar: it takes a row of its own above them, and the page stays still when it comes and goes.
