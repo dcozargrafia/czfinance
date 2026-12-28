@@ -24,7 +24,8 @@ export const convertedMovement = z.object({
   primaryAmountCents: z.number().int().positive().nullable(),
   categoryId: z.string().min(1),
   recurringExpenseId: z.string().nullable(),
-  // Snapshots written before these columns were kept read them as empty.
+  // Snapshots written before a column was kept read it as its default.
+  paidDueOn: z.string().nullable().default(null),
   recurringTransferId: z.string().nullable().default(null),
   title: z.string().nullable(),
   statementTitle: z.string().nullable().default(null),
@@ -59,6 +60,7 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     primaryAmountCents: row.primaryAmountCents,
     categoryId: row.categoryId,
     recurringExpenseId: row.recurringExpenseId,
+    paidDueOn: row.paidDueOn,
     recurringTransferId: row.recurringTransferId,
     title: row.title,
     statementTitle: row.statementTitle,
@@ -89,6 +91,7 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
     primaryAmountCents: m.primaryAmountCents,
     categoryId: m.categoryId,
     recurringExpenseId: m.recurringExpenseId,
+    paidDueOn: m.paidDueOn,
     recurringTransferId: m.recurringTransferId,
     title: m.title,
     statementTitle: m.statementTitle,

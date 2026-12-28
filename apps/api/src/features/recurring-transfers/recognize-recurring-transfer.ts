@@ -31,14 +31,6 @@ export type BookedTransfer = {
 const shiftDay = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/**
- * Whether a due date sits close enough to the day the bank booked the money to be the one that
- * movement paid. Undo reads the same window in reverse, to tell a row nobody moved since from one
- * the user already confirmed or skipped.
- */
-export const inDueWindow = (dueOn: string, bookedOn: string): boolean =>
-  dueOn >= shiftDay(bookedOn, -DUE_WINDOW_DAYS) && dueOn <= shiftDay(bookedOn, DUE_WINDOW_DAYS);
-
 /** One side of a transfer compared as it is stored: `eq` never matches the side that is not there. */
 const sameSide = (column: SQLiteColumn, value: string | null): SQL =>
   value === null ? isNull(column) : eq(column, value);
@@ -92,7 +84,7 @@ export async function recognizeRecurringTransfer(
     const nextDueOn = await advanceRecurringTransfer(db, userId, due);
     await db
       .update(transfer)
-      .set({ recurringTransferId: due.id })
+      .set({ recurringTransferId: due.id, paidDueOn: due.nextDueOn })
       .where(and(eq(transfer.id, transferId), eq(transfer.userId, userId)));
     return { recurringTransferId: due.id, nextDueOn };
   } catch (error) {

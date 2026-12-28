@@ -217,11 +217,14 @@ describe('recurring transfers on the recurring screen', () => {
       param: { id: 'rt1' },
       json: { amountCents: 2550 },
     });
-    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_recurring_transfer_confirmed()));
+    await waitFor(() =>
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_recurring_transfer_confirmed(), expect.anything()),
+    );
   });
 
   it('skips a due transfer without recording anything', async () => {
     renderPage({ transfers: [TRANSFER] });
+    respond('recurring-transfers.:id.skip.$post', { nextDueOn: '2020-02-05', skippedOn: '2020-01-05' });
 
     fireEvent.click(await screen.findByRole('button', { name: m.action_skip() }));
 

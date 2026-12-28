@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
 import { fromCents } from '../../shared/money';
 import { cashWallet, product } from '../accounts/account.schema';
+import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringTransfer } from './recurring-transfer.schema';
 
 // Both sides are the same two tables, so each one needs its own alias.
@@ -44,5 +45,7 @@ export async function listRecurringTransfers(db: Db, userId: string) {
     startsOn: item.startsOn,
     nextDueOn: item.nextDueOn,
     active: item.active,
+    /** The skipped due date that can still come back; null once another one is settled. */
+    undoableSkip: reopenedDueDate(item, item.skippedOn),
   }));
 }

@@ -29,6 +29,9 @@ export const transaction = sqliteTable(
       .notNull()
       .references(() => category.id, { onDelete: 'restrict' }),
     recurringExpenseId: text('recurring_expense_id').references(() => recurringExpense.id, { onDelete: 'set null' }),
+    // The due date of the recurring expense this movement paid, so deleting it can put that date back.
+    // Null when it paid none, or was linked to the recurring expense afterwards.
+    paidDueOn: text('paid_due_on'),
     // The recurring transfer this movement confirmed; its own row stays untouched when it goes.
     recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
     // Fee and FX difference entries created by a transfer; deleted with it.

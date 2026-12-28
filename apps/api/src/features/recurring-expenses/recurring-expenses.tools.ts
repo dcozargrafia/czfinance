@@ -8,6 +8,8 @@ import {
   deleteRecurringExpense,
   skipRecurringExpense,
   skipRecurringExpenseInput,
+  undoSkipRecurringExpense,
+  undoSkipRecurringExpenseInput,
 } from './confirm-recurring-expense';
 import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
 import { listRecurringExpenses, listRecurringExpensesInput } from './list-recurring-expenses';
@@ -50,4 +52,11 @@ export const recurringExpenseTools = [
     description: 'Skip this occurrence of a recurring expense without recording anything (it was not charged).',
     inputSchema: skipRecurringExpenseInput,
   }).server<McpContext>((input, ctx) => skipRecurringExpense(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'undo_skip_recurring',
+    description:
+      'Bring back a due date of a recurring expense skipped by mistake. Only the last one, while no later one was confirmed or skipped. To undo a confirmation, delete its expense with delete_transaction.',
+    inputSchema: undoSkipRecurringExpenseInput,
+  }).server<McpContext>((input, ctx) => undoSkipRecurringExpense(ctx.context.db, ctx.context.userId, input)),
 ] as const;

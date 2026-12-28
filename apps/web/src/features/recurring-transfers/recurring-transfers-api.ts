@@ -109,6 +109,28 @@ export function useSkipRecurringTransfer() {
   });
 }
 
+/** Brings the last skipped due date back. A refusal means the list is stale, so it is read again too. */
+export function useUndoSkipRecurringTransfer() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async ({ id, dueOn }: { id: string; dueOn: string }) =>
+      unwrap(api.api['recurring-transfers'][':id']['undo-skip'].$post({ param: { id }, json: { dueOn } })),
+    onSettled: invalidate,
+  });
+}
+
+/**
+ * Undoes a confirmation by deleting the transfer it booked. The hook lives here because `transfers/`
+ * comes later in the dependency order.
+ */
+export function useUndoRecurringTransferConfirm() {
+  const invalidate = useInvalidateRecurringTransfers();
+  return useMutation({
+    mutationFn: async (transferId: string) => unwrap(api.api.transfers[':id'].$delete({ param: { id: transferId } })),
+    onSettled: invalidate,
+  });
+}
+
 export function useDeleteRecurringTransfer() {
   const invalidate = useInvalidateRecurringTransfers();
   return useMutation({

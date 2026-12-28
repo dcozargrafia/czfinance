@@ -11,6 +11,7 @@ import { sourceRefOf } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
 import { requireSettings } from '../settings/get-settings';
+import { reopenedDueDate } from './next-due-date';
 import { recurringExpense } from './recurring-expense.schema';
 
 // The bank behind a source: the product's own bank account, and the one of a card's product.
@@ -83,5 +84,7 @@ export async function listRecurringExpenses(
     startsOn: item.startsOn,
     nextDueOn: item.nextDueOn,
     active: item.active,
+    /** The skipped due date that can still come back; null once another one is settled. */
+    undoableSkip: reopenedDueDate(item, item.skippedOn),
   }));
 }

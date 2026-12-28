@@ -2,15 +2,17 @@ import { m } from '#/shared/i18n';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { amountInput } from '#/shared/recurring-form';
+import { undoToast } from '#/shared/undo-toast';
 import { Button } from '@dqfinance/ui/button';
 import { Field, FieldError, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { rowsClass } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
-import { toast } from 'sonner';
 import {
   useConfirmRecurringTransfer,
   useSkipRecurringTransfer,
+  useUndoRecurringTransferConfirm,
+  useUndoSkipRecurringTransfer,
   type RecurringTransfer,
 } from './recurring-transfers-api';
 
@@ -29,6 +31,8 @@ function PendingItem({ item }: { item: RecurringTransfer }) {
   const { id, name, amount, currency, from, to, nextDueOn } = item;
   const confirm = useConfirmRecurringTransfer();
   const skip = useSkipRecurringTransfer();
+  const undoSkip = useUndoSkipRecurringTransfer();
+  const undoConfirm = useUndoRecurringTransferConfirm();
   const busy = confirm.isPending || skip.isPending;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -37,9 +41,24 @@ function PendingItem({ item }: { item: RecurringTransfer }) {
     const form = new FormData(event.currentTarget);
     confirm.mutate(
       { id, amount: Number(form.get('amount')) },
-      { onSuccess: () => toast.success(m.toast_recurring_transfer_confirmed()) },
+      {
+        onSuccess: ({ transferId }) =>
+          undoToast(m.toast_recurring_transfer_confirmed(), async () => {
+            const { reopenedOn } = await undoConfirm.mutateAsync(transferId);
+            return reopenedOn ? m.toast_recurring_undone() : m.transfers_deleted();
+          }),
+      },
     );
   }
+
+  const skipDue = () =>
+    skip.mutate(id, {
+      onSuccess: ({ skippedOn }) =>
+        undoToast(m.toast_recurring_skipped({ date: formatDay(skippedOn) }), async () => {
+          await undoSkip.mutateAsync({ id, dueOn: skippedOn });
+          return m.toast_recurring_undone();
+        }),
+    });
 
   return (
     <li className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -60,7 +79,7 @@ function PendingItem({ item }: { item: RecurringTransfer }) {
           {confirm.isPending && <Spinner data-icon="inline-start" />}
           {m.action_confirm()}
         </Button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => skip.mutate(id)}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={skipDue}>
           {m.action_skip()}
         </Button>
       </form>

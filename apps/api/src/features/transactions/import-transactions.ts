@@ -223,8 +223,13 @@ export async function importTransactions(
     if (verdicts[index]!.duplicate || pick?.movement) return [];
     // A charge that pays a bill is booked as confirming it would: its name, its category, its link.
     const booked = pick
-      ? { title: pick.bill.name, categoryId: billCategory.get(pick.bill.id)!, recurringExpenseId: pick.bill.id }
-      : { title: row.title, categoryId: categories[index]!.id, recurringExpenseId: null };
+      ? {
+          title: pick.bill.name,
+          categoryId: billCategory.get(pick.bill.id)!,
+          recurringExpenseId: pick.bill.id,
+          paidDueOn: pick.dueOn,
+        }
+      : { title: row.title, categoryId: categories[index]!.id, recurringExpenseId: null, paidDueOn: null };
     return [{ row, ...booked }];
   });
   const joins = rows.flatMap((row, index) => {
@@ -236,7 +241,7 @@ export async function importTransactions(
     const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row));
     const inserts = chunks(fresh, ROWS_PER_STATEMENT).map((chunk) =>
       db.insert(transaction).values(
-        chunk.map(({ row, title, categoryId, recurringExpenseId }) => ({
+        chunk.map(({ row, title, categoryId, recurringExpenseId, paidDueOn }) => ({
           userId,
           type: row.type,
           amountCents: row.amountCents,
@@ -244,6 +249,7 @@ export async function importTransactions(
           ...sourceColumns(source.ref),
           categoryId,
           recurringExpenseId,
+          paidDueOn,
           title,
           statementTitle: row.statementTitle,
           description: row.description,
@@ -294,8 +300,8 @@ const joinedOnCards = ({ movements }: SourceBills, ref: SourceRef): MovementFing
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value);
 
-/** 15 bound columns per row (the category, the bill, the statement text and the generated id included), so 6 rows keep one INSERT under D1's 100-variable limit. */
-const ROWS_PER_STATEMENT = 6;
+/** 17 bound columns per row (the category, the bill and its due date, the statement text and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
+const ROWS_PER_STATEMENT = 5;
 
 const chunks = <T>(rows: T[], size: number) =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));

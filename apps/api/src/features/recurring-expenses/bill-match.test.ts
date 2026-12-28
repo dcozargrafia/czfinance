@@ -27,6 +27,7 @@ const charge = (over: Partial<BillCharge> = {}): BillCharge => ({
 const recorded = (day: string, over: Partial<Bill['movements'][number]> = {}) => ({
   id: `movement-${day}`,
   day,
+  paidDueOn: null,
   amountCents: 1299,
   fromStatement: false,
   ...over,
@@ -89,16 +90,32 @@ test('a statement of three months pays three due dates, and a gap stops the prop
 
 test('an expense already recorded is found by its day and by the due date it paid', () => {
   // Due the 10th, confirmed the 19th, charged the 11th.
-  const confirmed = bill({ nextDueOn: '2026-12-10', movements: [recorded('2026-11-19')] });
+  const confirmed = bill({
+    nextDueOn: '2026-12-10',
+    movements: [recorded('2026-11-19', { paidDueOn: '2026-11-10' })],
+  });
   assert.deepEqual(suggested([charge({ day: '2026-11-11' })], [confirmed]), ['movement:movement-2026-11-19']);
   assert.deepEqual(suggested([charge({ day: '2026-11-19' })], [confirmed]), ['movement:movement-2026-11-19']);
   assert.deepEqual(keys([charge({ day: '2026-11-15' })], [confirmed]), [[]]);
+  // Linked to the bill afterwards, it paid no due date: only its own day counts.
+  const linked = bill({ nextDueOn: '2026-12-10', movements: [recorded('2026-11-19')] });
+  assert.deepEqual(keys([charge({ day: '2026-11-11' })], [linked]), [[]]);
+});
+
+test('the due date an expense paid is the stored one, not the last before it', () => {
+  // September paid in November, October and November skipped.
+  const late = bill({ nextDueOn: '2026-12-10', movements: [recorded('2026-11-19', { paidDueOn: '2026-09-10' })] });
+  assert.deepEqual(keys([charge({ day: '2026-09-11' })], [late]), [['movement:movement-2026-11-19']]);
+  assert.deepEqual(keys([charge({ day: '2026-11-11' })], [late]), [[]]);
 });
 
 test('two months confirmed on one day each meet the charge of their own month', () => {
   const confirmed = bill({
     nextDueOn: '2026-12-10',
-    movements: [recorded('2026-11-19', { id: 'a' }), recorded('2026-11-19', { id: 'b' })],
+    movements: [
+      recorded('2026-11-19', { id: 'a', paidDueOn: '2026-11-10' }),
+      recorded('2026-11-19', { id: 'b', paidDueOn: '2026-10-10' }),
+    ],
   });
   assert.deepEqual(suggested([charge({ day: '2026-10-11' }), charge({ day: '2026-11-11' })], [confirmed]), [
     'movement:b',

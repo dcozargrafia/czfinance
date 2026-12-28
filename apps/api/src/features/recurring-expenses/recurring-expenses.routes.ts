@@ -8,6 +8,8 @@ import {
   confirmRecurringExpenseInput,
   deleteRecurringExpense,
   skipRecurringExpense,
+  undoSkipRecurringExpense,
+  undoSkipRecurringExpenseInput,
 } from './confirm-recurring-expense';
 import { createRecurringExpense, createRecurringExpenseInput } from './create-recurring-expense';
 import { dismissSubscriptionSuggestion, dismissSubscriptionSuggestionInput } from './dismiss-subscription-suggestion';
@@ -37,4 +39,7 @@ export const recurringExpensesRoutes = new Hono<AppEnv>()
     ),
   )
   .post('/:id/skip', async (c) => c.json(await skipRecurringExpense(c.var.db, c.var.userId, { id: c.req.param('id') })))
+  .post('/:id/undo-skip', jsonBody(undoSkipRecurringExpenseInput.omit({ id: true })), async (c) =>
+    c.json(await undoSkipRecurringExpense(c.var.db, c.var.userId, { ...c.req.valid('json'), id: c.req.param('id') })),
+  )
   .delete('/:id', async (c) => c.json(await deleteRecurringExpense(c.var.db, c.var.userId, c.req.param('id'))));

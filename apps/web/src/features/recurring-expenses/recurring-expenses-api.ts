@@ -66,6 +66,16 @@ export function useSkipRecurring() {
   });
 }
 
+/** Brings the last skipped due date back. A refusal means the list is stale, so it is read again too. */
+export function useUndoSkipRecurring() {
+  const invalidate = useInvalidateRecurring();
+  return useMutation({
+    mutationFn: async ({ id, dueOn }: { id: string; dueOn: string }) =>
+      unwrap(api.api['recurring-expenses'][':id']['undo-skip'].$post({ param: { id }, json: { dueOn } })),
+    onSettled: invalidate,
+  });
+}
+
 /** Remembers a dismissal for good: only the suggestions list changes, nothing in the ledger. */
 export function useDismissSubscriptionSuggestion() {
   const queryClient = useQueryClient();
