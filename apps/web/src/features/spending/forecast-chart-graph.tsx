@@ -102,9 +102,9 @@ export default function ForecastChartGraph({
             </pattern>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          {/* Wide enough for "-120 mil": a narrower axis clips the minus sign. */}
+          {/* The labels change with the language, the currency and the amount: a fixed width cuts the long ones. */}
           <YAxis
-            width={72}
+            width="auto"
             tickCount={TICK_COUNT}
             tickLine={false}
             axisLine={false}
