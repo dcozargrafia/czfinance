@@ -7,6 +7,8 @@ import { afterCursor, cutPage, pageCursor, rowIdOf } from '../../shared/page-cur
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
+import { reopenedDueDate } from '../recurring-expenses/next-due-date';
+import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
 import { transferType, TRANSFER_TYPES } from './transfer-type';
 import { transfer } from './transfer.schema';
@@ -61,6 +63,7 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
       toCardBankId: toCardAccount.bankId,
       toCardBankName: toCardBank.name,
       toCardOwnLast4: card.last4,
+      schedule: recurringTransfer,
     })
     .from(transfer)
     // Every join hangs off an id taken from the user's own transfer row, so no other user's
@@ -77,6 +80,10 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
     .leftJoin(toCardProduct, eq(toCardProduct.id, card.productId))
     .leftJoin(toCardAccount, eq(toCardAccount.id, toCardProduct.bankAccountId))
     .leftJoin(toCardBank, eq(toCardBank.id, toCardAccount.bankId))
+    .leftJoin(
+      recurringTransfer,
+      and(eq(recurringTransfer.id, transfer.recurringTransferId), eq(recurringTransfer.userId, userId)),
+    )
     .where(
       and(
         eq(transfer.userId, userId),
@@ -163,6 +170,9 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
       converted: t.convertedFrom !== null,
       // The other origin: a transfer the inbox booked, whose rows go back to waiting when it is undone.
       fromInbox: fromInboxIds.has(t.id),
+      recurringTransferId: t.recurringTransferId,
+      /** The due date that waits again if this transfer is deleted or undone; null when none does. */
+      reopensDueOn: reopenedDueDate(j.schedule, t.paidDueOn),
       sentAt: t.sentAt.toISOString(),
       receivedAt: t.receivedAt?.toISOString() ?? null,
     };

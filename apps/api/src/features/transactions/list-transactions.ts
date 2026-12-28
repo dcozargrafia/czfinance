@@ -11,6 +11,9 @@ import { cardProduct } from './card-currency';
 import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
 import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
+import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
+import { reopenedDueDate } from '../recurring-expenses/next-due-date';
+import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { requireSettings } from '../settings/get-settings';
 import { dayFilter } from './day-filter';
 import { searchFilter, searchPattern } from './search-filter';
@@ -120,6 +123,11 @@ export async function listTransactionsPage(
       sourceLast4: sourceAccount.last4,
       cardBankName: cardBank.name,
       cardLast4: card.last4,
+      bill: recurringExpense,
+      fromInbox: sql<number>`case when ${transaction.recurringExpenseId} is null then 0 else exists (
+        select 1 from ${bankSyncRow}
+        where ${bankSyncRow.userId} = ${transaction.userId} and ${bankSyncRow.transactionId} = ${transaction.id}
+      ) end`,
     })
     .from(transaction)
     .leftJoin(product, eq(product.id, transaction.productId))
@@ -131,6 +139,10 @@ export async function listTransactionsPage(
     .leftJoin(sourceBank, eq(sourceBank.id, sourceAccount.bankId))
     .leftJoin(cardAccount, eq(cardAccount.id, cardProduct.bankAccountId))
     .leftJoin(cardBank, eq(cardBank.id, cardAccount.bankId))
+    .leftJoin(
+      recurringExpense,
+      and(eq(recurringExpense.id, transaction.recurringExpenseId), eq(recurringExpense.userId, userId)),
+    )
     .where(
       and(
         transactionFilters(userId, input, timezone, locale),
@@ -167,6 +179,10 @@ export async function listTransactionsPage(
     excluded: t.excluded,
     transferId: t.transferId,
     recurringExpenseId: t.recurringExpenseId,
+    /** The due date of its recurring expense that waits again if this movement is deleted; null when none does. */
+    reopensDueOn: reopenedDueDate(joined.bill, t.paidDueOn),
+    /** Deleting it sends the bank's charge back to the inbox. */
+    returnsToInbox: joined.fromInbox === 1,
     occurredAt: t.occurredAt.toISOString(),
   }));
   return { items, nextCursor };

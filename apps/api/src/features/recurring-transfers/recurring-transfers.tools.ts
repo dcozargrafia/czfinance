@@ -7,6 +7,8 @@ import {
   confirmRecurringTransferInput,
   skipRecurringTransfer,
   skipRecurringTransferInput,
+  undoSkipRecurringTransfer,
+  undoSkipRecurringTransferInput,
 } from './confirm-recurring-transfer';
 import { convertRecurringExpense, convertRecurringExpenseInput } from './convert-recurring-expense';
 import { createRecurringTransfer, createRecurringTransferInput } from './create-recurring-transfer';
@@ -46,6 +48,13 @@ export const recurringTransferTools = [
       'Skip this due date of a recurring transfer without moving any money, and move it to its next due date.',
     inputSchema: skipRecurringTransferInput,
   }).server<McpContext>((input, ctx) => skipRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
+
+  toolDefinition({
+    name: 'undo_skip_recurring_transfer',
+    description:
+      'Bring back a due date of a recurring transfer skipped by mistake. Only the last one, while no later one was confirmed or skipped. To undo a confirmation, delete its transfer with delete_transfer.',
+    inputSchema: undoSkipRecurringTransferInput,
+  }).server<McpContext>((input, ctx) => undoSkipRecurringTransfer(ctx.context.db, ctx.context.userId, input)),
 
   toolDefinition({
     name: 'delete_recurring_transfer',

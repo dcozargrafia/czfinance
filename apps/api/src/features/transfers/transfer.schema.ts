@@ -33,8 +33,10 @@ export const transfer = sqliteTable(
     // aggregate that reads transactions, and D3 forbids a transfer from being either. Kept here so
     // "Undo" can put the exact rows back instead of guessing at them.
     convertedFrom: text('converted_from'),
-    // The recurring transfer whose due date this transfer settled; set by the inbox recognition (S2).
+    // The recurring transfer whose due date this transfer settled: confirmed by hand, or recognised in the inbox (S2).
     recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
+    // The due date it settled, so deleting or undoing the transfer can put it back.
+    paidDueOn: text('paid_due_on'),
     sentAt: timestamp('sent_at').notNull(),
     // Null while in transit.
     receivedAt: timestamp('received_at'),

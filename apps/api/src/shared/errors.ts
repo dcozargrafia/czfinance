@@ -48,6 +48,7 @@ export const ERROR_CODES = [
   'webhook_limit',
   'guest_not_allowed',
   'recurring_already_confirmed',
+  'recurring_skip_not_undoable',
   'bill_changed',
   'bill_paid_twice',
   'bill_earlier_due',

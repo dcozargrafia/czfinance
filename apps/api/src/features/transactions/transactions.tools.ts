@@ -75,7 +75,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'delete_transaction',
     description:
-      'Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted.',
+      'Delete an income or expense recorded by mistake. Confirm with the user first. Transfer movements cannot be deleted. When it paid a recurring expense, that due date waits again (`reopenedOn`) unless a later one was settled, and a charge accepted from the bank inbox goes back there (`backInInbox`).',
     inputSchema: deleteTransactionInput,
     metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteTransaction(ctx.context.db, ctx.context.userId, input.id)),
