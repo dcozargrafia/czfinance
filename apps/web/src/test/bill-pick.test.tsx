@@ -147,7 +147,7 @@ describe('a charge that may be a recurring expense, in the import (#171)', () =>
 
   it('says beside the button what the import does to the bills, and follows each pick', async () => {
     await openPreview();
-    const summary = () => screen.getByRole('status').textContent;
+    const summary = () => screen.getAllByRole('status')[0]!.textContent;
     expect(summary()).toBe(`${m.bill_summary_joins({ count: 1 })} ${m.bill_summary_pays({ count: 1 })}`);
     fireEvent.change(billField('RECIBO'), { target: { value: '' } });
     expect(summary()).toBe(m.bill_summary_pays({ count: 1 }));
