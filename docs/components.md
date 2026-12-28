@@ -33,6 +33,7 @@ These stay in `apps/web/src/shared/ui/`, because each one is CZFinance:
 | `plan-row.tsx` | A row of the monthly plan: name and amount, details, and the actions on their own line, which wraps. |
 | `next-due-field.tsx` | The next due date in the edit forms of a recurring expense or transfer. |
 | `list-more.tsx` | The end of a list read page by page ("See more"): bound to its query and to the catalog. |
+| `selection-actions.tsx` | What joins a list, its ticked rows and the shell: `SelectionActions` draws the package's `SelectionBar` in the shell's `SelectionSlot`, `SelectionTick` is the checkbox with its way to the actions, `SelectionMore` the sheet for the rest. Bound to the shell and to the catalog. |
 | `app-ui-strings.tsx` | Hands the package its words from the app's catalog. |
 
 ## Adding a component
@@ -73,6 +74,7 @@ Checklist for every added component:
 | `Spinner` | Only inside a pending button, next to its text; the button also gets `disabled`. |
 | `Separator` | A lone divider line, where a `border-t` used to be. List rows keep `divide-y` through `rowsClass`. |
 | `Toaster` (sonner) | Mounted once in the signed-in shell, which passes it the theme on screen. It does not float: while there is a toast it takes a row of its own, as tall as the front one, so it covers no control, and an open dialog covers it. Fire it after closing the dialog. An action a wrong tap can trigger and the app can take back uses `undoToast` (`shared/undo-toast.ts`): the message, an Undo button of 44px, 10 s. Alt+T takes the keyboard to the list. A successful create confirms with `toast.success(...)`; never for reads. |
+| `SelectionBar` | The actions for the ticked rows of a list, as a row between the page and the bottom bar: how many, Clear selection, an optional note and error, and the buttons. It stays mounted with `open` off, so its two live regions are heard. A page uses it through `SelectionActions` with `useRowSelection`, rendered after the list. The bar keeps the actions used most (at 390px, three short buttons); the rest go in `SelectionMore`, where `ExplainedAction` says in text why one is off, never in a `title`. |
 | `PageHeader`, `Sections`, `Section`, `Eyebrow` | `packages/ui/src/page.tsx`: the page h1, the rail sections and the `■ 0X` marker (the section LED). A page wraps its sections in `<Sections>`; each `<Section>` takes the next number (`01`, `02`, …) in render order, so pages never write an index and a section that renders only sometimes leaves no gap. A section heading is two lines: the LED and `0X` index above the label in `type-heading`. |
 | `FocusLayout` | `shared/ui/focus-layout.tsx`, in the app: the signed-out layout (two-tone statement + panel). |
 | `TransactionRow` | `features/transactions`: title in `ink`, mono metadata (`date / source / category`), the signed amount on the right. Every movement list uses it. |

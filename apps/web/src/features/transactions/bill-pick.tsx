@@ -57,18 +57,23 @@ const labelOf = (bill: BillMatch) =>
     : m.bill_recorded({ name: bill.name, day: formatDay(bill.recordedOn ?? '') });
 
 /**
- * What the button beside it does to the recurring expenses, before it is pressed. A preselected bill
- * may sit on a row out of sight, and joining the wrong charge loses a real expense.
+ * What booking does to the recurring expenses, to say before it is pressed. A preselected bill may
+ * sit on a row out of sight, and joining the wrong charge loses a real expense.
  */
-export function BillSummary({ bills }: { bills: BillMatch[] }) {
+export function billSummary(bills: BillMatch[]): string {
   const pays = bills.filter((bill) => bill.dueOn).length;
   const joins = bills.length - pays;
+  return [joins > 0 && m.bill_summary_joins({ count: joins }), pays > 0 && m.bill_summary_pays({ count: pays })]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The same beside a button of the page. */
+export function BillSummary({ bills }: { bills: BillMatch[] }) {
   // The live region stays mounted: a screen reader misses the first text of one that appears with it.
   return (
     <p role="status" className="w-full text-sm text-ink empty:absolute">
-      {[joins > 0 && m.bill_summary_joins({ count: joins }), pays > 0 && m.bill_summary_pays({ count: pays })]
-        .filter(Boolean)
-        .join(' ')}
+      {billSummary(bills)}
     </p>
   );
 }
