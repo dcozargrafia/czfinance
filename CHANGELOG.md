@@ -8,6 +8,53 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
+### Added
+
+- **Recurring expenses, recurring transfers, expected incomes and transfers can be edited** (PR #214, #172) — **Daniel Cózar** (`@dcozargrafia`):
+  - "Edit" opens the filled form in `/recurring`, in `/transfers` and in the costs of each account. Past movements keep their amount and their link.
+  - Moving the next due date moves the later ones with it, and the reminder follows. A date already paid or skipped is refused, so nothing is asked for twice.
+  - Assistants get `update_recurring`, `update_recurring_transfer` and `update_expected_income`.
+- **Undo a recurring payment confirmed or skipped by mistake** (PR #209, #173) — **Daniel Cózar** (`@dcozargrafia`):
+  - Confirming or skipping a recurring expense or transfer shows a notice with an Undo button for 10 seconds.
+  - Deleting the movement or the transfer of a confirmation makes it pending again on its original date, and the dialog says so first. A bank charge accepted from the inbox goes back there.
+  - The last skip can also be undone later, from its row in Recurring, until the next date is confirmed or skipped.
+  - Movements recorded before this version do not know which date they paid, so deleting one does not bring it back.
+
+### Fixed
+
+- **A recurring expense and its bank charge are one expense** (PR #205, #171) — **Daniel Cózar** (`@dcozargrafia`):
+  - The import and the inbox say when a charge may be a recurring expense, and let you choose: it pays the one that waits, it is the one you already recorded, or it is another expense. A line by the button counts them before you accept.
+  - Paying one moves it to its next date, so the forecast stops subtracting it. Joining one already recorded keeps your title and category and takes the bank's amount and day.
+- **`/recurring` fits on a phone** (PR #214, #172) — **Daniel Cózar** (`@dcozargrafia`): the actions of each row have their own line, so "Delete" is no longer cut and the page does not scroll sideways.
+- **A transfer that arrived at once moves whole to its new date** (PR #214, #172) — **Daniel Cózar** (`@dcozargrafia`): moving it earlier left it days in transit, and moving it later was refused.
+- **The actions for ticked rows are always in sight** (PR #213, #174) — **Daniel Cózar** (`@dcozargrafia`):
+  - On Movements and To review, ticking a row anywhere in the list shows how many are ticked and what can be done with them in a row above the bottom bar, and nothing on the page moves. They used to sit above the list, thousands of pixels away in a long one.
+  - The actions used less are under "More", which says in words why one is not available: on a phone that reason could not be read.
+  - With the keyboard, "Go to the actions" follows the ticked checkbox, and Escape goes back to it.
+- **The forecast no longer repeats a rent every day** (PR #204, #176) — **Daniel Cózar** (`@dcozargrafia`):
+  - The daily pace is what a normal week costs, the median of the last 8 complete weeks, divided by 7, so one large payment barely moves it, on the first days of a month too.
+  - Credit card purchases are out of the pace: they weigh through the card's statement. A purchase spread over months and paid from an account counts whole, in the week it was paid.
+  - With fewer than 3 weeks of expenses there is no pace yet, and the calendar says so.
+- **Choosing a day of the calendar shows it on a phone** (PR #203, #179) — **Daniel Cózar** (`@dcozargrafia`):
+  - The day's movements and bills sat under the forecast, far below the screen, so tapping a day seemed to do nothing. They now come right after the month, and on a phone the page moves just enough to show them, with the month still in view.
+  - On desktop the day comes before the forecast too.
+- **Small visual and wording faults** (PR #210, #182) — **Daniel Cózar** (`@dcozargrafia`):
+  - The labels at the side of the balance charts show whole: "19.5K" no longer reads "9.5K".
+  - A credit card's amount on the overview lines up on the right like the others.
+  - A notice ("Movement saved") no longer covers the "+" and the bottom bar: it takes a row of its own above them, and the page stays still when it comes and goes.
+  - New account, new card and new pocket have one Create button, at the end of the form.
+  - In Spanish, what is left of a budget is "Te quedan" everywhere, and "Añadir" replaces "Agregar".
+  - The empty review inbox says what it is for, and how to connect a bank, to someone who has none connected.
+  - Filters that match no movement say so and can be removed there, instead of asking to record the first one.
+- **The import preview shows whole amounts on a phone** (PR #208, #206) — **Daniel Cózar** (`@dcozargrafia`):
+  - The amount was cut at the right edge, and reading it took a sideways scroll that hid the date. The date now goes under the title, as in the inbox, and every row fits the screen, with its recurring expense picker or its duplicate mark too.
+- **Deleting a movement no longer loses the bank's charge** (PR #212, #207) — **Daniel Cózar** (`@dcozargrafia`):
+  - The charge of any movement accepted from the inbox goes back there when the movement is deleted, on the web and over MCP. Before, it was lost.
+  - A charge you do not want is dismissed in the inbox, and no later sync brings it back.
+  - The question before deleting says where the charge goes, also when its bank is no longer connected and it goes nowhere.
+
 ## [0.14.0] - 2026-12-27
 
 ### Added
