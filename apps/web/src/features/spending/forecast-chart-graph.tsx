@@ -84,8 +84,9 @@ export default function ForecastChartGraph({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {m.forecast_pace({ amount: formatMoney(data.dailyAverage, data.currency) })}
-        {data.daysElapsed < 7 && ` ${m.forecast_pace_few_days()}`}
+        {data.dailyPace === null
+          ? m.forecast_no_pace()
+          : m.forecast_pace({ amount: formatMoney(data.dailyPace, data.currency) })}
       </p>
 
       <ChartContainer

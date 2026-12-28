@@ -1,6 +1,6 @@
 /**
  * An expense the user spreads over several months for budgeting. The movement keeps its date and
- * its amount; only the monthly views (budgets, spending, the forecast's pace) see it in parts.
+ * its amount; only the monthly views (budgets, spending) see it in parts.
  */
 
 import { todayIn } from '../../shared/dates.ts';

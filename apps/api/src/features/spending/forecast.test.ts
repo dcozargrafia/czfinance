@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailyPaceCents, projectBalances } from './forecast.ts';
+import { projectBalances } from './forecast.ts';
 
 test('the first point is the balance today', () => {
   const { points } = projectBalances(100000, [{ day: '2026-10-22', incomeCents: 0, expenseCents: 0 }]);
@@ -71,12 +71,4 @@ test('a pace of zero leaves the line as it was', () => {
     projectBalances(100000, days, { today: '2026-10-22', dailyCents: 0 }),
     projectBalances(100000, days),
   );
-});
-
-test('the pace is the spending so far over the days elapsed, rounded down and never negative', () => {
-  assert.equal(dailyPaceCents(3_000_000, 15), 200_000);
-  assert.equal(dailyPaceCents(1_000_000, 15), 66_666);
-  assert.equal(dailyPaceCents(500, 1), 500);
-  assert.equal(dailyPaceCents(0, 15), 0);
-  assert.equal(dailyPaceCents(-500, 2), 0);
 });
