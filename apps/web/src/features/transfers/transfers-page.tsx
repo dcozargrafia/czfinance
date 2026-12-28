@@ -42,13 +42,26 @@ const typeLabels: Record<Transfer['type'], () => string> = {
 
 const fallbackLabels = { other_expense: m.category_other_expense, other_income: m.category_other_income };
 
-/** A movement whose category was deleted comes back in another one, so the message says which. */
-const conversionUndoneMessage = (fallbacks: (keyof typeof fallbackLabels)[]) => {
-  if (fallbacks.length === 0) return m.toast_transfer_conversion_undone();
-  return m.toast_transfer_conversion_undone_category({
-    categories: fallbacks.map((key) => fallbackLabels[key]()).join(' / '),
-  });
+type ConversionUndone = {
+  restored: number;
+  alreadyRecorded: number;
+  fallbackCategories: (keyof typeof fallbackLabels)[];
 };
+
+/** A movement whose category was deleted comes back in another one, so the message says which. */
+function restoredMessage({ restored, fallbackCategories }: ConversionUndone) {
+  if (restored === 0) return m.toast_transfer_conversion_undone_none();
+  if (fallbackCategories.length === 0) return m.toast_transfer_conversion_undone();
+  return m.toast_transfer_conversion_undone_category({
+    categories: fallbackCategories.map((key) => fallbackLabels[key]()).join(' / '),
+  });
+}
+
+/** A bank charge recorded again since is not restored, so the message says why a movement is missing (#191). */
+const conversionUndoneMessage = (undone: ConversionUndone) =>
+  undone.alreadyRecorded === 0
+    ? restoredMessage(undone)
+    : `${restoredMessage(undone)} ${m.toast_transfer_conversion_already_recorded()}`;
 
 /** Where the bank charges of a converted transfer go: back to the inbox, or nowhere without their bank (#211). */
 function bankChargesHint({ inbox, lost }: Transfer['bankCharges']) {
@@ -92,7 +105,7 @@ export function TransfersPage() {
   const undo = (transfer: Transfer) => {
     if (transfer.converted) {
       undoConversion.mutate(transfer.id, {
-        onSuccess: ({ fallbackCategories }) => toast.success(conversionUndoneMessage(fallbackCategories)),
+        onSuccess: (undone) => toast.success(conversionUndoneMessage(undone)),
       });
     } else {
       undoInbox.mutate(transfer.id, { onSuccess: () => toast.success(m.toast_transfer_inbox_undone()) });

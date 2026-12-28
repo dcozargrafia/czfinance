@@ -310,6 +310,8 @@
   "toast_transfer_created": "Transferencia guardada.",
   "toast_transfer_converted": "Movimientos convertidos en una transferencia.",
   "toast_transfer_conversion_undone": "Conversión deshecha: los movimientos volvieron.",
+  "toast_transfer_conversion_undone_none": "Conversión deshecha.",
+  "toast_transfer_conversion_already_recorded": "El cargo del banco ya estaba registrado aparte, así que no se duplica.",
   "toast_transfer_conversion_undone_category": "Conversión deshecha. La categoría ya no existe, así que quedó en {categories}.",
   "toast_balance_adjusted": "Saldo ajustado.",
   "toast_recurring_confirmed": "Gasto recurrente confirmado.",

@@ -93,7 +93,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `list_recurring_transfers`, `create_recurring_transfer`, `update_recurring_transfer`, `delete_recurring_transfer` | Move money between the user's own sources on a schedule; the origin is never a card |
 | `confirm_recurring_transfer`, `skip_recurring_transfer`, `undo_skip_recurring_transfer` | Book or skip a due recurring transfer; a confirmation is undone with `delete_transfer` |
 | `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
-| `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories` |
+| `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories`, and one recorded again since is not restored, counted in `alreadyRecorded` |
 | `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
