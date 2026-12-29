@@ -8,6 +8,38 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-29
+
+### Added
+
+- **Credit card payments warn before their date** (PR #224, #177) — **Daniel Cózar** (`@dcozargrafia`):
+  - With reminders on, each payment sends one push and one webhook call (`card_payment.due`) per payment date, with the same days of warning as the bills: the card, the date and what is left to pay. A statement already paid sends nothing.
+  - When the last cut has passed and its statement is not recorded, the warning still goes out, with the date and that the statement is missing.
+  - To confirm, on the overview and on `/recurring`, lists each payment from 7 days before its date until it is paid, and opens the transfer to the card, with what is left already filled in, or the statement to record.
+  - `/calendar` and the `get_calendar` tool show card payments on their date and expected incomes from today on. Neither adds to what was spent, received or due.
+
+### Changed
+
+- **The first section of `/recurring` is now called To confirm** (PR #224, #177) — **Daniel Cózar** (`@dcozargrafia`):
+  - It has the name of the overview's, because a card payment shows there before it is due.
+
+### Fixed
+
+- **A charge booked as a transfer from the inbox is not offered again after reconnecting its bank** (PR #223, #220) — **Daniel Cózar** (`@dcozargrafia`):
+  - It comes back already inside its transfer, so the money counts once and Undo works again. It covers a single charge, a pair and a half that arrived later.
+  - While the bank is disconnected the transfer can only be deleted, and the question says the charge does not go back to the inbox. It waits there if the bank is connected again.
+  - Undoing a pair with one of its two banks disconnected asks first, because only the other half goes back to the inbox.
+  - Transfers whose bank was already disconnected before this version stay as they were.
+
+### Development
+
+- **`check-types` leaves the route tree alone** (PR #222, #184) — **Daniel Cózar** (`@dcozargrafia`):
+  - `pnpm check-types` no longer drops the last lines of `routeTree.gen.ts`: it runs TanStack Start's own generator (`pnpm --filter @dqfinance/web generate-routes`), the one `dev` and `build` use, so none of them dirties `git status`. Two files for one route still fail it.
+  - `@tanstack/router-cli` and `tsr.config.json` are gone: nothing uses them any more.
+- **The docs point at the code for the import batch and the MCP tools** (PR #222, #185) — **Daniel Cózar** (`@dcozargrafia`):
+  - `docs/domain.md` and `docs/mcp.md` name the constant and the list that decide instead of repeating their numbers, which went stale with each change.
+  - `docs/mcp.md` lists every write that stays in the web app; it used to leave out the bank inbox and changing many movements at once, among others.
+
 ## [0.16.0] - 2026-12-28
 
 ### Added
