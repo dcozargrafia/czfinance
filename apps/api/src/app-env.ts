@@ -1,5 +1,6 @@
 import type { Db } from './db';
 import type { Auth } from './features/auth/auth';
+import type { SessionAuth } from './features/auth/session-auth';
 import type { EmailEnv } from './features/email/email-sender.ts';
 import type { Locale } from './shared/locale';
 
@@ -23,7 +24,8 @@ export type AppEnv = {
   } & EmailEnv;
   Variables: {
     db: Db;
-    auth: Auth;
+    // Reads the session and nothing else. The instance that signs people in and serves OAuth is in AuthServerEnv.
+    sessionAuth: SessionAuth;
     // From Accept-Language; used for error messages and translated names.
     locale: Locale;
     // Per-request correlation id for structured error logs.
@@ -32,3 +34,9 @@ export type AppEnv = {
     userId: string;
   };
 };
+
+/**
+ * The env of `/api/auth/*`, `/.well-known/*` and `/mcp`, the only routes with the full Better Auth
+ * instance: creating it already costs a D1 read, so a REST route must not reach for it.
+ */
+export type AuthServerEnv = AppEnv & { Variables: { auth: Auth } };

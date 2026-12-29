@@ -4,7 +4,7 @@ import { requireMcpAuth } from '@better-auth/mcp';
 import { createMCPServer } from '@tanstack/ai-mcp/server';
 import { Hono } from 'hono';
 import * as m from '@dqfinance/i18n/messages';
-import type { AppEnv } from '../../app-env';
+import type { AuthServerEnv } from '../../app-env';
 import { MCP_SCOPES, mcpResource } from '../auth/auth';
 import { accountTools } from '../accounts/accounts.tools';
 import { balanceAdjustmentTools } from '../balance-adjustments/balance-adjustments.tools';
@@ -49,7 +49,7 @@ export const mcpTools = [
 
 const mcpServer = createMCPServer({ name: 'czfinance', version: packageJson.version, tools: wrapMcpTools(mcpTools) });
 
-export const mcpRoutes = new Hono<AppEnv>().all('/', (c) =>
+export const mcpRoutes = new Hono<AuthServerEnv>().all('/', (c) =>
   requireMcpAuth(
     c.var.auth,
     async (request, claims) => {

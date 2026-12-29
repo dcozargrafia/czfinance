@@ -14,7 +14,7 @@ const dateStamp = (now: Date) => now.toISOString().slice(0, 10);
 
 const attachment = (name: string) => `attachment; filename="${name}"`;
 
-type AuthContext = Awaited<AppEnv['Variables']['auth']['$context']>;
+type AuthContext = Awaited<AppEnv['Variables']['sessionAuth']['$context']>;
 
 /** Expires the cookies Better Auth sets for a session, the way sign-out does. */
 function expireSessionCookies(c: Context<AppEnv>, authCookies: AuthContext['authCookies']) {
@@ -54,13 +54,13 @@ export const userDataRoutes = new Hono<AppEnv>()
     });
   })
   .post('/delete', jsonBody(confirmIdentityInput), async (c) => {
-    const authContext = await c.var.auth.$context;
+    const authContext = await c.var.sessionAuth.$context;
     await deleteAccount(c.var.db, c.var.userId, c.req.valid('json'), eraseDeps(c, authContext));
     expireSessionCookies(c, authContext.authCookies);
     return c.json({ deleted: true });
   })
   .post('/start-over', jsonBody(confirmIdentityInput), async (c) => {
-    const authContext = await c.var.auth.$context;
+    const authContext = await c.var.sessionAuth.$context;
     await startOver(c.var.db, c.var.userId, c.req.valid('json'), eraseDeps(c, authContext));
     return c.json({ startedOver: true });
   });

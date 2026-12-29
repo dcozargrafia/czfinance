@@ -1,12 +1,14 @@
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { Hono } from 'hono';
-import type { AppEnv } from './app-env';
-import { createDb, schema } from './db';
+import { createMiddleware } from 'hono/factory';
+import type { AppEnv, AuthServerEnv } from './app-env';
+import { createDb, schema, type Db } from './db';
 import { accountsRoutes } from './features/accounts/accounts.routes';
 import { adminRoutes } from './features/admin/admin.routes';
 import { createDbAuthAccess } from './features/admin/auth-access';
 import { createAuth } from './features/auth/auth';
 import { authConfigRoutes } from './features/auth/auth-config.routes';
+import { createSessionAuth } from './features/auth/session-auth';
 import { calendarRoutes } from './features/calendar/calendar.routes';
 import { balanceAdjustmentsRoutes } from './features/balance-adjustments/balance-adjustments.routes';
 import { balancesRoutes } from './features/balances/balances.routes';
@@ -42,30 +44,42 @@ const publicRoutes = new Hono<AppEnv>()
   })
   .route('/api/auth-config', authConfigRoutes);
 
-// Routes that require per-request DB, Better Auth, and locale context.
+/** The origin and adapter both Better Auth instances of a request are built with. */
+const authBase = (url: string, db: Db) =>
+  [new URL(url).origin, drizzleAdapter(db, { provider: 'sqlite', schema })] as const;
+
+// The full instance, only for the routes that sign people in or serve OAuth: it reads
+// `oauth_resource` as soon as it is created.
+const withAuth = createMiddleware<AuthServerEnv>(async (c, next) => {
+  const { db } = c.var;
+  c.set(
+    'auth',
+    createAuth(c.env, ...authBase(c.req.url, db), guestDataHandoff(db), createDbAuthAccess(db, c.env), getWaitUntil(c)),
+  );
+  await next();
+});
+
+// Sign-in, OAuth 2.1 endpoints, JWKS and the RFC 8414 / RFC 9728 discovery documents, plus the MCP server.
+const authServerRoutes = new Hono<AuthServerEnv>()
+  .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], withAuth, (c) => c.var.auth.handler(c.req.raw))
+  .use('/mcp', withAuth)
+  .route('/mcp', mcpRoutes);
+
+// Routes that require per-request DB, session, and locale context.
 const bootstrappedRoutes = new Hono<AppEnv>()
   .use(async (c, next) => {
     // Per request, never cached per isolate: Better Auth starts D1 I/O on init, and Workers
     // hang when a request awaits I/O that belongs to another request.
     const db = createDb(c.env.DB);
     c.set('db', db);
-    c.set(
-      'auth',
-      createAuth(
-        c.env,
-        new URL(c.req.url).origin,
-        drizzleAdapter(db, { provider: 'sqlite', schema }),
-        guestDataHandoff(db),
-        createDbAuthAccess(db, c.env),
-        getWaitUntil(c),
-      ),
-    );
+    c.set('sessionAuth', createSessionAuth(c.env, ...authBase(c.req.url, db)));
     c.set('locale', resolveLocale(c.req.header('accept-language')));
     c.set('requestId', c.req.header('cf-ray') ?? crypto.randomUUID());
     await next();
   })
-  // Better Auth serves sign-in, OAuth 2.1 endpoints, JWKS and the RFC 8414 / RFC 9728 discovery documents.
-  .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], (c) => c.var.auth.handler(c.req.raw))
+  // Before the full instance's wildcard: the shell asks for the session on every navigation.
+  .on(['GET', 'POST'], '/api/auth/get-session', (c) => c.var.sessionAuth.handler(c.req.raw))
+  .route('/', authServerRoutes)
   .route('/api/admin', adminRoutes)
   .route('/api/settings', settingsRoutes)
   .route('/api/onboarding', onboardingRoutes)
@@ -88,8 +102,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/budgets', budgetsRoutes)
   .route('/api/push-subscriptions', pushRoutes)
   .route('/api/demo', demoRoutes)
-  .route('/api/user-data', userDataRoutes)
-  .route('/mcp', mcpRoutes);
+  .route('/api/user-data', userDataRoutes);
 
 const app = new Hono<AppEnv>().route('/', publicRoutes).route('/', bootstrappedRoutes).onError(onError);
 

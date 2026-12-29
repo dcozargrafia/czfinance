@@ -82,7 +82,14 @@ The Worker's `wrangler.jsonc` sits at the repo root, where the Deploy to Cloudfl
 
 `wrangler dev` cannot run this Worker: TanStack Start resolves its `#tanstack-*` entry specifiers through Vite only, and one of them is a virtual module, so esbuild stops with `Could not resolve "#tanstack-router-entry"`. Develop with `pnpm dev` (Vite with the Cloudflare plugin, in `workerd`, with HMR), and do not add esbuild aliases for those specifiers. Production bundles with `vite build` into `dist/server/`, whose generated `wrangler.json` is `no_bundle: true`; `wrangler dev -c dist/server/wrangler.json` reproduces a production build against its own empty D1.
 
-Create the auth instance per request with `createAuth`, never at module scope: Better Auth starts D1 I/O when it is created, and a Worker hangs when a request awaits I/O that belongs to another request. Pass the request's origin: each hostname the Worker answers on is its own OAuth issuer, so a token from one does not work on another.
+Better Auth has two instances, both created per request and never at module scope: Better Auth starts D1 I/O when it is created, and a Worker hangs when a request awaits I/O that belongs to another request. Pass the request's origin: each hostname the Worker answers on is its own OAuth issuer, so a token from one does not work on another.
+
+- **`c.var.sessionAuth`** (`createSessionAuth`) reads the session and does nothing else, in two D1 reads (`session`, `user`). Every REST route uses it through `requireSession` or `requireSuperAdmin`, and `/api/auth/get-session` is served by it.
+- **`c.var.auth`** (`createAuth`) is the full one: sign-in, the administration of users and the OAuth server. It reads `oauth_resource` when it is created and `jwks` on each session read, so only `/api/auth/*`, `/.well-known/*` and `/mcp` create it. Their env is `AuthServerEnv`; under `AppEnv`, `c.var.auth` does not type-check.
+
+What both must agree on (secret, origin, limits, the role and guest plugins) lives once, in `features/auth/auth-options.ts`. `features/auth/session-reads.test.ts` fails when a REST route reads `oauth_resource` or `jwks` again.
+
+The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`).
 
 ## Vertical slices
 
