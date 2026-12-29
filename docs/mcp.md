@@ -100,7 +100,6 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
 | `list_expected_incomes`, `create_expected_income`, `update_expected_income`, `delete_expected_income` | The money the user expects, and the day each one next arrives; the forecast counts on them |
-| `list_savings_goals`, `create_savings_goal`, `add_savings_contribution`, `delete_savings_goal` | What the user is saving for, what was put in, and what each goal asks every month |
 | `forecast`, `spending_by_category` | The projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
@@ -115,6 +114,6 @@ No tool covers these writes; every other one is reachable through the tools abov
 - **Files:** uploading and downloading them.
 - **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).
 - **Many movements at once:** changing their category or excluding them; `update_transaction` does either, one movement per call.
-- **Small answers to the screen:** dismissing a subscription suggestion, marking a reached goal as celebrated, and running the webhook check by hand.
+- **Small answers to the screen:** dismissing a subscription suggestion and running the webhook check by hand.
 
 Scopes: `finance:read`, `finance:write`.

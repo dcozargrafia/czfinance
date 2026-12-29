@@ -101,7 +101,7 @@ A feature imports only from features earlier in this order:
 ```
 admin → categories → settings → accounts → onboarding → documents → expected-incomes
            → transactions → recurring-expenses → recurring-transfers → balances → balance-adjustments → transfers → calendar
-           → card-statements → savings-goals → spending → webhooks → budgets → bank-sync → demo → user-data → landing → legal → scheduled → mcp
+           → card-statements → spending → webhooks → budgets → bank-sync → demo → user-data → landing → legal → scheduled → mcp
 ```
 
 `auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.

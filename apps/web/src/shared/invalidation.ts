@@ -37,7 +37,6 @@ export const invalidationGraph = {
   cardStatements: [k.cardCycles, k.forecast, k.calendar],
   documents: [k.documents],
   expectedIncomes: [k.expectedIncomes, k.calendar, ...spending],
-  savingsGoals: [k.savingsGoals],
   settings: [k.settings],
   webhooks: [k.webhooks],
   /** A movement or a transfer says whether its bank charge can go back to the inbox, which ends when its bank is removed. */

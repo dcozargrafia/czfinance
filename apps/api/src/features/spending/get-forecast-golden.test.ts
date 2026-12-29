@@ -52,7 +52,6 @@ test('a month with every kind of input keeps its exact numbers', async () => {
       ('on-card', 'user-1', 'Music', 1700000, 'COP', NULL, 'card-1', 'category-1', 'monthly', '2026-09-23', '2026-10-23', 1, 1);
     INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id, frequency, starts_on, next_due_on, active, created_at) VALUES
       ('save', 'user-1', 'Save', 20000000, 'COP', 'product-1', 'savings-1', 'monthly', '2026-09-26', '2026-10-26', 1, 1);
-    INSERT INTO savings_goal (id, user_id, name, target_cents, currency, target_date, active, created_at) VALUES ('goal', 'user-1', 'Trip', 90000000, 'COP', '2026-12-31', 1, 1);
     INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at) VALUES ('bonus', 'user-1', 'Bonus', 25000000, 'COP', 'irregular', '2026-10-30', 1, 1);
   `);
 

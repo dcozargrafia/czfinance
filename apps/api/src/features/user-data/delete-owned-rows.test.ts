@@ -121,17 +121,6 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     `https://push.example/${owner}`,
   );
   run(
-    `INSERT INTO savings_goal (id, user_id, name, target_cents, currency) VALUES (?, ?, 'Goal', 100, 'COP')`,
-    id('goal'),
-    owner,
-  );
-  run(
-    `INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on) VALUES (?, ?, ?, 100, '2026-01-01')`,
-    id('contribution'),
-    owner,
-    id('goal'),
-  );
-  run(
     `INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on) VALUES (?, ?, 'Salary', 100, 'COP', 'monthly', '2026-01-01')`,
     id('income'),
     owner,
