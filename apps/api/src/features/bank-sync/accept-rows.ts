@@ -7,7 +7,7 @@ import { fromCents } from '../../shared/money';
 import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
-import { convertedCharges } from '../transactions/converted-charges';
+import { convertedCharges } from '../transactions/held-charges';
 import { TITLE_MAX } from '../transactions/create-transaction';
 import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';

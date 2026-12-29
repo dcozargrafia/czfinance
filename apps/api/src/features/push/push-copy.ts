@@ -32,10 +32,19 @@ export type MonthlySummaryPush = {
   };
 };
 
+/** A card payment inside the lead time; `amountCents` is null while its statement is not recorded. */
+export type CardPaymentPush = {
+  cardPayment: { cardId: string; name: string; dueOn: string; amountCents: number | null; currency: string };
+};
+
 /** What a notification shows, and the page a tap on it opens when that is not the app's home. */
 export type PushCopy = { title: string; body: string; url?: string };
 
-export function pushCopy(kind: PushKind | BudgetAlert | MonthlySummaryPush, locale: Locale): PushCopy {
+/** Everything a push can announce. */
+export type PushContent = PushKind | BudgetAlert | MonthlySummaryPush | CardPaymentPush;
+
+export function pushCopy(kind: PushContent, locale: Locale): PushCopy {
+  if (typeof kind === 'object' && 'cardPayment' in kind) return cardPaymentCopy(kind.cardPayment, locale);
   if (typeof kind === 'object' && 'summary' in kind) return monthlySummaryCopy(kind.summary, locale);
   if (typeof kind === 'object') {
     const params = { category: kind.category };
@@ -64,6 +73,21 @@ export function pushCopy(kind: PushKind | BudgetAlert | MonthlySummaryPush, loca
           ? m.push_recurring_transfer_due_body({}, { locale })
           : m.push_body({}, { locale });
   return { title, body };
+}
+
+/** The date and not "soon": the same words stay true for a payment that is already late. */
+function cardPaymentCopy(payment: CardPaymentPush['cardPayment'], locale: Locale): PushCopy {
+  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${payment.dueOn}T00:00:00Z`),
+  );
+  return {
+    title: m.push_card_payment_title({ card: payment.name, date }, { locale }),
+    body:
+      payment.amountCents === null
+        ? m.push_card_payment_missing_body({}, { locale })
+        : m.push_card_payment_body({ amount: formatMoney(payment.amountCents, payment.currency, locale) }, { locale }),
+    url: `/accounts/card/${payment.cardId}`,
+  };
 }
 
 const monthName = (month: string, locale: Locale) =>

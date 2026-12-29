@@ -8,7 +8,7 @@ export const cardStatementTools = [
   toolDefinition({
     name: 'list_card_cycles',
     description:
-      "Where each credit card stands in its cycle, in the card's currency: its last cut and payment day, what was charged since that cut, and the latest statement the user recorded with what is paid and what remains. statementMissing is true when the statement of the last cut is not recorded yet; the statement shown is then an earlier one, or null.",
+      "Where each credit card stands in its cycle, in the card's currency: its last cut and payment day, what was charged since that cut, and the latest statement the user recorded with what is paid and what remains. statementMissing is true when the statement of the last cut is not recorded yet; the statement shown is then an earlier one, or null. payments lists what the card still waits for, by payment day; its remaining is null while that statement is missing.",
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => getCardCycles(ctx.context.db, ctx.context.userId)),

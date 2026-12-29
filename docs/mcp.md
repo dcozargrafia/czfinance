@@ -56,9 +56,9 @@ The consent page refuses too, so the agent's author sees why instead of a myster
   needs to call correctly: amounts are decimal and not cents, dates are `YYYY-MM-DD` or an ISO 8601
   datetime, an amount is positive and the type carries the sign, which id comes from which list
   tool, a dry run before an import, and a confirmation before a delete.
-- The `tools/list` payload is **a fixed cost that grows with every tool** (it was 22,647 chars at
-  36 tools; the server now publishes **65**). Measure it by bundling a script that
-  builds `createMCPServer` with the real tool arrays (the esbuild next to wrangler, with
+- The `tools/list` payload **grows with every tool** the server publishes (`mcpTools` in
+  `mcp/mcp.routes.ts`). Measure it by bundling a script that builds `createMCPServer`
+  with the real tool arrays (the esbuild next to wrangler, with
   `NODE_PATH=apps/api/node_modules`), then asking the server for `tools/list`: the sources use
   extensionless imports, so plain Node cannot load them.
 
@@ -69,7 +69,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 
 ## Importing a statement
 
-`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
+`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of INSERTs of `ROWS_PER_STATEMENT` rows (`import-transactions.ts`), as many as fit in the 100 bound parameters D1 allows per statement. A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
 
 A row without a `categoryId` brings `suggestedCategoryId`, the category the user gave earlier movements of the same counterparty. It is only a proposal: the agent sends it back as `categoryId`, or the row is booked under "Other".
 
@@ -88,7 +88,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `create_transaction`, `list_transactions`, `summarize_transactions` | Record, query and total income and expenses |
 | `search_transactions` | Find a movement by its title, description or category, one line each, newest first |
 | `update_transaction`, `delete_transaction` | Correct or remove a movement, one per call (changing the category of many at once is the web app's); the fee and FX entries of a transfer belong to it and cannot change on their own. Deleting one accepted from the bank inbox sends its charge back there (`backInInbox`); `bankCharge` in `list_transactions` says so beforehand. `excluded: true` (also on `create_transaction`) keeps a movement in the balance but out of every income and expense total; `list_transactions` returns the flag, and a `search_transactions` line ends in `| excluded` only for such a movement |
-| `create_transfer`, `list_transfers`, `mark_transfer_received`, `update_transfer`, `delete_transfer` | Move money between the user's own sources; editing rewrites the fee and FX entries it owns, and deleting one puts both balances back. Deleting one converted from bank movements sends their charges back to the bank inbox (`backInInbox`); `bankCharges` in `list_transfers` says beforehand how many go back and how many have lost their bank |
+| `create_transfer`, `list_transfers`, `mark_transfer_received`, `update_transfer`, `delete_transfer` | Move money between the user's own sources; editing rewrites the fee and FX entries it owns, and deleting one puts both balances back. Deleting one converted from bank movements sends their charges back to the bank inbox (`backInInbox`); `bankCharges` in `list_transfers` says beforehand how many go back and how many have lost their bank. One booked straight from the inbox (`fromInbox`) is undone in the web app, and can be deleted only once its banks are disconnected |
 | `adjust_balance`, `list_balance_adjustments` | Set the real balance of a source; the last 100 corrections |
 | `list_recurring`, `create_recurring`, `update_recurring`, `delete_recurring` | Manage subscriptions and bills; an edit leaves past expenses as they were; `pending: true` is the "to confirm" inbox |
 | `confirm_recurring`, `skip_recurring`, `undo_skip_recurring` | Work the "to confirm" inbox; a confirmation is undone with `delete_transaction` |
@@ -96,7 +96,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `confirm_recurring_transfer`, `skip_recurring_transfer`, `undo_skip_recurring_transfer` | Book or skip a due recurring transfer; a confirmation is undone with `delete_transfer` |
 | `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
 | `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories`, and one recorded again since is not restored, counted in `alreadyRecorded` |
-| `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
+| `get_calendar` | Per day of the user's timezone, what moved, what falls due, card payments and expected incomes (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
 | `list_expected_incomes`, `create_expected_income`, `update_expected_income`, `delete_expected_income` | The money the user expects, and the day each one next arrives; the forecast counts on them |
@@ -104,7 +104,17 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `forecast`, `spending_by_category` | The projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
-| `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill falls due, and the secret its signature uses |
+| `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill or a card payment falls due, and the secret its signature uses |
 | `list_budgets`, `set_budget`, `delete_budget` | A monthly limit per category, with what it spent and what is left |
 
-Onboarding, changing settings, and uploading or downloading files stay in the web app; every other write is also reachable through the tools above. Scopes: `finance:read`, `finance:write`.
+### Only in the web app
+
+No tool covers these writes; every other one is reachable through the tools above:
+
+- **Setup and the account:** onboarding and the demo data, changing settings, push notifications on a device, starting over or deleting the account, and the instance's administration.
+- **Files:** uploading and downloading them.
+- **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).
+- **Many movements at once:** changing their category or excluding them; `update_transaction` does either, one movement per call.
+- **Small answers to the screen:** dismissing a subscription suggestion, marking a reached goal as celebrated, and running the webhook check by hand.
+
+Scopes: `finance:read`, `finance:write`.

@@ -133,6 +133,19 @@ describe('undoing a transfer by the origin it came from', () => {
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_transfer_inbox_undone()));
   });
 
+  it('asks before undoing a pair with one of its banks disconnected (#220)', async () => {
+    renderPage([transfer({ id: 'inbox-1', fromInbox: true, bankCharges: { inbox: 1, lost: 1 } })]);
+    respond('bank-sync.inbox.transfer.:id.undo.$post', { id: 'inbox-1', restored: 1 });
+
+    // The alert mock renders the trigger and the confirmation inline, in that order.
+    const [trigger, confirm] = await screen.findAllByRole('button', { name: m.transfers_undo() });
+    expect(screen.getByText(m.transfers_delete_to_inbox_one(), { exact: false })).toBeTruthy();
+    fireEvent.click(trigger!);
+    expect(call('bank-sync.inbox.transfer.:id.undo.$post')).toBeUndefined();
+    fireEvent.click(confirm!);
+    await waitFor(() => expect(call('bank-sync.inbox.transfer.:id.undo.$post')).toBeTruthy());
+  });
+
   it('offers neither undo nor delete for a transfer nothing can put back', async () => {
     renderPage([transfer({})]);
 

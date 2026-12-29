@@ -32,7 +32,7 @@ Point any MCP client that supports remote servers with OAuth at `http://localhos
 
 It can read and write almost everything the web app does: sources and balances, movements and statement imports, transfers, recurring bills and transfers, budgets, savings goals and forecasts. The full list is in [docs/mcp.md](./docs/mcp.md#tools).
 
-Inspect it with `npx @modelcontextprotocol/inspector`. Uploading and downloading files, onboarding, and changing settings stay in the web app.
+Inspect it with `npx @modelcontextprotocol/inspector`. Some writes, such as onboarding, settings, files and the bank inbox, [stay in the web app](./docs/mcp.md#only-in-the-web-app).
 
 ## Common tasks
 

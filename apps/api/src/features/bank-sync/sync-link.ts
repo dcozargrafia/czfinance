@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { log } from '../../shared/log';
 import { shiftDay } from '../calendar/calendar-days';
-import { convertedCharges } from '../transactions/converted-charges';
+import { bookedCharges, convertedCharges } from '../transactions/held-charges';
 import { bankAccountLink } from './bank-account-link.schema';
 import { mapMovements, type SkippedMovements, type SyncMovement } from './bank-movement';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -81,9 +81,10 @@ export async function fetchLinkMovements(
  * JSON array, the shape `check-due-bills.ts` uses, because D1 allows 100 bound parameters per
  * statement and a 90-day fetch has hundreds of rows.
  *
- * A charge that a converted transfer already holds is stored as accepted, never offered: a bank
- * connected again brings it back without the row that remembered it, and booking it would count the
- * money twice (#191). It is stored rather than skipped because deleting that transfer sends its row back
+ * A charge that a transfer already holds is stored as accepted, never offered: a bank connected again
+ * brings it back without the row that remembered it, and booking it would count the money twice (#191).
+ * One the inbox booked straight as a transfer points at that transfer again, so Undo works as before
+ * (#220). It is stored rather than skipped because deleting that transfer sends its row back
  * to the inbox, and a later sync may no longer reach the day of the charge.
  *
  * Returns how many rows the insert left waiting: the movements that are new to the inbox, which is what
@@ -99,7 +100,7 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
   if (rows.length) {
     const inserted = await db.all<{ status: string }>(sql`
       insert or ignore into ${bankSyncRow}
-        (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status)
+        (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, transfer_id)
       select
         entry.value ->> 'id',
         ${userId},
@@ -110,9 +111,14 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
         entry.value ->> 'bookedOn',
         entry.value ->> 'title',
         entry.value ->> 'description',
-        case when entry.value ->> 'externalId' in (select external_id from ${convertedCharges(userId)})
-          then 'accepted' else 'pending' end
+        case when booked.transfer_id is not null
+            or entry.value ->> 'externalId' in (select external_id from ${convertedCharges(userId)})
+          then 'accepted' else 'pending' end,
+        booked.transfer_id
       from json_each(${JSON.stringify(rows)}) as entry
+      left join (
+        select external_id, min(transfer_id) as transfer_id from ${bookedCharges(userId)} group by external_id
+      ) as booked on booked.external_id = entry.value ->> 'externalId'
       returning status
     `);
     stored = inserted.filter((row) => row.status === 'pending').length;

@@ -5,11 +5,10 @@ import { queryKeys } from '#/shared/query-keys';
 
 export type Calendar = InferResponseType<typeof api.api.calendar.$get, 200>;
 
-/** Per day: what moved and which recurring expenses fall due, summed by the API in the user's timezone. */
+/** Per day: what moved, what falls due, the card payments and the incomes expected, worked out by the API in the user's timezone. */
 export function useCalendar(range: { from: string; to: string }) {
   return useQuery({
-    // Under 'transactions': recording, editing or confirming anything already invalidates that key.
-    queryKey: [queryKeys.transactions, 'calendar', range],
+    queryKey: [queryKeys.calendar, range],
     queryFn: async () => unwrap(api.api.calendar.$get({ query: range })),
     placeholderData: (previous) => previous,
   });

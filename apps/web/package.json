@@ -1,6 +1,6 @@
 {
   "name": "@dqfinance/web",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -8,12 +8,12 @@
   },
   "scripts": {
     "dev": "vite dev --port 3000",
-    "generate-routes": "tsr generate",
+    "generate-routes": "node scripts/generate-routes.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "wrangler d1 migrations apply DB --remote -c ../../wrangler.jsonc && wrangler deploy -c dist/server/wrangler.json",
     "db:migrate:local": "wrangler d1 migrations apply DB --local -c ../../wrangler.jsonc --persist-to .wrangler/state",
-    "check-types": "tsr generate && tsc --noEmit",
+    "check-types": "pnpm run generate-routes && tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\" && vitest run"
   },
   "dependencies": {
@@ -49,7 +49,6 @@
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-event-client": "0.5.0",
     "@tanstack/devtools-vite": "0.8.5",
-    "@tanstack/router-cli": "^1.132.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
     "@types/node": "^22.10.2",

@@ -38,7 +38,7 @@ The decisions (explicit server locale, locale per request, the `{ code, message 
 
 ## Generated files
 
-Change a generated file by rerunning its generator: `features/auth/auth.schema.ts` (`pnpm --filter @dqfinance/api auth:schema`), `migrations/` (`db:generate`), `worker-configuration.d.ts` (`cf-typegen`), `routeTree.gen.ts`, `packages/i18n/src/paraglide/`.
+Change a generated file by rerunning its generator: `features/auth/auth.schema.ts` (`pnpm --filter @dqfinance/api auth:schema`), `migrations/` (`db:generate`), `worker-configuration.d.ts` (`cf-typegen`), `routeTree.gen.ts` (`pnpm --filter @dqfinance/web generate-routes`; `dev`, `build` and `check-types` run it too), `packages/i18n/src/paraglide/`.
 
 ## Adding a feature
 

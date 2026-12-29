@@ -1,6 +1,9 @@
 import type * as React from 'react';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { PendingCardPayments } from '#/features/card-statements/pending-card-payments';
+import { pendingCardPayments } from '#/features/card-statements/pending-payments';
+import { useCardCycles } from '#/features/card-statements/card-statements-api';
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api';
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses';
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
@@ -71,6 +74,7 @@ export function OverviewPage() {
   const settings = useSettings();
   const pending = useRecurringExpenses(true);
   const transfers = useRecurringTransfers();
+  const cycles = useCardCycles();
   const inbox = useInboxCount();
   const recent = useTransactions({ limit: RECENT_LIMIT });
   const currentMonth = today().slice(0, 7);
@@ -104,6 +108,7 @@ export function OverviewPage() {
   const pendingItems = pending.data ?? [];
   // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
+  const cardPayments = pendingCardPayments(cycles.data ?? [], today());
   // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
   // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
   const showPending =
@@ -112,7 +117,10 @@ export function OverviewPage() {
     pendingItems.length > 0 ||
     transfers.isPending ||
     transfers.error !== null ||
-    dueTransfers.length > 0;
+    dueTransfers.length > 0 ||
+    cycles.isPending ||
+    cycles.error !== null ||
+    cardPayments.length > 0;
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
   const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0;
   const hasAccounts = accounts.length > 0;
@@ -192,6 +200,12 @@ export function OverviewPage() {
             </p>
           )}
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
+          {cycles.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {cycles.error.message}
+            </p>
+          )}
+          {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
         </Section>
       )}
 

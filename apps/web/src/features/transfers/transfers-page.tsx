@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { m } from '#/shared/i18n';
 import { formatDate, formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
@@ -63,7 +64,7 @@ const conversionUndoneMessage = (undone: ConversionUndone) =>
     ? restoredMessage(undone)
     : `${restoredMessage(undone)} ${m.toast_transfer_conversion_already_recorded()}`;
 
-/** Where the bank charges of a converted transfer go: back to the inbox, or nowhere without their bank (#211). */
+/** Where the bank charges behind a transfer go: back to the inbox, or nowhere without their bank (#211, #220). */
 function bankChargesHint({ inbox, lost }: Transfer['bankCharges']) {
   if (inbox && lost) return m.transfers_delete_to_inbox_one();
   if (inbox) return inbox > 1 ? m.transfers_delete_to_inbox_both() : m.transactions_delete_to_inbox();
@@ -88,6 +89,43 @@ function TransferBadges({ transfer }: { transfer: Transfer }) {
       <Badge variant="secondary">{typeLabels[transfer.type]()}</Badge>
       {!transfer.receivedAt && <Badge>{m.label_in_transit()}</Badge>}
     </>
+  );
+}
+
+type ConfirmDialogProps = { title: string; description: string; onConfirm: () => void; trigger: ReactNode };
+
+function ConfirmDialog({ title, description, onConfirm, trigger }: ConfirmDialogProps) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+            {title}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Undo asks nothing, except when a bank of an inbox transfer is gone and half of it would not come back (#220). */
+function UndoButton({ transfer, disabled, onUndo }: { transfer: Transfer; disabled: boolean; onUndo: () => void }) {
+  const losesCharge = transfer.fromInbox && transfer.bankCharges.lost > 0;
+  const button = (
+    <Button variant="outline" size="sm" disabled={disabled} onClick={losesCharge ? undefined : onUndo}>
+      {m.transfers_undo()}
+    </Button>
+  );
+  return losesCharge ? (
+    <ConfirmDialog title={m.transfers_undo()} description={deleteHint(transfer)} onConfirm={onUndo} trigger={button} />
+  ) : (
+    button
   );
 }
 
@@ -179,42 +217,27 @@ export function TransfersPage() {
                       )}
                       {/* Undo puts back what the transfer absorbed: its movements, or its inbox rows (S5). */}
                       {(transfer.converted || transfer.fromInbox) && (
-                        <Button
-                          variant="outline"
-                          size="sm"
+                        <UndoButton
+                          transfer={transfer}
                           disabled={undoConversion.isPending || undoInbox.isPending}
-                          onClick={() => undo(transfer)}
-                        >
-                          {m.transfers_undo()}
-                        </Button>
+                          onUndo={() => undo(transfer)}
+                        />
                       )}
                       <EditTransferDialog transfer={transfer} />
                       {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
                       {!transfer.fromInbox && (
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
+                        <ConfirmDialog
+                          title={m.action_delete()}
+                          description={deleteHint(transfer)}
+                          onConfirm={() =>
+                            remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
+                          }
+                          trigger={
                             <Button variant="ghost" size="sm" disabled={remove.isPending}>
                               {m.action_delete()}
                             </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{m.action_delete()}</AlertDialogTitle>
-                              <AlertDialogDescription>{deleteHint(transfer)}</AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-                              <AlertDialogAction
-                                variant="destructive"
-                                onClick={() =>
-                                  remove.mutate(transfer.id, { onSuccess: () => toast.success(m.transfers_deleted()) })
-                                }
-                              >
-                                {m.action_delete()}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                          }
+                        />
                       )}
                     </div>
                     {/* Line 2: the account behind each side. */}

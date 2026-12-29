@@ -125,6 +125,34 @@ describe('calendar page', () => {
     expect(headings()[1]).toBe(`02${formatDay(today())}`);
   });
 
+  it('shows a card payment and an expected income on their day, outside what is due (#177)', async () => {
+    const payment = { day: today(), cardId: 'card-1', name: 'Visa', currency: 'EUR', closedOn: '2026-11-30' };
+    respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
+    respond('calendar.$get', {
+      days: [],
+      due: [],
+      cardPayments: [
+        { ...payment, dueOn: today(), remaining: 120 },
+        { ...payment, cardId: 'card-2', name: 'Master', dueOn: today(), remaining: null },
+      ],
+      incomes: [{ day: today(), id: 'income-1', name: 'Salary', currency: 'EUR', amount: 1800 }],
+    });
+    respond('spending.by-category.$get', spendingOf(0));
+    respond('transactions.$get', []);
+    respond('spending.forecast.$get', FORECAST);
+    renderPage();
+
+    expect(await screen.findByText(m.card_payment_pending({ card: 'Visa' }))).toBeTruthy();
+    expect(screen.getByText(formatMoney(120, 'EUR'))).toBeTruthy();
+    expect(screen.getByText(m.card_payment_pending({ card: 'Master' }))).toBeTruthy();
+    expect(screen.getByText(m.card_payment_missing())).toBeTruthy();
+    expect(screen.getByText('Salary')).toBeTruthy();
+    expect(screen.getByText(formatSignedAmount('income', 1800, 'EUR'))).toBeTruthy();
+    expect(figure(m.calendar_due())).toBe(formatMoney(0, 'EUR'));
+    expect(figure(m.overview_received())).toBe(formatMoney(0, 'EUR'));
+    expect(screen.getByText(m.calendar_card_payments_note())).toBeTruthy();
+  });
+
   it('counts only the month share of a purchase in installments, and says so (#168)', async () => {
     respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
     respond('calendar.$get', { days: [{ day: today(), currency: 'EUR', spent: 1200, received: 0 }], due: [] });
