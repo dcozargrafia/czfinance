@@ -1,6 +1,6 @@
 # Domain
 
-The finance domain: its goals, the decisions D1–D16 and the data model. Terms are defined in [glossary.md](./glossary.md).
+The finance domain: its goals, the decisions D1–D17 and the data model. Terms are defined in [glossary.md](./glossary.md).
 
 ## Goals
 
@@ -29,6 +29,7 @@ The finance domain: its goals, the decisions D1–D16 and the data model. Terms 
 | D14 | A **pocket** is a product with `type = 'pocket'` and a `parent_product_id`: the product it sets money aside from. Its rules: the parent is a non-pocket product of the same user, the same bank account and the same currency, one level only; cards cannot belong to a pocket; a product with pockets cannot become a pocket, and a pocket's type cannot change. Every product also has a `yield_payout` (`daily` \| `monthly`), how often its interest is paid. | Colombian accounts let people set money aside inside one account ("home services", "transport"), each with its own effective annual rate. |
 | D15 | A transaction has a **title** (≤ 120 characters, the short label that names it in every list) and a **description** (≤ 2 000 characters, the details shown in its detail sheet). An empty title falls back to the category name. The title is what a statement gives a movement; a statement line longer than a title keeps its full text as the description. | One field doing both jobs forces a long title to name a movement, or details with nowhere to go. |
 | D16 | The forecast starts from what the **accounts and cash wallets hold**, not from net worth. A credit card weighs through its **statement**: the payment the user records for a cut (the minimum, or more), less the transfers that reached the card after that cut, on its payment day. The app never derives that payment from the debt. | A card's debt is paid in installments, each purchase with its own months and the rate of its day, and extra payments change them; the bank's statement already folds all of that into one number. Subtracting the whole debt would sink the forecast with money the bank does not ask for yet. |
+| D17 | An account, cash wallet or card is **closed**, not deleted, once it has history. Closing takes nothing out of the past: every balance, chart and total stays as it was. It needs nothing left to settle (balance and debt at 0, nothing in transit or dated later, no active recurring row, no open pocket, no bank account mapped to it), and every reason shows at once. A closed source takes no money: nothing is recorded on it, and the amount, date and source of what it holds stay as they are, while titles, notes and categories can still change. Its cards close with an account and reopen with it. Only a source with **no history** can be deleted; its opening adjustment (D2) is not history. | A bank account ends but its movements happened, and deleting them would change past net worth. A source closed with money on it would hide that money. The delete is for the one created by mistake. |
 
 ## Data model
 
@@ -58,6 +59,8 @@ All tables have `id` (text UUID, except where noted), `user_id` (FK → `user`, 
 **Source columns.** A source is stored as three nullable foreign keys plus a `CHECK` that exactly one is set. This keeps referential integrity in the database (no "type + id" text pairs).
 
 **Editing a transfer.** One that arrived the moment it left moves whole to its new date; an arrival recorded apart keeps its own, and the money cannot leave after it.
+
+**Closed sources (D17).** `product`, `cash_wallet` and `card` have `closed_at?`, null while open. Cards closed together with their account share its instant, which is how reopening the account knows which ones to reopen; one closed earlier on its own stays closed. A card or a pocket cannot reopen while its account is closed. Every batch that moves money starts with `openSourcesGuard` (`accounts/open-guard.ts`), and closing compares a fingerprint of what it checked inside its own write, so a movement and a close at the same moment cannot both win. Deleting the last account of a bank deletes its bank account and the bank too, and the dialog says so.
 
 **Currency rules.**
 

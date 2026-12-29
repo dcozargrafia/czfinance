@@ -1220,7 +1220,7 @@
   "closing_delete_children": "No tiene historial. Para eliminarla, elimina antes: {names}.",
   "closing_section": "Cerradas",
   "closing_closed_on": "Cerrada el {date}",
-  "closing_page_note": "No admite movimientos y nada cambia en ella hasta que la reabras.",
+  "closing_page_note": "No admite más movimientos. Su historial sigue aquí.",
   "closing_reopen": "Reabrir",
   "closing_reopen_named": "Reabrir {name}",
   "closing_reopen_parent": "Su cuenta también está cerrada. Reabre antes {name}",

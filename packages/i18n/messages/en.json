@@ -1184,7 +1184,7 @@
   "closing_delete_children": "It has no history. To delete it, delete these first: {names}.",
   "closing_section": "Closed",
   "closing_closed_on": "Closed on {date}",
-  "closing_page_note": "It takes no movements and nothing in it changes until you reopen it.",
+  "closing_page_note": "It takes no more movements. Its history stays here.",
   "closing_reopen": "Reopen",
   "closing_reopen_named": "Reopen {name}",
   "closing_reopen_parent": "Its account is closed too. Reopen {name} first",
