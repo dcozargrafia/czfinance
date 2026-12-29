@@ -166,6 +166,7 @@ function renderPage({ expenses = [], transfers = [] }: { expenses?: unknown[]; t
   respond('recurring-expenses.$get', expenses);
   respond('incomes.$get', []);
   respond('recurring-transfers.$get', transfers);
+  respond('card-statements.cycles.$get', []);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>

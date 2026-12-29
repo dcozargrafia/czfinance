@@ -26,14 +26,15 @@ test('a movement refreshes every derived money view', () => {
     'card-cycles',
     'categories',
     'forecast',
+    'calendar',
     'category-spending',
   ]) {
     assert.ok((invalidationGraph.money as readonly string[]).includes(root), root);
   }
 });
 
-test('a card statement refreshes its card and the forecast that reads it', () => {
-  assert.deepEqual([...invalidationGraph.cardStatements].sort(), ['card-cycles', 'forecast']);
+test('a card statement refreshes its card, the forecast and the calendar that read it', () => {
+  assert.deepEqual([...invalidationGraph.cardStatements].sort(), ['calendar', 'card-cycles', 'forecast']);
 });
 
 test('a time zone change refreshes all user data', () => {

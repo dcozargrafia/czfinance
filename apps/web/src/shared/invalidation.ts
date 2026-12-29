@@ -21,6 +21,7 @@ const money = [
   k.budgets,
   k.cardCycles,
   k.categories,
+  k.calendar,
   ...spending,
 ] as const;
 const userData = Object.values(queryKeys).filter((root) => !NOT_INVALIDATED.includes(root));
@@ -32,10 +33,10 @@ export const invalidationGraph = {
   accounts: [k.accounts, ...money],
   categories: [k.categories],
   budgets: [k.budgets],
-  /** A recorded statement moves the forecast on its payment day (design D16). */
-  cardStatements: [k.cardCycles, k.forecast],
+  /** A recorded statement moves the forecast and the calendar on its payment day (design D16). */
+  cardStatements: [k.cardCycles, k.forecast, k.calendar],
   documents: [k.documents],
-  expectedIncomes: [k.expectedIncomes, ...spending],
+  expectedIncomes: [k.expectedIncomes, k.calendar, ...spending],
   savingsGoals: [k.savingsGoals],
   settings: [k.settings],
   webhooks: [k.webhooks],

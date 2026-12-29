@@ -22,6 +22,9 @@ import { toast } from 'sonner';
 import { arrivedApart, transferPatch } from './transfer-patch';
 import { useCreateTransfer, useUpdateTransfer, type Transfer } from './transfers-api';
 
+/** What a debt still asks for, in its own currency. */
+type Owed = { amount: number; currency: string };
+
 const sideKey = (ref: SourceRef | undefined) => (ref ? sourceKey(ref) : '');
 
 /** Records a transfer, or corrects the one in `transfer`. */
@@ -30,11 +33,13 @@ export function TransferForm({
   transfer: openedOn,
   defaultFrom,
   defaultTo,
+  owed: owedOnOpen,
 }: {
   close: () => void;
   transfer?: Transfer;
   defaultFrom?: SourceRef;
   defaultTo?: SourceRef;
+  owed?: Owed;
 }) {
   const { sources } = useSources();
   const settings = useSettings();
@@ -43,6 +48,7 @@ export function TransferForm({
   const save = openedOn ? update : create;
   // The list can refresh behind the open form; what the user changed is measured from what they saw.
   const [transfer] = useState(openedOn);
+  const [owed] = useState(owedOnOpen);
   const [fromKey, setFromKey] = useState(sideKey(transfer?.from ?? defaultFrom));
   const [toKey, setToKey] = useState(sideKey(transfer?.to ?? defaultTo));
   const [debtCurrency, setDebtCurrency] = useState(transfer?.to.type === 'card' ? transfer.receivedCurrency : '');
@@ -56,6 +62,11 @@ export function TransferForm({
   const sentCurrency = from?.currency ?? transfer?.sentCurrency;
   const keepsSent = transfer !== undefined && sentCurrency === transfer.sentCurrency;
   const keepsReceived = transfer !== undefined && receivedCurrency === transfer.receivedCurrency;
+  // The debt is proposed only for the source that has it and in its currency: as what arrives when the
+  // money leaves in another one, and not at all once the destination or the debt's currency changes.
+  const proposed = owed && toKey === sideKey(defaultTo) && receivedCurrency === owed.currency ? owed.amount : undefined;
+  const proposedSent = needsReceivedAmount ? undefined : proposed;
+  const amountCurrency = from?.currency ?? (proposedSent === undefined ? undefined : receivedCurrency);
   // One that arrived on its own day cannot leave after it.
   const arrival = transfer && arrivedApart(transfer);
   const lastDay = arrival ? isoToDay(arrival) : today();
@@ -144,13 +155,13 @@ export function TransferForm({
         <div className="grid grid-cols-2 gap-3">
           <Field>
             <FieldLabel htmlFor="transfer-amount">
-              {from ? `${m.label_amount()} (${from.currency})` : m.label_amount()}
+              {amountCurrency ? `${m.label_amount()} (${amountCurrency})` : m.label_amount()}
             </FieldLabel>
             <Input
-              key={transfer ? sentCurrency : undefined}
+              key={transfer ? sentCurrency : proposedSent}
               id="transfer-amount"
               name="amount"
-              defaultValue={keepsSent ? transfer.sentAmount : undefined}
+              defaultValue={keepsSent ? transfer.sentAmount : proposedSent}
               type="number"
               step="0.01"
               min="0.01"
@@ -195,10 +206,10 @@ export function TransferForm({
           <Field>
             <FieldLabel htmlFor="transfer-received">{`${m.label_received_amount()} (${receivedCurrency})`}</FieldLabel>
             <Input
-              key={transfer ? receivedCurrency : undefined}
+              key={transfer ? receivedCurrency : proposed}
               id="transfer-received"
               name="receivedAmount"
-              defaultValue={keepsReceived ? transfer.receivedAmount : undefined}
+              defaultValue={keepsReceived ? transfer.receivedAmount : proposed}
               type="number"
               step="0.01"
               min="0.01"
@@ -257,15 +268,18 @@ export function NewTransferDialog({
   trigger,
   defaultFrom,
   defaultTo,
+  owed,
 }: {
   trigger: React.ReactNode;
   /** Prefills the origin and the destination, like a pocket moving money in and out. */
   defaultFrom?: SourceRef;
   defaultTo?: SourceRef;
+  /** What the destination is owed, proposed as the amount. */
+  owed?: Owed;
 }) {
   return (
     <DialogPanel trigger={trigger} title={m.transfers_new()}>
-      {(close) => <TransferForm close={close} defaultFrom={defaultFrom} defaultTo={defaultTo} />}
+      {(close) => <TransferForm close={close} defaultFrom={defaultFrom} defaultTo={defaultTo} owed={owed} />}
     </DialogPanel>
   );
 }

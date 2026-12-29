@@ -23,6 +23,7 @@ import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.
 import { userCurrency, userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
+import { cardPaymentNotice } from '../webhooks/card-payment-notice.schema.ts';
 import { webhook } from '../webhooks/webhook.schema.ts';
 
 export const EXPORT_FORMAT = 'czfinance-export';
@@ -151,6 +152,17 @@ const projections: Record<string, Projection> = {
       })
       .from(cardStatement)
       .where(eq(cardStatement.userId, userId)),
+  card_payment_notice: (db, userId) =>
+    db
+      .select({
+        userId: cardPaymentNotice.userId,
+        cardId: cardPaymentNotice.cardId,
+        dueOn: cardPaymentNotice.dueOn,
+        byWebhook: cardPaymentNotice.byWebhook,
+        byPush: cardPaymentNotice.byPush,
+      })
+      .from(cardPaymentNotice)
+      .where(eq(cardPaymentNotice.userId, userId)),
   transaction: (db, userId) =>
     db
       .select({

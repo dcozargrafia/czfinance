@@ -110,3 +110,25 @@ test('a monthly summary with no month before to compare says only its highlight 
   assert.match(copy.title, /^Enero: gastaste /);
   assert.equal(copy.body, 'Lo que más gastaste: Mercado');
 });
+
+test('a card payment names the card, its date and what is left, and opens the card (#177)', () => {
+  const cardPayment = { cardId: 'card-1', name: 'Visa', dueOn: '2027-01-05', amountCents: 41_230, currency: 'EUR' };
+  assert.deepEqual(pushCopy({ cardPayment }, 'es'), {
+    title: 'Pago de Visa: 5 de enero',
+    body: 'Falta por pagar 412,30\u00a0€.',
+    url: '/accounts/card/card-1',
+  });
+  assert.deepEqual(pushCopy({ cardPayment }, 'en'), {
+    title: 'Visa payment: January 5',
+    body: '€412.30 left to pay.',
+    url: '/accounts/card/card-1',
+  });
+});
+
+test('a card payment without its statement says the date and what is missing, never an amount (#177)', () => {
+  const cardPayment = { cardId: 'card-1', name: 'Visa', dueOn: '2027-01-05', amountCents: null, currency: 'EUR' };
+  const es = pushCopy({ cardPayment }, 'es');
+  assert.equal(es.title, 'Pago de Visa: 5 de enero');
+  assert.match(es.body, /Falta anotar el extracto/);
+  assert.match(pushCopy({ cardPayment }, 'en').body, /statement is not recorded/);
+});

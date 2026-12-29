@@ -208,6 +208,7 @@ test('a run logs one summary per job, with counts and durations only (#108)', as
       failedUsers: 0,
       bills: 1,
       transfers: 0,
+      cardPayments: 0,
       webhookCalls: 1,
       webhookFailures: 0,
       pushes: 1,

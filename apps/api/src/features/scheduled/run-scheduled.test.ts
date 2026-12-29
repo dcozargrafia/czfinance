@@ -204,18 +204,22 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
       }
       return stmt;
     });
+    const batches = mock.method(d1, 'batch');
     const db = createDb(d1);
     const seen = new Set<string>();
     for (const time of [now, now + DAY_MS, now + 2 * DAY_MS, now + 3 * DAY_MS]) {
       mock.timers.setTime(time);
       checked.length = 0;
       queries.mock.resetCalls();
+      batches.mock.resetCalls();
       await runScheduled(db);
       const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'));
       // Seven: the guest cleanup is one db.batch() call, which D1 counts as one query whatever the
       // number of tables it deletes, so the cohorts no longer shrink with guestOwnedTables.
       assert.equal(checked.length, 7);
-      assert.equal(reads.length, 1 + checked.length);
+      // Each check scans the due tables and the cards in one db.batch(): two statements, one query.
+      assert.equal(reads.length, 1 + 2 * checked.length);
+      assert.equal(batches.mock.callCount(), 1 + checked.length, 'the cleanup and one batch per user');
       assert.equal(new Set(checked).size, checked.length);
       for (const id of checked) seen.add(id);
     }

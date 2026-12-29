@@ -48,6 +48,8 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'accounts/update-product.ts -> transfers/transfer.schema',
   'balances/get-balances.ts -> balance-adjustments/balance-adjustment.schema',
   'balances/get-balances.ts -> transfers/transfer.schema',
+  'calendar/get-calendar.ts -> card-statements/card-payments',
+  'calendar/get-calendar.ts -> card-statements/list-card-cycles',
   'categories/delete-category.ts -> budgets/budget.schema',
   'categories/delete-category.ts -> recurring-expenses/recurring-expense.schema',
   'categories/delete-category.ts -> transactions/transaction.schema',

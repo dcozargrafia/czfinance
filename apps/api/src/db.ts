@@ -8,6 +8,7 @@ import * as bankConnectionSchema from './features/bank-sync/bank-connection.sche
 import * as bankAccountLinkSchema from './features/bank-sync/bank-account-link.schema';
 import * as bankSyncRowSchema from './features/bank-sync/bank-sync-row.schema';
 import * as budgetSchema from './features/budgets/budget.schema';
+import * as cardPaymentNoticeSchema from './features/webhooks/card-payment-notice.schema';
 import * as cardStatementSchema from './features/card-statements/card-statement.schema';
 import * as categorySchema from './features/categories/category.schema';
 import * as documentsSchema from './features/documents/document.schema';
@@ -29,6 +30,7 @@ export const schema = {
   ...settingsSchema,
   ...accountSchema,
   ...cardStatementSchema,
+  ...cardPaymentNoticeSchema,
   ...categorySchema,
   ...transactionSchema,
   ...transferSchema,

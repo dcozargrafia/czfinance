@@ -28,7 +28,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 async function fullRun(now: number) {
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
   const due = shiftDay(todayIn('UTC', new Date(now)), 1);
-  // Ten users with a bill and a transfer inside their lead time, an active hook, and a dead device:
+  // Ten users with a bill, a transfer and a card payment inside their lead time, an active hook, and a dead device:
   // the new worst case, four queries each.
   for (let index = 0; index < 10; index += 1) {
     const id = `bill-${index}`;
@@ -71,7 +71,7 @@ async function fullRun(now: number) {
       `account-${id}`,
     );
     run(
-      `INSERT INTO card (id, user_id, product_id, kind, name, created_at) VALUES (?, ?, ?, 'credit', 'Visa', 1)`,
+      `INSERT INTO card (id, user_id, product_id, kind, name, statement_day, due_day, created_at) VALUES (?, ?, ?, 'credit', 'Visa', 15, 1, 1)`,
       `card-${id}`,
       id,
       `product-${id}`,
@@ -184,7 +184,7 @@ async function fullRun(now: number) {
 
 test('a run with every cohort full stays inside D1’s 50-query budget (S9)', async () => {
   const run = await fullRun(Date.parse('2026-11-29T13:17:00Z'));
-  assert.equal(run.delivered, 14, 'both due kinds reach each selected hook');
+  assert.equal(run.delivered, 21, 'the bill, the transfer and the card payment reach each selected hook');
   assert.equal(run.pushed.length, 9, 'one push per kind per bill user, plus the two expiry reminders');
   assert.ok(
     run.expiryEndpoints.every((endpoint) => run.pushed.includes(endpoint)),
@@ -194,8 +194,8 @@ test('a run with every cohort full stays inside D1’s 50-query budget (S9)', as
   assert.equal(run.synced, 4);
   assert.equal(run.devices, 3, 'the seven selected users and both reminded users lost their dead device');
   // 50 in the worst case the constants reserve: one cleanup batch, three cohort reads (bills,
-  // expiry, bank), seven due checks at four queries each (scan, hooks+subscriptions batch, dead
-  // device delete, both tables' stamp batch), four bank syncs at three, and two expiry reminders
+  // expiry, bank), seven due checks at four queries each (scan batch, hooks+subscriptions batch,
+  // dead device delete, stamp batch), four bank syncs at three, and two expiry reminders
   // at three (subscription read, reminded_for write, dead-device delete). The cleanup batch counts
   // as one query, so the cohorts are independent of the guest tables: 46 shared / 28 + 6 + 12.
   assert.ok(run.queries <= 50, `the run spent ${run.queries} queries`);
@@ -203,7 +203,7 @@ test('a run with every cohort full stays inside D1’s 50-query budget (S9)', as
 
 test('a summary day with every cohort full stays inside D1’s 50-query budget too (#60)', async () => {
   const run = await fullRun(Date.parse('2026-12-01T13:17:00Z'));
-  assert.equal(run.delivered, 12, 'the bill cohort gave up one user to the summary');
+  assert.equal(run.delivered, 18, 'the bill cohort gave up one user to the summary');
   assert.equal(run.fetched.length, 4, 'the bank cohort keeps its four');
   // Six bill users (a dead device is dropped after its first kind), one expiry reminder, and two or
   // three summaries: the saver whose consent waits for tomorrow keeps a device and spent nothing,

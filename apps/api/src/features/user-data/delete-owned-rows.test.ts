@@ -66,6 +66,11 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     id('card'),
   );
   run(
+    `INSERT INTO card_payment_notice (user_id, card_id, due_on, by_webhook, by_push) VALUES (?, ?, '2026-03-25', 1, 0)`,
+    owner,
+    id('card'),
+  );
+  run(
     `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, category_id, product_id, occurred_at) VALUES (?, ?, 'expense', 100, 'COP', ?, ?, 1)`,
     id('tx'),
     owner,
