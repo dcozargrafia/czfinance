@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found, type ErrorCode } from '../../shared/errors';
 import { log } from '../../shared/log';
+import { assertSourceOpen, openSourcesGuard, openSourcesGuardSql } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceKey, sourceRefOf, type ResolvedSource } from '../accounts/source';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { transaction } from '../transactions/transaction.schema';
@@ -169,6 +170,7 @@ export async function convertRecurringExpense(
 
   const from = sourceRefOf(item);
   const to = await resolveSource(db, userId, input.to);
+  assertSourceOpen(to);
   if (sourceKey(from) === sourceKey(input.to)) throw new AppError('same_source');
   // One fixed amount in one currency, as in create_recurring_transfer: the confirmation writes a plain
   // transfer between the two sides, so the destination has to hold the expense's currency.
@@ -207,6 +209,7 @@ export async function convertRecurringExpense(
     // One batch: the transfer, the expense stopping and its movements losing the link land together, so
     // a failure never leaves the expense converted halfway (D1 runs a batch as one transaction).
     await db.batch([
+      openSourcesGuard(db, userId, { sources: [from, input.to] }),
       db.insert(recurringTransfer).values(values),
       stopExpense,
       db
@@ -237,7 +240,12 @@ export async function convertRecurringExpense(
     };
   }
 
-  const statements = [guardedRecurringInsert(values, userId, item.id, movements.length), stopExpense.toSQL()];
+  // The past movements may sit on an account closed since: rewriting them would move its money.
+  const statements = [
+    openSourcesGuardSql(db, userId, { sources: [from, input.to], transactionIds: movements.map(({ id }) => id) }),
+    guardedRecurringInsert(values, userId, item.id, movements.length),
+    stopExpense.toSQL(),
+  ];
   for (const plan of plans) statements.push(...plan.statements);
   try {
     await db.$client.batch(statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)));

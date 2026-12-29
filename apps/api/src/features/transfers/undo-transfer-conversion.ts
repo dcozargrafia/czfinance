@@ -2,6 +2,8 @@ import { and, eq, getTableColumns, inArray, is, isNull, sql, SQL } from 'drizzle
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
+import { openSourcesGuard } from '../accounts/open-guard';
+import { sourceRefOf } from '../accounts/source';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
@@ -122,7 +124,7 @@ export async function undoTransferConversion(db: Db, userId: string, id: string)
     externalId ? [relinkInboxRows(db, userId, externalId)] : [],
   );
   // One batch: the movements and their links come back exactly when the transfer that replaced them goes.
-  const [first, ...rest] = [
+  const statements = [
     ...restores,
     ...relinks,
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
@@ -131,7 +133,8 @@ export async function undoTransferConversion(db: Db, userId: string, id: string)
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .returning({ id: transfer.id }),
   ];
-  const results = (await db.batch([first!, ...rest])) as { id: string }[][];
+  const guard = openSourcesGuard(db, userId, { sources: snapshot.movements.map(sourceRefOf), transferIds: [id] });
+  const [, ...results] = (await db.batch([guard, ...statements])) as unknown as [unknown, ...{ id: string }[][]];
   // Another request undid or deleted it first, so this one wrote nothing.
   if (results.at(-1)!.length === 0) throw new AppError('transfer_not_found', 404);
   const back = movements.filter((_, index) => results[index]!.length > 0);

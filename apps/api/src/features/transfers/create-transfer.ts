@@ -4,6 +4,7 @@ import type { PushEffects } from '../push/send-push';
 import { isoDateTime } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
 import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceKey, sourceRef } from '../accounts/source';
 import { cardDebtOf, computeBalancesAt } from '../balances/compute-balances';
 import { getLedger } from '../balances/get-balances';
@@ -146,8 +147,11 @@ export async function createTransfer(
   const { values, linked, fxDifference, feeCents } = await transferRows(db, userId, id, input, { now });
   const insertTransfer = db.insert(transfer).values(values);
   // One batch: the transfer and its linked entries are written together or not at all.
-  if (linked.length) await db.batch([insertTransfer, db.insert(transaction).values(linked)]);
-  else await insertTransfer;
+  await db.batch([
+    openSourcesGuard(db, userId, { sources: [input.from, input.to] }),
+    insertTransfer,
+    ...(linked.length ? [db.insert(transaction).values(linked)] : []),
+  ]);
   await effects?.notify('transfer');
   return { id, fxDifference: fromCents(fxDifference), fee: feeCents === null ? null : fromCents(feeCents) };
 }

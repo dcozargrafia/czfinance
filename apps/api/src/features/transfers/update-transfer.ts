@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { fromCents, moneyAmount, toCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, type SourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
@@ -129,6 +130,13 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
   if (Object.keys(fields).length === 0) return { id, fxDifference: fx / 100, fee };
 
   const linked = and(eq(transaction.transferId, id), eq(transaction.userId, userId));
+  const owned = and(eq(transfer.id, id), eq(transfer.userId, userId));
+  // The note is the only field here that moves no money and no date, so a closed account lets it change.
+  if (Object.keys(fields).every((field) => field === 'note')) {
+    await db.update(transfer).set(fields).where(owned);
+    return { id, fxDifference: fx / 100, fee };
+  }
+  const guard = openSourcesGuard(db, userId, { transferIds: [id] });
   const batch = [
     // The fee and FX entries sit on the day the money left.
     ...(fields.sentAt ? [db.update(transaction).set({ occurredAt: sentAt }).where(linked)] : []),
@@ -136,10 +144,8 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
   if (fields.feeCents !== undefined) {
     const categoryId = await systemCategoryId(db, userId, 'bank_fees');
     await db.batch([
-      db
-        .update(transfer)
-        .set(fields)
-        .where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
+      guard,
+      db.update(transfer).set(fields).where(owned),
       ...batch,
       db.delete(transaction).where(and(linked, eq(transaction.categoryId, categoryId))),
       ...(feeCents === null
@@ -158,13 +164,7 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
           ]),
     ]);
   } else {
-    await db.batch([
-      db
-        .update(transfer)
-        .set(fields)
-        .where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
-      ...batch,
-    ]);
+    await db.batch([guard, db.update(transfer).set(fields).where(owned), ...batch]);
   }
   return { id, fxDifference: fx / 100, fee };
 }
@@ -178,6 +178,7 @@ async function rewrite(db: Db, userId: string, id: string, receivedAt: Date | nu
   });
   const { id: _id, userId: _userId, ...fields } = values;
   await db.batch([
+    openSourcesGuard(db, userId, { sources: [merged.from, merged.to], transferIds: [id] }),
     db
       .update(transfer)
       .set(fields)

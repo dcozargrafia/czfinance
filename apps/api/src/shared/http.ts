@@ -2,7 +2,7 @@ import type { Context, Env } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { validator } from 'hono/validator';
 import { z } from 'zod';
-import { AppError, ERROR_CODES, errorMessage, found, type ErrorCode } from './errors.ts';
+import { AppError, asAppError, ERROR_CODES, errorMessage, found, type ErrorCode } from './errors.ts';
 import type { Locale } from './locale.ts';
 import { log } from './log.ts';
 
@@ -14,10 +14,11 @@ export function onError<E extends Env & { Variables: { locale: Locale; requestId
   c: Context<E>,
 ) {
   const locale: Locale = c.get('locale') ?? 'en';
-  if (err instanceof AppError) {
+  const known = asAppError(err);
+  if (known) {
     return c.json(
-      { code: err.code, message: errorMessage(err.code, locale), issues: err.issues },
-      err.status as ContentfulStatusCode,
+      { code: known.code, message: errorMessage(known.code, locale), issues: known.issues },
+      known.status as ContentfulStatusCode,
     );
   }
   log.error('http.unhandled_error', {

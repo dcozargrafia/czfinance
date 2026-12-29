@@ -10,6 +10,11 @@
   "error_primary_currency_required": "Your primary currency can't be removed.",
   "error_currency_not_enabled": "That currency isn't one of yours. Add it in Settings first.",
   "error_source_not_found": "That account, card, or cash wallet doesn't exist.",
+  "error_source_closed": "This account or card is closed. Reopen it in the web app, under Accounts, to make this change.",
+  "error_source_not_closable": "It can't be closed yet. Review what is left to settle.",
+  "error_source_not_deletable": "It has history, cards or pockets, so it can't be deleted.",
+  "error_source_changed": "Something changed on this account in the meantime. Review it and try again.",
+  "error_source_parent_closed": "Its account is closed. Reopen the account first.",
   "error_bank_not_found": "That bank doesn't exist.",
   "error_bank_account_not_found": "That bank account doesn't exist.",
   "error_product_not_found": "That product doesn't exist.",
@@ -1129,5 +1134,61 @@
         "countPlural=other": "{count} charges pay recurring expenses."
       }
     }
-  ]
+  ],
+  "source_closed_mark": "closed",
+  "transactions_closed_source": "Its account is closed: the amount, the date and the account stay as they are. Reopen it to change them.",
+  "transfers_closed_source": "One of its accounts is closed, so only the note can change. Reopen it to change the rest.",
+  "closing_title": "Close or delete",
+  "closing_blocked": "It can't be closed yet. First:",
+  "closing_blocker_balance": "It still holds {amount}.",
+  "closing_blocker_overdraft": "It is {amount} overdrawn.",
+  "closing_blocker_debt": "{card} owes {amount}.",
+  "closing_blocker_credit": "{card} has {amount} in your favour.",
+  "closing_blocker_in_transit": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One transfer is still on its way.",
+        "countPlural=other": "{count} transfers are still on their way."
+      }
+    }
+  ],
+  "closing_blocker_future": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "One movement has a later date.",
+        "countPlural=other": "{count} movements have a later date."
+      }
+    }
+  ],
+  "closing_blocker_recurring": "Still active: {names}.",
+  "closing_blocker_pocket": "The pocket {name} is open.",
+  "closing_blocker_bank_link": "A connected bank still pays into it.",
+  "closing_fix_money": "Move the money",
+  "closing_fix_transfers": "See transfers",
+  "closing_fix_movements": "See movements",
+  "closing_fix_recurring": "See recurring",
+  "closing_fix_pocket": "Open pocket",
+  "closing_fix_bank_link": "See connections",
+  "closing_explain": "It keeps its history, takes no more movements and moves to Closed, in Accounts. You can reopen it whenever you want.",
+  "closing_with_cards": "These cards close with it: {names}.",
+  "closing_close_account": "Close account",
+  "closing_close_card": "Close card",
+  "closing_close_cash": "Close wallet",
+  "closing_delete_heading": "Created by mistake?",
+  "closing_delete_explain": "It has no history, so you can delete it. This can't be undone.",
+  "closing_delete_bank": "{bank} would be left with no accounts, so it is deleted too.",
+  "closing_delete_children": "It has no history. To delete it, delete these first: {names}.",
+  "closing_section": "Closed",
+  "closing_closed_on": "Closed on {date}",
+  "closing_page_note": "It takes no more movements. Its history stays here.",
+  "closing_reopen": "Reopen",
+  "closing_reopen_named": "Reopen {name}",
+  "closing_reopen_parent": "Its account is closed too. Reopen {name} first",
+  "toast_source_closed": "Closed",
+  "toast_source_reopened": "Reopened",
+  "toast_source_deleted": "Deleted"
 }

@@ -22,6 +22,7 @@ export function SourceSelect({
   value,
   onChange,
   className,
+  disabled,
   emptyLabel = m.label_none(),
 }: {
   id: string;
@@ -32,6 +33,7 @@ export function SourceSelect({
   value: string;
   onChange: (key: string) => void;
   className?: string;
+  disabled?: boolean;
   /** What the empty choice says: "None" in a form, "All sources" in a filter. */
   emptyLabel?: string;
 }) {
@@ -48,7 +50,7 @@ export function SourceSelect({
   return (
     <Field className={className} data-invalid={Boolean(error)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={value} onValueChange={onChange} required>
+      <Select value={value} onValueChange={onChange} disabled={disabled} required>
         <SelectTrigger id={id} aria-invalid={Boolean(error)}>
           <SelectValue placeholder={emptyLabel} />
         </SelectTrigger>
@@ -61,6 +63,7 @@ export function SourceSelect({
               {groupOptions.map((option) => (
                 <SelectItem key={option.key} value={option.key}>
                   {option.label} · {option.currency}
+                  {option.closed && ` · ${m.source_closed_mark()}`}
                 </SelectItem>
               ))}
             </SelectGroup>

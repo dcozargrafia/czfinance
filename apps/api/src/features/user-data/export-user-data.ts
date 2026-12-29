@@ -103,6 +103,7 @@ const projections: Record<string, Projection> = {
         annualRateBps: product.annualRateBps,
         parentProductId: product.parentProductId,
         yieldPayout: product.yieldPayout,
+        closedAt: product.closedAt,
         createdAt: product.createdAt,
       })
       .from(product)
@@ -114,6 +115,7 @@ const projections: Record<string, Projection> = {
         userId: cashWallet.userId,
         name: cashWallet.name,
         currency: cashWallet.currency,
+        closedAt: cashWallet.closedAt,
         createdAt: cashWallet.createdAt,
       })
       .from(cashWallet)
@@ -134,6 +136,7 @@ const projections: Record<string, Projection> = {
         interestRateBps: card.interestRateBps,
         interestRatePeriod: card.interestRatePeriod,
         color: card.color,
+        closedAt: card.closedAt,
         createdAt: card.createdAt,
       })
       .from(card)

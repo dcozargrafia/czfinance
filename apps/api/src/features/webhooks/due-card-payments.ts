@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableName, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableName, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
 import { startOfDayIn } from '../../shared/day-range';
@@ -76,7 +76,7 @@ export const cardPaymentScan = (db: Db, userId: string, today: string) => {
     .from(card)
     .innerJoin(product, eq(product.id, card.productId))
     .leftJoin(cardStatement, eq(cardStatement.id, latestStatement))
-    .where(and(eq(card.userId, userId), eq(card.kind, 'credit')));
+    .where(and(eq(card.userId, userId), eq(card.kind, 'credit'), isNull(card.closedAt)));
 };
 
 type ScannedCard = Awaited<ReturnType<typeof cardPaymentScan>>[number];

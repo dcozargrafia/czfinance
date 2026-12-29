@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cashAndProducts, findSource, sourceKey, useSources, withoutSource } from '#/features/accounts/sources';
+import { cashAndProducts, findSource, sourceKey, useOpenSources, withoutSource } from '#/features/accounts/sources';
 import { changedFields } from '#/shared/changed-fields';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -53,7 +53,7 @@ export function RecurringTransferForm({
   close: () => void;
   transfer?: RecurringTransfer;
 }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources(openedOn ? [sourceKey(openedOn.from), sourceKey(openedOn.to)] : []);
   const create = useCreateRecurringTransfer();
   const update = useUpdateRecurringTransfer();
   const save = openedOn ? update : create;

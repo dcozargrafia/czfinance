@@ -4,6 +4,7 @@ import { isoDateTime, todayIn } from '../../shared/dates';
 import { startOfDayIn } from '../../shared/day-range.ts';
 import { AppError } from '../../shared/errors';
 import { currencyCode, fromCents, toCents } from '../../shared/money';
+import { openSourcesGuardSql } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
 import { computeBalancesAt, currentBalanceOf, type Ledger } from '../balances/compute-balances';
 import { getLedger } from '../balances/get-balances';
@@ -80,7 +81,8 @@ export async function adjustBalance(
   const { timezone } = await requireSettings(db, userId);
   const addedOn = startOfDayIn(timezone, todayIn(timezone, source.createdAt));
   const opening = isOpening(ledger, { ...sourceColumns(source.ref), currency, adjustedAt }, addedOn);
-  const result = await db.run(
+  // Rendered through `db.run`, which is only built here: D1's own batch sends it.
+  const claim = db.run(
     claimAdjustment(
       {
         id: crypto.randomUUID(),
@@ -97,9 +99,13 @@ export async function adjustBalance(
       readAt.getTime(),
     ),
   );
+  const statements = [openSourcesGuardSql(db, userId, { sources: [source.ref] }), claim.getQuery()];
+  const [, result] = await db.$client.batch(
+    statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
+  );
   // The row is written only when nothing adjusted this balance after the read, so two tabs that
   // sent the same correction write one row, not two.
-  if ((result.meta.changes ?? 0) === 0) throw new AppError('balance_changed', 409);
+  if (!result?.meta.changes) throw new AppError('balance_changed', 409);
   ledger.adjustments.push({
     ...sourceColumns(source.ref),
     currency,

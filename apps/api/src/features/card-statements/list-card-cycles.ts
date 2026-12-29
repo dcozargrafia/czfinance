@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
 import { startOfDayIn } from '../../shared/day-range.ts';
@@ -84,7 +84,7 @@ export async function listCardCycles(
     .from(card)
     .innerJoin(product, eq(product.id, card.productId))
     .leftJoin(cardStatement, eq(cardStatement.id, latestStatement))
-    .where(and(eq(card.userId, userId), eq(card.kind, 'credit')));
+    .where(and(eq(card.userId, userId), eq(card.kind, 'credit'), isNull(card.closedAt)));
   if (cards.length === 0) return [];
 
   const cycles = cards.map(({ latest, ...owned }) => ({

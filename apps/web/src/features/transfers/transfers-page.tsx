@@ -22,6 +22,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { toast } from 'sonner';
+import { sourceKey, useSources } from '#/features/accounts/sources';
 import { EditTransferDialog } from './edit-transfer-dialog';
 import { NewTransferDialog } from './new-transfer-dialog';
 import { transferSideLabel } from './transfer-side';
@@ -137,6 +138,8 @@ export function TransfersPage() {
   const undoConversion = useUndoTransferConversion();
   const undoInbox = useUndoInboxTransfer();
   const remove = useDeleteTransfer();
+  const { sources } = useSources();
+  const closedKeys = new Set(sources.filter((source) => source.closed).map((source) => source.key));
 
   /**
    * Undo depends on where the transfer came from: a converted one puts its movements back in the
@@ -177,6 +180,8 @@ export function TransfersPage() {
               {transfers.data.map((transfer) => {
                 const from = transferSideLabel(transfer.from);
                 const to = transferSideLabel(transfer.to);
+                // One closed side is enough to keep the transfer: only its note still changes.
+                const closed = closedKeys.has(sourceKey(transfer.from)) || closedKeys.has(sourceKey(transfer.to));
                 return (
                   <li key={transfer.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-4">
                     {/* Line 1: the bank on each side, the tags and the amount. */}
@@ -216,7 +221,7 @@ export function TransfersPage() {
                         </Button>
                       )}
                       {/* Undo puts back what the transfer absorbed: its movements, or its inbox rows (S5). */}
-                      {(transfer.converted || transfer.fromInbox) && (
+                      {!closed && (transfer.converted || transfer.fromInbox) && (
                         <UndoButton
                           transfer={transfer}
                           disabled={undoConversion.isPending || undoInbox.isPending}
@@ -225,7 +230,7 @@ export function TransfersPage() {
                       )}
                       <EditTransferDialog transfer={transfer} />
                       {/* An inbox transfer has no movements to hand back, so Delete would lose its rows (S5). */}
-                      {!transfer.fromInbox && (
+                      {!closed && !transfer.fromInbox && (
                         <ConfirmDialog
                           title={m.action_delete()}
                           description={deleteHint(transfer)}

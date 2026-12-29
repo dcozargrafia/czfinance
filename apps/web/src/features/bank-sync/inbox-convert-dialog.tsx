@@ -5,7 +5,7 @@ import {
   cashAndProducts,
   findSource,
   transferDestinations,
-  useSources,
+  useOpenSources,
   withoutSource,
   type SourceRef,
 } from '#/features/accounts/sources';
@@ -48,7 +48,7 @@ function ConvertRowForm({
   close: () => void;
   onConverted: () => void;
 }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources();
   const accept = useAcceptTransfer();
   const [otherKey, setOtherKey] = useState('');
   // An expense left this account, so the picker asks where the money arrived; an income arrived at

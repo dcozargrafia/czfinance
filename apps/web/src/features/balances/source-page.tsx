@@ -6,6 +6,8 @@ import { CardFace } from '#/features/accounts/card-face';
 import { EditCardDialog, EditProductDialog } from '#/features/accounts/edit-dialogs';
 import { bpsToPercent } from '#/features/accounts/rates';
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
+import { CloseSourceDialog } from '#/features/closing/close-source-dialog';
+import { ClosedNotice } from '#/features/closing/closed-notice';
 import { CardStatementSection } from '#/features/card-statements/card-statement-section';
 import { SourceDocuments } from '#/features/documents/source-documents';
 import { SourceCosts } from '#/features/recurring-expenses/source-costs';
@@ -84,6 +86,8 @@ export function SourcePage({ type, id }: SourceRef) {
   }
 
   const ref: SourceRef = { type, id };
+  // A debit card is only in the accounts tree; every other source is in the balances.
+  const closedAt = account?.closedAt ?? card?.closedAt ?? cardRow?.closedAt ?? null;
   const cardDebt = (currency: string) => card?.debts.find((debt) => debt.currency === currency)?.amount ?? 0;
   const product = findProduct(accounts.data, id);
   const rateBps = account?.annualRateBps ?? null;
@@ -154,7 +158,7 @@ export function SourcePage({ type, id }: SourceRef) {
           }
         >
           {/* A debit card's balance is its product's, adjusted there (the API refuses it here). */}
-          {!spendsFrom && (
+          {!spendsFrom && !closedAt && (
             <AdjustBalanceDialog
               ref={ref}
               name={source.name}
@@ -176,7 +180,7 @@ export function SourcePage({ type, id }: SourceRef) {
             />
           )}
           {cardRow && <EditCardDialog card={cardRow} />}
-          {parent && (
+          {parent && !closedAt && (
             <>
               <NewTransferDialog
                 trigger={<Button variant="outline">{m.source_pocket_more()}</Button>}
@@ -190,10 +194,20 @@ export function SourcePage({ type, id }: SourceRef) {
               />
             </>
           )}
+          {!closedAt && <CloseSourceDialog source={ref} name={source.name} />}
         </div>
       </header>
 
-      {card && <CardStatementSection cardId={id} />}
+      {closedAt && (
+        <ClosedNotice
+          source={ref}
+          name={source.name}
+          closedAt={closedAt}
+          parent={parent ?? (cardRow && findCardProduct(accounts.data, id))}
+        />
+      )}
+
+      {card && !closedAt && <CardStatementSection cardId={id} />}
 
       <Section
         label={m.source_stats()}
@@ -275,7 +289,7 @@ export function SourcePage({ type, id }: SourceRef) {
             </div>
           )}
           <div className={hasYield ? 'min-w-0 lg:col-span-7' : 'min-w-0 lg:col-span-12'}>
-            <SourceCosts sourceRef={ref} heading={hasYield} />
+            <SourceCosts sourceRef={ref} heading={hasYield} closed={closedAt !== null} />
           </div>
         </div>
       </Section>

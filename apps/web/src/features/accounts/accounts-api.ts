@@ -74,6 +74,7 @@ type ProductInfo = {
   annualRateBps: number | null;
   parentProductId: string | null;
   yieldPayout: 'daily' | 'monthly' | null;
+  closedAt: string | null;
   bankAccountId: string;
   last4: string | null;
 };

@@ -80,7 +80,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | Tool | Purpose |
 | --- | --- |
 | `get_settings` | The user's country, language, timezone and enabled currencies; read-only |
-| `list_accounts` | Every source with its id, currency, and balance or debt |
+| `list_accounts` | Every source with its id, currency, and balance or debt; a closed one also has `closedAt`, and a tool that would move money on it answers `source_closed` (D17) |
 | `get_balance_history` | Month-end assets and card debt per currency, optionally for one source |
 | `create_bank`, `create_bank_account`, `create_cash_wallet` | A bank and an account in it, or a cash wallet, so an agent can set up a source end to end |
 | `create_product`, `update_product`, `create_card`, `update_card` | The setup fields an agent needs, including the annual rate, the yield payout, the parent product of a pocket, brand, interest rate, and color |
@@ -111,6 +111,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 No tool covers these writes; every other one is reachable through the tools above:
 
 - **Setup and the account:** onboarding and the demo data, changing settings, push notifications on a device, starting over or deleting the account, and the instance's administration.
+- **Closing:** closing, reopening or deleting an account, cash wallet or card; `list_accounts` says which are closed.
 - **Files:** uploading and downloading them.
 - **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).
 - **Many movements at once:** changing their category or excluding them; `update_transaction` does either, one movement per call.

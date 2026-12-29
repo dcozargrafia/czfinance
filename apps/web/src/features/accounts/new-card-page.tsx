@@ -39,13 +39,15 @@ export function NewCardPage({ productId }: { productId?: string }) {
 
   const products = accounts.data.banks.flatMap((bank) =>
     bank.accounts.flatMap((account) =>
-      account.products.map((item) => ({
-        id: item.id,
-        label: `${bank.name} · ${account.name} · ${item.name}`,
-      })),
+      account.products
+        .filter((item) => !item.closedAt)
+        .map((item) => ({
+          id: item.id,
+          label: `${bank.name} · ${account.name} · ${item.name}`,
+        })),
     ),
   );
-  const productValue = product ?? products[0]?.id ?? '';
+  const productValue = products.find(({ id }) => id === product)?.id ?? products[0]?.id ?? '';
   const isCredit = kind === 'credit';
   const pending = create.isPending;
 

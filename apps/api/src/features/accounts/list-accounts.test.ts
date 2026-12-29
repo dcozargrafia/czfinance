@@ -11,6 +11,7 @@ type ProductRow = {
   currency: string;
   annualRateBps: number | null;
   parentProductId: string | null;
+  closedAt: Date | null;
   yieldPayout: 'daily' | 'monthly' | null;
   createdAt: Date;
 };
@@ -37,6 +38,7 @@ const aProduct = (id: string, overrides: Partial<ProductRow> = {}): ProductRow =
   annualRateBps: null,
   parentProductId: null,
   yieldPayout: null,
+  closedAt: null,
   createdAt: at(0),
   ...overrides,
 });

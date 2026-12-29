@@ -3,6 +3,7 @@ import type { Db } from '../../db';
 import { isoDate, todayIn } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
 import { currencyCode } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceKey } from '../accounts/source';
 import { requireSettings } from '../settings/get-settings';
 import { RECURRING_TRANSFER_FREQUENCIES, recurringTransfer } from './recurring-transfer.schema';
@@ -37,7 +38,7 @@ export async function createRecurringTransfer(db: Db, userId: string, input: Cre
   const origin = sourceColumns(from.ref);
   const destination = sourceColumns(to.ref);
   const startsOn = input.startsOn ?? todayIn(settings.timezone);
-  const [row] = await db
+  const insert = db
     .insert(recurringTransfer)
     .values({
       userId,
@@ -53,5 +54,6 @@ export async function createRecurringTransfer(db: Db, userId: string, input: Cre
       nextDueOn: startsOn,
     })
     .returning();
+  const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [input.from, input.to] }), insert]);
   return { id: row!.id, nextDueOn: row!.nextDueOn };
 }

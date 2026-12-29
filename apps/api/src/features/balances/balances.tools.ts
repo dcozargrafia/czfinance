@@ -1,20 +1,27 @@
 import { toolDefinition } from '@tanstack/ai';
 import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
+import type { SourceRef } from '../accounts/source';
 import { computeBalancesAt } from './compute-balances';
 import { balanceHistoryInput, getBalanceHistory, toHistoryView } from './get-balance-history';
-import { getLedger, toBalancesView } from './get-balances';
+import { closedDates, getLedger, toBalancesView } from './get-balances';
 
 export const balanceTools = [
   toolDefinition({
     name: 'list_accounts',
     description:
-      'List the money sources with their ids: products, cash wallets, debit cards, credit cards. Use { type, id } as the source in other tools.',
+      'List the money sources with their ids: products, cash wallets, debit cards, credit cards. Use { type, id } as the source in other tools. One with closedAt takes no movements; the user reopens it in the web app.',
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => {
     const ledger = await getLedger(ctx.context.db, ctx.context.userId);
     const balances = toBalancesView(computeBalancesAt({ ...ledger, at: new Date() }));
+    // Only on a closed one: every open source would pay for a null in each answer.
+    const closedAt = closedDates(ledger);
+    const closed = (ref: SourceRef) => {
+      const at = closedAt(ref);
+      return at ? { closedAt: at } : {};
+    };
     const products = ledger.products
       .filter((p) => p.inAccountTree)
       .sort(
@@ -40,12 +47,13 @@ export const balanceTools = [
         name: c.name,
         currency: c.currency,
         spendsFrom: p.name,
+        ...closed({ type: 'card', id: c.id }),
       })),
     );
     return {
-      accounts: balances.accounts.map(({ ref, ...a }) => ({ source: ref, ...a })),
+      accounts: balances.accounts.map(({ ref, ...a }) => ({ source: ref, ...a, ...closed(ref) })),
       debitCards,
-      creditCards: balances.creditCards.map(({ ref, ...c }) => ({ source: ref, ...c })),
+      creditCards: balances.creditCards.map(({ ref, ...c }) => ({ source: ref, ...c, ...closed(ref) })),
       inTransit: balances.inTransit,
     };
   }),

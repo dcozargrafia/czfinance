@@ -12,6 +12,7 @@ import { balanceAdjustmentsRoutes } from './features/balance-adjustments/balance
 import { balancesRoutes } from './features/balances/balances.routes';
 import { bankSyncRoutes } from './features/bank-sync/bank-sync.routes';
 import { budgetsRoutes } from './features/budgets/budgets.routes';
+import { closingRoutes } from './features/closing/closing.routes';
 import { categoriesRoutes } from './features/categories/categories.routes';
 import { demoRoutes } from './features/demo/demo.routes';
 import { guestDataHandoff } from './features/demo/move-guest-data.ts';
@@ -69,6 +70,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/settings', settingsRoutes)
   .route('/api/onboarding', onboardingRoutes)
   .route('/api/accounts', accountsRoutes)
+  .route('/api/closing', closingRoutes)
   .route('/api/balances', balancesRoutes)
   .route('/api/bank-sync', bankSyncRoutes)
   .route('/api/categories', categoriesRoutes)

@@ -5,6 +5,8 @@ import { bank, bankAccount, card, cashWallet, product } from '../accounts/accoun
 import { balanceAdjustment } from '../balance-adjustments/balance-adjustment.schema';
 import { transaction } from '../transactions/transaction.schema';
 import { transfer } from '../transfers/transfer.schema';
+import { sourceKey } from '../../shared/source-key';
+import type { SourceRef } from '../accounts/source';
 import { computeBalancesAt, type Balances, type Ledger } from './compute-balances';
 import { estimateYield } from '../accounts/product-yield';
 
@@ -24,6 +26,7 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         currency: product.currency,
         annualRateBps: product.annualRateBps,
         yieldPayout: product.yieldPayout,
+        closedAt: product.closedAt,
         // The MCP account list used the tree's creation order, with row order breaking ties.
         bankCreatedAt: bank.createdAt,
         bankRowId: sql<number>`"bank".rowid`,
@@ -38,7 +41,12 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
       .innerJoin(bank, eq(bank.id, bankAccount.bankId))
       .where(eq(product.userId, userId)),
     db
-      .select({ id: cashWallet.id, name: cashWallet.name, currency: cashWallet.currency })
+      .select({
+        id: cashWallet.id,
+        name: cashWallet.name,
+        currency: cashWallet.currency,
+        closedAt: cashWallet.closedAt,
+      })
       .from(cashWallet)
       .where(eq(cashWallet.userId, userId)),
     db
@@ -49,6 +57,7 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         productId: card.productId,
         currency: product.currency,
         creditLimitCents: card.creditLimitCents,
+        closedAt: card.closedAt,
         createdAt: card.createdAt,
         rowId: sql<number>`"card".rowid`,
       })
@@ -111,6 +120,30 @@ export async function getBalances(
   now = new Date(),
 ): Promise<Balances> {
   return computeBalancesAt({ ...(await getLedger(db, userId, excludeTransferId)), at: now });
+}
+
+/** When each closed source of a ledger was closed; an open one gets null. */
+export function closedDates(ledger: Awaited<ReturnType<typeof getLedger>>) {
+  const dates = new Map<string, string>();
+  const keep = (type: SourceRef['type'], rows: { id: string; closedAt: Date | null }[]) => {
+    for (const { id, closedAt } of rows) if (closedAt) dates.set(sourceKey({ type, id }), closedAt.toISOString());
+  };
+  keep('product', ledger.products);
+  keep('cash_wallet', ledger.cashWallets);
+  keep('card', ledger.cards);
+  return (ref: SourceRef) => dates.get(sourceKey(ref)) ?? null;
+}
+
+/** The balances the web reads. A closed source stays in: its past still counts, and the web hides it where it lists. */
+export async function getBalancesView(db: Db, userId: string) {
+  const ledger = await getLedger(db, userId);
+  const view = toBalancesView(computeBalancesAt({ ...ledger, at: new Date() }));
+  const closedAt = closedDates(ledger);
+  return {
+    ...view,
+    accounts: view.accounts.map((account) => ({ ...account, closedAt: closedAt(account.ref) })),
+    creditCards: view.creditCards.map((card) => ({ ...card, closedAt: closedAt(card.ref) })),
+  };
 }
 
 /** Decimal amounts for HTTP and MCP responses. */

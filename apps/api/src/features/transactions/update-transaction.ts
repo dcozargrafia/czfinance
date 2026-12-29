@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
 import type { PushEffects } from '../push/send-push';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { sourceRefOf } from '../accounts/source';
 import {
   createTransactionInput,
@@ -48,6 +49,28 @@ export async function editableTransaction(db: Db, userId: string, id: string) {
   return row;
 }
 
+type Values = Awaited<ReturnType<typeof transactionValues>>;
+
+/** What a closed account still lets change: nothing here moves its balance (design D17). */
+const labelsOf = ({ categoryId, title, description, installmentMonths, excluded }: Values) => ({
+  categoryId,
+  title,
+  description,
+  installmentMonths,
+  excluded,
+});
+
+/** Whether an edit changes a balance, or the day it changed. */
+const movesMoney = (before: typeof transaction.$inferSelect, after: Values) =>
+  before.type !== after.type ||
+  before.amountCents !== after.amountCents ||
+  before.currency !== after.currency ||
+  before.primaryAmountCents !== after.primaryAmountCents ||
+  before.productId !== after.productId ||
+  before.cashWalletId !== after.cashWalletId ||
+  before.cardId !== after.cardId ||
+  before.occurredAt.getTime() !== after.occurredAt.getTime();
+
 /** Changes a movement. Balances are computed (design D1), so they follow on the next read. */
 export async function updateTransaction(
   db: Db,
@@ -73,11 +96,17 @@ export async function updateTransaction(
     },
     input,
   );
-  const [row] = await db
-    .update(transaction)
-    .set(await transactionValues(db, userId, merged))
-    .where(and(eq(transaction.id, id), eq(transaction.userId, userId)))
-    .returning();
+  const values = await transactionValues(db, userId, merged);
+  const owned = and(eq(transaction.id, id), eq(transaction.userId, userId));
+  // Only what changed is written: an edit of the title never puts back an amount changed elsewhere since.
+  const [row] = movesMoney(existing, values)
+    ? (
+        await db.batch([
+          openSourcesGuard(db, userId, { sources: [merged.source], transactionIds: [id] }),
+          db.update(transaction).set(values).where(owned).returning(),
+        ])
+      )[1]
+    : await db.update(transaction).set(labelsOf(values)).where(owned).returning();
   const updated = toTransactionView(row!);
   // Only the category it ends in can have crossed a threshold: the one it left spent less.
   if (updated.type === 'expense' && !updated.excluded) await effects?.checkBudgets([updated.categoryId]);

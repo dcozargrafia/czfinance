@@ -2,7 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { SourceSelect } from '#/features/accounts/source-select';
-import { useSources } from '#/features/accounts/sources';
+import { useOpenSources } from '#/features/accounts/sources';
 import { formatDay } from '#/shared/dates';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
@@ -69,7 +69,7 @@ function ColumnField({
 /** #6: a CSV statement becomes movements, reviewed before anything is written. */
 export function ImportPage() {
   const navigate = useNavigate();
-  const { sources } = useSources();
+  const { sources } = useOpenSources();
   const [sourceKey, setSourceKey] = useState('');
   const [text, setText] = useState('');
   const [map, setMap] = useState<ColumnMap | null>(null);

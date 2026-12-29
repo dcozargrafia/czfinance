@@ -11,6 +11,11 @@ export const ERROR_CODES = [
   'primary_currency_required',
   'currency_not_enabled',
   'source_not_found',
+  'source_closed',
+  'source_not_closable',
+  'source_not_deletable',
+  'source_changed',
+  'source_parent_closed',
   'bank_not_found',
   'bank_account_not_found',
   'product_not_found',
@@ -112,6 +117,18 @@ export class AppError extends Error {
     this.status = status;
     this.issues = issues;
   }
+}
+
+/**
+ * What failed as the error a caller can act on, or undefined when it is not one. A batch that writes on
+ * a closed account fails inside SQLite (accounts/open-guard.ts), so its code comes in the message.
+ */
+export function asAppError(error: unknown): AppError | undefined {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if (current instanceof AppError) return current;
+    if (/JSON path[^\n]*source_closed/i.test(current.message)) return new AppError('source_closed', 409);
+  }
+  return undefined;
 }
 
 export const errorMessage = (code: ErrorCode, locale: Locale) => m[`error_${code}`]({}, { locale });

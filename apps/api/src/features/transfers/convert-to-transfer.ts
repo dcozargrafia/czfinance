@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
+import { openSourcesGuardSql } from '../accounts/open-guard';
 import { resolveSource, sourceRef, type ResolvedSource, type SourceRef } from '../accounts/source';
 import { transaction } from '../transactions/transaction.schema';
 import { serialiseConvertedFrom } from './converted-movements';
@@ -234,8 +235,12 @@ export async function convertToTransfer(
     statements = planned.statements;
   }
 
-  const [inserted] = await db.$client.batch(
-    statements.map(({ sql: text, params }) => db.$client.prepare(text).bind(...params)),
+  const guard = openSourcesGuardSql(db, userId, {
+    sources: input.otherSide && [input.otherSide],
+    transactionIds: [first.id, ...(second ? [second.id] : [])],
+  });
+  const [, inserted] = await db.$client.batch(
+    [guard, ...statements].map(({ sql: text, params }) => db.$client.prepare(text).bind(...params)),
   );
   // Nothing was inserted: another request converted or deleted the movement first, so none is left to convert.
   if (!inserted?.meta.changes) throw new AppError('transaction_not_found', 404);
