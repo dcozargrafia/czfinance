@@ -46,7 +46,7 @@ export function DemoButton({ variant = 'default' }: { variant?: 'default' | 'out
   }
 
   return (
-    <div className="grid justify-items-start gap-2">
+    <div className="grid gap-2">
       <Button variant={variant} disabled={pending} onClick={() => void start()}>
         {pending && <Spinner />}
         {pending ? m.landing_cta_demo_pending() : m.landing_cta_demo()}
