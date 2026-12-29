@@ -254,6 +254,7 @@
   "consent_title": "Allow {client} to access {app}?",
   "consent_description": "It will act on your behalf with these permissions:",
   "consent_unknown_client": "this app",
+  "consent_unreadable_title": "Could not check which application is asking for access",
   "consent_redirect_label": "Sends the code to",
   "consent_client_id_label": "Client ID",
   "consent_scope_finance_read": "See your accounts, balances and movements",

@@ -263,6 +263,7 @@
   "consent_title": "¿Permitir que {client} acceda a {app}?",
   "consent_description": "Actuará en tu nombre con estos permisos:",
   "consent_unknown_client": "esta aplicación",
+  "consent_unreadable_title": "No se pudo comprobar qué aplicación pide acceso",
   "consent_redirect_label": "Envía el código a",
   "consent_client_id_label": "ID del cliente",
   "consent_scope_finance_read": "Ver tus cuentas, saldos y movimientos",
