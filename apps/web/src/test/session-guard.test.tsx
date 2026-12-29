@@ -47,6 +47,13 @@ describe('the shell gate', () => {
     expect((thrown as ApiError).status).toBe(503);
   });
 
+  it("never shows the browser's own words when the session check gets no answer", async () => {
+    getSession.mockRejectedValue(new DOMException('signal is aborted without reason', 'AbortError'));
+    const thrown = await gateOutcome();
+    expect(thrown).toBeInstanceOf(ApiError);
+    expect((thrown as ApiError).code).toBe('network');
+  });
+
   it('sends a visitor with no session to sign-in', async () => {
     getSession.mockResolvedValue({ data: null, error: null });
 

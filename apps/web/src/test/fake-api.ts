@@ -21,6 +21,10 @@ export class ApiError extends Error {
   }
 }
 
+export const asRead = () => ({});
+export const withoutTimeLimit = {};
+export const networkError = () => new ApiError('network', 'No connection', 0);
+
 const handlers: Handler[] = [];
 /** Every call the app made, in order: the test asserts on the path and the arguments. */
 export const calls: { path: string; args: unknown[] }[] = [];
