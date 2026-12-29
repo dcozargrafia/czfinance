@@ -27,7 +27,7 @@ export function SourceLine({
   const body = (
     <>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-ink transition-transform duration-500 group-hover:translate-x-1">
+        <span className="wrap-anywhere text-ink transition-transform duration-500 group-hover:translate-x-1">
           {nested && (
             <span aria-hidden className="mr-2 text-faint">
               ↳
