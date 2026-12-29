@@ -83,19 +83,6 @@ export async function seedUserEverywhere(sqlite: DatabaseSync, db: Db, userId: s
     `SECRET-AUTH-${tag}`,
   );
   run(
-    `INSERT INTO savings_goal (id, user_id, name, target_cents, currency, active, created_at)
-     VALUES (?, ?, 'Trip', 500000, 'COP', 1, 1000)`,
-    `goal-${tag}`,
-    userId,
-  );
-  run(
-    `INSERT INTO savings_contribution (id, user_id, goal_id, amount_cents, contributed_on, created_at)
-     VALUES (?, ?, ?, 25000, '2026-03-10', 1000)`,
-    `contribution-${tag}`,
-    userId,
-    `goal-${tag}`,
-  );
-  run(
     `INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
      VALUES (?, ?, 'Salary', 3000000, 'COP', 'monthly', '2026-04-01', 1, 1000)`,
     `income-${tag}`,

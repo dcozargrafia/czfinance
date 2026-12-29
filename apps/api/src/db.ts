@@ -17,7 +17,6 @@ import * as pushSubscriptionSchema from './features/push/push-subscription.schem
 import * as recurringExpenseSchema from './features/recurring-expenses/recurring-expense.schema';
 import * as subscriptionDismissalSchema from './features/recurring-expenses/subscription-dismissal.schema';
 import * as recurringTransferSchema from './features/recurring-transfers/recurring-transfer.schema';
-import * as savingsGoalSchema from './features/savings-goals/savings-goal.schema';
 import * as settingsSchema from './features/settings/settings.schema';
 import * as transactionSchema from './features/transactions/transaction.schema';
 import * as transferSchema from './features/transfers/transfer.schema';
@@ -44,7 +43,6 @@ export const schema = {
   ...recurringTransferSchema,
   ...pushSubscriptionSchema,
   ...documentsSchema,
-  ...savingsGoalSchema,
   ...expectedIncomeSchema,
   ...webhookSchema,
   ...budgetSchema,

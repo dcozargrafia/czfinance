@@ -23,7 +23,6 @@ import { recurringExpensesRoutes } from './features/recurring-expenses/recurring
 import { recurringTransfersRoutes } from './features/recurring-transfers/recurring-transfers.routes';
 import { cardStatementsRoutes } from './features/card-statements/card-statements.routes';
 import { expectedIncomesRoutes } from './features/expected-incomes/expected-incomes.routes';
-import { savingsGoalsRoutes } from './features/savings-goals/savings-goals.routes';
 import { settingsRoutes } from './features/settings/settings.routes';
 import { spendingRoutes } from './features/spending/spending.routes';
 import { transactionsRoutes } from './features/transactions/transactions.routes';
@@ -80,7 +79,6 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/calendar', calendarRoutes)
   .route('/api/card-statements', cardStatementsRoutes)
   .route('/api/incomes', expectedIncomesRoutes)
-  .route('/api/savings', savingsGoalsRoutes)
   .route('/api/spending', spendingRoutes)
   .route('/api/webhooks', webhooksRoutes)
   .route('/api/budgets', budgetsRoutes)

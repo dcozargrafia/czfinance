@@ -24,7 +24,6 @@ const FEATURE_ORDER = [
   'transfers',
   'calendar',
   'card-statements',
-  'savings-goals',
   'spending',
   'webhooks',
   'budgets',

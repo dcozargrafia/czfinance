@@ -42,7 +42,6 @@ export const ERROR_CODES = [
   'recurring_conversion_history_changed',
   'recurring_transfer_card_origin',
   'recurring_transfer_not_found',
-  'savings_goal_not_found',
   'expected_income_not_found',
   'webhook_not_found',
   'webhook_limit',
