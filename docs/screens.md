@@ -5,7 +5,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 ## Rules for every screen
 
 - **Sections are numbered** (01, 02, …) in render order, and a hidden block leaves no gap: the next one takes its number.
-- **Empty or failed:** a block hides only when its query succeeded with nothing. A failed query keeps its section with an inline `role="alert"` error, and never shows a zero that looks like real data.
+- **Empty or failed:** a block hides only when its query succeeded with nothing. A failed query keeps its section with its error and a retry (`LoadError`, `shared/ui/load-error.tsx`), and never shows a zero that looks like real data, nor the text of an empty section. A refresh that fails leaves the rows it had, with the error beside them.
 - **Columns:** paired blocks sit 5 and 7 of 12 columns; when one half has no rows, the other takes the full width.
 - **Creating** is a link to a full page, on every screen size, and the new item's detail opens after it.
 - **A movement row**, in every list, opens its detail sheet: Edit swaps in the prefilled form, Delete asks first and says what happens to the bank's charge: back to the inbox, or nowhere when its bank is no longer connected.
