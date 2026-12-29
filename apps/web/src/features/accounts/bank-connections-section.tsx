@@ -115,7 +115,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
   return (
     // The mapping control keeps its column from sm up; on a phone it takes the next line, because
     // two columns at 390px leave the name no room. minmax(0,1fr) is what lets it truncate.
-    <li className="grid grid-cols-1 gap-x-4 gap-y-1 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-y-2">
+    <li className="grid grid-cols-1 gap-x-4 gap-y-1 py-4 sm:grid-cols-[minmax(0,1fr)_fit-content(60%)] sm:items-center sm:gap-y-2">
       <span className="flex min-w-0 items-baseline gap-x-3">
         {link.ibanLast4 && <span className="label-mono shrink-0 text-ink">•••• {link.ibanLast4}</span>}
         <TypeBadge>{link.currency}</TypeBadge>
@@ -127,7 +127,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
       </span>
       <div className="flex items-center gap-4 justify-self-start sm:justify-self-end">
         {mapped ? (
-          <span className="text-sm text-ink">{mapped.name}</span>
+          <span className="text-sm wrap-anywhere text-ink">{mapped.name}</span>
         ) : (
           <span className="label-mono text-muted-foreground">{m.bank_connections_not_synced()}</span>
         )}
