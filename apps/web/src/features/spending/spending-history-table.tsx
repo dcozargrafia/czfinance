@@ -1,15 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import type * as React from 'react';
+import { budgetLeftText } from '#/features/budgets/budget-text';
+import type { Budget } from '#/features/budgets/budgets-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
-import type { SpendingFigures, SpendingHistory } from './spending-api';
+import type { BudgetedBlock, BudgetedRow } from './budgeted-spending';
+import type { SpendingFigures } from './spending-api';
 import { columnMonth, monthRange, shortMonth } from './spending-months';
 
-type CurrencyBlock = SpendingHistory['currencies'][number];
-type CategoryRow = CurrencyBlock['categories'][number];
+type CurrencyBlock = BudgetedBlock<Budget>;
+type CategoryRow = BudgetedRow<Budget>;
 
 // The first column stays in sight while the months scroll under it, so it paints its own background.
 const nameCell = 'sticky left-0 z-10 bg-canvas text-left font-normal';
@@ -50,10 +53,28 @@ function MonthAmount({
   );
 }
 
+/** Under the month's amount: the budget it comes out of, and a hairline that fills as it is used. */
+function BudgetUse({ budget, isUnderLink }: { budget: Budget; isUnderLink: boolean }) {
+  const filled = Math.min(100, Math.max(0, budget.ratio * 100));
+  return (
+    // A link is 44 px tall around its text, so what follows it climbs back beside the amount.
+    <div className={cn('grid gap-1.5', isUnderLink ? '-mt-2 px-3 pb-3 max-sm:px-2' : 'mt-1')}>
+      <span className="text-xs font-normal text-muted-foreground">
+        {m.budgets_of({ amount: formatMoney(budget.limit, budget.currency) })}
+      </span>
+      {/* The name's line says what is left in words. */}
+      <span aria-hidden className="block h-0.5 w-full bg-line">
+        <span className="block h-0.5 bg-ink" style={{ width: `${filled}%` }} />
+      </span>
+    </div>
+  );
+}
+
 /** A row: the name chooses what the chart shows, and `cell` draws each month's amount. */
 function FiguresRow({
   name,
   figures,
+  budget,
   currency,
   selected,
   onSelect,
@@ -62,6 +83,7 @@ function FiguresRow({
 }: {
   name: string;
   figures: SpendingFigures;
+  budget?: Budget;
   currency: string;
   selected: boolean;
   onSelect: () => void;
@@ -81,12 +103,22 @@ function FiguresRow({
           className="group flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-ink max-sm:px-2"
         >
           {children}
-          <span className="min-w-0 break-words transition-transform duration-500 group-hover:translate-x-1">
-            {name}
+          <span className="min-w-0 transition-transform duration-500 group-hover:translate-x-1">
+            <span className="block break-words">{name}</span>
+            {budget && (
+              // The space keeps the two apart in the button's name, which reads both.
+              <span className={cn('mt-1 block text-xs tabular-nums', budget.left >= 0 && 'text-muted-foreground')}>
+                {' '}
+                {budgetLeftText(budget.left, budget.currency)}
+              </span>
+            )}
           </span>
         </button>
       </th>
-      <TableCell className={cn(amountCell, 'font-medium text-ink')}>{cell(figures.amount, 0)}</TableCell>
+      <TableCell className={cn(amountCell, 'font-medium text-ink')}>
+        {cell(figures.amount, 0)}
+        {budget && <BudgetUse budget={budget} isUnderLink={figures.amount !== 0} />}
+      </TableCell>
       <TableCell className={cn(amountCell, 'font-medium text-ink')}>
         {figures.average === null ? '-' : formatMoney(figures.average, currency)}
       </TableCell>
@@ -101,7 +133,7 @@ function FiguresRow({
 
 /**
  * One currency's categories: the current month so far, the average, then each earlier month, newest
- * first, and the total. Choosing a name shows it in the chart; an amount opens its movements.
+ * first, and the total. A budget takes no column: it shows under the name and under the current month. Choosing a name shows it in the chart; an amount opens its movements.
  */
 export function SpendingHistoryTable({
   block,
@@ -147,6 +179,7 @@ export function SpendingHistoryTable({
             key={row.categoryId}
             name={row.name}
             figures={row}
+            budget={row.budget}
             currency={currency}
             selected={row.categoryId === selectedId}
             onSelect={() => onSelect(row.categoryId)}

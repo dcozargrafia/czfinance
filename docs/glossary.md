@@ -40,6 +40,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Document** (Documento) | A file attached to a source: contract, terms, or fee table. A PDF or an image, up to 10 MB, stored in R2. |
 | **Counterparty** (Contraparte) | The name a bank or a statement gives for who a movement was with. Text the suggestions learn from, never an entity of its own. |
 | **Recurring expense** (Gasto recurrente) | A repeating expense that appears in the "to confirm" inbox when due. |
+| **Budget** (Presupuesto) | What a category may spend in a month, in one currency. One per category. Never "limit" nor "tope" in the app; the API's field for its amount is `limit`. |
 | **Pace** (Ritmo) | What the forecast expects the user to spend a day: the median of their last complete weeks of everyday spending, divided by 7. Unknown with fewer than 3 weeks. |
 | **User currencies** (Monedas) | Currencies the user chose in onboarding; they limit every currency picker. |
 | **Primary currency** (Moneda principal) | The user's main currency, chosen in onboarding. |

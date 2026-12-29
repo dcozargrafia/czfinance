@@ -31,8 +31,8 @@ export const Variants = meta.story({
       <Specimen name="with action">
         <Card className="w-full">
           <CardHeader>
-            <CardTitle>{m.budgets_title()}</CardTitle>
-            <CardDescription>{m.budgets_empty_description()}</CardDescription>
+            <CardTitle>{m.budgets_monthly()}</CardTitle>
+            <CardDescription>{m.budgets_hint()}</CardDescription>
             <CardAction>
               <Button variant="link">{m.action_view_all()}</Button>
             </CardAction>

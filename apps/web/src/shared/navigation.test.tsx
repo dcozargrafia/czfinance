@@ -7,7 +7,7 @@ describe('navigation', () => {
   it('groups the destinations in Money, Plan and an untitled bottom block', () => {
     expect(paths(false)).toEqual([
       ['money', ['/overview', '/transactions', '/inbox', '/accounts', '/transfers']],
-      ['plan', ['/recurring', '/calendar', '/spending', '/budgets']],
+      ['plan', ['/recurring', '/calendar', '/spending']],
       ['more', ['/settings']],
     ]);
     expect(navGroupsFor(false).map(({ label }) => Boolean(label))).toEqual([true, true, false]);

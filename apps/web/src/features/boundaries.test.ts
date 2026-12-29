@@ -38,7 +38,7 @@ const ORDER = [
 const FOUNDATIONS = new Set(['auth']);
 
 // Documented edges the order cannot express: the overview's Gastos block reads the month's
-// spending and its share text; spending never reads back. It takes each category's limit from
+// spending and its share text; spending never reads back. It takes each category's budget from
 // budgets; budgets never reads the overview.
 // The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
@@ -46,6 +46,7 @@ const FOUNDATIONS = new Set(['auth']);
 // The calendar screen presents the month forecast; spending never reads back.
 // A credit card's page holds its statement (D16); card-statements never reads back.
 // The accounts page lists the closed sources, and a source's page closes and reopens it; closing never reads back.
+// /spending shows each category's budget and changes it (#187); budgets never reads spending.
 // A source's page opens the new transfer dialog; transfers never reads back.
 const ALLOWED_EDGES = [
   ['balances', 'budgets'],
@@ -57,6 +58,7 @@ const ALLOWED_EDGES = [
   ['recurring-expenses', 'recurring-transfers'],
   ['recurring-expenses', 'card-statements'],
   ['calendar', 'spending'],
+  ['spending', 'budgets'],
 ];
 
 const isAllowedEdge = (from: string, to: string) =>

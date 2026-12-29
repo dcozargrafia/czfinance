@@ -2,7 +2,6 @@ import {
   ArrowLeftRight,
   CalendarDays,
   ChartBarBig,
-  ChartNoAxesColumn,
   House,
   Inbox,
   Landmark,
@@ -31,7 +30,6 @@ const destinations = [
   { to: '/recurring', label: m.nav_recurring, icon: Repeat, group: 'plan', inTabs: true },
   { to: '/calendar', label: m.nav_calendar, icon: CalendarDays, group: 'plan', inTabs: false },
   { to: '/spending', label: m.nav_spending, icon: ChartBarBig, group: 'plan', inTabs: false },
-  { to: '/budgets', label: m.nav_budgets, icon: ChartNoAxesColumn, group: 'plan', inTabs: false },
   { to: '/admin', label: m.nav_admin, icon: ShieldCheck, group: 'more', inTabs: false, adminOnly: true },
   { to: '/settings', label: m.nav_settings, icon: Settings, group: 'more', inTabs: false },
 ] as const;

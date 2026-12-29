@@ -104,7 +104,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
 | `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill or a card payment falls due, and the secret its signature uses |
-| `list_budgets`, `set_budget`, `delete_budget` | A monthly limit per category, with what it spent and what is left |
+| `list_budgets`, `set_budget`, `delete_budget` | A monthly budget per category, with what it spent and what is left |
 
 ### Only in the web app
 
