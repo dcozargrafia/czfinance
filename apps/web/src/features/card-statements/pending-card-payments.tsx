@@ -40,6 +40,7 @@ export function PendingCardPayments({ items }: { items: PendingPayment[] }) {
             ) : (
               <NewTransferDialog
                 defaultTo={{ type: 'card', id: cycle.id }}
+                owed={{ amount: payment.remaining, currency: cycle.currency }}
                 trigger={<Button variant="outline">{m.card_payment_pay()}</Button>}
               />
             )}

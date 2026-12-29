@@ -11,16 +11,22 @@ import { PendingCardPayments } from './pending-card-payments';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-// The transfer form has its own suite: here it only says which source it would pay.
+// The transfer form has its own suite: here it only says which source it would pay, and how much.
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({
   NewTransferDialog: ({
     trigger,
     defaultTo,
+    owed,
   }: {
     trigger: React.ReactNode;
     defaultTo: { type: string; id: string };
+    owed: { amount: number; currency: string };
   }) => (
-    <div data-testid="transfer" data-to={`${defaultTo.type}:${defaultTo.id}`}>
+    <div
+      data-testid="transfer"
+      data-to={`${defaultTo.type}:${defaultTo.id}`}
+      data-owed={`${owed.amount} ${owed.currency}`}
+    >
       {trigger}
     </div>
   ),
@@ -60,6 +66,7 @@ describe('the card payments that wait (#177)', () => {
     expect(screen.getByText(`${formatDay('2026-12-28')} / ${formatMoney(120, 'EUR')}`)).toBeTruthy();
     expect(screen.getByRole('button', { name: m.card_payment_pay() })).toBeTruthy();
     expect(screen.getByTestId('transfer').dataset.to).toBe('card:card-1');
+    expect(screen.getByTestId('transfer').dataset.owed).toBe('120 EUR');
   });
 
   it('asks for the statement when it is missing, with the dates already set', () => {
