@@ -124,6 +124,10 @@ describe('the time limit of a call', () => {
     it('one that waited 15 s goes out once, so the error does not take 30', async () => {
       fetchMock.mockRejectedValue(timeoutError());
       expect(await sends()).toBe(1);
+      // The auth client reports the same wait with another name.
+      fetchMock.mockReset();
+      fetchMock.mockRejectedValue(new DOMException('signal is aborted without reason', 'AbortError'));
+      expect(await sends()).toBe(1);
     });
   });
 });
