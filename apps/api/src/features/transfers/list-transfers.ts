@@ -130,9 +130,9 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
     );
   const fromInboxIds = new Set(inboxRows.flatMap((row) => (row.transferId ? [row.transferId] : [])));
 
-  // Most pages have no conversion, and they skip the query.
-  const converted = page.filter(({ transfer: t }) => t.convertedFrom !== null).map(({ transfer: t }) => t.id);
-  const charges = converted.length ? await bankChargesOf(db, userId, converted) : new Map<string, BankCharges>();
+  // Most pages have no bank charge, and they skip the query.
+  const holding = page.filter(({ transfer: t }) => t.convertedFrom ?? t.bankChargeIds).map(({ transfer: t }) => t.id);
+  const charges = holding.length ? await bankChargesOf(db, userId, holding) : new Map<string, BankCharges>();
 
   const items = page.map(({ transfer: t, ...j }) => {
     const fx = fxByTransfer.get(t.id) ?? 0;
@@ -176,8 +176,8 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
       // The other origin: a transfer the inbox booked, whose rows go back to waiting when it is undone.
       fromInbox: fromInboxIds.has(t.id),
       /**
-       * The bank charges of the movements it was converted from, and where they go if it is deleted: back to
-       * the `inbox`, or `lost` because their bank is no longer connected. One recorded elsewhere is in neither.
+       * The bank charges behind it, and where they go if it is deleted or undone: back to the `inbox`, or
+       * `lost` because their bank is no longer connected. One recorded elsewhere is in neither.
        */
       bankCharges: charges.get(t.id) ?? { inbox: 0, lost: 0 },
       recurringTransferId: t.recurringTransferId,

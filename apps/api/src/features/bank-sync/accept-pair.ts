@@ -40,9 +40,9 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
     // A pair has no fee, no card and no FX difference, so only these columns are ever set.
     sql: `insert into transfer (
       id, user_id, from_product_id, to_product_id, sent_amount_cents, sent_currency,
-      received_amount_cents, received_currency, sent_at, received_at
+      received_amount_cents, received_currency, bank_charge_ids, sent_at, received_at
     )
-    select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     where ${pending} and ${pending}`,
     params: [
       values.id,
@@ -53,6 +53,7 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
       values.sentCurrency,
       values.receivedAmountCents,
       values.receivedCurrency,
+      values.bankChargeIds ?? null,
       values.sentAt.getTime(),
       values.receivedAt ? values.receivedAt.getTime() : null,
       expenseRowId,
@@ -104,6 +105,7 @@ export async function acceptPair(
   };
   const id = crypto.randomUUID();
   const { values, linked } = await transferRows(db, userId, id, transferInput);
+  values.bankChargeIds = JSON.stringify([expense.externalId, income.externalId]);
   /**
    * Marks both halves in one statement, and only while both still wait: both are paired, or neither
    * is. Each row keeps the transfer it became, so a leg that arrives later can be absorbed (S3).

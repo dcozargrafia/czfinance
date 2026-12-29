@@ -33,6 +33,10 @@ export const transfer = sqliteTable(
     // aggregate that reads transactions, and D3 forbids a transfer from being either. Kept here so
     // "Undo" can put the exact rows back instead of guessing at them.
     convertedFrom: text('converted_from'),
+    // The bank ids of the inbox charges booked straight as this transfer, as a JSON array. The inbox rows go
+    // with the bank's connection, so this is how a reconnected bank finds the transfer of its charge (#220).
+    // Never in `converted_from`: undoing a conversion restores movements from there, and these had none.
+    bankChargeIds: text('bank_charge_ids'),
     // The recurring transfer whose due date this transfer settled: confirmed by hand, or recognised in the inbox (S2).
     recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
     // The due date it settled, so deleting or undoing the transfer can put it back.

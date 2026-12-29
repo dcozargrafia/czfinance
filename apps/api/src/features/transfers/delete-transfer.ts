@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
@@ -21,7 +21,8 @@ export const deleteTransferInput = z.object({ id: z.string().min(1) });
  *
  * A transfer the inbox booked is refused instead: deleting it would leave its rows accepted, pointing
  * at nothing and with no movement behind them, so the money would vanish from both the ledger and the
- * inbox. Undo is the way out, because it puts the rows back to waiting (S5).
+ * inbox. Undo is the way out, because it puts the rows back to waiting (S5). With its banks disconnected
+ * there is no row left to undo, so it can be deleted, and the charges wait if a bank comes back (#220).
  */
 export async function deleteTransfer(db: Db, userId: string, id: string) {
   const owned = found(
@@ -42,8 +43,14 @@ export async function deleteTransfer(db: Db, userId: string, id: string) {
   const reopen = await reopenTransferDueDate(db, userId, owned);
   const chargesAgain = db
     .update(bankSyncRow)
-    .set({ status: 'pending' })
-    .where(and(eq(bankSyncRow.userId, userId), sql`${bankSyncRow.id} in ${returningRowIds(userId, id)}`))
+    .set({ status: 'pending', transferId: null })
+    .where(
+      and(
+        eq(bankSyncRow.userId, userId),
+        // The second half is a row that a sync linked since the check above: its bank was just reconnected.
+        or(sql`${bankSyncRow.id} in ${returningRowIds(userId, id)}`, eq(bankSyncRow.transferId, id)),
+      ),
+    )
     .returning({ id: bankSyncRow.id });
   const removals = [
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
