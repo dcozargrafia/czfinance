@@ -15,8 +15,8 @@ export type PushKind =
   | 'bill_due'
   | 'recurring_transfer_due';
 
-/** A budget whose category crossed 80% (close) or 100% (over) of its monthly limit; `category` is its display name. */
-export type BudgetAlert = { budget: 'close' | 'over'; category: string };
+/** A budget whose category crossed 80% (close) or 100% (over) of its month; `category` is its display name. */
+export type BudgetAlert = { budget: 'close' | 'over'; category: string; categoryId: string; currency: string };
 
 /**
  * The summary of a month's spending (#60), already worked out; `category` is the highlight's display
@@ -48,9 +48,10 @@ export function pushCopy(kind: PushContent, locale: Locale): PushCopy {
   if (typeof kind === 'object' && 'summary' in kind) return monthlySummaryCopy(kind.summary, locale);
   if (typeof kind === 'object') {
     const params = { category: kind.category };
+    const url = `/spending?${new URLSearchParams({ category: kind.categoryId, currency: kind.currency })}`;
     return kind.budget === 'close'
-      ? { title: m.push_budget_close_title(params, { locale }), body: m.push_budget_close_body({}, { locale }) }
-      : { title: m.push_budget_over_title(params, { locale }), body: m.push_budget_over_body({}, { locale }) };
+      ? { title: m.push_budget_close_title(params, { locale }), body: m.push_budget_close_body({}, { locale }), url }
+      : { title: m.push_budget_over_title(params, { locale }), body: m.push_budget_over_body({}, { locale }), url };
   }
   const title = {
     income: m.push_income_title,

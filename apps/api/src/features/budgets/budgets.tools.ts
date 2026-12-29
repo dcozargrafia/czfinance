@@ -9,7 +9,7 @@ export const budgetTools = [
   toolDefinition({
     name: 'list_budgets',
     description:
-      "List the user's category budgets with what each one has spent this month and what is left of the limit.",
+      "List the user's category budgets with what each one has spent this month and what is left of it. `limit` is the amount of the budget.",
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => ({ budgets: await listBudgets(ctx.context.db, ctx.context.userId) })),
@@ -17,13 +17,13 @@ export const budgetTools = [
   toolDefinition({
     name: 'set_budget',
     description:
-      'Set the limit of a category: what it may spend in a month. One limit per category; a new amount replaces the old one.',
+      'Set the budget of a category: what it may spend in a month. One budget per category; a new amount replaces the old one and keeps its currency unless you pass another.',
     inputSchema: setBudgetInput,
   }).server<McpContext>((input, ctx) => setBudget(ctx.context.db, ctx.context.userId, input)),
 
   toolDefinition({
     name: 'delete_budget',
-    description: 'Remove the limit of a category. The movements it counted stay.',
+    description: 'Remove the budget of a category. The movements it counted stay.',
     inputSchema: z.object({ id: z.string().min(1) }),
   }).server<McpContext>((input, ctx) => deleteBudget(ctx.context.db, ctx.context.userId, input.id)),
 ] as const;

@@ -57,20 +57,25 @@ test('the due bill and recurring transfer notifications each say what is due and
   });
 });
 
-test('budget alerts name the budget and its category, and tell 80% from over', () => {
-  assert.deepEqual(pushCopy({ budget: 'close', category: 'Comida' }, 'es'), {
+test('budget alerts name the budget and its category, tell 80% from over, and open the category (#187)', () => {
+  const place = { categoryId: 'cat-1', currency: 'EUR' };
+  const url = '/spending?category=cat-1&currency=EUR';
+  assert.deepEqual(pushCopy({ budget: 'close', category: 'Comida', ...place }, 'es'), {
     title: 'Presupuesto de Comida al 80 %',
-    body: 'Ya usaste el 80 % de lo previsto este mes.',
+    body: 'Ya usaste el 80 % del presupuesto de este mes.',
+    url,
   });
-  assert.deepEqual(pushCopy({ budget: 'over', category: 'Comida' }, 'es'), {
+  assert.deepEqual(pushCopy({ budget: 'over', category: 'Comida', ...place }, 'es'), {
     title: 'Presupuesto de Comida superado',
-    body: 'Ya gastaste todo lo previsto este mes.',
+    body: 'Ya gastaste todo el presupuesto de este mes.',
+    url,
   });
-  assert.deepEqual(pushCopy({ budget: 'close', category: 'Food' }, 'en'), {
+  assert.deepEqual(pushCopy({ budget: 'close', category: 'Food', ...place }, 'en'), {
     title: 'Food budget at 80%',
     body: "You have used 80% of this month's budget.",
+    url,
   });
-  assert.equal(pushCopy({ budget: 'over', category: 'Food' }, 'en').title, 'Food budget used up');
+  assert.equal(pushCopy({ budget: 'over', category: 'Food', ...place }, 'en').title, 'Food budget used up');
 });
 
 test('the monthly summary names the month, the total, the change and the highlight, and opens the spending page (#60, #142)', () => {
