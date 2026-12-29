@@ -4,14 +4,21 @@ import { todayIn } from '../../shared/dates';
 import { fromCents } from '../../shared/money';
 import { shiftDay } from '../calendar/calendar-days';
 import type { PushConfig } from '../push/push-config';
-import type { PushKind } from '../push/push-copy';
+import type { PushContent, PushKind } from '../push/push-copy';
 import { pushSubscription } from '../push/push-subscription.schema';
 import { deliverPush, type PushOutcome } from '../push/send-push';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { requireSettings, type Settings } from '../settings/get-settings';
 import { isAnnounced } from './announcement-rule';
-import { billDeliveryId, deliverWebhook, recurringTransferDeliveryId } from './deliver-webhook';
+import { billDeliveryId, cardPaymentDeliveryId, deliverWebhook, recurringTransferDeliveryId } from './deliver-webhook';
+import {
+  cardPaymentPayload,
+  cardPaymentScan,
+  dueCardPayments,
+  stampCardPayments,
+  type CardPaymentStamp,
+} from './due-card-payments';
 import { refuseGuest } from './webhooks';
 import { webhook } from './webhook.schema';
 
@@ -20,6 +27,8 @@ export type DueCheck = {
   bills: number;
   /** The recurring transfers that fell inside the same lead time and had not been announced. */
   transfers: number;
+  /** The credit card payments inside the lead time whose date had not been announced. */
+  cardPayments: number;
   /** The calls that reached their endpoint. */
   delivered: number;
   /** The calls that did not, and why. */
@@ -35,6 +44,7 @@ export type CronDueCheck = DueCheck & { push: PushOutcome };
 const nothingDue = (): CronDueCheck => ({
   bills: 0,
   transfers: 0,
+  cardPayments: 0,
   delivered: 0,
   failures: [],
   push: { sent: 0, failed: 0, gone: 0 },
@@ -136,8 +146,8 @@ const dueRows = (db: Db, userId: string, until: string) => {
 
 /**
  * Single orchestration boundary for the due announcements, called from cron (`runScheduled`) and
- * `POST /api/webhooks/check`. It announces bills and recurring transfers in one pass so a user reads
- * one run, not two.
+ * `POST /api/webhooks/check`. It announces bills, recurring transfers and credit card payments in one
+ * pass so a user reads one run, not three.
  *
  * Idempotency contract ("announce once per due date per channel"):
  * - Webhooks: announces rows due inside the user's lead time (and overdue ones) whose `notifiedOn` is
@@ -147,6 +157,9 @@ const dueRows = (db: Db, userId: string, until: string) => {
  *   `recurring_transfer_due`) per run, and marks `pushNotifiedOn = nextDueOn` when the user had at
  *   least one subscription, whatever the send outcome. With no device nothing is stamped, so the
  *   push is still owed. The HTTP check never reads subscriptions or writes the push stamp.
+ * - Card payments (#177): one webhook call and one push per card and payment date, because each push
+ *   says its date and amount. The stamps live in `card_payment_notice`, not on the statement: a
+ *   payment is announced while its statement is missing too. A paid statement announces nothing.
  * - With no active hooks, or if any hook fails, `notifiedOn` is left unchanged so the next call
  *   retries; `billDeliveryId(bill.id, bill.nextDueOn)` and
  *   `recurringTransferDeliveryId(transfer.id, transfer.nextDueOn)` stay stable for receiver-side
@@ -160,14 +173,18 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
   if (leadDays === null || leadDays <= 0) return nothingDue();
 
   const pushConfig = cronSettings?.push ?? null;
-  const today = todayIn(settings.timezone);
+  const now = new Date();
+  const today = todayIn(settings.timezone, now);
   const until = shiftDay(today, leadDays);
   // The scan finds a row when either channel is open; this invocation only handles the channels it
   // has: webhooks always, and push only on the cron path with a VAPID config.
-  const due = (await dueRows(db, userId, until)).filter(
-    (row) => row.webhookOpen === 1 || (pushConfig !== null && row.pushOpen === 1),
+  // The bills and the cards are read in one db.batch(), which D1 counts as one query.
+  const [scanned, cards] = await db.batch([dueRows(db, userId, until), cardPaymentScan(db, userId, today)]);
+  const due = scanned.filter((row) => row.webhookOpen === 1 || (pushConfig !== null && row.pushOpen === 1));
+  const cardPayments = dueCardPayments(cards, { today, until, timeZone: settings.timezone, now }).filter(
+    (payment) => payment.webhookOpen || (pushConfig !== null && payment.pushOpen),
   );
-  if (due.length === 0) return nothingDue();
+  if (due.length === 0 && cardPayments.length === 0) return nothingDue();
 
   const hooksQuery = db
     .select()
@@ -191,6 +208,18 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
 
   let delivered = 0;
   const failures: string[] = [];
+  /** Calls every active hook, and says whether all of them received it. */
+  const announce = async (payload: { event: string }, deliveryId: string) => {
+    let received = 0;
+    for (const hook of hooks) {
+      const result = await deliverWebhook(hook, payload.event, payload, deliveryId);
+      if (result.delivered) {
+        delivered++;
+        received++;
+      } else failures.push(`${hook.url}: ${result.error ?? 'the call failed'}`);
+    }
+    return isAnnounced(received, hooks.length);
+  };
   const stamps: Record<DueRow['kind'], Map<string, Stamp>> = { bill: new Map(), transfer: new Map() };
   const stampOf = (row: DueRow) => {
     const table = stamps[row.kind];
@@ -216,17 +245,21 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
       },
     };
     const deliveryId = isBill ? billDeliveryId(row.id, row.dueOn) : recurringTransferDeliveryId(row.id, row.dueOn);
-    let received = 0;
-    for (const hook of hooks) {
-      const result = await deliverWebhook(hook, payload.event, payload, deliveryId);
-      if (result.delivered) {
-        delivered++;
-        received++;
-      } else failures.push(`${hook.url}: ${result.error ?? 'the call failed'}`);
-    }
     // Only a row every active hook received is announced: with no hook, or with any call failed,
     // the due date stays open and the next check calls every hook again.
-    if (isAnnounced(received, hooks.length)) stampOf(row).webhook = true;
+    if (await announce(payload, deliveryId)) stampOf(row).webhook = true;
+  }
+  const cardStamps: CardPaymentStamp[] = [];
+  for (const payment of cardPayments) {
+    const stamp = { cardId: payment.cardId, dueOn: payment.dueOn, webhook: false, push: false };
+    cardStamps.push(stamp);
+    if (!payment.webhookOpen) continue;
+    const payload = {
+      event: 'card_payment.due',
+      occurredAt: now.toISOString(),
+      cardPayment: cardPaymentPayload(payment),
+    };
+    stamp.webhook = await announce(payload, cardPaymentDeliveryId(payment.cardId, payment.dueOn));
   }
 
   const pushKinds: PushKind[] = [];
@@ -235,29 +268,40 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
     const anyPushOpen = (kind: DueRow['kind']) => due.some((row) => row.kind === kind && row.pushOpen === 1);
     if (anyPushOpen('bill')) pushKinds.push('bill_due');
     if (anyPushOpen('transfer')) pushKinds.push('recurring_transfer_due');
-    if (pushKinds.length > 0) {
-      // One push per kind covers every due row of that kind; deliverPush removes every gone device
-      // in one statement. The stamp is written whatever the send outcome, once a device existed.
-      push = await deliverPush(db, userId, subscriptions, cronSettings.locale, pushConfig, pushKinds);
+    const cardPushes: PushContent[] = cardPayments.flatMap(({ pushOpen, remainingCents, ...payment }) =>
+      pushOpen ? [{ cardPayment: { ...payment, amountCents: remainingCents } }] : [],
+    );
+    const pushes = [...pushKinds, ...cardPushes];
+    if (pushes.length > 0) {
+      // One push per kind covers every due row of that kind, and each card payment has its own;
+      // deliverPush removes every gone device in one statement. The stamp is written whatever the
+      // send outcome, once a device existed.
+      push = await deliverPush(db, userId, subscriptions, cronSettings.locale, pushConfig, pushes);
       for (const row of due) {
         if (row.pushOpen !== 1) continue;
         if (pushKinds.includes(row.kind === 'bill' ? 'bill_due' : 'recurring_transfer_due')) stampOf(row).push = true;
       }
+      cardPayments.forEach((payment, index) => (cardStamps[index]!.push = payment.pushOpen));
     }
   }
 
-  await writeStamps(db, userId, stamps);
+  await writeStamps(db, userId, stamps, cardStamps);
 
   const bills = due.filter((row) => row.kind === 'bill').length;
-  return { bills, transfers: due.length - bills, delivered, failures, push };
+  return { bills, transfers: due.length - bills, cardPayments: cardPayments.length, delivered, failures, push };
 }
 
 /**
- * Writes both channels' stamps for both tables in one db.batch() (one D1 query): one update per
- * table with a JSON flag per row for the two columns, and nothing at all when there is nothing to
- * stamp. A row edited to an earlier date while the calls ran is left unstamped: that date is still owed.
+ * Writes both channels' stamps in one db.batch() (one D1 query): the card payment notices, and one
+ * update per due table with a JSON flag per row for the two columns. Nothing to stamp writes nothing.
+ * A row edited to an earlier date while the calls ran is left unstamped: that date is still owed.
  */
-async function writeStamps(db: Db, userId: string, stamps: Record<DueRow['kind'], Map<string, Stamp>>) {
+async function writeStamps(
+  db: Db,
+  userId: string,
+  stamps: Record<DueRow['kind'], Map<string, Stamp>>,
+  cardStamps: CardPaymentStamp[],
+) {
   const statements: ReturnType<D1Database['prepare']>[] = [];
   for (const kind of ['bill', 'transfer'] as const) {
     const rows = [...stamps[kind].values()].filter((stamp) => stamp.webhook || stamp.push);
@@ -285,6 +329,8 @@ async function writeStamps(db: Db, userId: string, stamps: Record<DueRow['kind']
         .bind(JSON.stringify(values), userId),
     );
   }
+  const announced = cardStamps.filter((stamp) => stamp.webhook || stamp.push);
+  if (announced.length > 0) statements.push(stampCardPayments(db, userId, announced));
   if (statements.length === 0) return;
   await db.$client.batch(statements);
 }

@@ -43,6 +43,11 @@ export async function seedUserEverywhere(sqlite: DatabaseSync, db: Db, userId: s
     cardId,
   );
   run(
+    `INSERT INTO card_payment_notice (user_id, card_id, due_on, by_webhook, by_push) VALUES (?, ?, '2026-03-25', 1, 0)`,
+    userId,
+    cardId,
+  );
+  run(
     `INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id,
       frequency, starts_on, next_due_on, active, created_at)
      VALUES (?, ?, ?, 10000, 'COP', ?, ?, 'monthly', '2026-03-01', '2026-04-01', 1, 1000)`,

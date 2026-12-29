@@ -153,6 +153,7 @@ test("the cycles view answers in decimals, on the user's day, and only with thei
       lastCutOn: '2026-08-30',
       dueOn: '2026-09-20',
       cycleCharges: 0,
+      payments: [{ closedOn: '2026-08-30', dueOn: '2026-09-20', remaining: 120.5 }],
       statement: { closedOn: '2026-08-30', dueOn: '2026-09-20', payment: 200.5, paid: 80, remaining: 120.5 },
       statementMissing: false,
     },

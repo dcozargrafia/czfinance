@@ -20,10 +20,11 @@ import { guestCutoff } from './guest-retention';
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
  * `db.batch()` call, which D1 counts as one query against the per-invocation limit however many
  * statements it carries (https://developers.cloudflare.com/d1/platform/limits/#batch-limits), each
- * of the three daily jobs reads its cohort with one query, a due check costs up to four: the scan of both
- * due tables, one `db.batch()` that reads the hooks and the push subscriptions, the dead-device
+ * of the three daily jobs reads its cohort with one query, a due check costs up to four: one
+ * `db.batch()` that scans both due tables and the credit cards, one `db.batch()` that reads the hooks and the push subscriptions, the dead-device
  * delete inside `deliverPush` (one statement however many endpoints answered gone), and one
- * `db.batch()` that writes both tables' `notified_on` and `push_notified_on` stamps. A bank sync
+ * `db.batch()` that writes both tables' `notified_on` and `push_notified_on` stamps and the card
+ * payment notices. A bank sync
  * costs three (one account read that carries the credential, one insert for every movement it
  * found, one update for every window it moves), and an expiry reminder three (the subscription
  * read, the `reminded_for` write, and one delete that removes every endpoint that answered gone,
@@ -40,8 +41,8 @@ import { guestCutoff } from './guest-retention';
 const QUERY_BUDGET = 50;
 const GUEST_CLEANUP_QUERIES = 1;
 const COHORT_READ_QUERIES = 3;
-// Four in the worst case: the due scan, one batch reading hooks and push subscriptions, the
-// dead-device delete in deliverPush, and one batch stamping both tables' two columns.
+// Four in the worst case: the due scan batch, one batch reading hooks and push subscriptions, the
+// dead-device delete in deliverPush, and one batch with every stamp.
 const BILL_QUERIES_PER_USER = 4;
 const BANK_QUERIES_PER_USER = 3;
 const EXPIRY_QUERIES_PER_USER = 3;
@@ -99,6 +100,7 @@ export async function runScheduled(
         const check = await checkDueBills(db, userId, { ...settings, push: options.push });
         summary.bills += check.bills;
         summary.transfers += check.transfers;
+        summary.cardPayments += check.cardPayments;
         summary.webhookCalls += check.delivered + check.failures.length;
         summary.webhookFailures += check.failures.length;
         addPush(summary, check.push);
@@ -214,6 +216,7 @@ const pushCounts = () => ({ pushes: 0, pushFailures: 0, devicesGone: 0 });
 const dueCounts = () => ({
   bills: 0,
   transfers: 0,
+  cardPayments: 0,
   webhookCalls: 0,
   webhookFailures: 0,
   ...pushCounts(),

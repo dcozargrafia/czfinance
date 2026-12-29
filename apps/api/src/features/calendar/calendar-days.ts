@@ -50,6 +50,16 @@ export function groupByDay(rows: CalendarMovementRow[], timeZone: string, from: 
 }
 
 /**
+ * The day of a range a single payment shows on, or null when it falls outside. An overdue one follows
+ * the rule of `projectDueDates`: today while the range holds today, its own date in a range before it.
+ */
+export function paymentDay(dueOn: string, from: string, to: string, today: string): string | null {
+  const owedToday = dueOn < today && from <= today && today < to;
+  const day = owedToday ? today : dueOn;
+  return from <= day && day < to ? day : null;
+}
+
+/**
  * The due dates of a recurring expense from `from` (inclusive) to `to` (exclusive), starting at
  * its next due date. An overdue one is still owed: in a range that holds today it shows once, today,
  * however many cycles were missed (as the forecast counts it); in a range before today it keeps its

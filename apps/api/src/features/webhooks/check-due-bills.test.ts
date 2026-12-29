@@ -147,6 +147,7 @@ test('a bill due inside the lead days is announced once, and the next check call
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -175,6 +176,7 @@ test('a bill due inside the lead days is announced once, and the next check call
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -194,6 +196,7 @@ test('an overdue bill is announced, and a bill past the lead days waits for its 
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -216,6 +219,7 @@ test('a bill whose hook answered 500 stays unannounced, and the next check annou
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [`${HOOK_A}: the endpoint answered 500`],
     push: NO_PUSH,
@@ -227,6 +231,7 @@ test('a bill whose hook answered 500 stays unannounced, and the next check annou
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -254,6 +259,7 @@ test('successful deliveries for different due dates are marked together, after d
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 3,
     transfers: 0,
+    cardPayments: 0,
     delivered: 2,
     failures: [`${HOOK_A}: the endpoint answered 500`],
     push: NO_PUSH,
@@ -283,6 +289,7 @@ test('a bill is not marked while one of two hooks failed, and the retry calls bo
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [`${HOOK_B}: the endpoint answered 500`],
     push: NO_PUSH,
@@ -294,6 +301,7 @@ test('a bill is not marked while one of two hooks failed, and the retry calls bo
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 2,
     failures: [],
     push: NO_PUSH,
@@ -317,6 +325,7 @@ test('with no active hook the bill stays open, so a hook added later receives it
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -328,6 +337,7 @@ test('with no active hook the bill stays open, so a hook added later receives it
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -348,6 +358,7 @@ test("another user's bill is never announced to this user's hook, and another us
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -359,6 +370,7 @@ test("another user's bill is never announced to this user's hook, and another us
   assert.deepEqual(await checkDueBills(createDb(d1), OTHER), {
     bills: 1,
     transfers: 0,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -394,7 +406,7 @@ test('with no reminder, or a reminder of zero days, no hook is called', async ()
     sqlite.prepare('UPDATE user_settings SET reminder_lead_days = ? WHERE user_id = ?').run(leadDays, USER);
     assert.deepEqual(
       await checkDueBills(createDb(d1), USER),
-      { bills: 0, transfers: 0, delivered: 0, failures: [], push: NO_PUSH },
+      { bills: 0, transfers: 0, cardPayments: 0, delivered: 0, failures: [], push: NO_PUSH },
       `lead days ${leadDays}`,
     );
   }
@@ -413,6 +425,7 @@ test('a recurring transfer due inside the lead days is announced once, and the n
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 1,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -439,6 +452,7 @@ test('a recurring transfer due inside the lead days is announced once, and the n
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -458,6 +472,7 @@ test('a transfer past the lead days, or an inactive one, is not announced', asyn
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 0,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -478,6 +493,7 @@ test('with no active hook the transfer stays open, so a hook added later receive
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 1,
+    cardPayments: 0,
     delivered: 0,
     failures: [],
     push: NO_PUSH,
@@ -489,6 +505,7 @@ test('with no active hook the transfer stays open, so a hook added later receive
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 0,
     transfers: 1,
+    cardPayments: 0,
     delivered: 1,
     failures: [],
     push: NO_PUSH,
@@ -508,6 +525,7 @@ test('a bill and a transfer due in the same pass are two events with two deliver
   assert.deepEqual(await checkDueBills(createDb(d1), USER), {
     bills: 1,
     transfers: 1,
+    cardPayments: 0,
     delivered: 2,
     failures: [],
     push: NO_PUSH,
