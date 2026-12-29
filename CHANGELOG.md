@@ -8,6 +8,43 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
+### Added
+
+- **Close an account, a cash wallet or a card** (PR #232, #178) — **Daniel Cózar** (`@dcozargrafia`):
+  - "Close or delete", on the page of each one, closes what you no longer use. Its history, past net worth and charts stay as they were. An account closes its cards with it, and a card can close alone.
+  - It closes only with nothing left to settle: a balance or a debt, a transfer in transit, a movement dated later, an active recurring expense or transfer, an open pocket or a connected bank. The dialog lists every reason at once, with a link to settle it.
+  - Closed ones move to a Closed section at the end of Accounts, shown only when there is one, and reopen from there or from their page. They leave the pickers that record money and stay in the filter of Transactions.
+  - On a closed one, the amount, date and account of a movement cannot change; its title, details and category can.
+  - One created by mistake, with no history, can be deleted. The last account of a bank takes the bank with it, and the dialog says so before.
+  - Agents see which ones are closed and cannot record money on them. Closing, reopening and deleting are only in the web app.
+- **A failed section can be asked for again** (PR #230, #181) — **Daniel Cózar** (`@dcozargrafia`):
+  - Every section that does not load shows its error with a small "Try again" button, which reloads only what failed. The rest of the page stays as it is.
+  - A read that gets no answer ends with that same error after 15 seconds, instead of loading forever. Saving something has no such limit, so nothing is recorded twice.
+  - When a refresh fails, the data already on screen stays, with the error beside it.
+  - The texts are shorter: no answer says "No answer. Check your connection.", with no server address, and a failure with no explanation says "Could not load." beside its button.
+
+### Removed
+
+- **Savings goals** (PR #226, #186) — **Daniel Cózar** (`@dcozargrafia`):
+  - The Savings screen, its menu entry and the confetti on reaching a goal are gone. `/savings` now answers "page not found".
+  - The goals already saved, and what was put into them, are deleted from the database. The full export no longer has them.
+  - The MCP tools `list_savings_goals`, `create_savings_goal`, `add_savings_contribution` and `delete_savings_goal` are gone.
+  - Pockets and accounts of type Savings do not change, and the forecast gives the same numbers as before.
+
+### Fixed
+
+- **A balance that did not load no longer shows as 0 in the pickers** (PR #232, #178) — **Daniel Cózar** (`@dcozargrafia`):
+  - When the balances fail to load, the account pickers show the accounts without an amount.
+- **A failed read no longer looks like an empty section** (PR #230, #181) — **Daniel Cózar** (`@dcozargrafia`):
+  - `/recurring` said there was nothing to confirm next to the error, settings said there were no categories, the calendar said a day was empty, `/accounts` asked for bank credentials that may exist, and a debit card's page said the card did not exist.
+  - "Try again" on a page that did not load now repeats the session check when that is what failed; before, it only drew the same error again. Its text is always in the app's language.
+  - An error that trying again cannot change (not found, not allowed) shows at once instead of being asked for twice.
+- **A password reset answers without waiting for the email** (PR #229, #228) — **Daniel Cózar** (`@dcozargrafia`):
+  - The answer no longer takes longer when the email has an account: the message is sent after it, and a failed send is still logged.
+  - A send over SMTP stops after 20 seconds, connection included, so a server that does not answer no longer keeps it open.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added
@@ -420,34 +457,12 @@ What is not released yet lives as one fragment per pull request in [changelog/un
   - The inbox suggests a category per pending bank movement from accepted movements of the same counterparty (normalized name or digitless concept; most used, most recent on a tie; same kind; never a system category), with no suggestion on transfer legs.
   - Rows that can take a category have a picker of their kind showing the suggestion marked "Suggested", and ticking rows offers a bulk picker per kind; choices live on screen only, so a reload restores suggestions.
   - `POST /api/bank-sync/inbox/accept` accepts optional `categoryIds` and checks ownership and kind before booking anything, refusing the request with `404 category_not_found` or `400 category_kind_mismatch`.
-## [0.4.0] - 2026-12-17
-
-### Added
-
-- **Spending by category** — **Daniel Cózar** (`@dcozargrafia`):
-  - Added `/spending` ("Gasto por categoría" / "Spending by category"), with one section per currency, each category largest first with its mark, amount, share, a hairline bar and the change against the previous month as text, a row link to `/transactions` filtered by that category for the month, month navigation in the URL and the installments note under the list; backed by `GET /api/spending/by-category` and the read-only `spending_by_category` MCP tool.
-
-### Changed
-
-- **"Available" no longer counts what is set aside** — **Daniel Cózar** (`@dcozargrafia`):
-  - The money a savings or investment product holds, and the money in a pocket under one, is no longer part of what `GET /api/spending/safe-to-spend` calls available: disponible is patrimonio minus what is set aside. Net worth, the balances of every account and the forecast keep counting them, and the endpoint's answer gains `setAsideCents` and `setAside` beside an unchanged `available`.
-  - A pending recurring transfer into a set-aside product still lowers what is available; one coming out of a set-aside product into a spendable one now adds to it when it falls due, so the whole rule holds.
-  - The forecast, which draws what every account and wallet holds, no longer subtracts a pending transfer toward a savings or investment product: a transfer between the user's own accounts never bends its line now.
-  - The safe-to-spend card names the amount set aside under the days left, beside the available one ("Set aside in savings and investments: `X`" / "Apartado en ahorro e inversión: `X`").
-- **The daily run serves more users** (PR #40) — **Daniel Cózar** (`@dcozargrafia`):
-  - Guest cleanup is one `db.batch()`, which D1 counts as one query against its per-invocation limit, so it now reserves 1 query instead of one per guest-owned table. Each daily run now checks 7 bill reminders, 2 consent-expiry reminders and 4 bank syncs instead of 3, 1 and 1, still within 50 queries, and a new user-owned table no longer shrinks them.
-
-### Fixed
-
-- **The bottom bar no longer covers content on phones** (PR #42) — **Daniel Cózar** (`@dcozargrafia`):
-  - The signed-in shell is a full-height column: the content scrolls in its own area and the bottom bar with its `+` takes its own row, so at 390 px it no longer sits on row actions such as "Eliminar".
-- **Dead push devices cost one query** (PR #40) — **Daniel Cózar** (`@dcozargrafia`):
-  - Every subscription that answered `410 Gone` is deleted in one statement, so a user with several dead devices can no longer push the daily run past 50 queries.
 
 ## Older releases
 
 Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
+- [0.4.0](./changelog/archive/0.4.0.md) — 2026-12-17
 - [0.3.0](./changelog/archive/0.3.0.md) — 2026-12-13
 - [0.2.0](./changelog/archive/0.2.0.md) — 2026-12-11
 - [0.1.0](./changelog/archive/0.1.0.md) — 2026-12-07
