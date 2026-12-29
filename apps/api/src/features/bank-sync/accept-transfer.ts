@@ -49,6 +49,7 @@ const TRANSFER_COLUMNS = [
   'fee_cents',
   'cost_basis_cents',
   'note',
+  'bank_charge_ids',
   'sent_at',
   'received_at',
 ];
@@ -84,6 +85,7 @@ function rowTransferInsert(values: typeof transfer.$inferInsert, rowId: string, 
       values.feeCents ?? null,
       values.costBasisCents ?? null,
       values.note ?? null,
+      values.bankChargeIds ?? null,
       values.sentAt.getTime(),
       values.receivedAt ? values.receivedAt.getTime() : null,
       rowId,
@@ -129,6 +131,7 @@ export async function acceptTransfer(
   };
   const id = crypto.randomUUID();
   const { values, linked } = await transferRows(db, userId, id, transferInput);
+  values.bankChargeIds = JSON.stringify([row.externalId]);
   const claim = db
     .update(bankSyncRow)
     .set({ status: 'accepted', transferId: id })

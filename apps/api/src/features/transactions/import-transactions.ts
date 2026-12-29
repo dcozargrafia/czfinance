@@ -21,7 +21,7 @@ import {
   type BillMatchView,
   type SourceBills,
 } from '../recurring-expenses/bill-payments';
-import { convertedCharges } from './converted-charges';
+import { heldCharges } from './held-charges';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts';
 import { categorySuggestion } from './suggest-category';
@@ -363,16 +363,16 @@ async function existingMovements(
 /**
  * The bank ids of this batch that the user already has recorded, on any source and any day: a bank
  * id identifies the movement on its own, so the fingerprint day window cannot narrow it. A charge
- * inside a converted transfer is recorded too, although its movement is gone (#191).
+ * inside a transfer is recorded too, although it has no movement (#191, #220).
  */
 async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Promise<string[]> {
   const ids = [...new Set(rows.flatMap((row) => (row.externalId ? [row.externalId] : [])))];
   if (!ids.length) return [];
   // One of D1's 100 binds is reserved for the owner.
-  const [converted, ...found] = await Promise.all([
+  const [held, ...found] = await Promise.all([
     db.all<{ externalId: string }>(sql`
       select value as externalId from json_each(${JSON.stringify(ids)})
-      where value in (select external_id from ${convertedCharges(userId)})
+      where value in (select external_id from ${heldCharges(userId)})
     `),
     ...chunks(ids, 99).map((chunk) =>
       db
@@ -381,7 +381,7 @@ async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Prom
         .where(and(eq(transaction.userId, userId), inArray(transaction.externalId, chunk))),
     ),
   ]);
-  return [...converted, ...found.flat()].flatMap((row) => (row.externalId ? [row.externalId] : []));
+  return [...held, ...found.flat()].flatMap((row) => (row.externalId ? [row.externalId] : []));
 }
 
 type ResolvedCategory = { id: string; name: string };

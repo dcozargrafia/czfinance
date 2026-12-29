@@ -66,7 +66,7 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'transfers/undo-transfer-conversion.ts -> bank-sync/bank-sync-row.schema',
   'recurring-transfers/reopen-due-date.ts -> transfers/transfer.schema',
   'recurring-transfers/update-recurring-transfer.ts -> transfers/transfer.schema',
-  'transactions/converted-charges.ts -> transfers/transfer.schema',
+  'transactions/held-charges.ts -> transfers/transfer.schema',
   'transactions/delete-transaction.ts -> bank-sync/bank-sync-row.schema',
   'transactions/delete-transaction.ts -> recurring-expenses/next-due-date',
   'transactions/delete-transaction.ts -> recurring-expenses/recurring-expense.schema',
