@@ -1,6 +1,8 @@
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { Badge } from '@dqfinance/ui/badge';
@@ -18,7 +20,16 @@ import { RecurringExpenseForm } from './new-recurring-form';
  * new-recurring form prefilled with the source and the system bank-fees category. The heading is
  * only drawn when it shares a section with the yield figures, so it never repeats the section label.
  */
-export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRef; heading?: boolean }) {
+export function SourceCosts({
+  sourceRef,
+  heading = true,
+  closed = false,
+}: {
+  sourceRef: SourceRef;
+  heading?: boolean;
+  /** A closed source shows the costs it had and takes no other. */
+  closed?: boolean;
+}) {
   const all = useRecurringExpenses(false);
   const categories = useCategories('expense', true);
   const bankFees = (categories.data ?? []).find((category) => category.systemKey === 'bank_fees');
@@ -34,27 +45,26 @@ export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRe
             <Eyebrow>{m.source_costs()}</Eyebrow>
           </h3>
         )}
-        <DialogPanel trigger={<Button variant="link">{m.source_cost_add()}</Button>} title={m.source_cost_add()}>
-          {(close) => (
-            <RecurringExpenseForm
-              close={close}
-              defaultSourceKey={sourceKey(sourceRef)}
-              defaultCategoryId={bankFees?.id}
-            />
-          )}
-        </DialogPanel>
+        {!closed && (
+          <DialogPanel trigger={<Button variant="link">{m.source_cost_add()}</Button>} title={m.source_cost_add()}>
+            {(close) => (
+              <RecurringExpenseForm
+                close={close}
+                defaultSourceKey={sourceKey(sourceRef)}
+                defaultCategoryId={bankFees?.id}
+              />
+            )}
+          </DialogPanel>
+        )}
       </div>
-      {all.isPending ? (
+      <LoadError queries={[all]} className="not-last:mb-0" />
+      {isLoading(all) ? (
         <ListSkeleton rows={2} />
-      ) : all.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {all.error.message}
-        </p>
-      ) : costs.length === 0 ? (
+      ) : all.data === undefined ? null : costs.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.source_costs_empty()}</EmptyTitle>
-            <EmptyDescription>{m.source_costs_empty_description()}</EmptyDescription>
+            {!closed && <EmptyDescription>{m.source_costs_empty_description()}</EmptyDescription>}
           </EmptyHeader>
         </Empty>
       ) : (
@@ -70,7 +80,7 @@ export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRe
               </p>
               <div className="-mr-3 ml-auto flex items-center gap-1">
                 <span className="font-medium text-ink tabular-nums">{formatMoney(cost.amount, cost.currency)}</span>
-                <EditRecurringDialog expense={cost} />
+                {!closed && <EditRecurringDialog expense={cost} />}
               </div>
             </li>
           ))}

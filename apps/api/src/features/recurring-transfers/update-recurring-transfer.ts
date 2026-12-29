@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { isoDate } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceKey } from '../accounts/source';
 import { changesSchedule, editedSchedule, latestDate } from '../recurring-expenses/edit-schedule';
 import { sameSchedule } from '../recurring-expenses/same-schedule';
@@ -74,7 +75,7 @@ export async function updateRecurringTransfer(db: Db, userId: string, id: string
     ...(moves ? editedSchedule(item, patch, await lastSettledOn(db, userId, item)) : {}),
   };
   if (Object.keys(fields).length === 0) return { id, nextDueOn: item.nextDueOn };
-  const [saved] = await db
+  const update = db
     .update(recurringTransfer)
     .set(fields)
     .where(
@@ -85,6 +86,15 @@ export async function updateRecurringTransfer(db: Db, userId: string, id: string
       ),
     )
     .returning({ nextDueOn: recurringTransfer.nextDueOn });
+  const [, [saved]] = await db.batch([
+    openSourcesGuard(db, userId, {
+      sources: [
+        patch.from ?? sideOf(item.fromProductId, item.fromCashWalletId),
+        patch.to ?? sideOf(item.toProductId, item.toCashWalletId),
+      ],
+    }),
+    update,
+  ]);
   if (!saved) throw new AppError('recurring_changed', 409);
   return { id, nextDueOn: saved.nextDueOn };
 }

@@ -15,6 +15,8 @@ import { useInboxCount } from '#/features/bank-sync/inbox-api';
 import { InboxNotice } from '#/features/bank-sync/inbox-notice';
 import { today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { hasFailed, isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, Section, Sections, rowsClass } from '@dqfinance/ui/page';
@@ -80,7 +82,7 @@ export function OverviewPage() {
   const currentMonth = today().slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
 
-  if (balances.isPending || settings.isPending) {
+  if (isLoading(balances) || isLoading(settings)) {
     return (
       <div className="grid gap-10 py-10" aria-busy="true">
         <Skeleton className="h-16 w-2/3 md:h-20" />
@@ -88,12 +90,9 @@ export function OverviewPage() {
       </div>
     );
   }
-  if (balances.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {balances.error.message}
-      </p>
-    );
+  if (balances.data === undefined) {
+    // It stands for the whole page, so it brings back every read of it that failed.
+    return <LoadError queries={[balances, inbox, pending, transfers, cycles, recent]} className="py-10" />;
   }
 
   const { accounts, creditCards, inTransit } = balances.data;
@@ -112,19 +111,17 @@ export function OverviewPage() {
   // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
   // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
   const showPending =
-    pending.isPending ||
-    pending.error !== null ||
+    [pending, transfers, cycles].some((query) => isLoading(query) || hasFailed(query)) ||
     pendingItems.length > 0 ||
-    transfers.isPending ||
-    transfers.error !== null ||
     dueTransfers.length > 0 ||
-    cycles.isPending ||
-    cycles.error !== null ||
     cardPayments.length > 0;
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
-  const showRecent = recent.isPending || recent.error !== null || recentItems.length > 0;
-  const hasAccounts = accounts.length > 0;
-  const hasCards = creditCards.length > 0;
+  const showRecent = isLoading(recent) || hasFailed(recent) || recentItems.length > 0;
+  // A closed source counts in the totals and lists only on the accounts page.
+  const openAccounts = accounts.filter((account) => !account.closedAt);
+  const openCards = creditCards.filter((card) => !card.closedAt);
+  const hasAccounts = openAccounts.length > 0;
+  const hasCards = openCards.length > 0;
   // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
   const split = hasAccounts && hasCards;
 
@@ -152,13 +149,8 @@ export function OverviewPage() {
                 ))}
               </ul>
             )}
-            {inbox.error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {inbox.error.message}
-              </p>
-            ) : (
-              <InboxNotice />
-            )}
+            <LoadError queries={[balances, inbox]} className="not-last:mb-0" />
+            <InboxNotice />
             {inTransit.length > 0 && (
               <div className="grid gap-3">
                 <h3>
@@ -182,29 +174,10 @@ export function OverviewPage() {
 
       {showPending && (
         <Section label={m.overview_pending()} action={<ViewAll to="/recurring" />}>
-          {pending.isPending ? (
-            <ListSkeleton rows={2} />
-          ) : (
-            <>
-              {pending.error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {pending.error.message}
-                </p>
-              )}
-              {pendingItems.length > 0 && <PendingRecurringExpenses items={pendingItems} />}
-            </>
-          )}
-          {transfers.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {transfers.error.message}
-            </p>
-          )}
+          <LoadError queries={[pending, transfers, cycles]} />
+          {isLoading(pending) && <ListSkeleton rows={2} />}
+          {pendingItems.length > 0 && <PendingRecurringExpenses items={pendingItems} />}
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
-          {cycles.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {cycles.error.message}
-            </p>
-          )}
           {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
         </Section>
       )}
@@ -223,7 +196,7 @@ export function OverviewPage() {
                 }
               >
                 <ul className={rowsClass}>
-                  {accounts.map((account) => (
+                  {openAccounts.map((account) => (
                     <SourceRow
                       key={`${account.ref.type}:${account.ref.id}`}
                       to={account.ref}
@@ -245,7 +218,7 @@ export function OverviewPage() {
                   <Eyebrow>{m.overview_cards()}</Eyebrow>
                 </h3>
                 <ul className={rowsClass}>
-                  {creditCards.map((card) => (
+                  {openCards.map((card) => (
                     <SourceRow
                       key={card.ref.id}
                       to={card.ref}
@@ -270,18 +243,17 @@ export function OverviewPage() {
 
       {showRecent && (
         <Section label={m.overview_latest()} action={<ViewAll to="/transactions" />}>
-          {recent.isPending ? (
+          <LoadError queries={[recent]} />
+          {isLoading(recent) ? (
             <ListSkeleton rows={RECENT_LIMIT} />
-          ) : recent.error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {recent.error.message}
-            </p>
           ) : (
-            <ul className={rowsClass}>
-              {recentItems.map((transaction) => (
-                <TransactionRow key={transaction.id} transaction={transaction} />
-              ))}
-            </ul>
+            recentItems.length > 0 && (
+              <ul className={rowsClass}>
+                {recentItems.map((transaction) => (
+                  <TransactionRow key={transaction.id} transaction={transaction} />
+                ))}
+              </ul>
+            )
           )}
         </Section>
       )}

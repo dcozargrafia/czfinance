@@ -26,9 +26,6 @@ const { updateRecurringExpense } = await import('../features/recurring-expenses/
 const { updateRecurringTransfer } = await import('../features/recurring-transfers/update-recurring-transfer.ts');
 const { updateExpectedIncome } = await import('../features/expected-incomes/update-expected-income.ts');
 const { updateTransfer } = await import('../features/transfers/update-transfer.ts');
-const { listGoals } = await import('../features/savings-goals/list-goals.ts');
-const { addContribution } = await import('../features/savings-goals/add-contribution.ts');
-const { deleteGoal } = await import('../features/savings-goals/delete-goal.ts');
 const { listExpectedIncomes } = await import('../features/expected-incomes/list-expected-incomes.ts');
 const { deleteExpectedIncome } = await import('../features/expected-incomes/delete-expected-income.ts');
 const { listWebhooks, deleteWebhook } = await import('../features/webhooks/webhooks.ts');
@@ -56,8 +53,6 @@ function seedTwoUsers() {
     values ('rec-a', '${USER_A}', 'Rent', 100000, 'COP', 'product-1', 'category-1', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
     insert into recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_cash_wallet_id, frequency, starts_on, next_due_on, active, created_at)
     values ('rtr-a', '${USER_A}', 'Cash', 1000, 'COP', 'product-1', 'wallet-a', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
-    insert into savings_goal (id, user_id, name, target_cents, currency, created_at)
-    values ('goal-a', '${USER_A}', 'Trip', 500000, 'COP', 1);
     insert into expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
     values ('inc-a', '${USER_A}', 'Payroll', 200000, 'COP', 'monthly', '2026-02-01', 1, 1);
     insert into webhook (id, user_id, url, secret, active, created_at)
@@ -88,7 +83,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   assert.deepEqual(await listTransactions(db, USER_B, 'en', {}), []);
   assert.deepEqual(await listTransfers(db, USER_B, {}), []);
   assert.deepEqual(await listRecurringExpenses(db, USER_B, 'en', {}), []);
-  assert.deepEqual(await listGoals(db, USER_B), []);
   assert.deepEqual(await listExpectedIncomes(db, USER_B), []);
   assert.deepEqual(await listWebhooks(db, USER_B), []);
   assert.deepEqual(await listBudgets(db, USER_B), []);
@@ -181,14 +175,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
       code: 'source_not_found',
       status: 404,
     });
-  await assert.rejects(addContribution(db, USER_B, { goalId: 'goal-a', amount: 100 }), {
-    code: 'savings_goal_not_found',
-    status: 404,
-  });
-  await assert.rejects(deleteGoal(db, USER_B, 'goal-a'), {
-    code: 'savings_goal_not_found',
-    status: 404,
-  });
   await assert.rejects(deleteExpectedIncome(db, USER_B, 'inc-a'), {
     code: 'expected_income_not_found',
     status: 404,
@@ -216,7 +202,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     ['transfer', 'tr-a'],
     ['recurring_expense', 'rec-a'],
     ['recurring_transfer', 'rtr-a'],
-    ['savings_goal', 'goal-a'],
     ['expected_income', 'inc-a'],
     ['webhook', 'wh-a'],
     ['budget', 'bud-a'],

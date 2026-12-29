@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { isoDate, todayIn } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { currencyCode, moneyAmount, toCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings';
@@ -77,8 +78,11 @@ export async function createRecurringExpense(
         isNull(transaction.recurringExpenseId),
       ),
     );
-  if (movementIds.length === 0) await db.insert(recurringExpense).values(values);
-  else await db.batch([db.insert(recurringExpense).values(values), link]);
+  await db.batch([
+    openSourcesGuard(db, userId, { sources: [source.ref] }),
+    db.insert(recurringExpense).values(values),
+    ...(movementIds.length ? [link] : []),
+  ]);
 
   const linked = await db
     .select({ id: transaction.id })

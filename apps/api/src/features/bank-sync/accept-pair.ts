@@ -5,6 +5,7 @@ import { startOfDayIn } from '../../shared/day-range';
 import { AppError, found } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
+import { openSourcesGuardSql } from '../accounts/open-guard';
 import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
 import { requireSettings } from '../settings/get-settings';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
@@ -129,12 +130,13 @@ export async function acceptPair(
   // D1's own batch: every statement or none, in order. The guarded insert runs first, while both
   // rows still wait, so the request that wins writes the transfer and the one that loses writes nothing.
   const statements = [
+    openSourcesGuardSql(db, userId, { sources: [transferInput.from, transferInput.to] }),
     pairTransfer(values, expense.id, income.id, userId),
     // A pair never carries a fee or an FX difference, so this list is empty; it stays for transferRows' contract.
     ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
     claim,
   ];
-  const [inserted] = await db.$client.batch(
+  const [, inserted] = await db.$client.batch(
     statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
   );
   // Nothing was inserted: another request booked the pair first, so nothing is left to accept.

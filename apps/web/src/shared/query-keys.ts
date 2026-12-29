@@ -17,7 +17,6 @@ export const queryKeys = {
   forecast: 'forecast',
   importPreview: 'import-preview',
   recurringExpenses: 'recurring-expenses',
-  savingsGoals: 'savings-goals',
   settings: 'settings',
   transactions: 'transactions',
   transfers: 'transfers',

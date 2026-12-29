@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { AmountField } from '@dqfinance/ui/amount-field';
 import { Button } from '@dqfinance/ui/button';
 import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from '@dqfinance/ui/combobox';
@@ -51,18 +53,12 @@ export function NewAccountPage({ bankId, bankAccountId }: { bankId?: string; ban
   const [createdBank, setCreatedBank] = useState<{ id: string; name: string } | null>(null);
   const [createdAccount, setCreatedAccount] = useState<{ id: string; bankId: string } | null>(null);
 
-  if (accounts.isPending || settings.isPending) return <ListSkeleton rows={5} />;
-  if (accounts.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {accounts.error.message}
-      </p>
-    );
+  if (isLoading(accounts) || isLoading(settings)) return <ListSkeleton rows={5} />;
+  if (accounts.data === undefined || !settings.data) {
+    return <LoadError queries={[accounts, settings]} className="py-10" />;
   }
-  // The signed-in shell only renders this page once the settings exist.
-  if (!settings.data) return null;
 
-  const banks = accounts.data?.banks ?? [];
+  const banks = accounts.data.banks;
   // A preselected bank account (the accounts page links here) fixes its bank too.
   const selectedAccount = bankAccountId
     ? banks

@@ -34,7 +34,7 @@ export function SignInForm() {
       result = await authClient.signIn.email({ email, password });
     } catch {
       setPending(false);
-      return setError(m.error_network({ url: location.origin }));
+      return setError(m.error_network());
     }
     if (result.error) {
       setPending(false);

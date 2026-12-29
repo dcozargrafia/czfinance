@@ -2,11 +2,10 @@ import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import { Button } from '@dqfinance/ui/button';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { m } from '#/shared/i18n';
+import { LoadError } from './load-error';
 
-type Pages = Pick<
-  UseInfiniteQueryResult,
-  'error' | 'fetchNextPage' | 'hasNextPage' | 'isFetching' | 'isFetchingNextPage'
->;
+type Pages = Parameters<typeof LoadError>[0]['queries'][number] &
+  Pick<UseInfiniteQueryResult, 'fetchNextPage' | 'hasNextPage' | 'isFetchingNextPage'>;
 
 /**
  * The end of a list read page by page: says that rows are missing, and brings the next ones. A failed
@@ -16,11 +15,7 @@ export function ListMore({ query, shown }: { query: Pages; shown: number }) {
   if (!query.hasNextPage && !query.error) return null;
   return (
     <div className="grid justify-items-start gap-3">
-      {query.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {query.error.message}
-        </p>
-      )}
+      <LoadError queries={[query]} className="not-last:mb-0" />
       {query.hasNextPage && (
         <>
           <p role="status" className="label-mono text-muted-foreground">

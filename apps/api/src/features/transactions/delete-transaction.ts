@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
@@ -31,10 +32,11 @@ export async function deleteTransaction(db: Db, userId: string, id: string) {
   const reopen = movement.recurringExpenseId
     ? await reopenBill(db, userId, movement, movement.recurringExpenseId)
     : null;
+  const guard = openSourcesGuard(db, userId, { transactionIds: [id] });
   // One batch, the removal last: the other two only apply while the movement is there.
-  const [charges, reopened] = reopen
-    ? await db.batch([chargeAgain, reopen.statement, remove])
-    : [(await db.batch([chargeAgain, remove]))[0], []];
+  const [, charges, reopened] = reopen
+    ? await db.batch([guard, chargeAgain, reopen.statement, remove])
+    : [null, (await db.batch([guard, chargeAgain, remove]))[1], []];
   return { id, deleted: true, reopenedOn: reopened[0]?.nextDueOn ?? null, backInInbox: charges.length > 0 };
 }
 

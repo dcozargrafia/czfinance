@@ -5,6 +5,7 @@ import { isoDate, isoDateTime } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
 import { moneyAmount, toCents } from '../../shared/money';
+import { assertSourceOpen, openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef, type SourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName, systemCategoryId } from '../categories/system-categories';
@@ -149,6 +150,7 @@ export async function importTransactions(
     resolveSource(db, userId, input.source),
     requireSettings(db, userId),
   ]);
+  assertSourceOpen(source);
   const rows: ParsedRow[] = input.rows.map((row) => ({
     type: row.type,
     amount: row.amount,
@@ -270,10 +272,11 @@ export async function importTransactions(
       ),
     );
     const advances = plan.advances.map((advance) => advanceBill(db, userId, advance));
-    const [first, ...rest] = [...joinStatements, ...inserts, ...advances];
-    const results = await db.batch([first!, ...rest]).catch((error: unknown) => {
-      throw isBillGuard(error) ? new AppError('bill_changed', 409) : error;
-    });
+    const [, ...results] = await db
+      .batch([openSourcesGuard(db, userId, { sources: [source.ref] }), ...joinStatements, ...inserts, ...advances])
+      .catch((error: unknown) => {
+        throw isBillGuard(error) ? new AppError('bill_changed', 409) : error;
+      });
     // The expense was deleted meanwhile, so its charge went nowhere: the user has to review it again.
     // The rows that were written are duplicates by then, so trying again never doubles them.
     if (joins.some((_, index) => (results[index] as unknown[]).length === 0)) throw new AppError('bill_changed', 409);

@@ -7,6 +7,7 @@ import {
   useMergeCategories,
   useUpdateCategory,
   type Category,
+  type useCategories,
 } from '#/features/categories/categories-api';
 import {
   CATEGORY_ICON_COMPONENTS,
@@ -18,6 +19,8 @@ import {
   colorLabel,
 } from '#/features/categories/category-mark';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -354,7 +357,7 @@ function CategoryRow({ category, categories }: { category: Category; categories:
 }
 
 /** The two category lists, each row with its mark and its edit, merge and delete dialogs. */
-export function CategoriesSection({ categories }: { categories: { data?: Category[]; isPending: boolean } }) {
+export function CategoriesSection({ categories }: { categories: ReturnType<typeof useCategories> }) {
   return (
     <Section
       label={m.settings_categories()}
@@ -367,28 +370,31 @@ export function CategoriesSection({ categories }: { categories: { data?: Categor
         </DialogPanel>
       }
     >
-      {categories.isPending ? (
+      <LoadError queries={[categories]} />
+      {isLoading(categories) ? (
         <ListSkeleton rows={3} />
       ) : (
-        <div className="grid gap-8 sm:grid-cols-2 sm:gap-12">
-          {(['expense', 'income'] as const).map((kind) => (
-            <div key={kind} className="grid content-start gap-3">
-              <p className="label-mono text-muted-foreground">
-                {kind === 'expense' ? m.label_expense() : m.label_income()}
-              </p>
-              <ul className={rowsClass}>
-                {(categories.data ?? [])
-                  .filter((category) => category.kind === kind)
-                  .map((category) => (
-                    <CategoryRow key={category.id} category={category} categories={categories.data ?? []} />
-                  ))}
-              </ul>
-              {(categories.data ?? []).filter((category) => category.kind === kind).length === 0 && (
-                <p className="text-sm text-muted-foreground">{m.settings_categories_empty()}</p>
-              )}
-            </div>
-          ))}
-        </div>
+        categories.data && (
+          <div className="grid gap-8 sm:grid-cols-2 sm:gap-12">
+            {(['expense', 'income'] as const).map((kind) => (
+              <div key={kind} className="grid content-start gap-3">
+                <p className="label-mono text-muted-foreground">
+                  {kind === 'expense' ? m.label_expense() : m.label_income()}
+                </p>
+                <ul className={rowsClass}>
+                  {(categories.data ?? [])
+                    .filter((category) => category.kind === kind)
+                    .map((category) => (
+                      <CategoryRow key={category.id} category={category} categories={categories.data ?? []} />
+                    ))}
+                </ul>
+                {(categories.data ?? []).filter((category) => category.kind === kind).length === 0 && (
+                  <p className="text-sm text-muted-foreground">{m.settings_categories_empty()}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )
       )}
     </Section>
   );

@@ -5,6 +5,7 @@ import { isoDate, todayIn } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
 import { fromCents, toCents } from '../../shared/money';
 import { card, product } from '../accounts/account.schema';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { requireSettings } from '../settings/get-settings';
 import { cardStatement } from './card-statement.schema';
 import { dueOnAfter, lastCutOn } from './statement-dates';
@@ -51,11 +52,15 @@ export async function recordCardStatement(db: Db, userId: string, input: z.infer
   if (dueOn < closedOn) throw new AppError('invalid_input', 400, [{ path: ['dueOn'], message: 'Before the cut' }]);
 
   const paymentCents = toCents(input.payment);
-  const [row] = await db
+  const record = db
     .insert(cardStatement)
     .values({ userId, cardId: input.cardId, closedOn, dueOn, paymentCents })
     .onConflictDoUpdate({ target: [cardStatement.cardId, cardStatement.closedOn], set: { dueOn, paymentCents } })
     .returning();
+  const [, [row]] = await db.batch([
+    openSourcesGuard(db, userId, { sources: [{ type: 'card', id: input.cardId }] }),
+    record,
+  ]);
   return {
     id: row!.id,
     cardId: row!.cardId,

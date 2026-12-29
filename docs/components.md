@@ -33,6 +33,7 @@ These stay in `apps/web/src/shared/ui/`, because each one is CZFinance:
 | `plan-row.tsx` | A row of the monthly plan: name and amount, details, and the actions on their own line, which wraps. |
 | `next-due-field.tsx` | The next due date in the edit forms of a recurring expense or transfer. |
 | `list-more.tsx` | The end of a list read page by page ("See more"): bound to its query and to the catalog. |
+| `load-error.tsx` | What failed to load in a section and a small button that asks again only for that: `LoadError` takes every query the section reads. Pages decide the skeleton with `isLoading` (`shared/load-state.ts`), not `isPending`, which is also true while a failed read is retried. Bound to its queries and to the catalog. An error of a form or an action is not one: it stays by its button. |
 | `selection-actions.tsx` | What joins a list, its ticked rows and the shell: `SelectionActions` draws the package's `SelectionBar` in the shell's `SelectionSlot`, `SelectionTick` is the checkbox with its way to the actions, `SelectionMore` the sheet for the rest. Bound to the shell and to the catalog. |
 | `app-ui-strings.tsx` | Hands the package its words from the app's catalog. |
 

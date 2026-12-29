@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType } from 'hono/client';
-import { api, unwrap, unwrapBlob } from '#/shared/api';
+import { api, unwrap, unwrapBlob, withoutTimeLimit } from '#/shared/api';
 import { forgetLastSources } from '#/shared/last-source';
 
 export type ConfirmIdentityBody = InferRequestType<(typeof api.api)['user-data']['delete']['$post']>['json'];
 
 /** Everything the signed-in user owns, as a JSON attachment. */
-export const exportUserData = () => unwrapBlob(api.api['user-data'].export.$get());
+export const exportUserData = () => unwrapBlob(api.api['user-data'].export.$get({}, withoutTimeLimit));
 
 /** The signed-in user's movements, as a CSV attachment. */
-export const exportMovementsCsv = () => unwrapBlob(api.api['user-data'].export['movements.csv'].$get());
+export const exportMovementsCsv = () =>
+  unwrapBlob(api.api['user-data'].export['movements.csv'].$get({}, withoutTimeLimit));
 
 /** Delete the account and all its data: the session ends, so the whole cache goes with it. */
 export function useDeleteAccount() {

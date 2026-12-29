@@ -35,6 +35,8 @@ const TRANSFER: Transfer = {
 
 /** Presses Delete on the only transfer of the list, up to the question it asks. */
 async function askToDelete(bankCharges: Transfer['bankCharges']) {
+  respond('accounts.$get', { banks: [], cashWallets: [] });
+  respond('balances.$get', { accounts: [], creditCards: [], inTransit: [] });
   respond('transfers.page.$get', { items: [{ ...TRANSFER, bankCharges }], nextCursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidate = vi.spyOn(client, 'invalidateQueries');

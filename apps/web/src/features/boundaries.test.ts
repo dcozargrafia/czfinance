@@ -23,11 +23,11 @@ const ORDER = [
   'transfers',
   'calendar',
   'card-statements',
-  'savings-goals',
   'spending',
   'webhooks',
   'budgets',
   'bank-sync',
+  'closing',
   'demo',
   'landing',
   'legal',
@@ -45,6 +45,7 @@ const FOUNDATIONS = new Set(['auth']);
 // It also lists the card payments that wait; card-statements never reads back.
 // The calendar screen presents the month forecast; spending never reads back.
 // A credit card's page holds its statement (D16); card-statements never reads back.
+// The accounts page lists the closed sources, and a source's page closes and reopens it; closing never reads back.
 // A source's page opens the new transfer dialog; transfers never reads back.
 const ALLOWED_EDGES = [
   ['balances', 'budgets'],
@@ -52,6 +53,7 @@ const ALLOWED_EDGES = [
   ['balances', 'bank-sync'],
   ['balances', 'card-statements'],
   ['balances', 'transfers'],
+  ['balances', 'closing'],
   ['recurring-expenses', 'recurring-transfers'],
   ['recurring-expenses', 'card-statements'],
   ['calendar', 'spending'],

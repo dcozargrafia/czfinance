@@ -1,7 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { SourceSelect } from '#/features/accounts/source-select';
-import { cashAndProducts, findSource, useSources, withoutSource, type SourceRef } from '#/features/accounts/sources';
+import {
+  cashAndProducts,
+  findSource,
+  useOpenSources,
+  withoutSource,
+  type SourceRef,
+} from '#/features/accounts/sources';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
@@ -38,7 +44,7 @@ export function ConvertRecurringExpenseDialog({ item }: { item: ConvertibleRecur
 }
 
 function ConvertForm({ item, close }: { item: ConvertibleRecurringExpense; close: () => void }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources();
   const convert = useConvertRecurringExpense();
   const [toKey, setToKey] = useState('');
   const [history, setHistory] = useState<NewRecurringConversion['history']>('keep');

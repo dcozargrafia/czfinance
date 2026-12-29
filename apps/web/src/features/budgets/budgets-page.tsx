@@ -1,6 +1,8 @@
 import { useCategories } from '#/features/categories/categories-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import {
   AlertDialog,
@@ -185,13 +187,10 @@ export function BudgetsPage() {
       />
 
       <Section label={m.budgets_limits()}>
-        {budgets.isPending ? (
+        <LoadError queries={[budgets]} />
+        {isLoading(budgets) ? (
           <ListSkeleton rows={3} />
-        ) : budgets.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {budgets.error.message}
-          </p>
-        ) : budgets.data.length === 0 ? (
+        ) : budgets.data === undefined ? null : budgets.data.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{m.budgets_empty()}</EmptyTitle>

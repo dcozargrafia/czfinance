@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { findSource, sourceKey as keyOf, useSources } from '#/features/accounts/sources';
+import { findSource, sourceKey as keyOf, useOpenSources } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories } from '#/features/categories/categories-api';
 import { useSettings } from '#/features/settings/settings-api';
@@ -69,7 +69,7 @@ export function RecurringExpenseForm({
   defaultCurrency?: string;
   linkMovements?: string[];
 }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources(openedOn ? [keyOf(openedOn.source)] : []);
   const settings = useSettings();
   // A prefilled cost needs its system category, which the picker hides by default.
   const categories = useCategories('expense', Boolean(prefilledCategoryId ?? openedOn));

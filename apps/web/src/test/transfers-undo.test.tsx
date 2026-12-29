@@ -52,6 +52,8 @@ const transfer = (over: Record<string, unknown>) => ({
 });
 
 function renderPage(data: unknown[]) {
+  respond('accounts.$get', { banks: [], cashWallets: [] });
+  respond('balances.$get', { accounts: [], creditCards: [], inTransit: [] });
   respond('transfers.page.$get', { items: data, nextCursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(

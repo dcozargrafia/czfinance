@@ -12,6 +12,7 @@ import { balanceAdjustmentsRoutes } from './features/balance-adjustments/balance
 import { balancesRoutes } from './features/balances/balances.routes';
 import { bankSyncRoutes } from './features/bank-sync/bank-sync.routes';
 import { budgetsRoutes } from './features/budgets/budgets.routes';
+import { closingRoutes } from './features/closing/closing.routes';
 import { categoriesRoutes } from './features/categories/categories.routes';
 import { demoRoutes } from './features/demo/demo.routes';
 import { guestDataHandoff } from './features/demo/move-guest-data.ts';
@@ -19,11 +20,11 @@ import { documentsRoutes } from './features/documents/documents.routes';
 import { mcpRoutes } from './features/mcp/mcp.routes';
 import { onboardingRoutes } from './features/onboarding/onboarding.routes';
 import { pushRoutes } from './features/push/push.routes';
+import { getWaitUntil } from './features/push/send-push';
 import { recurringExpensesRoutes } from './features/recurring-expenses/recurring-expenses.routes';
 import { recurringTransfersRoutes } from './features/recurring-transfers/recurring-transfers.routes';
 import { cardStatementsRoutes } from './features/card-statements/card-statements.routes';
 import { expectedIncomesRoutes } from './features/expected-incomes/expected-incomes.routes';
-import { savingsGoalsRoutes } from './features/savings-goals/savings-goals.routes';
 import { settingsRoutes } from './features/settings/settings.routes';
 import { spendingRoutes } from './features/spending/spending.routes';
 import { transactionsRoutes } from './features/transactions/transactions.routes';
@@ -56,6 +57,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
         drizzleAdapter(db, { provider: 'sqlite', schema }),
         guestDataHandoff(db),
         createDbAuthAccess(db, c.env),
+        getWaitUntil(c),
       ),
     );
     c.set('locale', resolveLocale(c.req.header('accept-language')));
@@ -68,6 +70,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/settings', settingsRoutes)
   .route('/api/onboarding', onboardingRoutes)
   .route('/api/accounts', accountsRoutes)
+  .route('/api/closing', closingRoutes)
   .route('/api/balances', balancesRoutes)
   .route('/api/bank-sync', bankSyncRoutes)
   .route('/api/categories', categoriesRoutes)
@@ -80,7 +83,6 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/calendar', calendarRoutes)
   .route('/api/card-statements', cardStatementsRoutes)
   .route('/api/incomes', expectedIncomesRoutes)
-  .route('/api/savings', savingsGoalsRoutes)
   .route('/api/spending', spendingRoutes)
   .route('/api/webhooks', webhooksRoutes)
   .route('/api/budgets', budgetsRoutes)

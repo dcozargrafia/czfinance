@@ -22,7 +22,11 @@ test('recording a statement reads the owned card only once', async (t) => {
 
   assert.equal(statement.currency, 'COP');
   assert.equal(statement.payment, 150);
-  assert.equal(prepare.mock.calls.filter(({ arguments: [sql] }) => sql.includes('from "card"')).length, 1);
+  // The guard of closed accounts names the table too, inside the write's own batch: it is not a read of the card.
+  const reads = prepare.mock.calls.filter(
+    ({ arguments: [sql] }) => sql.includes('from "card"') && !sql.includes('source_closed'),
+  );
+  assert.equal(reads.length, 1);
 });
 
 test("a statement cannot close after today in the user's timezone", async (t) => {

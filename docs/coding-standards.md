@@ -27,6 +27,8 @@ UI flows that write through the API (a multi-mutation form, a preview then commi
 
 Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` (`shared/errors.ts`).
 
+In the web, a read (GET) ends with an error after 15 s with no answer; a write has no limit, because one cut in the browser may have been saved, and repeating it would record it twice (`shared/api.ts`). A download opts out with `withoutTimeLimit`, and a preview that reads through a POST opts in with `asRead()`. A failed read is repeated once by itself, except one that was refused (4xx other than 429) or that waited its 15 s (`shared/read-defaults.ts`). No screen shows the browser's own message: a call through `authClient`, which can throw it, turns it into `networkError()`. Next to a retry button, a failure with no message of its own reads `error_load` (`shared/load-failure.ts`); in a form or an action it reads `error_generic`.
+
 ## Internationalization
 
 The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./domain.md#internationalization-d13). In code:

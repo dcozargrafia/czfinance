@@ -3,6 +3,8 @@ import { cn } from 'cn';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import type { SourceRef } from '#/features/accounts/sources';
 import { currentLocale, m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatCompact, formatMoney } from '#/shared/money';
 import {
   ChartContainer,
@@ -62,14 +64,8 @@ export default function BalanceChartGraph({ currency, source, className }: Balan
     ...(source && { sourceType: source.type, sourceId: source.id }),
   });
 
-  if (history.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
-  if (history.error) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {history.error.message}
-      </p>
-    );
-  }
+  if (isLoading(history)) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
+  if (history.data === undefined) return <LoadError queries={[history]} className={className} />;
 
   const points: Point[] = history.data.map((point) => {
     const total = point.totals.find((entry) => entry.currency === currency);
@@ -90,6 +86,7 @@ export default function BalanceChartGraph({ currency, source, className }: Balan
 
   return (
     <div className={cn('grid gap-5', className)}>
+      <LoadError queries={[history]} className="not-last:mb-0" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <p className="label-mono text-muted-foreground">{m.history_title()}</p>

@@ -16,6 +16,7 @@ const productView = (p: ProductRow) => ({
   annualRateBps: p.annualRateBps,
   parentProductId: p.parentProductId,
   yieldPayout: p.yieldPayout,
+  closedAt: p.closedAt?.toISOString() ?? null,
 });
 
 /**
@@ -59,6 +60,7 @@ export function buildAccountsTree(rows: {
                   interestRateBps: c.interestRateBps,
                   interestRatePeriod: c.interestRatePeriod,
                   color: c.color,
+                  closedAt: c.closedAt?.toISOString() ?? null,
                 })),
               // The pockets inside this product, in the order they were created.
               pockets: products
@@ -67,6 +69,11 @@ export function buildAccountsTree(rows: {
             })),
         })),
     })),
-    cashWallets: wallets.map((w) => ({ id: w.id, name: w.name, currency: w.currency })),
+    cashWallets: wallets.map((w) => ({
+      id: w.id,
+      name: w.name,
+      currency: w.currency,
+      closedAt: w.closedAt?.toISOString() ?? null,
+    })),
   };
 }

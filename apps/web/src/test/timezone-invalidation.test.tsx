@@ -24,7 +24,6 @@ const expectedKeys = [
   'import-preview',
   'recurring-expenses',
   'budgets',
-  'savings-goals',
   'expected-incomes',
   'forecast',
 ];

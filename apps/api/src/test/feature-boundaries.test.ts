@@ -24,11 +24,11 @@ const FEATURE_ORDER = [
   'transfers',
   'calendar',
   'card-statements',
-  'savings-goals',
   'spending',
   'webhooks',
   'budgets',
   'bank-sync',
+  'closing',
   'demo',
   'user-data',
   'scheduled',
@@ -43,6 +43,8 @@ const FOUNDATIONS = new Set(['auth', 'email', 'push']);
  * Adding a new backward edge fails this test unless explicitly documented and allowlisted.
  */
 const ALLOWED_BACKWARD_EDGES = new Set([
+  'accounts/open-guard.ts -> transactions/transaction.schema',
+  'accounts/open-guard.ts -> transfers/transfer.schema',
   'accounts/update-product.ts -> balance-adjustments/balance-adjustment.schema',
   'accounts/update-product.ts -> transactions/transaction.schema',
   'accounts/update-product.ts -> transfers/transfer.schema',

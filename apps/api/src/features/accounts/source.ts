@@ -30,6 +30,8 @@ export type ResolvedSource = {
   cardKind: 'debit' | 'credit' | null;
   /** When the user added it to the app, which is not when the bank opened it. */
   createdAt: Date;
+  /** When the user closed it; null while it is open. */
+  closedAt: Date | null;
 };
 
 export type SourceColumns = { productId: string | null; cashWalletId: string | null; cardId: string | null };
@@ -56,6 +58,7 @@ async function findSource(db: Db, userId: string, ref: SourceRef) {
         productId: null,
         cardKind: null,
         createdAt: wallet.createdAt,
+        closedAt: wallet.closedAt,
       }
     );
   }
@@ -66,6 +69,7 @@ async function findSource(db: Db, userId: string, ref: SourceRef) {
         currency: product.currency,
         bankId: bankAccount.bankId,
         createdAt: product.createdAt,
+        closedAt: product.closedAt,
       })
       .from(product)
       .innerJoin(bankAccount, eq(bankAccount.id, product.bankAccountId))
@@ -81,6 +85,7 @@ async function findSource(db: Db, userId: string, ref: SourceRef) {
       productId: card.productId,
       cardKind: card.kind,
       createdAt: card.createdAt,
+      closedAt: card.closedAt,
     })
     .from(card)
     .innerJoin(product, eq(product.id, card.productId))

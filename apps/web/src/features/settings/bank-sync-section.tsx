@@ -2,6 +2,8 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { formatDay, isoToDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -176,13 +178,10 @@ export function BankSyncSection() {
 
   return (
     <Section label={m.bank_sync_title()}>
-      {credentials.isPending ? (
+      <LoadError queries={[credentials]} />
+      {isLoading(credentials) ? (
         <ListSkeleton rows={2} />
-      ) : credentials.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {credentials.error.message}
-        </p>
-      ) : (
+      ) : credentials.data === undefined ? null : (
         <div className="grid gap-8">
           {credentials.data.enabled ? (
             <>

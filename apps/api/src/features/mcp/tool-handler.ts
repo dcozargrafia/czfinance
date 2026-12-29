@@ -1,6 +1,6 @@
 import type { ToolExecutionContext } from '@tanstack/ai';
 import { ToolInputRequiredError } from '@tanstack/ai-mcp/server';
-import { AppError, errorMessage, type ErrorCode } from '../../shared/http';
+import { asAppError, errorMessage, type ErrorCode } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
 import type { McpContext } from '../../shared/mcp-context';
 
@@ -38,12 +38,13 @@ export function toolHandler<TInput, TOutput>(
     } catch (err) {
       if (err instanceof ToolInputRequiredError) throw err;
       const locale: Locale = ctx?.context?.locale ?? 'en';
-      if (err instanceof AppError) {
+      const known = asAppError(err);
+      if (known) {
         const payload: McpErrorPayload = {
-          code: err.code,
-          message: errorMessage(err.code, locale),
-          status: err.status,
-          ...(err.issues !== undefined ? { issues: err.issues } : {}),
+          code: known.code,
+          message: errorMessage(known.code, locale),
+          status: known.status,
+          ...(known.issues !== undefined ? { issues: known.issues } : {}),
         };
         return toMcpErrorResult(payload);
       }

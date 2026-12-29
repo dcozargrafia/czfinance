@@ -1,5 +1,7 @@
 import { authClient } from '#/features/auth/auth-client';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,13 +125,10 @@ export function WebhooksBlock() {
     >
       <div className="grid gap-8">
         <p className="text-sm text-muted-foreground">{m.webhooks_hint()}</p>
-        {webhooks.isPending ? (
+        <LoadError queries={[webhooks]} className="not-last:mb-0" />
+        {isLoading(webhooks) ? (
           <ListSkeleton rows={3} />
-        ) : webhooks.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {webhooks.error.message}
-          </p>
-        ) : webhooks.data.length === 0 ? (
+        ) : webhooks.data === undefined ? null : webhooks.data.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{m.webhooks_empty()}</EmptyTitle>

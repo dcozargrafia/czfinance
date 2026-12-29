@@ -14,7 +14,6 @@ import { useGuestSeed } from '#/features/demo/use-guest-seed';
 import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement';
 import { useInboxCount } from '#/features/bank-sync/inbox-api';
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog';
-import { GoalCelebration } from '#/features/savings-goals/goal-celebration';
 import { currentLocale, m, switchLocale } from '#/shared/i18n';
 import { navGroupsFor, tabs } from '#/shared/navigation';
 import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
@@ -189,7 +188,6 @@ function AppLayout() {
           </ul>
         </nav>
       </SidebarInset>
-      <GoalCelebration />
     </SidebarProvider>
   );
 }

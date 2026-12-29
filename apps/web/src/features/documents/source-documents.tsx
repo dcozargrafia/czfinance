@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatNumber } from '#/shared/money';
 import {
   AlertDialog,
@@ -182,13 +184,10 @@ export function SourceDocuments({ source }: { source: SourceRef }) {
       }
     >
       {error && <FieldError className="pb-4">{error}</FieldError>}
-      {documents.isPending ? (
+      <LoadError queries={[documents]} />
+      {isLoading(documents) ? (
         <ListSkeleton rows={2} />
-      ) : documents.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {documents.error.message}
-        </p>
-      ) : documents.data.length === 0 ? (
+      ) : documents.data === undefined ? null : documents.data.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.source_documents_empty()}</EmptyTitle>

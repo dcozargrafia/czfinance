@@ -5,6 +5,7 @@ import { startOfDayIn } from '../../shared/day-range';
 import { isoDate, todayIn } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
@@ -97,8 +98,13 @@ export async function confirmRecurringTransfer(
       .insert(transfer)
       .values({ ...values, recurringTransferId: item.id, paidDueOn: item.nextDueOn });
     // One batch: the transfer and its linked entries are written together or not at all.
-    if (linked.length) await db.batch([insertTransfer, db.insert(transaction).values(linked)]);
-    else await insertTransfer;
+    await db.batch([
+      openSourcesGuard(db, userId, {
+        sources: [sideOf(item.fromProductId, item.fromCashWalletId), sideOf(item.toProductId, item.toCashWalletId)],
+      }),
+      insertTransfer,
+      ...(linked.length ? [db.insert(transaction).values(linked)] : []),
+    ]);
     await effects?.notify('transfer');
     return { transferId: id, nextDueOn: next };
   } catch (error) {

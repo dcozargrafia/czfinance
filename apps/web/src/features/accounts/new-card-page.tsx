@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { Button } from '@dqfinance/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
@@ -32,24 +34,20 @@ export function NewCardPage({ productId }: { productId?: string }) {
   // null means untouched: the first product wins, so landing before the tree loads is safe.
   const [product, setProduct] = useState<string | null>(productId ?? null);
 
-  if (accounts.isPending) return <ListSkeleton rows={4} />;
-  if (accounts.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {accounts.error.message}
-      </p>
-    );
-  }
+  if (isLoading(accounts)) return <ListSkeleton rows={4} />;
+  if (accounts.data === undefined) return <LoadError queries={[accounts]} className="py-10" />;
 
   const products = accounts.data.banks.flatMap((bank) =>
     bank.accounts.flatMap((account) =>
-      account.products.map((item) => ({
-        id: item.id,
-        label: `${bank.name} · ${account.name} · ${item.name}`,
-      })),
+      account.products
+        .filter((item) => !item.closedAt)
+        .map((item) => ({
+          id: item.id,
+          label: `${bank.name} · ${account.name} · ${item.name}`,
+        })),
     ),
   );
-  const productValue = product ?? products[0]?.id ?? '';
+  const productValue = products.find(({ id }) => id === product)?.id ?? products[0]?.id ?? '';
   const isCredit = kind === 'credit';
   const pending = create.isPending;
 

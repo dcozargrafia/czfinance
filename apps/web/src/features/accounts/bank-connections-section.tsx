@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { formatDay, isoToDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,7 +80,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
   const update = useUpdateBankLink();
   const sync = useSyncBankLink();
   const mapped = products.find((product) => product.id === link.productId);
-  const candidates = products.filter((product) => product.currency === link.currency);
+  const candidates = products.filter((product) => product.currency === link.currency && !product.closedAt);
   // An account whose currency has no product cannot be mapped: the reason sits on the row, not in a
   // sheet a disabled trigger would never open.
   const unmappable = candidates.length === 0;
@@ -289,13 +291,10 @@ function BankPicker({ country }: { country: string }) {
         onChange={(event) => setQuery(event.target.value)}
         autoFocus
       />
-      {banks.isPending ? (
+      <LoadError queries={[banks]} className="not-last:mb-0" />
+      {isLoading(banks) ? (
         <ListSkeleton rows={3} />
-      ) : banks.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {banks.error.message}
-        </p>
-      ) : found.length === 0 ? (
+      ) : banks.data === undefined ? null : found.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m.bank_connections_no_banks()}</p>
       ) : (
         <ul className={rowsClass}>
@@ -342,7 +341,7 @@ export function BankConnectionsSection({ result }: { result?: 'connected' | 'err
     void navigate({ to: '/accounts', search: (previous) => ({ ...previous, bankSync: undefined }), replace: true });
   }, [result, navigate]);
 
-  if (connections.isPending || credentials.isPending) return <ListSkeleton rows={3} />;
+  if (isLoading(connections) || isLoading(credentials)) return <ListSkeleton rows={3} />;
 
   return (
     <Section
@@ -359,7 +358,7 @@ export function BankConnectionsSection({ result }: { result?: 'connected' | 'err
       }
     >
       <div className="grid gap-6">
-        {credentials.data?.configured ? null : (
+        {credentials.data && !credentials.data.configured && (
           <p className="text-sm text-muted-foreground">
             {m.bank_connections_no_credentials()}{' '}
             <Button variant="link" asChild>
@@ -368,11 +367,8 @@ export function BankConnectionsSection({ result }: { result?: 'connected' | 'err
           </p>
         )}
         <p className="text-sm text-muted-foreground">{m.bank_connections_shared_note()}</p>
-        {connections.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {connections.error.message}
-          </p>
-        ) : connections.data.length === 0 ? (
+        <LoadError queries={[connections, credentials]} className="not-last:mb-0" />
+        {connections.data === undefined ? null : connections.data.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{m.bank_connections_empty()}</EmptyTitle>

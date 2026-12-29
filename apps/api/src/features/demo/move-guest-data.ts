@@ -17,7 +17,6 @@ import { pushSubscription } from '../push/push-subscription.schema.ts';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts';
 import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts';
-import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts';
 import { userCurrency, userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
@@ -48,8 +47,6 @@ export const guestOwnedTables = [
   document,
   bankCredential,
   pushSubscription,
-  savingsGoal,
-  savingsContribution,
   expectedIncome,
   webhook,
   budget,

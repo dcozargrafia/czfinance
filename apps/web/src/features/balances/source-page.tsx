@@ -6,6 +6,8 @@ import { CardFace } from '#/features/accounts/card-face';
 import { EditCardDialog, EditProductDialog } from '#/features/accounts/edit-dialogs';
 import { bpsToPercent } from '#/features/accounts/rates';
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
+import { CloseSourceDialog } from '#/features/closing/close-source-dialog';
+import { ClosedNotice } from '#/features/closing/closed-notice';
 import { CardStatementSection } from '#/features/card-statements/card-statement-section';
 import { SourceDocuments } from '#/features/documents/source-documents';
 import { SourceCosts } from '#/features/recurring-expenses/source-costs';
@@ -13,6 +15,8 @@ import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
 import { NewTransferDialog } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';
+import { hasFailed, isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney, formatNumber } from '#/shared/money';
 import { todayDate } from '#/shared/dates';
 import { lastMonths } from '#/shared/periods';
@@ -46,7 +50,7 @@ export function SourcePage({ type, id }: SourceRef) {
   const recent = useTransactions({ limit: 20, sourceType: type, sourceId: id });
 
   // A debit card is not in the balances view, so its page waits for the accounts tree to find it.
-  if (balances.isPending || (type === 'card' && accounts.isPending)) {
+  if (isLoading(balances) || (type === 'card' && isLoading(accounts))) {
     return (
       <div className="grid gap-6 py-10" aria-busy="true">
         <Skeleton className="h-4 w-24" />
@@ -55,13 +59,9 @@ export function SourcePage({ type, id }: SourceRef) {
       </div>
     );
   }
-  if (balances.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {balances.error.message}
-      </p>
-    );
-  }
+  // A card may be in either read, so its page fails with whichever one could not say.
+  const needed = type === 'card' ? [balances, accounts] : [balances];
+  if (balances.data === undefined) return <LoadError queries={needed} className="py-10" />;
 
   const account = balances.data.accounts.find((item) => item.ref.type === type && item.ref.id === id);
   const card = type === 'card' ? balances.data.creditCards.find((item) => item.ref.id === id) : undefined;
@@ -70,6 +70,8 @@ export function SourcePage({ type, id }: SourceRef) {
   // A debit card has no balance of its own: it spends from its product (design D4).
   const spendsFrom = cardRow?.kind === 'debit' ? findCardProduct(accounts.data, id) : undefined;
   const source = account ?? card ?? (cardRow && spendsFrom && { name: cardRow.name, currency: spendsFrom.currency });
+  // A failed read is not a source that does not exist.
+  if (!source && needed.some(hasFailed)) return <LoadError queries={needed} className="py-10" />;
   if (!source) {
     return (
       <div className="grid gap-6 py-10">
@@ -84,6 +86,8 @@ export function SourcePage({ type, id }: SourceRef) {
   }
 
   const ref: SourceRef = { type, id };
+  // A debit card is only in the accounts tree; every other source is in the balances.
+  const closedAt = account?.closedAt ?? card?.closedAt ?? cardRow?.closedAt ?? null;
   const cardDebt = (currency: string) => card?.debts.find((debt) => debt.currency === currency)?.amount ?? 0;
   const product = findProduct(accounts.data, id);
   const rateBps = account?.annualRateBps ?? null;
@@ -97,6 +101,8 @@ export function SourcePage({ type, id }: SourceRef) {
       <nav aria-label={m.nav_accounts()} className="pt-6 md:pt-10">
         <BackToAccounts />
       </nav>
+
+      <LoadError queries={[balances, accounts]} className="pt-6" />
 
       <header className="grid gap-8 pt-6 pb-8 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
         <div className={parent ? 'grid gap-4 lg:col-span-7' : 'grid gap-4 lg:col-span-8'}>
@@ -152,7 +158,7 @@ export function SourcePage({ type, id }: SourceRef) {
           }
         >
           {/* A debit card's balance is its product's, adjusted there (the API refuses it here). */}
-          {!spendsFrom && (
+          {!spendsFrom && !closedAt && (
             <AdjustBalanceDialog
               ref={ref}
               name={source.name}
@@ -174,7 +180,7 @@ export function SourcePage({ type, id }: SourceRef) {
             />
           )}
           {cardRow && <EditCardDialog card={cardRow} />}
-          {parent && (
+          {parent && !closedAt && (
             <>
               <NewTransferDialog
                 trigger={<Button variant="outline">{m.source_pocket_more()}</Button>}
@@ -188,10 +194,20 @@ export function SourcePage({ type, id }: SourceRef) {
               />
             </>
           )}
+          {!closedAt && <CloseSourceDialog source={ref} name={source.name} />}
         </div>
       </header>
 
-      {card && <CardStatementSection cardId={id} />}
+      {closedAt && (
+        <ClosedNotice
+          source={ref}
+          name={source.name}
+          closedAt={closedAt}
+          parent={parent ?? (cardRow && findCardProduct(accounts.data, id))}
+        />
+      )}
+
+      {card && !closedAt && <CardStatementSection cardId={id} />}
 
       <Section
         label={m.source_stats()}
@@ -273,19 +289,16 @@ export function SourcePage({ type, id }: SourceRef) {
             </div>
           )}
           <div className={hasYield ? 'min-w-0 lg:col-span-7' : 'min-w-0 lg:col-span-12'}>
-            <SourceCosts sourceRef={ref} heading={hasYield} />
+            <SourceCosts sourceRef={ref} heading={hasYield} closed={closedAt !== null} />
           </div>
         </div>
       </Section>
 
       <Section label={m.overview_recent()} action={<ViewAll to="/transactions" search={{ source: sourceKey(ref) }} />}>
-        {recent.isPending ? (
+        <LoadError queries={[recent]} />
+        {isLoading(recent) ? (
           <ListSkeleton rows={4} />
-        ) : recent.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {recent.error.message}
-          </p>
-        ) : recent.data.length === 0 ? (
+        ) : recent.data === undefined ? null : recent.data.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{m.transactions_empty()}</EmptyTitle>

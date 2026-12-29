@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { isoDate } from '../../shared/dates';
 import { AppError } from '../../shared/errors';
 import { toCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceKey, sourceRefOf } from '../accounts/source';
 import { assertCurrencyEnabled } from '../settings/get-settings';
 import { chargeCurrency } from '../transactions/create-transaction';
@@ -75,7 +76,7 @@ export async function updateRecurringExpense(db: Db, userId: string, id: string,
     ...(moves ? editedSchedule(item, patch, await lastSettledOn(db, userId, item)) : {}),
   };
   if (Object.keys(fields).length === 0) return { id, nextDueOn: item.nextDueOn };
-  const [saved] = await db
+  const update = db
     .update(recurringExpense)
     .set(fields)
     .where(
@@ -86,6 +87,10 @@ export async function updateRecurringExpense(db: Db, userId: string, id: string,
       ),
     )
     .returning({ nextDueOn: recurringExpense.nextDueOn });
+  const [, [saved]] = await db.batch([
+    openSourcesGuard(db, userId, { sources: [patch.source ?? sourceRefOf(item)] }),
+    update,
+  ]);
   if (!saved) throw new AppError('recurring_changed', 409);
   return { id, nextDueOn: saved.nextDueOn };
 }

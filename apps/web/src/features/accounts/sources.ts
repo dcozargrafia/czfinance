@@ -15,11 +15,14 @@ export type SourceOption = {
   group: string;
   currency: string;
   cardKind: 'debit' | 'credit' | null;
+  /** Closed: it keeps its history and takes no movement. */
+  closed: boolean;
+  /** Null when it has none of its own, and when the balances did not load: unknown is never 0. */
   balance: number | null;
   debt: number | null;
 };
 
-/** Every source the user can move money with, with its balance or debt. */
+/** Every source of the user, closed ones included: to name one, or to filter by it. A form that moves money takes `useOpenSources`. */
 export function useSources() {
   const accounts = useAccounts();
   const balances = useBalances();
@@ -29,6 +32,8 @@ export function useSources() {
     if (!tree) return [];
     const balanceByKey = new Map(balances.data?.accounts.map((a) => [sourceKey(a.ref), a.balance]) ?? []);
     const debtByKey = new Map(balances.data?.creditCards.map((c) => [sourceKey(c.ref), c.total]) ?? []);
+    const balanceOf = (ref: SourceRef) => (balances.data ? (balanceByKey.get(sourceKey(ref)) ?? 0) : null);
+    const debtOf = (ref: SourceRef) => (balances.data ? (debtByKey.get(sourceKey(ref)) ?? 0) : null);
     const options: SourceOption[] = [];
 
     for (const bank of tree.banks) {
@@ -42,7 +47,8 @@ export function useSources() {
             group: bank.name,
             currency: product.currency,
             cardKind: null,
-            balance: balanceByKey.get(sourceKey(ref)) ?? 0,
+            closed: Boolean(product.closedAt),
+            balance: balanceOf(ref),
             debt: null,
           });
           // A pocket is a source like its parent: money can move in and out of it (design D14).
@@ -55,7 +61,8 @@ export function useSources() {
               group: bank.name,
               currency: pocket.currency,
               cardKind: null,
-              balance: balanceByKey.get(sourceKey(pocketRef)) ?? 0,
+              closed: Boolean(pocket.closedAt),
+              balance: balanceOf(pocketRef),
               debt: null,
             });
           }
@@ -68,8 +75,9 @@ export function useSources() {
               group: bank.name,
               currency: product.currency,
               cardKind: card.kind,
+              closed: Boolean(card.closedAt),
               balance: null,
-              debt: debtByKey.get(sourceKey(cardRef)) ?? 0,
+              debt: debtOf(cardRef),
             });
           }
         }
@@ -84,14 +92,24 @@ export function useSources() {
         group: m.label_cash(),
         currency: wallet.currency,
         cardKind: null,
-        balance: balanceByKey.get(sourceKey(ref)) ?? 0,
+        closed: Boolean(wallet.closedAt),
+        balance: balanceOf(ref),
         debt: null,
       });
     }
     return options;
   }, [accounts.data, balances.data]);
 
-  return { sources, isPending: accounts.isPending || balances.isPending, error: accounts.error ?? balances.error };
+  return { sources, queries: [accounts, balances] };
+}
+
+/**
+ * The sources a form can move money with. `keep` holds the keys an edited row already has, so its form
+ * still names a source that is closed.
+ */
+export function useOpenSources(keep: readonly string[] = []) {
+  const { sources, queries } = useSources();
+  return { sources: sources.filter((source) => !source.closed || keep.includes(source.key)), queries };
 }
 
 export const findSource = (sources: SourceOption[], key: string) => sources.find((source) => source.key === key);

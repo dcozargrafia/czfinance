@@ -7,6 +7,8 @@ import { useCategories, type Category } from '#/features/categories/categories-a
 import { formatDay, isoToDay } from '#/shared/dates';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { dayAfter } from '#/shared/periods';
 import { ListMore } from '#/shared/ui/list-more';
 import { Button } from '@dqfinance/ui/button';
@@ -305,12 +307,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       </section>
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
-        {transactions.isPending ? (
+        {isLoading(transactions) ? (
           <ListSkeleton rows={6} />
         ) : transactions.data === undefined ? (
-          <p role="alert" className="text-sm text-destructive">
-            {transactions.error.message}
-          </p>
+          <LoadError queries={[transactions]} />
         ) : transactions.data.length === 0 ? (
           <NoTransactions searched={Boolean(q)} onClearFilters={isFiltered ? clearFilters : undefined} />
         ) : (

@@ -19,7 +19,6 @@ import { pushSubscription } from '../push/push-subscription.schema.ts';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema.ts';
 import { subscriptionDismissal } from '../recurring-expenses/subscription-dismissal.schema.ts';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema.ts';
-import { savingsContribution, savingsGoal } from '../savings-goals/savings-goal.schema.ts';
 import { userCurrency, userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
@@ -104,6 +103,7 @@ const projections: Record<string, Projection> = {
         annualRateBps: product.annualRateBps,
         parentProductId: product.parentProductId,
         yieldPayout: product.yieldPayout,
+        closedAt: product.closedAt,
         createdAt: product.createdAt,
       })
       .from(product)
@@ -115,6 +115,7 @@ const projections: Record<string, Projection> = {
         userId: cashWallet.userId,
         name: cashWallet.name,
         currency: cashWallet.currency,
+        closedAt: cashWallet.closedAt,
         createdAt: cashWallet.createdAt,
       })
       .from(cashWallet)
@@ -135,6 +136,7 @@ const projections: Record<string, Projection> = {
         interestRateBps: card.interestRateBps,
         interestRatePeriod: card.interestRatePeriod,
         color: card.color,
+        closedAt: card.closedAt,
         createdAt: card.createdAt,
       })
       .from(card)
@@ -310,33 +312,6 @@ const projections: Record<string, Projection> = {
   // The whole table is device credentials: only the owner column is read and no row is exported.
   push_subscription: (db, userId) =>
     db.select({ userId: pushSubscription.userId }).from(pushSubscription).where(eq(pushSubscription.userId, userId)),
-  savings_goal: (db, userId) =>
-    db
-      .select({
-        id: savingsGoal.id,
-        userId: savingsGoal.userId,
-        name: savingsGoal.name,
-        targetCents: savingsGoal.targetCents,
-        currency: savingsGoal.currency,
-        targetDate: savingsGoal.targetDate,
-        active: savingsGoal.active,
-        celebratedAt: savingsGoal.celebratedAt,
-        createdAt: savingsGoal.createdAt,
-      })
-      .from(savingsGoal)
-      .where(eq(savingsGoal.userId, userId)),
-  savings_contribution: (db, userId) =>
-    db
-      .select({
-        id: savingsContribution.id,
-        userId: savingsContribution.userId,
-        goalId: savingsContribution.goalId,
-        amountCents: savingsContribution.amountCents,
-        contributedOn: savingsContribution.contributedOn,
-        createdAt: savingsContribution.createdAt,
-      })
-      .from(savingsContribution)
-      .where(eq(savingsContribution.userId, userId)),
   expected_income: (db, userId) =>
     db
       .select({

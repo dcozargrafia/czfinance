@@ -4,7 +4,7 @@ Start with the [README](../README.md) to run the app. Agents start at [AGENTS.md
 
 ## The product
 
-- [domain.md](./domain.md): the finance domain, the design decisions D1–D16 and the data model.
+- [domain.md](./domain.md): the finance domain, the design decisions D1–D17 and the data model.
 - [glossary.md](./glossary.md): what each domain noun means, and the name to use for it.
 
 ## The code

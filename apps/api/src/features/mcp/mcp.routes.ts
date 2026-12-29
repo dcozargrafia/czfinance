@@ -19,7 +19,6 @@ import { recurringTransferTools } from '../recurring-transfers/recurring-transfe
 import { pushConfigFrom } from '../push/push-config';
 import { getWaitUntil } from '../push/send-push';
 import { expectedIncomeTools } from '../expected-incomes/expected-incomes.tools';
-import { savingsGoalTools } from '../savings-goals/savings-goals.tools';
 import { settingTools } from '../settings/settings.tools';
 import { spendingTools } from '../spending/spending.tools';
 import { transactionTools } from '../transactions/transactions.tools';
@@ -43,7 +42,6 @@ export const mcpTools = [
   ...calendarTools,
   ...cardStatementTools,
   ...expectedIncomeTools,
-  ...savingsGoalTools,
   ...spendingTools,
   ...webhookTools,
   ...budgetTools,

@@ -6,6 +6,7 @@ import { AppError, found } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
 import { resolveSource, sourceRef, type SourceRef } from '../accounts/source';
+import { openSourcesGuardSql } from '../accounts/open-guard';
 import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
 import { requireSettings } from '../settings/get-settings';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
@@ -141,11 +142,12 @@ export async function acceptTransfer(
   // still waits. A same-currency transfer carries no fee and no FX difference, so `linked` is empty;
   // the branch stays for the row contract `transferRows` keeps for every caller.
   const statements = [
+    openSourcesGuardSql(db, userId, { sources: [transferInput.from, transferInput.to] }),
     rowTransferInsert(values, row.id, userId),
     ...(linked.length ? [db.insert(transaction).values(linked).toSQL()] : []),
     claim,
   ];
-  const [inserted] = await db.$client.batch(
+  const [, inserted] = await db.$client.batch(
     statements.map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
   );
   // Nothing was inserted: another request booked the row first, so nothing is left to accept.

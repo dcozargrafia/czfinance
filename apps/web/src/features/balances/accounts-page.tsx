@@ -1,7 +1,8 @@
 import { Link, useSearch } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
-import type * as React from 'react';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney, formatNumber } from '#/shared/money';
 import { useSettings } from '#/features/settings/settings-api';
 import { Button } from '@dqfinance/ui/button';
@@ -18,7 +19,10 @@ import { cardKindLabels, productTypeLabels } from '#/features/accounts/account-o
 import { useAccounts } from '#/features/accounts/accounts-api';
 import { brandLabel } from '#/features/accounts/card-face';
 import { bpsToPercent } from '#/features/accounts/rates';
+import { SourceLine } from '#/features/accounts/source-line';
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
+import { ClosedSourcesSection } from '#/features/closing/closed-sources-section';
+import { openTree } from '#/features/closing/closed-sources';
 import { BalanceChart } from './balance-chart';
 import { netWorth } from './totals';
 
@@ -45,63 +49,6 @@ function CreateLink({
   );
 }
 
-// Full width on mobile so the actions wrap below; beside them from sm up.
-const lineClass = 'flex min-w-0 basis-full items-baseline justify-between gap-4 sm:basis-0 sm:flex-1';
-
-/** A row that opens the source's detail page; the actions beside it stay outside the link. */
-function SourceLine({
-  to,
-  name,
-  badges,
-  amount,
-  sub,
-  actions,
-  nested = false,
-}: {
-  to?: SourceRef;
-  name: React.ReactNode;
-  badges: React.ReactNode;
-  amount?: string;
-  /** A mono line under the amount, like the total a product holds with its pockets. */
-  sub?: string;
-  actions?: React.ReactNode;
-  nested?: boolean;
-}) {
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-ink transition-transform duration-500 group-hover:translate-x-1">
-          {nested && (
-            <span aria-hidden className="mr-2 text-faint">
-              ↳
-            </span>
-          )}
-          {name}
-        </span>
-        {badges}
-      </span>
-      {amount && (
-        <div className="flex w-full flex-col items-end gap-1 sm:w-auto sm:shrink-0">
-          <span className="font-medium text-ink tabular-nums">{amount}</span>
-          {sub && <span className="label-mono text-muted-foreground tabular-nums">{sub}</span>}
-        </div>
-      )}
-    </>
-  );
-  return (
-    <li className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 ${nested ? 'pl-5' : ''}`}>
-      {to ? (
-        <Link to="/accounts/$type/$id" params={to} className={`group ${lineClass}`}>
-          {body}
-        </Link>
-      ) : (
-        <div className={lineClass}>{body}</div>
-      )}
-      {actions && <div className="flex items-center gap-4">{actions}</div>}
-    </li>
-  );
-}
-
 export function AccountsPage() {
   const accounts = useAccounts();
   const balances = useBalances();
@@ -109,16 +56,11 @@ export function AccountsPage() {
   const settings = useSettings();
   const { bankSync } = useSearch({ from: '/_app/accounts' });
 
-  if (accounts.isPending || balances.isPending || settings.isPending) return <ListSkeleton rows={5} />;
-  if (accounts.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {accounts.error.message}
-      </p>
-    );
-  }
+  if (isLoading(accounts) || isLoading(balances) || isLoading(settings)) return <ListSkeleton rows={5} />;
+  // It stands for the whole page, so it brings back every read of it that failed.
+  if (accounts.data === undefined) return <LoadError queries={[accounts, balances, connections]} className="py-10" />;
 
-  const tree = accounts.data;
+  const tree = openTree(accounts.data);
   const balanceRows = balances.data?.accounts ?? [];
   const debtRows = balances.data?.creditCards ?? [];
   // The primary currency leads; a balance row's currency is next, and USD is the last resort from
@@ -158,12 +100,11 @@ export function AccountsPage() {
         }
       />
 
+      <LoadError queries={[accounts]} />
+
       <Section label={m.overview_net_worth()}>
-        {balances.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {balances.error.message}
-          </p>
-        ) : (
+        <LoadError queries={[balances]} />
+        {balances.data && (
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-12">
             <ul className="grid content-start min-w-0 gap-8 lg:col-span-5">
               {worth.map((entry) => (
@@ -194,7 +135,7 @@ export function AccountsPage() {
         )}
       </Section>
 
-      {tree.banks.length === 0 && tree.cashWallets.length === 0 && (
+      {accounts.data.banks.length === 0 && accounts.data.cashWallets.length === 0 && (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.accounts_empty()}</EmptyTitle>
@@ -273,9 +214,9 @@ export function AccountsPage() {
                                 {last4}
                               </>
                             }
-                            amount={balances.error ? undefined : formatMoney(balanceOf(ref), product.currency)}
+                            amount={!balances.data ? undefined : formatMoney(balanceOf(ref), product.currency)}
                             sub={
-                              balances.error || !pockets.length
+                              !balances.data || !pockets.length
                                 ? undefined
                                 : `${m.accounts_total_with_pockets()} ${formatMoney(total, product.currency)}`
                             }
@@ -330,7 +271,7 @@ export function AccountsPage() {
                                     )}
                                   </>
                                 }
-                                amount={balances.error ? undefined : formatMoney(balanceOf(pocketRef), pocket.currency)}
+                                amount={!balances.data ? undefined : formatMoney(balanceOf(pocketRef), pocket.currency)}
                               />
                             );
                           }),
@@ -367,7 +308,7 @@ export function AccountsPage() {
                                   </>
                                 }
                                 amount={
-                                  balances.error || !credit
+                                  !balances.data || !credit
                                     ? undefined
                                     : m.accounts_card_total({ amount: formatMoney(debt?.total ?? 0, product.currency) })
                                 }
@@ -396,7 +337,7 @@ export function AccountsPage() {
                   to={ref}
                   name={wallet.name}
                   badges={<TypeBadge>{wallet.currency}</TypeBadge>}
-                  amount={balances.error ? undefined : formatMoney(balanceOf(ref), wallet.currency)}
+                  amount={!balances.data ? undefined : formatMoney(balanceOf(ref), wallet.currency)}
                 />
               );
             })}
@@ -404,8 +345,12 @@ export function AccountsPage() {
         </Section>
       )}
 
+      <ClosedSourcesSection tree={accounts.data} />
+
       {/* The consents behind the uploaded key, after the accounts they feed (decision L11). */}
-      <BankConnectionsSection result={bankSync} />
+      <div id="bank-connections">
+        <BankConnectionsSection result={bankSync} />
+      </div>
     </Sections>
   );
 }
