@@ -60,7 +60,7 @@ This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm r
 
 - **Cloudflare:** the domain must use Cloudflare DNS, sending to any recipient needs Workers Paid, and the domain must be onboarded under *Email Service → Email Sending* (it adds the SPF and DKIM records). The API token (REST only) needs only *Email Sending: Edit*. Email Sending is in beta.
 - **Resend:** verify the `EMAIL_FROM` domain in Resend.
-- **SMTP:** port 465 (implicit TLS) or 587 (STARTTLS); Workers cannot open port 25. Authentication is `AUTH PLAIN`, one recipient per message.
+- **SMTP:** port 465 (implicit TLS) or 587 (STARTTLS); Workers cannot open port 25. Authentication is `AUTH PLAIN`, one recipient per message. A send stops after 20 seconds.
 
 **Bank sync (optional, fork only):** each user connects their own bank accounts through their own Enable Banking application, uploading its ID and `.pem` private key in Settings. Set `BANK_CREDENTIALS_KEY` (`openssl rand -base64 32`) so the keys are stored sealed; without it the settings section says bank sync is off, and deploys work as before. Local dev only reads the `.dev.vars` keys listed under `secrets.required` in `wrangler.jsonc`, so to try bank sync locally add `BANK_CREDENTIALS_KEY` to that list without committing it: committed, it would make every deploy without the secret fail. Changing the secret makes every stored key unreadable, so each user has to upload theirs again.
 
