@@ -3,7 +3,7 @@ import type { Db } from '../../db';
 import { found } from '../../shared/errors';
 import { budget } from './budget.schema';
 
-/** Removes the limit of a category. The movements it counted stay. */
+/** Removes the budget of a category. The movements it counted stay. */
 export async function deleteBudget(db: Db, userId: string, id: string) {
   found(
     await db

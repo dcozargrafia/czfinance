@@ -6,6 +6,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
 const { createDb } = await import('../../db.ts');
+const { setBudget } = await import('./set-budget.ts');
 const { pushEffects } = await import('../push/send-push.ts');
 const { createTransaction } = await import('../transactions/create-transaction.ts');
 const { importTransactions } = await import('../transactions/import-transactions.ts');
@@ -91,6 +92,20 @@ test('an expense that jumps past 100% sends one push, and editing it back below 
   assert.equal(fetch.mock.callCount(), 1);
   await updateTransaction(db, USER_ID, created.id, { amount: 850 }, effects);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('raising a budget lets it warn again the same month, and saving it unchanged does not (#187)', async (t) => {
+  const { sqlite, db, effects, fetch } = setup(t);
+  sqlite.exec(`INSERT INTO user_currency (user_id, code, created_at) VALUES ('user-1', 'COP', 1)`);
+
+  await createTransaction(db, USER_ID, expense(850), {}, effects);
+  await setBudget(db, USER_ID, { categoryId: 'category-1', amount: 1000 });
+  await createTransaction(db, USER_ID, expense(10), {}, effects);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  await setBudget(db, USER_ID, { categoryId: 'category-1', amount: 2000 });
+  await createTransaction(db, USER_ID, expense(800), {}, effects);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('editing an expense across a threshold alerts', async (t) => {

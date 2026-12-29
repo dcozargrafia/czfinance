@@ -24,11 +24,11 @@ export const Open = meta.story({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{m.budgets_new()}</DialogTitle>
-          <DialogDescription>{m.budgets_empty_description()}</DialogDescription>
+          <DialogDescription>{m.budgets_hint()}</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="limit">{m.budgets_limit()}</FieldLabel>
-          <Input id="limit" inputMode="decimal" />
+          <FieldLabel htmlFor="budget">{m.budgets_monthly()}</FieldLabel>
+          <Input id="budget" inputMode="decimal" />
         </Field>
         <DialogFooter showCloseButton>
           <Button>{m.action_save()}</Button>

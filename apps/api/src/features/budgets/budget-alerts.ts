@@ -15,7 +15,8 @@ import { spendingKey, spentThisMonth } from './budget-spending';
  * two writes racing on the same budget announce it once. `hasDevices` runs only when a threshold is
  * due: without a device nothing is claimed, so the next expense in the band still alerts once the
  * user enables notifications. An expense that jumps past 100% claims both and announces only 100%;
- * spending going back down in the same month announces nothing again.
+ * spending going back down in the same month announces nothing again. Changing the budget starts over
+ * (`set-budget.ts`).
  */
 export async function claimBudgetAlerts(
   db: Db,
@@ -62,7 +63,16 @@ export async function claimBudgetAlerts(
         .set(level === 'over' ? { notified80For: month, notified100For: month } : { notified80For: month })
         .where(and(eq(budget.id, row.id), eq(budget.userId, userId), or(isNull(column), ne(column, month))))
         .returning({ id: budget.id });
-      return won ? [{ budget: level, category: categoryName(row, locale) } satisfies BudgetAlert] : [];
+      return won
+        ? [
+            {
+              budget: level,
+              category: categoryName(row, locale),
+              categoryId: row.categoryId,
+              currency: row.currency,
+            } satisfies BudgetAlert,
+          ]
+        : [];
     }),
   );
   return claimed.flat();

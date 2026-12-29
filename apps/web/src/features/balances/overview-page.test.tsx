@@ -266,18 +266,18 @@ describe('overview page', () => {
     expect(gifts.textContent).toContain(m.overview_watch_above({ amount: formatMoney(179, 'EUR') }));
 
     const food = screen.getByText('Food').closest('li')!;
-    expect(food.textContent).toContain(`${m.budgets_limit()} ${formatMoney(180, 'EUR')}`);
+    expect(food.textContent).toContain(`${m.budgets_monthly()} ${formatMoney(180, 'EUR')}`);
     expect(food.textContent).toContain(m.overview_watch_left({ amount: formatMoney(30, 'EUR') }));
 
     expect(screen.queryByText('Home')).toBeNull();
   });
 
-  it('says how far a category is over its limit', async () => {
+  it('says how far a category is over its budget', async () => {
     answer({ budgets: [{ ...BUDGETS[0], limit: 100, left: -50, ratio: 1.5 }] });
     renderPage();
 
     const food = (await screen.findByText('Food')).closest('li')!;
-    expect(food.textContent).toContain(`${m.budgets_over_limit()} ${formatMoney(50, 'EUR')}`);
+    expect(food.textContent).toContain(`${m.budgets_over()} ${formatMoney(50, 'EUR')}`);
   });
 
   it('opens a category on /spending over the same twelve months its average covers', async () => {
@@ -297,7 +297,7 @@ describe('overview page', () => {
     expect(await screen.findByText(m.overview_watch_empty())).toBeTruthy();
   });
 
-  it('shows an alert, not "nothing to watch", when the limits fail to load', async () => {
+  it('shows an alert, not "nothing to watch", when the budgets fail to load', async () => {
     answer();
     fail('budgets.$get', 500, 'internal', m.error_load());
     renderPage();
