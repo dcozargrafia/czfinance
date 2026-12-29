@@ -207,7 +207,7 @@ export function AccountsPage() {
                                 {linkState.has(product.id) && (
                                   <TypeBadge>
                                     {linkState.get(product.id) === 'synced'
-                                      ? m.bank_connections_synced()
+                                      ? m.bank_connections_account_synced()
                                       : m.bank_connections_first_sync_pending()}
                                   </TypeBadge>
                                 )}

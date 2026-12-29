@@ -120,11 +120,13 @@ describe('accounts page', () => {
     const pending = screen.getByText('Hucha pendiente').closest('li')!;
     const unmapped = screen.getByText('Hucha suelta').closest('li')!;
 
-    expect(within(synced).getByText(m.bank_connections_synced())).toBeTruthy();
+    expect(within(synced).getByText(m.bank_connections_account_synced())).toBeTruthy();
+    // The message of "Sync now" speaks of new movements, which a lasting status cannot know.
+    expect(within(synced).queryByText(m.bank_connections_synced())).toBeNull();
     // A mapping whose first fetch never landed is not a sync: it says so instead of "Synced".
     expect(within(pending).getByText(m.bank_connections_first_sync_pending())).toBeTruthy();
-    expect(within(pending).queryByText(m.bank_connections_synced())).toBeNull();
-    expect(within(unmapped).queryByText(m.bank_connections_synced())).toBeNull();
+    expect(within(pending).queryByText(m.bank_connections_account_synced())).toBeNull();
+    expect(within(unmapped).queryByText(m.bank_connections_account_synced())).toBeNull();
     expect(within(unmapped).queryByText(m.bank_connections_first_sync_pending())).toBeNull();
   });
 });
