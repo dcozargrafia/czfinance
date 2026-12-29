@@ -19,6 +19,7 @@ import { documentsRoutes } from './features/documents/documents.routes';
 import { mcpRoutes } from './features/mcp/mcp.routes';
 import { onboardingRoutes } from './features/onboarding/onboarding.routes';
 import { pushRoutes } from './features/push/push.routes';
+import { getWaitUntil } from './features/push/send-push';
 import { recurringExpensesRoutes } from './features/recurring-expenses/recurring-expenses.routes';
 import { recurringTransfersRoutes } from './features/recurring-transfers/recurring-transfers.routes';
 import { cardStatementsRoutes } from './features/card-statements/card-statements.routes';
@@ -55,6 +56,7 @@ const bootstrappedRoutes = new Hono<AppEnv>()
         drizzleAdapter(db, { provider: 'sqlite', schema }),
         guestDataHandoff(db),
         createDbAuthAccess(db, c.env),
+        getWaitUntil(c),
       ),
     );
     c.set('locale', resolveLocale(c.req.header('accept-language')));

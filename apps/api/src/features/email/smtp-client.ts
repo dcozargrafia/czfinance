@@ -27,15 +27,23 @@ export type SmtpMessage = {
   html?: string;
 };
 
-/** Sends one message over SMTP. Throws when the server refuses any step. */
+/**
+ * How long the whole send may take, connection included. Longer than an HTTP provider gets, because
+ * a server may greet slowly on purpose, and under the 30 s a Worker lives after its answer: past
+ * those the send would be cut without a log.
+ */
+const SMTP_TIMEOUT_MS = 20_000;
+
+/** Sends one message over SMTP. Throws when the server refuses any step or runs out of time. */
 export async function sendViaSmtp(message: SmtpMessage, connect: SmtpConnector): Promise<void> {
   const implicitTls = message.port === 465;
-  let socket = await connect({
-    host: message.host,
-    port: message.port,
-    secureTransport: implicitTls ? 'on' : 'off',
-  });
+  const deadline = startDeadline(SMTP_TIMEOUT_MS);
+  let socket: SmtpSocket | null = null;
   try {
+    socket = await openSocket(
+      connect({ host: message.host, port: message.port, secureTransport: implicitTls ? 'on' : 'off' }),
+      deadline.expired,
+    );
     await expect(await readReply(socket), 220, 'greeting');
     await expect(await command(socket, 'EHLO dqfinance'), 250, 'EHLO');
     if (!implicitTls) {
@@ -58,8 +66,42 @@ export async function sendViaSmtp(message: SmtpMessage, connect: SmtpConnector):
     // The mail is already accepted; a server that hangs up on QUIT does not fail the send.
     await command(socket, 'QUIT').catch(() => null);
   } finally {
-    await socket.close?.();
+    // The deadline covers the close too, and a close that fails does not change how the send went.
+    await Promise.race([socket?.close?.(), deadline.expired]).catch(() => null);
+    deadline.stop();
   }
+}
+
+/** `expired` rejects once the time is up, unless `stop` is called first. */
+function startDeadline(ms: number): { expired: Promise<never>; stop: () => void } {
+  let timer: ReturnType<typeof setTimeout>;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`smtp: the send took longer than ${ms} ms`)), ms);
+  });
+  return { expired, stop: () => clearTimeout(timer) };
+}
+
+/** Waits for the connection until the deadline; a socket that opens after it is closed at once. */
+async function openSocket(opening: Promise<SmtpSocket>, expired: Promise<never>): Promise<SmtpSocket> {
+  try {
+    return withDeadline(await Promise.race([opening, expired]), expired);
+  } catch (error) {
+    void opening.then((late) => late.close?.()).catch(() => null);
+    throw error;
+  }
+}
+
+/** The same socket, with every wait cut at the deadline. */
+function withDeadline(socket: SmtpSocket, expired: Promise<never>): SmtpSocket {
+  return {
+    readLine: () => Promise.race([socket.readLine(), expired]),
+    write: (data) => Promise.race([socket.write(data), expired]),
+    async startTls() {
+      const upgraded = await Promise.race([socket.startTls?.(), expired]);
+      return upgraded ? withDeadline(upgraded, expired) : null;
+    },
+    close: async () => socket.close?.(),
+  };
 }
 
 async function command(socket: SmtpSocket, line: string): Promise<number> {

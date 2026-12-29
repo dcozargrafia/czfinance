@@ -5,8 +5,9 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { admin, anonymous, jwt } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
-import { emailSenderFrom, type EmailEnv } from '../email/email-sender.ts';
+import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
+import type { WaitUntil } from '../push/send-push.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
 
@@ -259,6 +260,15 @@ function createHooks(
   return { before, after };
 }
 
+/** Never throws: the caller must not learn whether the address exists, so a failed send is only logged. */
+async function sendResetEmail(sender: EmailSender, to: string, message: Omit<EmailMessage, 'to'>) {
+  try {
+    await sender.send({ to, ...message });
+  } catch (error) {
+    console.error('password reset email failed', error);
+  }
+}
+
 // Built per request: Workers only expose bindings inside the request scope. `origin` is the
 // request's: the web app and the API share it, and Cloudflare only routes hostnames bound to this Worker.
 export function createAuth(
@@ -269,6 +279,8 @@ export function createAuth(
   onGuestLink?: (fromUserId: string, toUserId: string) => Promise<void>,
   /** Instance-level registration, demo, invite, and super_admin access hooks. */
   access?: AuthAccessControl,
+  /** This request's `waitUntil`. Without one (tests, Node) the reset email is sent before the answer. */
+  waitUntil?: WaitUntil,
 ) {
   const sender = emailSenderFrom(env);
   const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), access);
@@ -285,18 +297,12 @@ export function createAuth(
       ...(sender && {
         sendResetPassword: async ({ user, url }, request) => {
           const locale = resolveLocale(request?.headers.get('accept-language'));
-          const message = passwordResetMessage(locale, url);
-          try {
-            await sender.send({
-              to: user.email,
-              subject: message.subject,
-              text: message.text,
-              html: message.html,
-            });
-          } catch (error) {
-            // The caller must not learn whether the address exists, so a failed send is only logged.
-            console.error('password reset email failed', error);
-          }
+          const task = sendResetEmail(sender, user.email, passwordResetMessage(locale, url));
+          // Only an existing account gets here, so waiting would show it in the time of the answer.
+          // Not `advanced.backgroundTasks`: that handler also defers Better Auth's own work, such as
+          // revoking an agent's tokens on sign-out, which must be done when the answer arrives.
+          if (!waitUntil) return task;
+          waitUntil(task);
         },
       }),
     },
