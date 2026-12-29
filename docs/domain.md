@@ -6,7 +6,7 @@ The finance domain: its goals, the decisions D1–D16 and the data model. Terms 
 
 - Track where the user's money lives (bank products, cash, credit cards) and every movement between them.
 - Work for any country and currency, with first-class support for Colombia (bank catalog, COP, `es-CO` formatting, dual-currency credit cards).
-- Every operation is reachable by the web app and by AI agents (MCP) through the same use cases.
+- Every operation is reachable by the web app and by AI agents (MCP) through the same use cases, except the writes that [stay in the web app](./mcp.md#only-in-the-web-app).
 - Spanish and English from day one, in the API and the web.
 
 ## Decisions
@@ -166,7 +166,7 @@ One source, up to 500 rows, and a `dryRun` flag. Each row is `{ type, amount, oc
 - **Duplicate:** same source, same type, same amount in cents, the same calendar day in the user's timezone (`user_settings.timezone`), and a statement text or a description both rows carry matches. Existing movements on those days and earlier rows of the same batch both count; the first occurrence wins.
 - **Category:** the row's `categoryId` when given (its kind must match the type), else the system `other_expense` / `other_income`, translated on read.
 - **dryRun:** returns every row with `duplicate`, `possibleDuplicate`, its resolved category and `suggestedTitle`, the title the user gave earlier movements of the same counterparty (`transactions/suggest-title.ts`), `suggestedCategoryId`, the category the user gave them (`transactions/suggest-category.ts`; null when the row names its own), and `bills`, the recurring expenses it may be, each with the `key` a row's `bill` takes ([Recurring expenses](#recurring-expenses-d11)). It writes nothing.
-- **Write:** the non-duplicate rows in one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement), with the bills it pays or joins, so it applies entirely or not at all. Returns `{ created, joined, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
+- **Write:** the non-duplicate rows in one atomic `db.batch` of INSERTs of `ROWS_PER_STATEMENT` rows (`import-transactions.ts`), as many as fit in the 100 bound parameters D1 allows per statement, with the bills it pays or joins, so it applies entirely or not at all. Returns `{ created, joined, skipped, rows }`. A row that only looks like one — nothing both rows carry says it is the same movement or a different one — is imported and flagged `possibleDuplicate`.
 
 Agents parse the statement themselves and always preview first (`docs/mcp.md#importing-a-statement`).
 

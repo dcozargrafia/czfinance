@@ -56,9 +56,9 @@ The consent page refuses too, so the agent's author sees why instead of a myster
   needs to call correctly: amounts are decimal and not cents, dates are `YYYY-MM-DD` or an ISO 8601
   datetime, an amount is positive and the type carries the sign, which id comes from which list
   tool, a dry run before an import, and a confirmation before a delete.
-- The `tools/list` payload is **a fixed cost that grows with every tool** (it was 22,647 chars at
-  36 tools; the server now publishes **65**). Measure it by bundling a script that
-  builds `createMCPServer` with the real tool arrays (the esbuild next to wrangler, with
+- The `tools/list` payload **grows with every tool** the server publishes (`mcpTools` in
+  `mcp/mcp.routes.ts`). Measure it by bundling a script that builds `createMCPServer`
+  with the real tool arrays (the esbuild next to wrangler, with
   `NODE_PATH=apps/api/node_modules`), then asking the server for `tools/list`: the sources use
   extensionless imports, so plain Node cannot load them.
 
@@ -69,7 +69,7 @@ The consent page refuses too, so the agent's author sees why instead of a myster
 
 ## Importing a statement
 
-`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of 5-row INSERTs (D1 allows 100 bound parameters per statement). A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
+`import_transactions` takes one source and up to 500 rows. The tool description asks the agent to parse the PDF or screenshot itself, call with `dryRun: true`, show the preview, and only then call again with `dryRun: false`; the write is one atomic `db.batch` of INSERTs of `ROWS_PER_STATEMENT` rows (`import-transactions.ts`), as many as fit in the 100 bound parameters D1 allows per statement. A row is a duplicate when it matches a recorded movement on the same source, type, amount in cents and calendar day (the user's timezone), and a statement text or a description that both of them carry matches (a row's `statementTitle`, else its title). A row that only looks like one is imported and flagged `possibleDuplicate`. The rule is `features/transactions/duplicate.ts` (pure, tested).
 
 A row without a `categoryId` brings `suggestedCategoryId`, the category the user gave earlier movements of the same counterparty. It is only a proposal: the agent sends it back as `categoryId`, or the row is booked under "Other".
 
@@ -107,4 +107,14 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill falls due, and the secret its signature uses |
 | `list_budgets`, `set_budget`, `delete_budget` | A monthly limit per category, with what it spent and what is left |
 
-Onboarding, changing settings, and uploading or downloading files stay in the web app; every other write is also reachable through the tools above. Scopes: `finance:read`, `finance:write`.
+### Only in the web app
+
+No tool covers these writes; every other one is reachable through the tools above:
+
+- **Setup and the account:** onboarding and the demo data, changing settings, push notifications on a device, starting over or deleting the account, and the instance's administration.
+- **Files:** uploading and downloading them.
+- **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).
+- **Many movements at once:** changing their category or excluding them; `update_transaction` does either, one movement per call.
+- **Small answers to the screen:** dismissing a subscription suggestion, marking a reached goal as celebrated, and running the webhook check by hand.
+
+Scopes: `finance:read`, `finance:write`.
