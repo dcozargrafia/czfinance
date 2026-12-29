@@ -1,0 +1,72 @@
+import * as m from '@dqfinance/i18n/messages';
+import type { BetterAuthOptions } from 'better-auth';
+import { admin, anonymous } from 'better-auth/plugins';
+import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { resolveLocale } from '../../shared/locale.ts';
+
+export const SIGN_UP_PATH = '/sign-up/email';
+
+/** Moves a guest's ledger to the account the guest becomes when it signs up. */
+export type OnGuestLink = (fromUserId: string, toUserId: string) => Promise<void>;
+
+/**
+ * What the full instance (`auth.ts`) and the session one (`session-auth.ts`) must agree on: both read
+ * the same cookie and return the same user, so a setting that touches either belongs here, never in
+ * one of the two.
+ */
+export const sharedAuthOptions = (secret: string, origin: string, database: BetterAuthOptions['database']) =>
+  ({
+    baseURL: origin,
+    basePath: '/api/auth',
+    secret,
+    database,
+    emailAndPassword: {
+      enabled: true,
+      // Better Auth's default is one hour too; the number is here so the rule is visible.
+      resetPasswordTokenExpiresIn: 3600,
+    },
+    // The limiter only turns on when NODE_ENV is production, and a Worker never sets it:
+    // without this the whole auth surface (sign-in, password reset, OAuth registration) is unthrottled.
+    rateLimit: {
+      enabled: true,
+      storage: 'database',
+      window: 60,
+      max: 60,
+      customRules: {
+        // A read, not a credential check: the shell re-reads it on every navigation and preload,
+        // and the base rule (60 per minute) throttled ordinary use of a signed-in app.
+        '/get-session': false,
+        '/sign-in/email': { window: 300, max: 10 },
+        '/request-password-reset': { window: 3600, max: 5 },
+        // A code short enough to guess in a few thousand tries stays out of reach.
+        [SIGN_UP_PATH]: { window: 3600, max: 10 },
+      },
+    },
+    advanced: {
+      // Cloudflare sets the real client IP here; without it every visitor shares one bucket.
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+    },
+    // The OAuth provider issues tokens through /oauth2/token; the session JWT endpoint is not needed.
+    disabledPaths: ['/token'],
+  }) satisfies BetterAuthOptions;
+
+/** The role and the guest flag: the plugins that put fields on the user a session returns. */
+export const userPlugins = (onGuestLink?: OnGuestLink) =>
+  [
+    admin({
+      defaultRole: 'user',
+      adminRoles: ['super_admin'],
+      roles: {
+        super_admin: adminAc,
+        user: userAc,
+      },
+    }),
+    // A guest: a real user with no email the person owns, so the app can be explored.
+    // The plugin deletes that user when the guest signs up, after moving its ledger over.
+    anonymous({
+      generateName: (ctx) => m.guest_name({}, { locale: resolveLocale(ctx.request?.headers.get('accept-language')) }),
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await onGuestLink?.(anonymousUser.user.id, newUser.user.id);
+      },
+    }),
+  ] as const;

@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Hono } from 'hono';
-import type { AppEnv } from '../../app-env.ts';
+import type { AuthServerEnv } from '../../app-env.ts';
 import { openTestDb } from '../../test/fake-d1.ts';
 import { seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
@@ -22,7 +22,7 @@ const auth = {
     adapter: {},
     getPlugin: (id: string) => (id === 'jwt' ? jwtPlugin : undefined),
   }),
-} as unknown as AppEnv['Variables']['auth'];
+} as unknown as AuthServerEnv['Variables']['auth'];
 
 function bearer(sub: string) {
   const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url');
@@ -41,7 +41,7 @@ function bearer(sub: string) {
 
 function setup(d1: D1Database) {
   const db = createDb(d1);
-  return new Hono<AppEnv>()
+  return new Hono<AuthServerEnv>()
     .use(async (c, next) => {
       c.set('db', db);
       c.set('auth', auth);
