@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
-import { api, unwrap, unwrapBlob } from '#/shared/api';
+import { api, unwrap, unwrapBlob, withoutTimeLimit } from '#/shared/api';
 import type { SourceRef } from '../accounts/sources';
 import { queryKeys } from '#/shared/query-keys';
 
@@ -41,4 +41,5 @@ export function useDeleteDocument(source: SourceRef) {
 }
 
 /** The file itself: the response is the attachment, not JSON. */
-export const downloadDocument = (id: string) => unwrapBlob(api.api.documents[':id'].$get({ param: { id } }));
+export const downloadDocument = (id: string) =>
+  unwrapBlob(api.api.documents[':id'].$get({ param: { id } }, withoutTimeLimit));

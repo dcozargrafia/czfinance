@@ -13,6 +13,8 @@ import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
 import { NewTransferDialog } from '#/features/transfers/new-transfer-dialog';
 import { m } from '#/shared/i18n';
+import { hasFailed, isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney, formatNumber } from '#/shared/money';
 import { todayDate } from '#/shared/dates';
 import { lastMonths } from '#/shared/periods';
@@ -46,7 +48,7 @@ export function SourcePage({ type, id }: SourceRef) {
   const recent = useTransactions({ limit: 20, sourceType: type, sourceId: id });
 
   // A debit card is not in the balances view, so its page waits for the accounts tree to find it.
-  if (balances.isPending || (type === 'card' && accounts.isPending)) {
+  if (isLoading(balances) || (type === 'card' && isLoading(accounts))) {
     return (
       <div className="grid gap-6 py-10" aria-busy="true">
         <Skeleton className="h-4 w-24" />
@@ -55,13 +57,9 @@ export function SourcePage({ type, id }: SourceRef) {
       </div>
     );
   }
-  if (balances.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {balances.error.message}
-      </p>
-    );
-  }
+  // A card may be in either read, so its page fails with whichever one could not say.
+  const needed = type === 'card' ? [balances, accounts] : [balances];
+  if (balances.data === undefined) return <LoadError queries={needed} className="py-10" />;
 
   const account = balances.data.accounts.find((item) => item.ref.type === type && item.ref.id === id);
   const card = type === 'card' ? balances.data.creditCards.find((item) => item.ref.id === id) : undefined;
@@ -70,6 +68,8 @@ export function SourcePage({ type, id }: SourceRef) {
   // A debit card has no balance of its own: it spends from its product (design D4).
   const spendsFrom = cardRow?.kind === 'debit' ? findCardProduct(accounts.data, id) : undefined;
   const source = account ?? card ?? (cardRow && spendsFrom && { name: cardRow.name, currency: spendsFrom.currency });
+  // A failed read is not a source that does not exist.
+  if (!source && needed.some(hasFailed)) return <LoadError queries={needed} className="py-10" />;
   if (!source) {
     return (
       <div className="grid gap-6 py-10">
@@ -97,6 +97,8 @@ export function SourcePage({ type, id }: SourceRef) {
       <nav aria-label={m.nav_accounts()} className="pt-6 md:pt-10">
         <BackToAccounts />
       </nav>
+
+      <LoadError queries={[balances, accounts]} className="pt-6" />
 
       <header className="grid gap-8 pt-6 pb-8 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
         <div className={parent ? 'grid gap-4 lg:col-span-7' : 'grid gap-4 lg:col-span-8'}>
@@ -279,13 +281,10 @@ export function SourcePage({ type, id }: SourceRef) {
       </Section>
 
       <Section label={m.overview_recent()} action={<ViewAll to="/transactions" search={{ source: sourceKey(ref) }} />}>
-        {recent.isPending ? (
+        <LoadError queries={[recent]} />
+        {isLoading(recent) ? (
           <ListSkeleton rows={4} />
-        ) : recent.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {recent.error.message}
-          </p>
-        ) : recent.data.length === 0 ? (
+        ) : recent.data === undefined ? null : recent.data.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>{m.transactions_empty()}</EmptyTitle>

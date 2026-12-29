@@ -91,7 +91,7 @@ export function useSources() {
     return options;
   }, [accounts.data, balances.data]);
 
-  return { sources, isPending: accounts.isPending || balances.isPending, error: accounts.error ?? balances.error };
+  return { sources, queries: [accounts, balances] };
 }
 
 export const findSource = (sources: SourceOption[], key: string) => sources.find((source) => source.key === key);

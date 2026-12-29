@@ -1,7 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { authClient } from '#/features/auth/auth-client';
-import { api, unwrap } from '#/shared/api';
+import { ApiError, api, networkError, unwrap } from '#/shared/api';
+import { m } from '#/shared/i18n';
 
 export type AdminSettingsPatch = InferRequestType<typeof api.api.admin.settings.$patch>['json'];
 export type Invite = InferResponseType<typeof api.api.admin.invites.$get, 200>[number];
@@ -22,10 +23,15 @@ const usersQuery = queryOptions({
   queryFn: async () => {
     // Guests are users too; the list holds only people with an account.
     // shortcut: the first 500 accounts, no paging; add paging when a server outgrows it.
-    const { data, error } = await authClient.admin.listUsers({
-      query: { filterField: 'isAnonymous', filterValue: false, filterOperator: 'eq', limit: 500 },
-    });
-    if (error) throw new Error(error.message);
+    const { data, error } = await authClient.admin
+      .listUsers({
+        query: { filterField: 'isAnonymous', filterValue: false, filterOperator: 'eq', limit: 500 },
+      })
+      .catch((cause: unknown) => {
+        throw networkError(cause);
+      });
+    // With its status, so a refused read is not repeated.
+    if (error) throw new ApiError('users_unreadable', m.error_load(), error.status);
     return data.users;
   },
 });

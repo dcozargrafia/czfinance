@@ -4,6 +4,8 @@ import { useBillPick } from '#/features/transactions/bill-pick';
 import { useTitlePick } from '#/features/transactions/title-pick';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Button } from '@dqfinance/ui/button';
@@ -97,20 +99,14 @@ export function InboxPage() {
   const [split, setSplit] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<AcceptResult['skipped']>([]);
 
-  if (inbox.isPending) {
+  if (isLoading(inbox)) {
     return (
       <div className="grid gap-10 py-10" aria-busy="true">
         <ListSkeleton rows={6} />
       </div>
     );
   }
-  if (inbox.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {inbox.error.message}
-      </p>
-    );
-  }
+  if (inbox.data === undefined) return <LoadError queries={[inbox]} className="py-10" />;
 
   const { pending, groups: allGroups, pairs: allPairs } = inbox.data;
   const pairs = allPairs.filter((pair) => !split.includes(pair.expenseRowId));
@@ -225,6 +221,8 @@ export function InboxPage() {
         <p className="text-sm text-muted-foreground">{m.inbox_hint()}</p>
         {pending > 0 && <p className="label-mono text-ink tabular-nums">{m.inbox_count({ count: pending })}</p>}
       </PageHeader>
+
+      <LoadError queries={[inbox]} />
 
       <section ref={pageRef} tabIndex={-1} aria-label={m.inbox_title()}>
         {pending === 0 ? (

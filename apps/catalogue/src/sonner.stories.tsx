@@ -12,7 +12,7 @@ function Toasts() {
   useEffect(() => {
     toast.success(m.toast_transaction_created());
     toast.success(m.toast_category_merged(), { description: m.category_moved_count({ count: 12 }) });
-    toast.error(m.error_network({ url: 'https://example.com' }));
+    toast.error(m.error_network());
     toast.loading(m.bank_connections_first_sync_pending());
     return () => {
       toast.dismiss();

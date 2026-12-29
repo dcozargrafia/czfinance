@@ -25,7 +25,7 @@ export function ForgotPasswordForm() {
       result = await authClient.requestPasswordReset({ email: String(form.get('email')) });
     } catch {
       setPending(false);
-      return setError(m.error_network({ url: location.origin }));
+      return setError(m.error_network());
     }
     setPending(false);
     if (result.error?.code === 'RESET_PASSWORD_DISABLED') return setMessage(m.auth_forgot_password_disabled());

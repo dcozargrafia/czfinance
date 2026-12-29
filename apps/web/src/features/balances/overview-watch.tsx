@@ -3,6 +3,8 @@ import { useBudgets } from '#/features/budgets/budgets-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { useSpendingHistory, type SpendingHistory } from '#/features/spending/spending-api';
 import { m } from '#/shared/i18n';
+import { isLoading, isMissing } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, Section, rowsClass } from '@dqfinance/ui/page';
@@ -65,7 +67,6 @@ function WatchRow({ row, currency }: { row: CategoryRow & { reason: WatchReason 
 export function OverviewWatch() {
   const history = useSpendingHistory(USUAL_MONTHS);
   const budgets = useBudgets();
-  const error = history.error ?? budgets.error;
   const blocks = (history.data?.currencies ?? [])
     .map((block) => ({ currency: block.currency, rows: toWatch(block, budgets.data ?? []) }))
     .filter((block) => block.rows.length > 0);
@@ -77,11 +78,8 @@ export function OverviewWatch() {
       label={m.overview_watch()}
       action={<ViewAll to="/spending" search={{ months: USUAL_MONTHS }} label={m.nav_spending()} />}
     >
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error.message}
-        </p>
-      ) : history.isPending || budgets.isPending ? (
+      <LoadError queries={[history, budgets]} />
+      {isMissing(history) || isMissing(budgets) ? null : isLoading(history) || isLoading(budgets) ? (
         <ListSkeleton rows={2} />
       ) : blocks.length === 0 ? (
         <p className="text-muted-foreground">{m.overview_watch_empty()}</p>

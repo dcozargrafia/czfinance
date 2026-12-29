@@ -1,5 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { Empty, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
@@ -87,13 +89,10 @@ export function CategorySpendingPage() {
         </ToggleGroup>
       </PageHeader>
 
-      {history.isPending ? (
+      <LoadError queries={[history]} />
+      {isLoading(history) ? (
         <ListSkeleton rows={4} />
-      ) : history.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {history.error.message}
-        </p>
-      ) : history.data.currencies.length === 0 ? (
+      ) : history.data === undefined ? null : history.data.currencies.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.spending_empty()}</EmptyTitle>

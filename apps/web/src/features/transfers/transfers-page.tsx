@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatDate, formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { ListMore } from '#/shared/ui/list-more';
@@ -158,12 +160,10 @@ export function TransfersPage() {
       />
 
       <Section label={m.transfers_all()}>
-        {transfers.isPending ? (
+        {isLoading(transfers) ? (
           <ListSkeleton rows={5} />
         ) : transfers.data === undefined ? (
-          <p role="alert" className="text-sm text-destructive">
-            {transfers.error.message}
-          </p>
+          <LoadError queries={[transfers]} />
         ) : transfers.data.length === 0 ? (
           <Empty>
             <EmptyHeader>

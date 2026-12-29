@@ -1,5 +1,7 @@
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
 import { BankSyncSection } from './bank-sync-section';
@@ -21,8 +23,8 @@ export function SettingsPage() {
   const update = useUpdateSettings();
   const categories = useCategories();
 
-  if (settings.isPending) return <ListSkeleton rows={3} />;
-  if (!settings.data) return null;
+  if (isLoading(settings)) return <ListSkeleton rows={3} />;
+  if (!settings.data) return <LoadError queries={[settings]} className="py-10" />;
 
   return (
     <Sections>

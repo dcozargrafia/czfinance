@@ -53,7 +53,7 @@ export function SignUpForm() {
       result = await authClient.signUp.email(body);
     } catch {
       setPending(false);
-      return setError(m.error_network({ url: location.origin }));
+      return setError(m.error_network());
     }
     if (result.error) {
       setPending(false);

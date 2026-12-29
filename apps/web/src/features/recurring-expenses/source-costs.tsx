@@ -1,6 +1,8 @@
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { Badge } from '@dqfinance/ui/badge';
@@ -44,13 +46,10 @@ export function SourceCosts({ sourceRef, heading = true }: { sourceRef: SourceRe
           )}
         </DialogPanel>
       </div>
-      {all.isPending ? (
+      <LoadError queries={[all]} className="not-last:mb-0" />
+      {isLoading(all) ? (
         <ListSkeleton rows={2} />
-      ) : all.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {all.error.message}
-        </p>
-      ) : costs.length === 0 ? (
+      ) : all.data === undefined ? null : costs.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.source_costs_empty()}</EmptyTitle>

@@ -4,6 +4,8 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, 
 import { formatDay } from '#/shared/dates';
 import { axisSignificantDigits } from '#/shared/axis-digits';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatCompact, formatMoney } from '#/shared/money';
 import {
   ChartContainer,
@@ -42,14 +44,8 @@ export default function ForecastChartGraph({
   const hatchId = useId();
   const motion = useChartMotion();
 
-  if (forecast.isPending) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
-  if (forecast.error) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {forecast.error.message}
-      </p>
-    );
-  }
+  if (isLoading(forecast)) return <Skeleton className={cn('h-56 w-full', className)} aria-busy="true" />;
+  if (forecast.data === undefined) return <LoadError queries={[forecast]} className={className} />;
 
   const data = forecast.data;
   const byDay = new Map<string, Point>();
@@ -71,6 +67,7 @@ export default function ForecastChartGraph({
 
   return (
     <div className={cn('grid gap-5', className)}>
+      <LoadError queries={[forecast]} className="not-last:mb-0" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="label-mono text-muted-foreground">{m.forecast_title()}</p>
         {data.lowest && (

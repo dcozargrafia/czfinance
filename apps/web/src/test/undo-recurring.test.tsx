@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses';
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
+import { useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
 import { RecurringTransfersList } from '#/features/recurring-transfers/recurring-transfers-list';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
@@ -114,13 +115,10 @@ describe('undoing a confirm or a skip (#173)', () => {
   it('keeps the way back on the row of the last skip, and only there', async () => {
     respond('recurring-transfers.:id.undo-skip.$post', { nextDueOn: DUE });
     const skipped = { ...TRANSFER, nextDueOn: '2026-12-10', undoableSkip: DUE };
-    show(
-      <RecurringTransfersList
-        items={[skipped, { ...TRANSFER, id: 'other', name: 'Otra' }]}
-        isPending={false}
-        error={null}
-      />,
-    );
+    respond('recurring-transfers.$get', [skipped, { ...TRANSFER, id: 'other', name: 'Otra' }]);
+    const Schedule = () => <RecurringTransfersList transfers={useRecurringTransfers()} />;
+    show(<Schedule />);
+    await screen.findByText('Otra');
     expect(screen.queryByRole('button', { name: m.recurring_undo_skip({ name: 'Otra' }) })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: m.recurring_undo_skip({ name: 'Ahorro' }) }));
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_recurring_undone()));

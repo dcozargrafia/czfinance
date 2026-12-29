@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { z } from 'zod';
-import { ApiError, api, unwrap } from '#/shared/api';
+import { ApiError, api, asRead, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
@@ -60,7 +60,7 @@ export async function conversionPreview(
   const body = { to, history: 'convert' as const, preview: true };
   try {
     const answer = await unwrap(
-      api.api['recurring-transfers']['from-expense'][':id'].$post({ param: { id }, json: body }),
+      api.api['recurring-transfers']['from-expense'][':id'].$post({ param: { id }, json: body }, asRead()),
     );
     const parsed = conversionPreviewAnswer.safeParse(answer);
     return parsed.success ? parsed.data.preview : undefined;

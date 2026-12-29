@@ -11,6 +11,8 @@ import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurri
 import { RecurringTransfersList } from '#/features/recurring-transfers/recurring-transfers-list';
 import { formatDay, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { hasFailed, isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
 import { sourceLabel } from '#/shared/source-label';
@@ -43,7 +45,6 @@ import {
   useUndoSkipRecurring,
 } from './recurring-expenses-api';
 import { SubscriptionSuggestions } from './subscription-suggestions';
-import { firstRecurringError } from './recurring-outcome';
 import { monthlyTotal } from './monthly-total';
 import { MonthlyTotalLabel } from './monthly-total-label';
 
@@ -68,11 +69,11 @@ export function RecurringPage() {
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const pendingExpenses = pending.data ?? [];
   const cardPayments = pendingCardPayments(cycles.data ?? [], today());
-  const loadingPending = pending.isPending || transfers.isPending || cycles.isPending;
+  const dueReads = [pending, transfers, cycles];
+  const hasDue = pendingExpenses.length > 0 || dueTransfers.length > 0 || cardPayments.length > 0;
   // Nothing is due only once every list answered and none has anything: the transfers list has no
   // pending filter, so its empty state is the due list itself.
-  const nothingDue =
-    !loadingPending && pendingExpenses.length === 0 && dueTransfers.length === 0 && cardPayments.length === 0;
+  const nothingDue = !hasDue && dueReads.every((query) => query.data !== undefined);
 
   return (
     <Sections>
@@ -86,7 +87,8 @@ export function RecurringPage() {
       />
 
       <Section label={m.overview_pending()}>
-        {loadingPending ? (
+        <LoadError queries={dueReads} />
+        {dueReads.some(isLoading) ? (
           <ListSkeleton rows={2} />
         ) : nothingDue ? (
           <p className="text-sm text-muted-foreground">{m.overview_pending_empty()}</p>
@@ -97,18 +99,12 @@ export function RecurringPage() {
             {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
           </>
         )}
-        {confirmOrSkipError(pending.error, all.error, transfers.error, cycles.error)}
       </Section>
 
-      {(suggestions.isError || suggestionItems.length > 0) && (
+      {(hasFailed(suggestions) || suggestionItems.length > 0) && (
         <Section label={m.recurring_suggestions_title()}>
-          {suggestions.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {suggestions.error.message}
-            </p>
-          ) : (
-            <SubscriptionSuggestions items={suggestionItems} />
-          )}
+          <LoadError queries={[suggestions]} />
+          {suggestionItems.length > 0 && <SubscriptionSuggestions items={suggestionItems} />}
         </Section>
       )}
 
@@ -119,13 +115,10 @@ export function RecurringPage() {
               <Eyebrow>{m.recurring_schedule()}</Eyebrow>
             </h3>
             <MonthlyTotalLabel totals={monthlyTotal(all.data ?? [])} />
-            {all.isPending ? (
+            <LoadError queries={[all]} className="not-last:mb-0" />
+            {isLoading(all) ? (
               <ListSkeleton rows={4} />
-            ) : all.error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {all.error.message}
-              </p>
-            ) : all.data.length === 0 ? (
+            ) : all.data === undefined ? null : all.data.length === 0 ? (
               <Empty>
                 <EmptyHeader>
                   <EmptyTitle>{m.recurring_empty()}</EmptyTitle>
@@ -193,11 +186,7 @@ export function RecurringPage() {
                 ))}
               </ul>
             )}
-            <RecurringTransfersList
-              items={transfers.data ?? []}
-              isPending={transfers.isPending}
-              error={transfers.error}
-            />
+            <RecurringTransfersList transfers={transfers} />
           </div>
 
           <div className="grid content-start min-w-0 gap-5 lg:col-span-5">
@@ -217,13 +206,10 @@ export function RecurringPage() {
               </DialogPanel>
             </div>
             <MonthlyTotalLabel totals={monthlyTotal(incomes.data ?? [])} />
-            {incomes.isPending ? (
+            <LoadError queries={[incomes]} className="not-last:mb-0" />
+            {isLoading(incomes) ? (
               <ListSkeleton rows={3} />
-            ) : incomes.error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {incomes.error.message}
-              </p>
-            ) : incomes.data.length === 0 ? (
+            ) : incomes.data === undefined ? null : incomes.data.length === 0 ? (
               <Empty>
                 <EmptyHeader>
                   <EmptyTitle>{m.incomes_empty()}</EmptyTitle>
@@ -241,15 +227,5 @@ export function RecurringPage() {
         </div>
       </Section>
     </Sections>
-  );
-}
-
-function confirmOrSkipError(...errors: (Error | null)[]) {
-  const error = firstRecurringError(...errors);
-  if (!error) return null;
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {error.message}
-    </p>
   );
 }

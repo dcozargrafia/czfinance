@@ -1,6 +1,6 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
-import { api, unwrap } from '#/shared/api';
+import { api, asRead, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
@@ -118,7 +118,7 @@ export type ImportView = InferResponseType<typeof api.api.transactions.import.$p
 export function useImportPreview(input: ImportInput | null) {
   return useQuery({
     queryKey: [queryKeys.importPreview, input],
-    queryFn: async () => unwrap(api.api.transactions.import.$post({ json: input! })),
+    queryFn: async () => unwrap(api.api.transactions.import.$post({ json: input! }, asRead())),
     enabled: input !== null,
   });
 }
