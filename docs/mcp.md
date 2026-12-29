@@ -96,7 +96,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `confirm_recurring_transfer`, `skip_recurring_transfer`, `undo_skip_recurring_transfer` | Book or skip a due recurring transfer; a confirmation is undone with `delete_transfer` |
 | `convert_recurring_expense` | Turn a recurring expense into a recurring transfer; `history` keeps its past movements as expenses or rewrites them, and `preview: true` answers first what it would rewrite |
 | `convert_to_transfer`, `undo_transfer_conversion` | Turn an income and an expense that were really one transfer into that transfer, and put them back as they were; a movement whose category was deleted since goes to "Other", named in `fallbackCategories`, and one recorded again since is not restored, counted in `alreadyRecorded` |
-| `get_calendar` | Per day of the user's timezone, what moved and what falls due (up to 62 days) |
+| `get_calendar` | Per day of the user's timezone, what moved, what falls due, card payments and expected incomes (up to 62 days) |
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
 | `list_expected_incomes`, `create_expected_income`, `update_expected_income`, `delete_expected_income` | The money the user expects, and the day each one next arrives; the forecast counts on them |
@@ -104,7 +104,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `forecast`, `spending_by_category` | The projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
-| `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill falls due, and the secret its signature uses |
+| `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill or a card payment falls due, and the secret its signature uses |
 | `list_budgets`, `set_budget`, `delete_budget` | A monthly limit per category, with what it spent and what is left |
 
 ### Only in the web app
