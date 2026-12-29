@@ -3,6 +3,8 @@ import type * as React from 'react';
 import { useState } from 'react';
 import { useTransactionSummary, type SummaryFilters } from '#/features/transactions/transactions-api';
 import { currentLocale, m } from '#/shared/i18n';
+import { isMissing } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { todayDate } from '#/shared/dates';
 import { periodRange, type Period } from '#/shared/periods';
@@ -140,24 +142,22 @@ export function PeriodTotals({
     ),
   });
 
-  if (summary.error) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {summary.error.message}
-      </p>
-    );
-  }
+  const failure = <LoadError queries={[summary]} />;
+  if (isMissing(summary)) return failure;
 
   return (
-    <PeriodFigures
-      currency={currency}
-      expense={figure('expense')}
-      income={figure('income')}
-      net={showNet ? figure('net') : undefined}
-      stacked={stacked}
-      pending={summary.isPending}
-      stale={summary.isPlaceholderData}
-    />
+    <div>
+      {failure}
+      <PeriodFigures
+        currency={currency}
+        expense={figure('expense')}
+        income={figure('income')}
+        net={showNet ? figure('net') : undefined}
+        stacked={stacked}
+        pending={summary.isPending}
+        stale={summary.isPlaceholderData}
+      />
+    </div>
   );
 }
 

@@ -1,5 +1,7 @@
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
@@ -110,13 +112,10 @@ export function CardStatementSection({ cardId }: { cardId: string }) {
 
   return (
     <Section label={m.statement_title()} action={current && dialog(<Button variant="link">{m.action_edit()}</Button>)}>
-      {cycles.isPending ? (
+      <LoadError queries={[cycles]} />
+      {isLoading(cycles) ? (
         <ListSkeleton rows={2} />
-      ) : cycles.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {cycles.error.message}
-        </p>
-      ) : (
+      ) : cycles.data === undefined ? null : (
         cycle && (
           <CycleBody
             cycle={cycle}

@@ -13,6 +13,8 @@ import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
 import { formatDay, isoToDay, today, todayDate } from '#/shared/dates';
 import { currentLocale, m } from '#/shared/i18n';
+import { isLoading, isMissing } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatCompact, formatMoney, formatSignedAmount } from '#/shared/money';
 import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
@@ -123,7 +125,7 @@ export function CalendarPage() {
         </div>
         <div
           ref={gridRef}
-          aria-busy={calendar.isPending || calendar.isPlaceholderData}
+          aria-busy={isLoading(calendar) || calendar.isPlaceholderData}
           className={cn(
             'grid grid-cols-7 border-t border-l border-line transition-opacity',
             calendar.isPlaceholderData && 'opacity-50',
@@ -148,7 +150,7 @@ export function CalendarPage() {
         </div>
       </Section>
 
-      {selected && <DaySection day={selected} planned={plannedOn(selected)} />}
+      {selected && <DaySection day={selected} calendar={calendar} planned={plannedOn(selected)} />}
 
       <Section label={m.calendar_forecast()}>
         <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
@@ -177,7 +179,6 @@ function MonthFigures({
   // Both reads must be this month's own: one of each month would differ without any installment.
   const hasInstallments = isSettled(calendar) && isSettled(spending) && countsInstallments(movedOut, spentBlocks);
   const hasCardPayments = (calendar.data?.cardPayments ?? []).length > 0;
-  const error = calendar.error ?? spending.error;
 
   return (
     <>
@@ -207,10 +208,10 @@ function MonthFigures({
                 'font-medium tabular-nums transition-opacity sm:mt-3 sm:type-heading-sm',
                 item.tone,
                 item.query.isPlaceholderData && 'opacity-50',
-                item.query.isPending && 'opacity-0',
+                isLoading(item.query) && 'opacity-0',
               )}
             >
-              {item.query.error ? '—' : formatMoney(item.amount, currency)}
+              {isMissing(item.query) ? '—' : formatMoney(item.amount, currency)}
             </dd>
           </div>
         ))}
@@ -218,11 +219,7 @@ function MonthFigures({
       {hasInstallments && <p className="mt-6 text-sm text-muted-foreground">{m.calendar_installments_note()}</p>}
       {hasCardPayments && <p className="mt-6 text-sm text-muted-foreground">{m.calendar_card_payments_note()}</p>}
 
-      {error && (
-        <p role="alert" className="mt-6 text-sm text-destructive">
-          {error.message}
-        </p>
-      )}
+      <LoadError queries={[calendar, spending]} className="mt-6" />
     </>
   );
 }
@@ -316,7 +313,15 @@ function DayCell({
 }
 
 /** One day: what is to be paid and the incomes expected, then what moved. Paired when both exist, full width otherwise. */
-function DaySection({ day, planned: { due, cardPayments, incomes } }: { day: string; planned: Planned }) {
+function DaySection({
+  day,
+  calendar,
+  planned: { due, cardPayments, incomes },
+}: {
+  day: string;
+  calendar: ReturnType<typeof useCalendar>;
+  planned: Planned;
+}) {
   // The list filters by UTC days: a day of margin each side, then keep the local day.
   const movements = useTransactions({ from: shiftDay(day, -1), to: shiftDay(day, 2), limit: 200 });
   const onDay = (movements.data ?? []).filter((transaction) => isoToDay(transaction.occurredAt) === day);
@@ -326,14 +331,12 @@ function DaySection({ day, planned: { due, cardPayments, incomes } }: { day: str
 
   return (
     <Section label={formatDay(day)}>
-      {movements.isPending ? (
+      <LoadError queries={[movements, calendar]} />
+      {isLoading(movements) ? (
         <ListSkeleton rows={3} />
-      ) : movements.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {movements.error.message}
-        </p>
       ) : !hasPlan && onDay.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.calendar_day_empty()}</p>
+        // Only two answers can say that the day has nothing.
+        movements.data && calendar.data && <p className="text-sm text-muted-foreground">{m.calendar_day_empty()}</p>
       ) : (
         <div className={cn('grid gap-8', both && 'lg:grid-cols-12 lg:gap-x-12')}>
           {hasPlan && (

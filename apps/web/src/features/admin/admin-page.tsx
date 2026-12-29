@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
 import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,13 +52,6 @@ const STATUS_LABEL = {
   revoked: m.admin_invite_status_revoked,
 } as const;
 
-const failure = (error: Error | null) =>
-  error && (
-    <p role="alert" className="text-sm text-destructive">
-      {error.message}
-    </p>
-  );
-
 /** Who may create an account, and whether visitors may try the demo. */
 function RegistrationSection() {
   const settings = useAdminSettings();
@@ -64,11 +59,10 @@ function RegistrationSection() {
 
   return (
     <Section label={m.admin_registration()}>
-      {settings.isPending ? (
+      <LoadError queries={[settings]} />
+      {isLoading(settings) ? (
         <ListSkeleton rows={2} />
-      ) : settings.error ? (
-        failure(settings.error)
-      ) : (
+      ) : settings.data === undefined ? null : (
         <div className="grid gap-8">
           <Field>
             {/* The section heading already names it; the group keeps its own accessible name. */}
@@ -299,11 +293,10 @@ function InvitesSection() {
         </DialogPanel>
       }
     >
-      {invites.isPending ? (
+      <LoadError queries={[invites]} />
+      {isLoading(invites) ? (
         <ListSkeleton rows={3} />
-      ) : invites.error ? (
-        failure(invites.error)
-      ) : invites.data.length === 0 ? (
+      ) : invites.data === undefined ? null : invites.data.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.admin_invites_empty()}</EmptyTitle>
@@ -328,11 +321,10 @@ function UsersSection({ selfId }: { selfId: string }) {
 
   return (
     <Section label={m.admin_users()}>
-      {users.isPending ? (
+      <LoadError queries={[users]} />
+      {isLoading(users) ? (
         <ListSkeleton rows={3} />
-      ) : users.error ? (
-        failure(users.error)
-      ) : (
+      ) : users.data === undefined ? null : (
         <ul className={rowsClass}>
           {users.data.map((user) => {
             const isAdmin = user.role === SUPER_ADMIN;

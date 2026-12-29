@@ -9,9 +9,9 @@ export function reached(rows: Summary, currency: string) {
   return rows.some((row) => row.currency === currency);
 }
 
-/** Whether a query holds its own data: not loading, not failed, and not the previous key's placeholder. */
-export const isSettled = (query: { data?: unknown; error: unknown; isPlaceholderData: boolean }) =>
-  query.data !== undefined && !query.isPlaceholderData && !query.error;
+/** Whether a query holds its own data: not loading, not failed without any, and not the previous key's placeholder. */
+export const isSettled = (query: { data?: unknown; isPlaceholderData: boolean }) =>
+  query.data !== undefined && !query.isPlaceholderData;
 
 /**
  * The change of one total against the previous period: which way it went, the sign that goes before

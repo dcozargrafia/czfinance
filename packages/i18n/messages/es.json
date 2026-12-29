@@ -888,6 +888,7 @@
   "route_not_found_action": "Volver al inicio",
   "route_error_title": "Esta página no cargó",
   "action_retry": "Intenta de nuevo",
+  "action_retrying": "Intentando de nuevo",
   "error_forbidden": "No tienes permiso para hacer eso.",
   "error_last_super_admin": "Este servidor necesita al menos una persona administradora.",
   "error_wrong_password": "Esa contraseña no es correcta.",

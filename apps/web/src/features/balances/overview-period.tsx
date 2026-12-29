@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCategorySpending, useSpendingHistory } from '#/features/spending/spending-api';
 import { useTransactionSummary } from '#/features/transactions/transactions-api';
 import { currentLocale, m } from '#/shared/i18n';
+import { isMissing } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
 import { isSettled, reached } from './partial';
@@ -93,14 +95,8 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
   const spendingBefore = useCategorySpending(previous);
   const history = useSpendingHistory(USUAL_MONTHS);
 
-  const error = summary.error ?? spending.error;
-  if (error) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {error.message}
-      </p>
-    );
-  }
+  const failure = <LoadError queries={[summary, spending]} className="not-last:mb-0" />;
+  if (isMissing(summary) || isMissing(spending)) return failure;
 
   const blocks = spending.data?.currencies ?? [];
   const spentIn = (query: typeof spending) =>
@@ -136,6 +132,7 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
 
   return (
     <>
+      {failure}
       <PeriodFigures
         currency={currency}
         expense={isCurrent ? { amount: totals.expense, note: usual(currency) } : figure('expense')}

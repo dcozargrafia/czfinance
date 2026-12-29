@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { AmountField } from '@dqfinance/ui/amount-field';
 import { Button } from '@dqfinance/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
@@ -30,14 +32,8 @@ export function NewPocketPage({ productId }: { productId?: string }) {
   // The pocket a previous attempt created, so a retry does not create it twice.
   const [created, setCreated] = useState<string | null>(null);
 
-  if (accounts.isPending) return <ListSkeleton rows={4} />;
-  if (accounts.error) {
-    return (
-      <p role="alert" className="py-10 text-sm text-destructive">
-        {accounts.error.message}
-      </p>
-    );
-  }
+  if (isLoading(accounts)) return <ListSkeleton rows={4} />;
+  if (accounts.data === undefined) return <LoadError queries={[accounts]} className="py-10" />;
 
   // A pocket lives inside a product, and a pocket cannot hold another pocket.
   const parent = listProducts(accounts.data).find((product) => product.id === productId);

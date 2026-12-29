@@ -1,4 +1,6 @@
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { frequencies } from '#/shared/recurring-form';
@@ -25,19 +27,11 @@ import { RecurringTransferForm } from './new-recurring-transfer-form';
 import {
   useDeleteRecurringTransfer,
   useUndoSkipRecurringTransfer,
-  type RecurringTransfer,
+  type useRecurringTransfers,
 } from './recurring-transfers-api';
 
 /** The schedule of the recurring transfers: what repeats, where the money goes, and when it is next due. */
-export function RecurringTransfersList({
-  items,
-  isPending,
-  error,
-}: {
-  items: RecurringTransfer[];
-  isPending: boolean;
-  error: Error | null;
-}) {
+export function RecurringTransfersList({ transfers }: { transfers: ReturnType<typeof useRecurringTransfers> }) {
   const remove = useDeleteRecurringTransfer();
   const undoSkip = useUndoSkipRecurringTransfer();
 
@@ -58,13 +52,10 @@ export function RecurringTransfersList({
           {(close) => <RecurringTransferForm close={close} />}
         </DialogPanel>
       </div>
-      {isPending ? (
+      <LoadError queries={[transfers]} className="not-last:mb-0" />
+      {isLoading(transfers) ? (
         <ListSkeleton rows={2} />
-      ) : error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error.message}
-        </p>
-      ) : items.length === 0 ? (
+      ) : transfers.data === undefined ? null : transfers.data.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{m.recurring_transfer_empty()}</EmptyTitle>
@@ -73,7 +64,7 @@ export function RecurringTransfersList({
         </Empty>
       ) : (
         <ul className={rowsClass}>
-          {items.map((item) => (
+          {transfers.data.map((item) => (
             <PlanRow
               key={item.id}
               title={item.name}

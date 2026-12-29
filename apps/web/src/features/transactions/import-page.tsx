@@ -6,6 +6,8 @@ import { useSources } from '#/features/accounts/sources';
 import { formatDay } from '#/shared/dates';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
+import { isLoading } from '#/shared/load-state';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatSignedAmount } from '#/shared/money';
 import { SelectionActions, SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
@@ -283,12 +285,10 @@ export function ImportPage() {
               <EmptyDescription>{m.import_intro()}</EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : preview.isPending ? (
+        ) : isLoading(preview) ? (
           <ListSkeleton rows={4} />
-        ) : preview.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {preview.error.message}
-          </p>
+        ) : preview.data === undefined ? (
+          <LoadError queries={[preview]} />
         ) : (
           <section
             ref={tableRef}
@@ -297,6 +297,7 @@ export function ImportPage() {
             className="grid grid-cols-[minmax(0,1fr)] gap-4"
             aria-busy={preview.isFetching}
           >
+            <LoadError queries={[preview]} className="not-last:mb-0" />
             {importRows.error && (
               <p role="alert" className="text-sm text-destructive">
                 {importRows.error.message}

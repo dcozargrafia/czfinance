@@ -1,6 +1,7 @@
 import { findSource, sourceKey, useSources, type SourceOption } from '#/features/accounts/sources';
 import { useDeleteTransaction } from '#/features/transactions/transactions-api';
 import { m } from '#/shared/i18n';
+import { LoadError } from '#/shared/ui/load-error';
 import { formatDay } from '#/shared/dates';
 import { formatMoney } from '#/shared/money';
 import { amountInput } from '#/shared/recurring-form';
@@ -18,7 +19,7 @@ import {
 } from './recurring-expenses-api';
 
 export function PendingRecurringExpenses({ items }: { items: RecurringExpense[] }) {
-  const { sources, error } = useSources();
+  const { sources, queries } = useSources();
   return (
     <>
       <ul className={rowsClass}>
@@ -26,7 +27,7 @@ export function PendingRecurringExpenses({ items }: { items: RecurringExpense[] 
           <PendingItem key={item.id} item={item} source={findSource(sources, sourceKey(item.source))} />
         ))}
       </ul>
-      {items.some((item) => item.source.type === 'card') && <FieldError>{error?.message}</FieldError>}
+      {items.some((item) => item.source.type === 'card') && <LoadError queries={queries} className="pt-5" />}
     </>
   );
 }
