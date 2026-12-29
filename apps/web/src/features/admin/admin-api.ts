@@ -31,7 +31,7 @@ const usersQuery = queryOptions({
         throw networkError(cause);
       });
     // With its status, so a refused read is not repeated.
-    if (error) throw new ApiError('users_unreadable', m.error_generic(), error.status);
+    if (error) throw new ApiError('users_unreadable', m.error_load(), error.status);
     return data.users;
   },
 });

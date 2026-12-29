@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
+import { ApiError } from '#/shared/api';
 import { m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
 import { ListMore } from '#/shared/ui/list-more';
@@ -24,7 +25,7 @@ function manualRead() {
   return {
     read,
     answer: (value: string) => settle((call) => call.resolve(value)),
-    fail: (message: string) => settle((call) => call.reject(new Error(message))),
+    fail: (message: string) => settle((call) => call.reject(new ApiError('internal', message, 500))),
   };
 }
 

@@ -4,6 +4,7 @@
   - Every section that does not load shows its error with a small "Try again" button, which reloads only what failed. The rest of the page stays as it is.
   - A read that gets no answer ends with that same error after 15 seconds, instead of loading forever. Saving something has no such limit, so nothing is recorded twice.
   - When a refresh fails, the data already on screen stays, with the error beside it.
+  - The texts are shorter: no answer says "No answer. Check your connection.", with no server address, and a failure with no explanation says "Could not load." beside its button.
 
 ### Fixed
 

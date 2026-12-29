@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { Button } from '@dqfinance/ui/button';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { m } from '#/shared/i18n';
+import { loadFailureText } from '#/shared/load-failure';
 import { hasFailed } from '#/shared/load-state';
 
 type Query = Parameters<typeof hasFailed>[0] & {
@@ -84,13 +85,13 @@ export function LoadError({ queries, className }: { queries: Query[]; className?
   // A retry clears the error of a query with no data; its words stay until the answer comes.
   const [lastError, setLastError] = useState(error);
   if (error && error !== lastError) setLastError(error);
-  const message = (error ?? lastError)?.message;
+  const shownError = error ?? lastError;
   const isRetrying = failed.some((query) => query.isFetching);
 
   if (failed.length === 0) return null;
   return (
     <div className={cn('grid justify-items-start gap-3 not-last:mb-5', className)}>
-      {message && (
+      {shownError && (
         // A new failure is a new node, so a screen reader says it again even with the same words.
         <p
           key={Math.max(...failed.map((query) => query.errorUpdatedAt))}
@@ -98,12 +99,12 @@ export function LoadError({ queries, className }: { queries: Query[]; className?
           role="alert"
           className="text-sm text-destructive"
         >
-          {message}
+          {loadFailureText(shownError)}
         </p>
       )}
       <RetryButton
         isRetrying={isRetrying}
-        describedBy={message ? messageId : undefined}
+        describedBy={shownError ? messageId : undefined}
         keepsPlace={failed.every((query) => query.isFetchNextPageError)}
         onRetry={() => failed.forEach((query) => void retry(query))}
       />

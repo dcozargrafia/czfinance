@@ -1,8 +1,8 @@
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { ApiError } from '#/shared/api';
 import { m } from '#/shared/i18n';
+import { loadFailureText } from '#/shared/load-failure';
 import { Button } from '@dqfinance/ui/button';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
@@ -27,7 +27,7 @@ export function NotFoundState() {
 }
 
 /**
- * A page that threw: the API's message, already translated, or a generic one in place of the browser's.
+ * A page that threw: the API's message, already translated, or a short one in place of the browser's.
  * `role="alert"` per docs/design.md.
  */
 export function ErrorState({ error }: ErrorComponentProps) {
@@ -47,7 +47,7 @@ export function ErrorState({ error }: ErrorComponentProps) {
       <Empty role="alert">
         <EmptyHeader>
           <EmptyTitle>{m.route_error_title()}</EmptyTitle>
-          <EmptyDescription>{error instanceof ApiError ? error.message : m.error_generic()}</EmptyDescription>
+          <EmptyDescription>{loadFailureText(error)}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button

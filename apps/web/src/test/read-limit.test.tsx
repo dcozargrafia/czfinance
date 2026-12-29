@@ -6,6 +6,7 @@ import { downloadDocument } from '#/features/documents/documents-api';
 import { exportMovementsCsv, exportUserData } from '#/features/settings/account-data-api';
 import { ApiError, READ_TIMEOUT_MS, api, unwrap } from '#/shared/api';
 import { m } from '#/shared/i18n';
+import { loadFailureText } from '#/shared/load-failure';
 import { readDefaults } from '#/shared/read-defaults';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -52,12 +53,23 @@ describe('the time limit of a call', () => {
     limits[0]!.expire();
     const error = await read;
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ code: 'timeout', message: m.error_network({ url: location.origin }) });
+    expect(error).toMatchObject({ code: 'timeout', message: m.error_network() });
   });
 
   it('covers an answer that stops halfway', async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: () => Promise.reject(timeoutError()) } as Response);
     expect(await outcome(unwrap(api.api.accounts.$get()))).toMatchObject({ code: 'timeout' });
+  });
+
+  it('tells a failure with no message of its own from one the API explains', async () => {
+    fetchMock.mockImplementation(async () => new Response('<h1>Bad gateway</h1>', { status: 502 }));
+    const unexplained = await outcome(unwrap(api.api.accounts.$get()));
+    expect(unexplained).toMatchObject({ message: m.error_generic(), status: 502 });
+    expect(loadFailureText(unexplained)).toBe(m.error_load());
+    expect(loadFailureText(new TypeError('x is undefined'))).toBe(m.error_load());
+
+    fetchMock.mockImplementation(async () => refusal(500));
+    expect(loadFailureText(await outcome(unwrap(api.api.accounts.$get())))).toBe('No');
   });
 
   it('puts none on a write, which may have been saved', async () => {

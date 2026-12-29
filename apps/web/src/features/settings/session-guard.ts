@@ -36,7 +36,7 @@ async function readSession() {
   // Only a 401 ends the session. A throttled or broken read is a failure the route's error state
   // shows: read as signed-out, it would send the user to sign-in for a cause they cannot see.
   if (error && error.status !== 401) {
-    throw new ApiError('session_unreadable', m.error_generic(), error.status);
+    throw new ApiError('session_unreadable', m.error_load(), error.status);
   }
   // Fill the client's session store, so the shell renders without a second request.
   if (data) authClient.hydrateSession(data);

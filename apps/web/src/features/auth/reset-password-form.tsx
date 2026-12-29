@@ -38,7 +38,7 @@ export function ResetPasswordForm() {
       result = await authClient.resetPassword(body);
     } catch {
       setPending(false);
-      return setError(m.error_network({ url: location.origin }));
+      return setError(m.error_network());
     }
     setPending(false);
     if (result.error) return setError(result.error.message ?? m.error_generic());

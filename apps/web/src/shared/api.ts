@@ -44,12 +44,15 @@ export class ApiError extends Error {
 type JsonResponse<T> = { ok: boolean; status: number; json(): Promise<T> };
 type BlobResponse = { ok: boolean; status: number; blob(): Promise<Blob> };
 
-/** The API's `{ code, message }` failure, or the generic message when the body is not one. */
+/**
+ * The API's `{ code, message }` failure. One with no message of its own (a crash, a proxy) is
+ * `unexplained`: a form shows this generic text, and a section its own (`load-failure.ts`).
+ */
 async function apiFailure(response: { status: number; json?(): Promise<unknown> }) {
   const body = await response.json?.().catch(() => null);
   const { code, message } = (body ?? {}) as { code?: string; message?: string };
   return new ApiError(
-    code ?? 'internal',
+    message ? (code ?? 'internal') : 'unexplained',
     message ?? m.error_generic(undefined, { locale: currentLocale() }),
     response.status,
   );
@@ -59,7 +62,7 @@ async function apiFailure(response: { status: number; json?(): Promise<unknown> 
 export const networkError = (cause?: unknown) =>
   new ApiError(
     cause instanceof Error && cause.name === 'TimeoutError' ? 'timeout' : 'network',
-    m.error_network({ url: location.origin }, { locale: currentLocale() }),
+    m.error_network(undefined, { locale: currentLocale() }),
     0,
   );
 
