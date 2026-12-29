@@ -4,7 +4,7 @@ import {
   cashAndProducts,
   findSource,
   transferDestinations,
-  useSources,
+  useOpenSources,
   withoutSource,
 } from '#/features/accounts/sources';
 import { m } from '#/shared/i18n';
@@ -58,7 +58,7 @@ function ConvertToTransferForm({
   close: () => void;
   onConverted?: () => void;
 }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources();
   const convert = useConvertToTransfer();
   const [otherKey, setOtherKey] = useState('');
   // An expense left an account, so the picker asks where the money arrived; an income arrived at

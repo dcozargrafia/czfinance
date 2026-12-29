@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
 }));
 vi.mock('#/features/accounts/sources', () => ({
-  useSources: () => ({
+  useOpenSources: () => ({
     sources: [{ key: 'product:p1', ref: { type: 'product', id: 'p1' }, label: 'Account', currency: 'EUR' }],
   }),
 }));

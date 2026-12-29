@@ -28,6 +28,7 @@ import { FieldError } from '@dqfinance/ui/field';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
+import { findSource, sourceKey, useSources } from '#/features/accounts/sources';
 import { convertible } from './convertible';
 import { TransactionForm } from './new-transaction-dialog';
 import { sourceLabel } from '#/shared/source-label';
@@ -85,6 +86,8 @@ function TransactionDetails({
   onEdit: () => void;
   onDeleted: () => void;
 }) {
+  const { sources } = useSources();
+  const closed = findSource(sources, sourceKey(transaction.source))?.closed ?? false;
   const details: [string, React.ReactNode][] = [
     [m.label_date(), <time dateTime={transaction.occurredAt}>{formatDate(transaction.occurredAt)}</time>],
     [m.label_source(), sourceLabel(transaction.source)],
@@ -130,12 +133,15 @@ function TransactionDetails({
       {transaction.recurringExpenseId && (
         <p className="text-sm text-muted-foreground">{m.transactions_from_recurring()}</p>
       )}
+      {closed && !transaction.transferId && (
+        <p className="text-sm text-muted-foreground">{m.transactions_closed_source()}</p>
+      )}
       {transaction.transferId ? (
         <p className="text-sm text-muted-foreground">{m.transactions_from_transfer()}</p>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
-          <DeleteTransactionButton transaction={transaction} onDeleted={onDeleted} />
-          {convertible(transaction) && (
+          {!closed && <DeleteTransactionButton transaction={transaction} onDeleted={onDeleted} />}
+          {!closed && convertible(transaction) && (
             <ConvertToTransferDialog
               transaction={transaction}
               // The movement is deleted by the conversion, so the sheet closes as it does after a delete.

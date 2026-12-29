@@ -4,7 +4,7 @@ import {
   findSource,
   sourceKey,
   transferDestinations,
-  useSources,
+  useOpenSources,
   type SourceRef,
 } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
@@ -41,7 +41,7 @@ export function TransferForm({
   defaultTo?: SourceRef;
   owed?: Owed;
 }) {
-  const { sources } = useSources();
+  const { sources } = useOpenSources(openedOn ? [sideKey(openedOn.from), sideKey(openedOn.to)] : []);
   const settings = useSettings();
   const create = useCreateTransfer();
   const update = useUpdateTransfer();
@@ -55,6 +55,8 @@ export function TransferForm({
 
   const from = findSource(sources, fromKey);
   const to = findSource(sources, toKey);
+  // With either side closed the money stays as it is, and only the note changes.
+  const locked = Boolean(transfer && (from?.closed || to?.closed));
   const sameSource = Boolean(from && to && from.key === to.key);
   const receivedCurrency = to?.cardKind === 'credit' ? debtCurrency || to.currency : (to?.currency ?? '');
   const needsReceivedAmount = Boolean(from && to && receivedCurrency && receivedCurrency !== from.currency);
@@ -77,6 +79,7 @@ export function TransferForm({
     event.preventDefault();
     if (!from || !to || sameSource) return;
     const form = new FormData(event.currentTarget);
+    const note = String(form.get('note')).trim();
     const received = String(form.get('receivedAmount'));
     const fee = String(form.get('fee'));
     const values = {
@@ -87,10 +90,12 @@ export function TransferForm({
       debtCurrency: to.cardKind === 'credit' ? receivedCurrency : undefined,
       inTransit: form.get('inTransit') === 'on',
     };
-    const note = String(form.get('note')).trim();
     const day = String(form.get('date'));
     if (transfer) {
-      const json = transferPatch(transfer, { ...values, fee: Number(fee) || null, note: note || null, day });
+      // The locked fields are off, so the form holds no value for them.
+      const json = locked
+        ? { note: note || null }
+        : transferPatch(transfer, { ...values, fee: Number(fee) || null, note: note || null, day });
       update.mutate(
         { id: transfer.id, json },
         {
@@ -137,7 +142,8 @@ export function TransferForm({
         <SourceSelect
           id="transfer-from"
           label={m.label_from()}
-          hint={m.transfers_from_hint()}
+          hint={locked ? undefined : m.transfers_from_hint()}
+          disabled={locked}
           options={cashAndProducts(sources)}
           value={fromKey}
           onChange={setFromKey}
@@ -145,7 +151,8 @@ export function TransferForm({
         <SourceSelect
           id="transfer-to"
           label={m.label_to()}
-          hint={m.transfers_to_hint()}
+          hint={locked ? m.transfers_closed_source() : m.transfers_to_hint()}
+          disabled={locked}
           options={transferDestinations(sources)}
           value={toKey}
           onChange={setToKey}
@@ -167,6 +174,7 @@ export function TransferForm({
               min="0.01"
               inputMode="decimal"
               required
+              disabled={locked}
               className="tabular-nums"
             />
           </Field>
@@ -179,6 +187,7 @@ export function TransferForm({
               defaultValue={transfer ? isoToDay(transfer.sentAt) : today()}
               max={lastDay}
               required
+              disabled={locked}
             />
           </Field>
         </div>
@@ -186,7 +195,7 @@ export function TransferForm({
         {to?.cardKind === 'credit' && (
           <Field>
             <FieldLabel htmlFor="transfer-debt-currency">{m.label_debt_currency()}</FieldLabel>
-            <Select value={receivedCurrency} onValueChange={setDebtCurrency}>
+            <Select value={receivedCurrency} onValueChange={setDebtCurrency} disabled={locked}>
               <SelectTrigger id="transfer-debt-currency">
                 <SelectValue />
               </SelectTrigger>
@@ -215,6 +224,7 @@ export function TransferForm({
               min="0.01"
               inputMode="decimal"
               required
+              disabled={locked}
               className="tabular-nums"
             />
             <FieldDescription>{m.transfers_received_amount_hint()}</FieldDescription>
@@ -231,6 +241,7 @@ export function TransferForm({
             type="number"
             step="0.01"
             min="0"
+            disabled={locked}
             inputMode="decimal"
             className="tabular-nums"
           />
@@ -242,7 +253,12 @@ export function TransferForm({
         </Field>
 
         <label className="flex items-start gap-2 text-sm">
-          <Checkbox name="inTransit" className="mt-1" defaultChecked={transfer?.receivedAt === null} />
+          <Checkbox
+            name="inTransit"
+            disabled={locked}
+            className="mt-1"
+            defaultChecked={transfer?.receivedAt === null}
+          />
           <span>
             {m.transfers_in_transit()}
             <span className="block text-muted-foreground">{m.transfers_in_transit_hint()}</span>

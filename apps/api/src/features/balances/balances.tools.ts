@@ -1,10 +1,10 @@
 import { toolDefinition } from '@tanstack/ai';
 import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
-import { sourceKey } from '../../shared/source-key';
+import type { SourceRef } from '../accounts/source';
 import { computeBalancesAt } from './compute-balances';
 import { balanceHistoryInput, getBalanceHistory, toHistoryView } from './get-balance-history';
-import { getLedger, toBalancesView } from './get-balances';
+import { closedDates, getLedger, toBalancesView } from './get-balances';
 
 export const balanceTools = [
   toolDefinition({
@@ -17,16 +17,9 @@ export const balanceTools = [
     const ledger = await getLedger(ctx.context.db, ctx.context.userId);
     const balances = toBalancesView(computeBalancesAt({ ...ledger, at: new Date() }));
     // Only on a closed one: every open source would pay for a null in each answer.
-    const closedAt = new Map<string, string>();
-    const keepClosed = (type: 'product' | 'cash_wallet' | 'card', rows: { id: string; closedAt: Date | null }[]) => {
-      for (const row of rows)
-        if (row.closedAt) closedAt.set(sourceKey({ type, id: row.id }), row.closedAt.toISOString());
-    };
-    keepClosed('product', ledger.products);
-    keepClosed('cash_wallet', ledger.cashWallets);
-    keepClosed('card', ledger.cards);
-    const closed = (ref: { type: 'product' | 'cash_wallet' | 'card'; id: string }) => {
-      const at = closedAt.get(sourceKey(ref));
+    const closedAt = closedDates(ledger);
+    const closed = (ref: SourceRef) => {
+      const at = closedAt(ref);
       return at ? { closedAt: at } : {};
     };
     const products = ledger.products

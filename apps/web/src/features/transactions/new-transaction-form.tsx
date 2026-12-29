@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { useSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources';
+import { useOpenSources, findSource, sourceKey as keyOf } from '#/features/accounts/sources';
 import { authClient } from '#/features/auth/auth-client';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories } from '#/features/categories/categories-api';
@@ -63,7 +63,7 @@ export default function TransactionForm({
   const installmentOptions = [
     ...new Set([3, 6, 12, transaction?.installmentMonths ?? 0].filter((months) => months > 0)),
   ].sort((a, b) => a - b);
-  const { sources } = useSources();
+  const { sources } = useOpenSources(transaction ? [keyOf(transaction.source)] : []);
   const settings = useSettings();
   const categories = useCategories(type);
   const create = useCreateTransaction();
@@ -77,6 +77,8 @@ export default function TransactionForm({
       userId ? readLastSource(userId, type) : null,
     );
   const source = findSource(sources, sourceKey);
+  // A closed account keeps the money and the date of its movements; the rest still changes.
+  const locked = Boolean(transaction && source?.closed);
   const isCreditCard = source?.cardKind === 'credit';
   const chargeCurrency = currency || source?.currency || '';
   const isForeign = Boolean(isCreditCard && source && chargeCurrency !== source.currency);
@@ -107,13 +109,16 @@ export default function TransactionForm({
     if (!source) return;
     const form = new FormData(event.currentTarget);
     const day = String(form.get('date'));
+    const labels = {
+      categoryId: String(form.get('categoryId')),
+      excluded,
+    };
     const values = {
       type,
       amount: Number(form.get('amount')),
       source: source.ref,
       primaryAmount: isForeign ? Number(form.get('primaryAmount')) : undefined,
-      categoryId: String(form.get('categoryId')),
-      excluded,
+      ...labels,
     };
     const title = String(form.get('title'));
     const description = String(form.get('description'));
@@ -124,16 +129,21 @@ export default function TransactionForm({
         {
           id: transaction.id,
           json: {
-            ...values,
-            // An edit always names the currency: leaving it out would keep a foreign one.
-            currency: chargeCurrency,
+            // The locked fields are off, so the form holds no value for them.
+            ...(locked
+              ? labels
+              : {
+                  ...values,
+                  // An edit always names the currency: leaving it out would keep a foreign one.
+                  currency: chargeCurrency,
+                  // An unchanged day keeps the original time, and with it the order within the day.
+                  occurredAt: day === originalDay ? undefined : movementDayToIso(day),
+                }),
             title: title || null,
             description: description || null,
             // An edit that leaves the field alone keeps the months it had; picking "in one go"
             // puts the expense back in one payment.
             installmentMonths: months ?? null,
-            // An unchanged day keeps the original time, and with it the order within the day.
-            occurredAt: day === originalDay ? undefined : movementDayToIso(day),
           },
         },
         {
@@ -185,6 +195,7 @@ export default function TransactionForm({
             type="single"
             className="w-full"
             aria-label={m.label_kind()}
+            disabled={locked}
             value={type}
             onValueChange={(value) => setType(value as NewTransaction['type'])}
           >
@@ -200,6 +211,7 @@ export default function TransactionForm({
           min="0.01"
           defaultValue={transaction?.amount}
           required
+          disabled={locked}
           autoFocus
         >
           {source && <span className="label-mono shrink-0 text-muted-foreground">{source.currency}</span>}
@@ -208,7 +220,8 @@ export default function TransactionForm({
         <SourceSelect
           id="transaction-source"
           label={m.label_source()}
-          hint={m.transactions_pick_source()}
+          hint={locked ? m.transactions_closed_source() : m.transactions_pick_source()}
+          disabled={locked}
           options={sources}
           value={sourceKey}
           onChange={(key) => {
@@ -251,6 +264,7 @@ export default function TransactionForm({
               inputMode="decimal"
               defaultValue={transaction?.primaryAmount ?? undefined}
               required
+              disabled={locked}
               className="tabular-nums"
             />
             <FieldDescription>{m.transactions_foreign_hint({ currency: source!.currency })}</FieldDescription>
@@ -267,13 +281,14 @@ export default function TransactionForm({
               defaultValue={originalDay ?? today()}
               max={today()}
               required
+              disabled={locked}
             />
           </Field>
 
           {isCreditCard && (
             <Field>
               <FieldLabel htmlFor="transaction-currency">{m.label_currency()}</FieldLabel>
-              <Select value={chargeCurrency} onValueChange={setCurrency}>
+              <Select value={chargeCurrency} onValueChange={setCurrency} disabled={locked}>
                 <SelectTrigger id="transaction-currency">
                   <SelectValue />
                 </SelectTrigger>

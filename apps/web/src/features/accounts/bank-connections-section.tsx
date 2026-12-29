@@ -80,7 +80,7 @@ function LinkRow({ link, products }: { link: BankConnectionLink; products: Retur
   const update = useUpdateBankLink();
   const sync = useSyncBankLink();
   const mapped = products.find((product) => product.id === link.productId);
-  const candidates = products.filter((product) => product.currency === link.currency);
+  const candidates = products.filter((product) => product.currency === link.currency && !product.closedAt);
   // An account whose currency has no product cannot be mapped: the reason sits on the row, not in a
   // sheet a disabled trigger would never open.
   const unmappable = candidates.length === 0;

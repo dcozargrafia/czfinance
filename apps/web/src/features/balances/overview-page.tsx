@@ -117,8 +117,11 @@ export function OverviewPage() {
     cardPayments.length > 0;
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
   const showRecent = isLoading(recent) || hasFailed(recent) || recentItems.length > 0;
-  const hasAccounts = accounts.length > 0;
-  const hasCards = creditCards.length > 0;
+  // A closed source counts in the totals and lists only on the accounts page.
+  const openAccounts = accounts.filter((account) => !account.closedAt);
+  const openCards = creditCards.filter((card) => !card.closedAt);
+  const hasAccounts = openAccounts.length > 0;
+  const hasCards = openCards.length > 0;
   // Both halves share the row; the accounts keep 7 columns only while the cards sit beside them.
   const split = hasAccounts && hasCards;
 
@@ -193,7 +196,7 @@ export function OverviewPage() {
                 }
               >
                 <ul className={rowsClass}>
-                  {accounts.map((account) => (
+                  {openAccounts.map((account) => (
                     <SourceRow
                       key={`${account.ref.type}:${account.ref.id}`}
                       to={account.ref}
@@ -215,7 +218,7 @@ export function OverviewPage() {
                   <Eyebrow>{m.overview_cards()}</Eyebrow>
                 </h3>
                 <ul className={rowsClass}>
-                  {creditCards.map((card) => (
+                  {openCards.map((card) => (
                     <SourceRow
                       key={card.ref.id}
                       to={card.ref}

@@ -12,7 +12,7 @@
   "error_source_not_found": "Esa cuenta, tarjeta o efectivo no existe.",
   "error_source_closed": "Esta cuenta o tarjeta está cerrada. Reábrela en la web, en Cuentas, para hacer este cambio.",
   "error_source_not_closable": "Todavía no se puede cerrar. Revisa lo que falta por resolver.",
-  "error_source_not_deletable": "Tiene historial, tarjetas o bolsillos, así que no se puede borrar.",
+  "error_source_not_deletable": "Tiene historial, tarjetas o bolsillos, así que no se puede eliminar.",
   "error_source_changed": "Algo ha cambiado en esta cuenta mientras tanto. Revísalo e inténtalo de nuevo.",
   "error_source_parent_closed": "Su cuenta está cerrada. Reabre primero la cuenta.",
   "error_bank_not_found": "Ese banco no existe.",
@@ -1170,5 +1170,61 @@
         "countPlural=other": "{count} cargos pagan gastos recurrentes."
       }
     }
-  ]
+  ],
+  "source_closed_mark": "cerrada",
+  "transactions_closed_source": "Su cuenta está cerrada: el importe, la fecha y la cuenta no cambian. Reábrela para cambiarlos.",
+  "transfers_closed_source": "Una de sus cuentas está cerrada, así que solo cambia la nota. Reábrela para cambiar el resto.",
+  "closing_title": "Cerrar o eliminar",
+  "closing_blocked": "Todavía no se puede cerrar. Antes:",
+  "closing_blocker_balance": "Aún tiene {amount}.",
+  "closing_blocker_overdraft": "Está {amount} en negativo.",
+  "closing_blocker_debt": "{card} debe {amount}.",
+  "closing_blocker_credit": "{card} tiene {amount} a tu favor.",
+  "closing_blocker_in_transit": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Hay una transferencia en camino.",
+        "countPlural=other": "Hay {count} transferencias en camino."
+      }
+    }
+  ],
+  "closing_blocker_future": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Hay un movimiento con fecha posterior.",
+        "countPlural=other": "Hay {count} movimientos con fecha posterior."
+      }
+    }
+  ],
+  "closing_blocker_recurring": "Siguen activos: {names}.",
+  "closing_blocker_pocket": "El bolsillo {name} está abierto.",
+  "closing_blocker_bank_link": "Un banco conectado todavía la usa.",
+  "closing_fix_money": "Mover el dinero",
+  "closing_fix_transfers": "Ver transferencias",
+  "closing_fix_movements": "Ver movimientos",
+  "closing_fix_recurring": "Ver recurrentes",
+  "closing_fix_pocket": "Abrir bolsillo",
+  "closing_fix_bank_link": "Ver conexiones",
+  "closing_explain": "Conserva su historial, no admite más movimientos y pasa a Cerradas, en Cuentas. Puedes reabrirla cuando quieras.",
+  "closing_with_cards": "Con ella se cierran estas tarjetas: {names}.",
+  "closing_close_account": "Cerrar cuenta",
+  "closing_close_card": "Cerrar tarjeta",
+  "closing_close_cash": "Cerrar efectivo",
+  "closing_delete_heading": "¿La creaste por error?",
+  "closing_delete_explain": "No tiene historial, así que puedes eliminarla. No se puede deshacer.",
+  "closing_delete_bank": "{bank} se queda sin cuentas, así que también se elimina.",
+  "closing_delete_children": "No tiene historial. Para eliminarla, elimina antes: {names}.",
+  "closing_section": "Cerradas",
+  "closing_closed_on": "Cerrada el {date}",
+  "closing_page_note": "No admite movimientos y nada cambia en ella hasta que la reabras.",
+  "closing_reopen": "Reabrir",
+  "closing_reopen_named": "Reabrir {name}",
+  "closing_reopen_parent": "Su cuenta también está cerrada. Reabre antes {name}",
+  "toast_source_closed": "Cerrada",
+  "toast_source_reopened": "Reabierta",
+  "toast_source_deleted": "Eliminada"
 }
