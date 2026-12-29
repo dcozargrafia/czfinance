@@ -5,6 +5,8 @@ import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
 export type Budget = InferResponseType<typeof api.api.budgets.$get, 200>[number];
+/** What saving a budget answers: the category and the currency say where it shows. */
+export type SavedBudget = InferResponseType<typeof api.api.budgets.$post, 201>;
 export type NewBudget = InferRequestType<typeof api.api.budgets.$post>['json'];
 
 export const budgetsQuery = queryOptions({

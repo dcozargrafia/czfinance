@@ -40,7 +40,7 @@ export const Page = meta.story({
         <Section label={m.label_balance()} action={<Button variant="link">{m.action_view_all()}</Button>}>
           <Balances />
         </Section>
-        <Section label={m.budgets_limits()}>
+        <Section label={m.budgets_monthly()}>
           <Balances />
         </Section>
       </Sections>

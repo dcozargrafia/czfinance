@@ -30,6 +30,10 @@ export type SpendingHistoryChartProps = {
   /** The complete months before it, newest first, in the order of `figures.earlierAmounts`. */
   earlierMonths: string[];
   figures: SpendingFigures;
+  /** What a category may spend in a month; the total never has one. */
+  budget?: number;
+  /** Says the average in words under the title, where no figures follow the chart. */
+  hasSummary?: boolean;
 };
 
 /** Past this many bars the amounts above them collide on a phone, so only the current month keeps its own. */
@@ -57,8 +61,8 @@ function BarLabel({ x, y, width, value, fontSize, textAnchor }: LabelProps) {
 }
 
 /**
- * One bar per month, oldest first, with the average as a dashed line across them. The current month
- * is hatched because it has not ended. The table under it is the same data for screen readers, since
+ * One bar per month, oldest first, with the average as a dashed line across them and the budget
+ * as a solid one. The current month is hatched because it has not ended. The table under it is the same data for screen readers, since
  * a chart is a picture of them. Recharts lives here only (see `spending-history-chart.tsx`).
  */
 export default function SpendingHistoryChartGraph({
@@ -67,6 +71,8 @@ export default function SpendingHistoryChartGraph({
   month,
   earlierMonths,
   figures,
+  budget,
+  hasSummary = false,
 }: SpendingHistoryChartProps) {
   const hatchId = useId();
   const motion = useChartMotion();
@@ -91,15 +97,17 @@ export default function SpendingHistoryChartGraph({
     <div className="grid gap-4">
       <div className="grid gap-1" aria-live="polite">
         <h3 className="type-heading-sm font-medium break-words text-ink">{title}</h3>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {figures.average === null
-            ? m.spending_no_average()
-            : m.spending_average_of({
-                count: earlierMonths.length,
-                amount: formatMoney(figures.average, currency),
-              })}{' '}
-          {m.spending_month_unfinished({ month: longMonth(month, locale) })}
-        </p>
+        {hasSummary && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {figures.average === null
+              ? m.spending_no_average()
+              : m.spending_average_of({
+                  count: earlierMonths.length,
+                  amount: formatMoney(figures.average, currency),
+                })}{' '}
+            {m.spending_month_unfinished({ month: longMonth(month, locale) })}
+          </p>
+        )}
       </div>
 
       <ChartContainer
@@ -119,8 +127,9 @@ export default function SpendingHistoryChartGraph({
               <line x1="1.5" y1="0" x2="1.5" y2="6" stroke="var(--ink)" strokeWidth="2.5" />
             </pattern>
           </defs>
-          {/* Hidden: the amounts over the bars and the average give the scale. */}
-          <YAxis hide domain={[0, (max: number) => Math.max(max, figures.average ?? 0)]} />
+          {/* Hidden: the amounts over the bars and the lines give the scale. */}
+          {/* Never an empty scale: with only zeros Recharts would float them in the middle. */}
+          <YAxis hide domain={[0, (max: number) => Math.max(max, figures.average ?? 0, budget ?? 0) || 1]} />
           <XAxis
             dataKey="month"
             interval="preserveEnd"
@@ -158,6 +167,7 @@ export default function SpendingHistoryChartGraph({
           {figures.average !== null && (
             <ReferenceLine y={figures.average} stroke="var(--signal)" strokeWidth={1.5} strokeDasharray="4 4" />
           )}
+          {budget !== undefined && <ReferenceLine y={budget} stroke="var(--signal)" strokeWidth={1.5} />}
         </BarChart>
       </ChartContainer>
 
@@ -173,6 +183,12 @@ export default function SpendingHistoryChartGraph({
           <li className="label-mono flex items-center gap-2 text-muted-foreground">
             <span className="w-4 border-t border-dashed border-signal" />
             {m.spending_average()}
+          </li>
+        )}
+        {budget !== undefined && (
+          <li className="label-mono flex items-center gap-2 text-muted-foreground">
+            <span className="w-4 border-t border-signal" />
+            {m.budgets_monthly()}
           </li>
         )}
       </ul>
