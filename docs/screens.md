@@ -17,7 +17,7 @@ What each route holds. The design system (tokens, type, layout, motion) is in [d
 - **`/sign-in`** Email and password. It is also the OAuth login page for MCP clients, so its signed query must travel with every link to the other auth pages. "Create an account" hides while registration is closed (unless no account exists yet); "forgot your password" shows only when the server can send email.
 - **`/sign-up`** Name, email, password and its repeat, plus an invite code while registration is invite only (prefilled from `/sign-up?invite=<token>`). The first account of a server becomes its administrator. It continues an OAuth flow when there is one.
 - **`/forgot-password`**, **`/reset-password`** The reset flow. The answer is the same whether or not the address has an account.
-- **`/consent`** OAuth consent: the agent's name and each permission. A guest never gets here: the card offers to create an account instead.
+- **`/consent`** OAuth consent: the agent's name and each permission. When it cannot read who the agent is, it says so with a retry, and only Deny works. A guest never gets here: the card offers to create an account instead.
 - **`/onboarding`** Two steps: country, language and timezone, then currencies. The primary currency proposed is the one of the country (`country-currency.ts`) until the user chooses another; a country without a clear one proposes none, and Finish waits for a choice.
 
 ## The app

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, unwrap } from '#/shared/api';
+import { api, asRead, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 
 /**
@@ -9,7 +9,9 @@ import { invalidateFor } from '#/shared/invalidation';
 export function useSeedDemo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => await unwrap(api.api.demo.$post()),
+    // The one write with a time limit: the API writes this ledger once, so trying again after a cut
+    // records nothing twice, and without a limit the button would wait forever.
+    mutationFn: async () => await unwrap(api.api.demo.$post(undefined, asRead())),
     onSuccess: () => {
       // Runs on every shell load, so it refreshes only what the shell reads first.
       void invalidateFor(queryClient, 'spending');
