@@ -159,6 +159,7 @@ function respondForPage({ suggestions = [SUGGESTION] }: { suggestions?: unknown[
   respond('recurring-expenses.suggestions.$get', suggestions);
   respond('incomes.$get', []);
   respond('recurring-transfers.$get', []);
+  respond('card-statements.cycles.$get', []);
   respond('categories.$get', CATEGORIES);
   respond('recurring-expenses.$post', { id: 're1', nextDueOn: '2026-12-05', linkedMovements: 3 });
   respond('recurring-expenses.suggestions.dismiss.$post', { key: SUGGESTION.key });

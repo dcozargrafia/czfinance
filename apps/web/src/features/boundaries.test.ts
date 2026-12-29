@@ -42,6 +42,7 @@ const FOUNDATIONS = new Set(['auth']);
 // budgets; budgets never reads the overview.
 // The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
+// It also lists the card payments that wait; card-statements never reads back.
 // The calendar screen presents the month forecast; spending never reads back.
 // A credit card's page holds its statement (D16); card-statements never reads back.
 // A source's page opens the new transfer dialog; transfers never reads back.
@@ -52,6 +53,7 @@ const ALLOWED_EDGES = [
   ['balances', 'card-statements'],
   ['balances', 'transfers'],
   ['recurring-expenses', 'recurring-transfers'],
+  ['recurring-expenses', 'card-statements'],
   ['calendar', 'spending'],
 ];
 

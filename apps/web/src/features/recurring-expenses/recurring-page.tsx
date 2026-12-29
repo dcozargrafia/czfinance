@@ -1,5 +1,8 @@
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
+import { useCardCycles } from '#/features/card-statements/card-statements-api';
+import { PendingCardPayments } from '#/features/card-statements/pending-card-payments';
+import { pendingCardPayments } from '#/features/card-statements/pending-payments';
 import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api';
 import { IncomeForm, IncomeRow } from '#/features/expected-incomes/income-management';
 import { ConvertRecurringExpenseDialog } from '#/features/recurring-transfers/convert-recurring-expense-dialog';
@@ -59,14 +62,17 @@ export function RecurringPage() {
   const suggestionItems = suggestions.data?.length ? suggestions.data : [];
   const incomes = useExpectedIncomes();
   const transfers = useRecurringTransfers();
+  const cycles = useCardCycles();
   const remove = useDeleteRecurring();
   const undoSkip = useUndoSkipRecurring();
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const pendingExpenses = pending.data ?? [];
-  // Nothing is due only once both lists answered and neither has anything: the transfers list has no
+  const cardPayments = pendingCardPayments(cycles.data ?? [], today());
+  const loadingPending = pending.isPending || transfers.isPending || cycles.isPending;
+  // Nothing is due only once every list answered and none has anything: the transfers list has no
   // pending filter, so its empty state is the due list itself.
   const nothingDue =
-    !pending.isPending && !transfers.isPending && pendingExpenses.length === 0 && dueTransfers.length === 0;
+    !loadingPending && pendingExpenses.length === 0 && dueTransfers.length === 0 && cardPayments.length === 0;
 
   return (
     <Sections>
@@ -79,8 +85,8 @@ export function RecurringPage() {
         }
       />
 
-      <Section label={m.recurring_pending_title()}>
-        {pending.isPending || transfers.isPending ? (
+      <Section label={m.overview_pending()}>
+        {loadingPending ? (
           <ListSkeleton rows={2} />
         ) : nothingDue ? (
           <p className="text-sm text-muted-foreground">{m.overview_pending_empty()}</p>
@@ -88,9 +94,10 @@ export function RecurringPage() {
           <>
             {pendingExpenses.length > 0 && <PendingRecurringExpenses items={pendingExpenses} />}
             {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
+            {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
           </>
         )}
-        {confirmOrSkipError(pending.error, all.error, transfers.error)}
+        {confirmOrSkipError(pending.error, all.error, transfers.error, cycles.error)}
       </Section>
 
       {(suggestions.isError || suggestionItems.length > 0) && (

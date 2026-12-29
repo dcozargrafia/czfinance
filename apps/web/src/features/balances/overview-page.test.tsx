@@ -104,6 +104,7 @@ function answer(overrides?: { spending?: unknown; history?: unknown; budgets?: u
   respond('bank-sync.inbox.count.$get', { pending: 0 });
   respond('recurring-expenses.$get', []);
   respond('recurring-transfers.$get', []);
+  respond('card-statements.cycles.$get', []);
   respond('transactions.summary.$get', []);
   respond('transactions.$get', overrides?.transactions ?? TRANSACTIONS);
   respond('spending.by-category.$get', overrides?.spending ?? SPENDING);
