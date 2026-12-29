@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { log } from '../../shared/log';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { transfer } from '../transfers/transfer.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -39,8 +40,9 @@ export async function undoInboxTransfer(db: Db, userId: string, id: string) {
   const remove = db.delete(transfer).where(and(eq(transfer.id, id), eq(transfer.userId, userId)));
   const reopen = await reopenTransferDueDate(db, userId, owned);
   // One batch: the rows wait again exactly when the transfer they point at goes.
-  const reopened = reopen ? (await db.batch([reopen.statement, rowsAgain, remove]))[0] : [];
-  if (!reopen) await db.batch([rowsAgain, remove]);
+  const guard = openSourcesGuard(db, userId, { transferIds: [id] });
+  const reopened = reopen ? (await db.batch([guard, reopen.statement, rowsAgain, remove]))[1] : [];
+  if (!reopen) await db.batch([guard, rowsAgain, remove]);
   if (owned.recurringTransferId && reopened.length === 0)
     log.info('recurring_transfer_undo_due_kept', {
       userId,

@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { isoDate, isoDateTime } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { fromCents, moneyAmount } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { sourceRefOf } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
 import { toTransactionView, transactionValues } from '../transactions/create-transaction';
@@ -79,10 +80,11 @@ export async function confirmRecurringExpense(
   // fails, the date goes back where it was: the bill waits to be confirmed again.
   const next = await advance(db, userId, item);
   try {
-    const [row] = await db
+    const insert = db
       .insert(transaction)
       .values({ userId, ...values, recurringExpenseId: item.id, paidDueOn: item.nextDueOn })
       .returning();
+    const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [sourceRefOf(item)] }), insert]);
     const result = { transaction: toTransactionView(row!), nextDueOn: next };
     await effects?.notify('expense');
     await effects?.checkBudgets([result.transaction.categoryId]);

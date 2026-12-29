@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { moneyAmount, toCents } from '../../shared/money';
 import { CARD_BRANDS, CARD_COLORS, CARD_KINDS, INTEREST_RATE_PERIODS, card, product } from './account.schema';
+import { openSourcesGuard } from './open-guard';
 import { cardProductError } from './pocket-rules';
 import { rateBps } from './rate-bps';
 
@@ -44,7 +45,7 @@ export async function createCard(db: Db, userId: string, input: z.infer<typeof c
   const error = cardProductError(owner.type);
   if (error) throw new AppError(error, 400);
   const isCredit = input.kind === 'credit';
-  const [row] = await db
+  const insert = db
     .insert(card)
     .values({
       userId,
@@ -62,5 +63,7 @@ export async function createCard(db: Db, userId: string, input: z.infer<typeof c
       color: input.color ?? null,
     })
     .returning();
+  const account = { type: 'product' as const, id: input.productId };
+  const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [account] }), insert]);
   return row!;
 }

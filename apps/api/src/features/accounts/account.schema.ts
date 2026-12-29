@@ -1,7 +1,7 @@
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { ownerId } from '../auth/owner';
-import { cents, createdAt, id } from '../../shared/schema-columns';
+import { cents, createdAt, id, timestamp } from '../../shared/schema-columns';
 import {
   CARD_BRANDS,
   CARD_COLORS,
@@ -59,6 +59,8 @@ export const product = sqliteTable(
     parentProductId: text('parent_product_id').references((): AnySQLiteColumn => product.id, { onDelete: 'restrict' }),
     // How often the interest is paid; the rate is the same either way.
     yieldPayout: text('yield_payout', { enum: YIELD_PAYOUTS }),
+    // When the user closed it; null while it is open. Closed with money or debt never happens (design D17).
+    closedAt: timestamp('closed_at'),
     createdAt: createdAt(),
   },
   (table) => [
@@ -74,6 +76,7 @@ export const cashWallet = sqliteTable(
     userId: ownerId(),
     name: text('name').notNull(),
     currency: text('currency').notNull(),
+    closedAt: timestamp('closed_at'),
     createdAt: createdAt(),
   },
   (table) => [index('cash_wallet_user_created_idx').on(table.userId, table.createdAt)],
@@ -99,6 +102,7 @@ export const card = sqliteTable(
     interestRateBps: integer('interest_rate_bps'),
     interestRatePeriod: text('interest_rate_period', { enum: INTEREST_RATE_PERIODS }),
     color: text('color', { enum: CARD_COLORS }),
+    closedAt: timestamp('closed_at'),
     createdAt: createdAt(),
   },
   (table) => [

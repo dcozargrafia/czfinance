@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { log } from '../../shared/log';
+import { assertSourceOpen, openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource } from '../accounts/source';
 import type { WaitUntil } from '../push/send-push';
 import { bankAccountLink } from './bank-account-link.schema';
@@ -54,6 +55,7 @@ export async function updateLink(
   );
   if (input.productId !== null) {
     const source = await resolveSource(db, userId, { type: 'product', id: input.productId });
+    assertSourceOpen(source);
     if (source.currency !== link.currency) throw new AppError('bank_product_currency_mismatch', 400);
   }
 
@@ -68,10 +70,13 @@ export async function updateLink(
       throw new AppError('bank_psu_headers_required', 422);
   }
 
-  await db
-    .update(bankAccountLink)
-    .set({ productId: input.productId })
-    .where(and(eq(bankAccountLink.id, linkId), eq(bankAccountLink.userId, userId)));
+  await db.batch([
+    openSourcesGuard(db, userId, { sources: input.productId ? [{ type: 'product', id: input.productId }] : [] }),
+    db
+      .update(bankAccountLink)
+      .set({ productId: input.productId })
+      .where(and(eq(bankAccountLink.id, linkId), eq(bankAccountLink.userId, userId))),
+  ]);
 
   if (!firstFetch) return { id: linkId, productId: input.productId, firstSync: null };
   // Catching here, before either consumer sees it, is what lets the same promise be handed to the

@@ -5,6 +5,7 @@ import { AppError, found } from '../../shared/errors';
 import { currencyCode } from '../../shared/money';
 import { assertCurrencyEnabled } from '../settings/get-settings';
 import { PRODUCT_TYPES, YIELD_PAYOUTS, bankAccount, product } from './account.schema';
+import { openSourcesGuard } from './open-guard';
 import { pocketCreateError } from './pocket-rules';
 import { rateBps } from './rate-bps';
 
@@ -47,7 +48,7 @@ export async function createProduct(db: Db, userId: string, input: z.infer<typeo
     : undefined;
   const error = pocketCreateError(input, parent ?? null);
   if (error) throw new AppError(error, error === 'product_not_found' ? 404 : 400);
-  const [row] = await db
+  const insert = db
     .insert(product)
     .values({
       userId,
@@ -57,5 +58,7 @@ export async function createProduct(db: Db, userId: string, input: z.infer<typeo
       yieldPayout: input.yieldPayout ?? null,
     })
     .returning();
+  const parentRef = parent ? [{ type: 'product' as const, id: parent.id }] : [];
+  const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: parentRef }), insert]);
   return row!;
 }

@@ -2,6 +2,7 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { transaction } from '../transactions/transaction.schema';
@@ -57,8 +58,9 @@ export async function deleteTransfer(db: Db, userId: string, id: string) {
     db.delete(transfer).where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
   ] as const;
   // One batch, the removal last: the other two only apply while the transfer is there.
-  const [charges, reopened] = reopen
-    ? await db.batch([chargesAgain, reopen.statement, ...removals])
-    : [(await db.batch([chargesAgain, ...removals]))[0], []];
+  const guard = openSourcesGuard(db, userId, { transferIds: [id] });
+  const [, charges, reopened] = reopen
+    ? await db.batch([guard, chargesAgain, reopen.statement, ...removals])
+    : [null, (await db.batch([guard, chargesAgain, ...removals]))[1], []];
   return { id, deleted: true, reopenedOn: reopened[0]?.nextDueOn ?? null, backInInbox: charges.length > 0 };
 }

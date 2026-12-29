@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { isoDateTime } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money';
+import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef, sourceRefOf, type ResolvedSource } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { assertCurrencyEnabled } from '../settings/get-settings';
@@ -53,10 +54,11 @@ export async function createTransaction(
   links: { recurringExpenseId?: string } = {},
   effects?: PushEffects,
 ) {
-  const [row] = await db
+  const insert = db
     .insert(transaction)
     .values({ userId, ...(await transactionValues(db, userId, input)), recurringExpenseId: links.recurringExpenseId })
     .returning();
+  const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [input.source] }), insert]);
   const created = toTransactionView(row!);
   await effects?.notify(created.type);
   if (created.type === 'expense' && !created.excluded) await effects?.checkBudgets([created.categoryId]);

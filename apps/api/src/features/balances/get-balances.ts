@@ -24,6 +24,7 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         currency: product.currency,
         annualRateBps: product.annualRateBps,
         yieldPayout: product.yieldPayout,
+        closedAt: product.closedAt,
         // The MCP account list used the tree's creation order, with row order breaking ties.
         bankCreatedAt: bank.createdAt,
         bankRowId: sql<number>`"bank".rowid`,
@@ -38,7 +39,12 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
       .innerJoin(bank, eq(bank.id, bankAccount.bankId))
       .where(eq(product.userId, userId)),
     db
-      .select({ id: cashWallet.id, name: cashWallet.name, currency: cashWallet.currency })
+      .select({
+        id: cashWallet.id,
+        name: cashWallet.name,
+        currency: cashWallet.currency,
+        closedAt: cashWallet.closedAt,
+      })
       .from(cashWallet)
       .where(eq(cashWallet.userId, userId)),
     db
@@ -49,6 +55,7 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         productId: card.productId,
         currency: product.currency,
         creditLimitCents: card.creditLimitCents,
+        closedAt: card.closedAt,
         createdAt: card.createdAt,
         rowId: sql<number>`"card".rowid`,
       })
