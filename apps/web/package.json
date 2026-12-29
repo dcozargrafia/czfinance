@@ -11,7 +11,9 @@
     "generate-routes": "node scripts/generate-routes.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "wrangler d1 migrations apply DB --remote -c ../../wrangler.jsonc && wrangler deploy -c dist/server/wrangler.json",
+    "deploy": "pnpm run deploy:migrate && pnpm run deploy:worker",
+    "deploy:migrate": "wrangler d1 migrations apply DB --remote -c ../../wrangler.jsonc",
+    "deploy:worker": "wrangler deploy -c dist/server/wrangler.json",
     "db:migrate:local": "wrangler d1 migrations apply DB --local -c ../../wrangler.jsonc --persist-to .wrangler/state",
     "check-types": "pnpm run generate-routes && tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\" && vitest run"
