@@ -35,10 +35,15 @@ ledger to an agent. Two layers keep it away from the tools:
    challenge: a guest cannot fix it by granting a scope, and a challenge would send the agent
    through consent again for nothing. The rule lives in `auth.ts` (`AUTHORIZE_PATH`).
 2. **`/mcp` refuses it anyway.** Every request looks up the user behind the token's `sub` and
-   answers `403` when the user is anonymous or gone (`mcp/guest-rule.ts`). This also covers a
+   answers `403` when the user is anonymous, banned or gone (`mcp/mcp-access-rule.ts`). This also covers a
    token issued before the guest signed up, whose `sub` points to a user that no longer exists.
 
 The consent page refuses too, so the agent's author sees why instead of a mystery `403`.
+
+## Banned users
+
+`/mcp` applies the ban of the account on every request, with the same rule as the web sign-in: a ban
+with an expiry ends by itself. Unbanning a user lets its agents in again without a new authorization.
 
 ## Writing a tool
 

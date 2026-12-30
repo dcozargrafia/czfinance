@@ -87,7 +87,7 @@ Better Auth has two instances, both created per request and never at module scop
 - **`c.var.sessionAuth`** (`createSessionAuth`) reads the session and does nothing else, in two D1 reads (`session`, `user`). Every REST route uses it through `requireSession` or `requireSuperAdmin`, and `/api/auth/get-session` is served by it.
 - **`c.var.auth`** (`createAuth`) is the full one: sign-in, the administration of users and the OAuth server. It reads `oauth_resource` when it is created and `jwks` on each session read, so only `/api/auth/*`, `/.well-known/*` and `/mcp` create it. Their env is `AuthServerEnv`; under `AppEnv`, `c.var.auth` does not type-check.
 
-What both must agree on (secret, origin, limits, the role and guest plugins) lives once, in `features/auth/auth-options.ts`. `features/auth/session-reads.test.ts` fails when a REST route reads `oauth_resource` or `jwks` again.
+What both must agree on (secret, origin, limits, password rules, the role and guest plugins) lives once, in `features/auth/auth-options.ts`. `features/auth/session-reads.test.ts` fails when a REST route reads `oauth_resource` or `jwks` again.
 
 The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`).
 

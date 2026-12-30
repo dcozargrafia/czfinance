@@ -5,7 +5,7 @@ import { seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
 const { createDb } = await import('../../db.ts');
-const { getMcpLocale } = await import('./guest-access.ts');
+const { getMcpLocale } = await import('./mcp-access.ts');
 
 test('MCP looks up eligibility and saved locale in one query', async (t) => {
   const { sqlite, d1 } = openTestDb();
