@@ -8,6 +8,32 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-30
+
+### Added
+
+- **The app asks what happened to an expected income** (PR #269, #247) — **Daniel Cózar** (`@dcozargrafia`):
+  - When its day comes, it waits in To confirm, on the overview and in Recurring: It arrived, or Not coming. Both can be undone.
+  - An income you record, import or accept from the bank that is clearly an expected one settles it by itself, and the app says so with an Undo.
+  - Assistants can do the same through MCP, and see which incomes are late.
+- **A month's amount in Spending opens the movements that make it up** (PR #267, #250) — **Daniel Cózar** (`@dcozargrafia`):
+  - A purchase in installments made months before is in the list too, with the part that month counts and which of its months it is; movements that do not count or are in another currency are not. What the list shows adds up to the amount.
+  - The detail of a movement in installments says over how many months it is split, which ones, and how much each one takes.
+
+### Changed
+
+- **The forecast always covers the next 30 days** (PR #269, #249) — **Daniel Cózar** (`@dcozargrafia`):
+  - Its title and its text say the dates it covers, and the calendar shows it only under a month it reaches.
+  - A line under the chart names what it leaves out: a card payment whose amount is not known yet, or an income that is late.
+- **The bank's text can be read whole while reviewing or importing** (PR #268, #248) — **Daniel Cózar** (`@dcozargrafia`):
+  - In the inbox and the import preview, the title of each movement takes the lines it needs instead of hiding the end of the text. It is still changed right there.
+  - When the title is another one, or the line of the statement is longer than a title, the rest of what the bank said shows whole under it.
+
+### Fixed
+
+- **An expected income is no longer counted twice when it arrives early, nor lost when it is late** (PR #269, #247) — **Daniel Cózar** (`@dcozargrafia`).
+- **A movement recorded with a future date now moves the forecast**, once, on its day (PR #269, #249) — **Daniel Cózar** (`@dcozargrafia`).
+
 ## [0.18.3] - 2026-12-30
 
 ### Changed
