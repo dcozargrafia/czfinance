@@ -8,13 +8,39 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-30
+
+### Changed
+
+- **You stay signed in for 30 days without opening the app, instead of 7** (PR #265, #263) — **Daniel Cózar** (`@dcozargrafia`): each use, at most once a day, starts the 30 days again. Sessions already open get them the next time the app opens. A demo guest is still deleted about a week after its last use.
+
+### Fixed
+
+- **A transfer already recorded and its bank charge no longer count twice** (PR #264, #242) — **Daniel Cózar** (`@dcozargrafia`):
+  - The import preview and the inbox say when a row is one side of a transfer you recorded. Leave it picked and no movement is added; pick "Another movement" when it is a different one.
+  - Importing a statement again recognises the movements that became a transfer.
+  - Recording by hand the transfer of a recurring one settles its due date, and the message says which. Deleting the transfer opens the date again.
+- **A credit card's payment can be a transfer** (PR #264, #244) — **Daniel Cózar** (`@dcozargrafia`):
+  - The "payment received" of the card and the charge of the account become one transfer, from the import, the inbox or Movements, so it counts neither as income nor as spending. Undo puts both back.
+  - A payment in another currency than the card's debt works from Movements, by merging both.
+  - A purchase with a card still cannot become a transfer, and the message says why.
+- **Confirming after adjusting a balance** (PR #260, #243) — **Daniel Cózar** (`@dcozargrafia`):
+  - A recurring transfer confirmed on the day a balance was adjusted moves both accounts. It was booked at the start of the day, so the adjustment absorbed it.
+  - Joining a bill with its bank charge no longer undoes it in the balance when the account was adjusted that day. The expense takes the bank's day and stays as near as it can to its own time.
+- **A confirmation is saved whole or not at all** (PR #260, #245) — **Daniel Cózar** (`@dcozargrafia`): if the database fails while a recurring expense or transfer is confirmed, it stays pending. Its date could move to the next one with nothing recorded.
+- **Choosing a category in Spending shows its chart on a phone** (PR #261, #246) — **Daniel Cózar** (`@dcozargrafia`):
+  - The page goes up to the chart, the figures and the budget buttons of the chosen category, instead of only shading its row. "Back to the list" returns to that row to choose another.
+  - On a wide screen the page moves only when the chart is out of sight.
+  - A screen reader hears the category's name and where its figures are.
+- **The session no longer expires while the app is in use** (PR #262, #251) — **Daniel Cózar** (`@dcozargrafia`): loading data could renew the session on the server and not in the browser, which then asked to sign in again days later. The two are now renewed together, when the app opens, on moving between pages and on coming back to it.
+
 ## [0.18.2] - 2026-12-30
 
 ### Security
 
 - **Bans and password resets apply everywhere** (PR #257) — **Daniel Cózar** (`@dcozargrafia`):
-  - The ban of an account covers its AI agents too, for as long as it lasts.
-  - Setting a new password through the reset email signs the account out on every device; sign in again with the new one.
+  - The ban of an account covers its AI agents too, for as long as it lasts. Until 0.18.2, an agent authorized before the ban could keep renewing its access and go on reading and writing that account's own data, never anyone else's.
+  - Setting a new password through the reset email signs the account out on every device; sign in again with the new one. Until 0.18.2, a reset left the sessions already open working, including one held by somebody else.
 
 ## [0.18.1] - 2026-12-30
 
@@ -393,91 +419,14 @@ What is not released yet lives as one fragment per pull request in [changelog/un
   - A booked movement the bank sends without an id yet (Santander does this for the current day's movements until it assigns them one, usually by the next day) is not stored, and the toast now says it arrives in a later sync.
   - A sync that found no live consent shows an error instead of "nothing new".
 
-## [0.8.2] - 2026-12-19
-
-### Changed
-
-- **At most five push devices per account** (PR #107, #76) — **Daniel Cózar** (`@dcozargrafia`):
-  - Turning on notifications in a sixth browser removes the oldest one, so every push and the daily reminders call a bounded number of devices. To get notifications again in a removed browser, turn them off and on in its settings.
-
-### Development
-
-- **Prettier formats the code** (PR #102, #93) — **Daniel Cózar** (`@dcozargrafia`):
-  - `.prettierrc.json` holds the style (single quotes, semicolons, two-space indent, 120 columns) and `.prettierignore` leaves out Markdown, generated files and third-party skills. `pnpm format` writes it and CI's `check` job runs `pnpm format:check`.
-  - The codebase was reformatted in one commit, listed in `.git-blame-ignore-revs` so `git blame` skips it.
-- **The release bump reads who the change is for** (PR #101, #100) — **Daniel Cózar** (`@dcozargrafia`):
-  - Fragments gain a `### Development` section for what only contributors see (skills, tooling, CI, contributor docs). Before 1.0 only `### Added` or `### Removed` proposes a minor; a release made only of `### Development` and fixes is a patch.
-- **Worker sessions report back to their coordinator** (PR #104, #103) — **Daniel Cózar** (`@dcozargrafia`):
-  - `issue-work` tells a session that was handed its issue to send the handing session a few lines (pull request URL, what changed, what is unverified) once the pull request is open or when it stops blocked, when its harness can message other sessions. A coordinator names its own session in the hand-off brief.
-- **Merged branches clean themselves up** (PR #106, #105) — **Daniel Cózar** (`@dcozargrafia`):
-  - GitHub deletes a pull request's head branch when it merges, and `develop` is protected against deletion and force pushes (no pull request required, so merging `main` back stays a direct push). `docs/git-and-deploy.md` describes both.
-- **The sweep frees worktrees held by finished sessions** (PR #110, #109) — **Daniel Cózar** (`@dcozargrafia`):
-  - A finished worker session can keep its agent process alive inside its worktree (T3 Code does until the thread is archived). The `issue-work` sweep now tells such a session from a live one and ends it before removing the worktree.
-
-## [0.8.1] - 2026-12-19
-
-### Added
-
-- **Workflow skills and changelog fragments** (PR #96, #95) — **Daniel Cózar** (`@dcozargrafia`):
-  - Three project skills carry an issue from idea to production: `issue-write` defines the problem, `issue-work` takes one issue from claimed to closed in its own worktree, resumable from any session, and `release` runs a full deploy or a hotfix, started only by hand. Each pull request now leaves a fragment in `changelog/unreleased/`, which `pnpm version:bump` folds into `CHANGELOG.md`.
-
-### Changed
-
-- **Docs restructured for any agent** (PR #94, #92) — **Daniel Cózar** (`@dcozargrafia`):
-  - `AGENTS.md` is the one entry point (`CLAUDE.md` imports it, `.claude/skills` links `.agents/skills`). Shipped plans, `odd/` task logs and the divergence register are gone; `docs/domain.md` keeps the design decisions and `docs/upstream.md` the fixes worth proposing back. `architecture.md` gains code and deployment diagrams; `features.md`, `screens.md` and the README are slimmed; `mcp.md` lists all 67 tools.
-  - React Doctor leaves the pre-commit hook and runs on demand with `pnpm lint:react`.
-- **One home for the docs** (PR #98, #97) — **Daniel Cózar** (`@dcozargrafia`):
-  - The root keeps only `README`, `LICENSE`, `TRADEMARKS`, `CHANGELOG`, `AGENTS` and `CLAUDE`. The coding standards, the glossary and the design guide move to `docs/` (`coding-standards.md`, `glossary.md`, `design.md`), indexed by `docs/README.md`; the archived releases move to `changelog/archive/`. The unlinked design-system snapshot `design/system.*` is gone.
-
-## [0.8.0] - 2026-12-19
-
-### Added
-
-- **Due bills and recurring transfers reach the phone** (PR #80, #55) — **Daniel Cózar** (`@dcozargrafia`):
-  - The daily cron announces due recurring expenses and transfers by **web push**, not only by webhook, once per due date and per channel (`push_notified_on`, migration 0030). Opening the app never silences the day's push. The lead-days setting moves from Webhooks to Notifications and governs both channels.
-- **Contacts in the bank inbox, learned like categories** (PR #85, #79) — **Daniel Cózar** (`@dcozargrafia`):
-  - Pending bank rows and the CSV import preview propose the contact used before for the same counterparty (marked «Sugerido»), per row or in bulk, with a one-click `Crear "X"` (business) that never creates silently. The choice teaches the next suggestion; `POST /inbox/accept` and the import validate the contact against the session user (D22).
-- **A faster new-movement form** (PR #86, #56) — **Daniel Cózar** (`@dcozargrafia`):
-  - The form proposes the last source used on the device (per type) and that source's most-used category; only amount, source and category stay up front, the rest folds under «Más detalles». Editing shows everything; a late suggestion never overwrites a manual choice (D24).
-- **Budget alerts at 80% and when over** (PR #87, #57) — **Daniel Cózar** (`@dcozargrafia`):
-  - An expense that makes its category budget cross 80% or 100% of the month sends a push, once per threshold, budget and month (`notified_80_for`/`notified_100_for`, migration 0031), checked when the expense is written — including imports and inbox accepts, one alert per import. No devices means no stamp, so enabling notifications later still alerts on the next crossing (D25).
-- **Export all my data and delete my account** (PR #89, #58) — **Daniel Cózar** (`@dcozargrafia`):
-  - `GET /api/user-data/export` (JSON of everything, secrets never included) and `…/transactions.csv` (Excel-ready, formula-injection guarded); `POST /api/user-data/delete` asks the password and the typed email, is capped at 5 attempts an hour, protects the last super admin, revokes the bank session, and deletes every owned row in one atomic batch — R2 documents after, best effort. The privacy page now says the app has in-account deletion (D26).
-- **Subscriptions you never registered, detected** (PR #88, #59) — **Daniel Cózar** (`@dcozargrafia`):
-  - `/recurring` asks «¿Es esto una suscripción?» for repeated unlinked charges (same counterparty, ±15% amount, monthly or yearly cadence, active streak), prefills the recurring-expense form with the median and links the past charges in one atomic batch. Dismissals are remembered per user (`subscription_dismissal`, migration 0032) (D27).
-
-### Changed
-
-- **Notifications explain themselves** (PR #84, #81) — **Daniel Cózar** (`@dcozargrafia`):
-  - On iPhone/iPad in a Safari tab the Notifications section gives the Add to Home Screen steps instead of «this browser cannot»; a Worker without its VAPID keys is named as a server configuration problem; Brave gets its Google-services hint (D23).
-- **Deploying this instance documents the web push keys** (PR #83, #82) — **Daniel Cózar** (`@dcozargrafia`): the README's deployment section now explains the `VAPID_*` Worker secrets, how to generate them and what rotation costs.
-
-
-## [0.7.0] - 2026-12-18
-
-### Added
-
-- **The overview, redesigned** (PR #77, #72) — **Daniel Cózar** (`@dcozargrafia`):
-  - `/overview` keeps the balance band, «Por confirmar» when it has items, the new **Gastos** block (the top 5 spending categories against their budget, on one shared scale) and the last five movements; the period control is reduced to the month, titles are short, and a block with no data renders nothing.
-  - Nothing is lost: the month forecast moved to `/calendar`, safe-to-spend to `/budgets`, and net worth with its per-currency breakdown and the 3M/12M chart to `/accounts`. The precedent «Budgets never appear on the overview» is revoked; `/budgets` keeps its full detail.
-  - The design canvas is part of the repo: `design/system.md` and `design/system.html` are tracked, artboard folders are ignored.
-- **The web app is installable** (PR #73, #52) — **Daniel Cózar** (`@dcozargrafia`):
-  - A Web App Manifest (`display: standalone`, `start_url: /overview`, CZFinance name and kit icons) makes it installable from Safari. On iOS 16.4–17 this is also what lets web push reach the installed app.
-
-### Changed
-
-- **Work flows through GitHub issues** (PR #71) — **Daniel Cózar** (`@dcozargrafia`): the backlog lives in the repository's issues with priority labels; `AGENTS.md` documents the flow (one issue, one branch, one pull request), and closed `wontfix` issues record the decisions against.
-- **One TypeScript version** (PR #75, #53) — **Daniel Cózar** (`@dcozargrafia`): `apps/web` pins `typescript@7.0.2` like the root and `apps/api`; the web type-checks on 7 with no code changes.
-- **A new account opens in EUR** (PR #51) — **Daniel Cózar** (`@dcozargrafia`): the currency of the new-account form defaults to EUR when the user has it enabled, otherwise the primary currency.
-- **A two-tier pre-commit size check** (PR #50) — **Daniel Cózar** (`@dcozargrafia`): code keeps 5,000 tokens; `*.md` and the root `design/` folder get 12,000.
-- **The docs no longer ask for a monthly upstream merge** (PR #74, #54) — **Daniel Cózar** (`@dcozargrafia`): the Standing in `docs/fork.md` (no scheduled sync, parity is not a goal) is now the only rule.
-- **`docs/fork.md` is an index** (PR #47) — **Daniel Cózar** (`@dcozargrafia`): each divergence row links to its full entry under `docs/divergences/`, one file per area.
-
-
 ## Older releases
 
 Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
+- [0.8.2](./changelog/archive/0.8.2.md) — 2026-12-19
+- [0.8.1](./changelog/archive/0.8.1.md) — 2026-12-19
+- [0.8.0](./changelog/archive/0.8.0.md) — 2026-12-19
+- [0.7.0](./changelog/archive/0.7.0.md) — 2026-12-18
 - [0.6.0](./changelog/archive/0.6.0.md) — 2026-12-17
 - [0.5.0](./changelog/archive/0.5.0.md) — 2026-12-17
 - [0.4.0](./changelog/archive/0.4.0.md) — 2026-12-17
