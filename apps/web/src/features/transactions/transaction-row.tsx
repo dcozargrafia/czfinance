@@ -26,6 +26,11 @@ export function TransactionRow({
   selection?: RowSelection;
 }) {
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
+  // In the list of a spent month the row leads with its part of it, so the rows add up to the month.
+  const share = transaction.monthShare;
+  const [amount, currency] = foreign
+    ? [transaction.primaryAmount!, transaction.primaryCurrency!]
+    : [transaction.amount, transaction.currency];
   const title = transaction.title || transaction.category.name;
   return (
     <li className={selection ? 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4' : undefined}>
@@ -62,9 +67,7 @@ export function TransactionRow({
               }
             >
               <span className="sr-only">{transaction.type === 'income' ? m.label_income() : m.label_expense()}: </span>
-              {foreign
-                ? formatSignedAmount(transaction.type, transaction.primaryAmount!, transaction.primaryCurrency!)
-                : formatSignedAmount(transaction.type, transaction.amount, transaction.currency)}
+              {formatSignedAmount(transaction.type, share?.amount ?? amount, currency)}
               {transaction.excluded && <span className="sr-only"> {m.transactions_excluded_sr()}</span>}
             </span>
             <span className="label-mono truncate text-muted-foreground">
@@ -94,6 +97,15 @@ export function TransactionRow({
             {foreign && (
               <span className="label-mono text-right text-muted-foreground tabular-nums">
                 {formatMoney(transaction.amount, transaction.currency)}
+              </span>
+            )}
+            {share && transaction.installmentMonths && (
+              <span className="col-span-2 text-sm text-muted-foreground tabular-nums">
+                {m.transactions_month_share({
+                  number: share.installment,
+                  months: transaction.installmentMonths,
+                  amount: formatMoney(amount, currency),
+                })}
               </span>
             )}
           </button>
