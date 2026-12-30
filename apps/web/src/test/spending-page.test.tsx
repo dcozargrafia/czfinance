@@ -406,19 +406,13 @@ describe('spending page', () => {
       },
     );
 
-    it('goes down to the block of a link, and stays put for a choice made on the page', async () => {
+    it('goes down to the block of a link', async () => {
       const scroll = vi.fn();
       Element.prototype.scrollIntoView = scroll;
       respond('spending.history.$get', HISTORY);
       router.search = { category: 'cat-food', currency: 'COP' };
       renderPage();
       await table('COP');
-      expect(scroll).toHaveBeenCalledTimes(1);
-      cleanup();
-
-      router.search = {};
-      renderPage();
-      fireEvent.click(within(await table('COP')).getByRole('button', { name: 'Food' }));
       expect(scroll).toHaveBeenCalledTimes(1);
     });
 

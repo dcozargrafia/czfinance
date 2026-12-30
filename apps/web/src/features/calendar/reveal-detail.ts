@@ -1,4 +1,5 @@
-// How far the page scrolls so a phone shows the chosen day. No imports, so `node --test` runs it as-is.
+// How far the page scrolls so a phone shows the chosen day.
+import { pageOf, scrollPage } from '../../shared/scroll-page.ts';
 
 /** From the bottom of the grid: the space before the section, its heading and about two rows. */
 const DETAIL_PEEK = 312;
@@ -17,7 +18,7 @@ export function revealDistance({ view, cell, gridBottom }: { view: Edges; cell: 
 
 /** Scrolls the page so the detail under the grid shows. Only on a phone, whose cells have no amounts. */
 export function revealDetail(cell: HTMLElement, grid: HTMLElement) {
-  const page = cell.closest<HTMLElement>('[data-page-scroll]');
+  const page = pageOf(cell);
   const isPhone = window.matchMedia('(width < 40rem)').matches;
   if (page && isPhone) {
     const top = revealDistance({
@@ -25,7 +26,6 @@ export function revealDetail(cell: HTMLElement, grid: HTMLElement) {
       cell: cell.getBoundingClientRect(),
       gridBottom: grid.getBoundingClientRect().bottom,
     });
-    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (top > 0) page.scrollBy({ top, behavior: isStill ? 'instant' : 'smooth' });
+    scrollPage(cell, top);
   }
 }
