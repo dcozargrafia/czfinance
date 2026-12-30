@@ -9,7 +9,7 @@ import {
   type ImportInput,
   type NewTransaction,
 } from '#/features/transactions/transactions-api';
-import { calls, resetApi } from '#/test/fake-api';
+import { calls, resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 
@@ -58,6 +58,7 @@ describe('importing a statement', () => {
   });
 
   it('commits the same rows with the dry run off', async () => {
+    respond('transactions.import.$post', { settledIncomes: [] });
     const { result } = renderHook(() => useImportTransactions(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync({ ...statement, dryRun: false });

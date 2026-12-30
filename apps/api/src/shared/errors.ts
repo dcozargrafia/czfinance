@@ -48,6 +48,8 @@ export const ERROR_CODES = [
   'recurring_transfer_card_origin',
   'recurring_transfer_not_found',
   'expected_income_not_found',
+  'expected_income_settled',
+  'expected_income_not_undoable',
   'webhook_not_found',
   'webhook_limit',
   'guest_not_allowed',

@@ -1,13 +1,24 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
-import { isoDateTime } from '../../shared/dates';
+import { isoDate, isoDateTime, todayIn } from '../../shared/dates';
 import { AppError, found } from '../../shared/errors';
 import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/money';
 import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef, sourceRefOf, type ResolvedSource } from '../accounts/source';
 import { category } from '../categories/category.schema';
+import { loadOpenDate } from '../expected-incomes/answer-expected-income';
+import { matchArrivals } from '../expected-incomes/income-match';
+import {
+  expectedIncomeQueries,
+  isArrivalGuard,
+  linkArrival,
+  linkArrivalOrFail,
+  toExpectedIncomes,
+  toSettledIncome,
+} from '../expected-incomes/settle-expected-income';
 import { assertCurrencyEnabled } from '../settings/get-settings';
+import { userSettings } from '../settings/settings.schema';
 import type { PushEffects } from '../push/send-push';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
@@ -47,22 +58,64 @@ export const createTransactionInput = z.object({
 
 export type CreateTransactionInput = z.infer<typeof createTransactionInput>;
 
+/** What recording a movement takes: only then can the user say which expected income it is. */
+export const recordTransactionInput = createTransactionInput.extend({
+  expectedIncome: z
+    .object({ id: z.string().min(1), dueOn: isoDate })
+    .optional()
+    .describe(
+      'Only for an income: the one from list_expected_incomes it is the arrival of, and its `nextOn`, when the user says so. A clear one is found without it.',
+    ),
+});
+
 export async function createTransaction(
   db: Db,
   userId: string,
-  input: CreateTransactionInput,
+  input: z.infer<typeof recordTransactionInput>,
   links: { recurringExpenseId?: string } = {},
   effects?: PushEffects,
 ) {
+  const values = await transactionValues(db, userId, input);
+  if (input.expectedIncome && values.type !== 'income') throw new AppError('invalid_input');
+  const id = crypto.randomUUID();
   const insert = db
     .insert(transaction)
-    .values({ userId, ...(await transactionValues(db, userId, input)), recurringExpenseId: links.recurringExpenseId })
+    .values({ id, userId, ...values, recurringExpenseId: links.recurringExpenseId })
     .returning();
-  const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [input.source] }), insert]);
-  const created = toTransactionView(row!);
+  const guard = openSourcesGuard(db, userId, { sources: [input.source] });
+  const asked =
+    input.expectedIncome && (await loadOpenDate(db, userId, input.expectedIncome.id, input.expectedIncome.dueOn));
+  const match = asked ?? (await expectedIncomeOf(db, userId, values));
+  // One batch: the income and the date it answers are recorded together. A date the app found by itself
+  // may be taken by another income meanwhile, and this one is then recorded without it.
+  const [, [row], linked] = match
+    ? await db
+        .batch([guard, insert, asked ? linkArrivalOrFail(db, userId, id, match) : linkArrival(db, userId, id, match)])
+        .catch((error: unknown) => {
+          throw isArrivalGuard(error) ? new AppError('expected_income_settled', 409) : error;
+        })
+    : [...(await db.batch([guard, insert])), []];
+  const created = { ...toTransactionView(row!), settledIncome: match && linked.length ? toSettledIncome(match) : null };
   await effects?.notify(created.type);
   if (created.type === 'expense' && !created.excluded) await effects?.checkBudgets([created.categoryId]);
   return created;
+}
+
+/** The expected income a new one is the arrival of. Money on a card is a refund or a payment, never one of them. */
+async function expectedIncomeOf(db: Db, userId: string, values: Awaited<ReturnType<typeof transactionValues>>) {
+  if (values.type !== 'income' || values.excluded || values.cardId) return null;
+  const [settings, incomes, arrivals] = await db.batch([
+    db.select({ timezone: userSettings.timezone }).from(userSettings).where(eq(userSettings.userId, userId)),
+    ...expectedIncomeQueries(db, userId),
+  ]);
+  if (!settings[0]) return null;
+  const arrival = {
+    day: todayIn(settings[0].timezone, values.occurredAt),
+    amountCents: values.amountCents,
+    currency: values.currency,
+    text: [values.title, values.description].filter(Boolean).join(' '),
+  };
+  return matchArrivals([arrival], toExpectedIncomes(incomes, arrivals))[0]!;
 }
 
 /** Validates a movement against the user's sources and categories; the columns to write. Shared by create and update. */

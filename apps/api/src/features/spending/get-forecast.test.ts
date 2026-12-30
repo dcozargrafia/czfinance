@@ -9,7 +9,7 @@ const { createDb } = await import('../../db.ts');
 const { listExpectedIncomes } = await import('../expected-incomes/list-expected-incomes.ts');
 const { getForecast } = await import('./get-forecast.ts');
 
-// Mid-October in Bogota: the forecast runs from the 15th to the end of the month.
+// Mid-October in Bogota: the forecast runs from the 15th to the 14th of November.
 const pinClock = () => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-15T15:00:00Z') });
 afterEach(() => mock.timers.reset());
 
@@ -47,12 +47,12 @@ test('the first point is the balance today', async () => {
   const result = await getForecast(createDb(d1), USER_ID);
 
   assert.equal(result.day, '2026-10-15');
-  assert.equal(result.periodEnd, '2026-10-31');
+  assert.equal(result.periodEnd, '2026-11-14');
   assert.equal(result.days[0]?.day, '2026-10-15');
   assert.equal(result.days[0]?.balance, 10_000);
 });
 
-test('the actual balance stops at now, including same-day boundaries', async () => {
+test('the actual balance stops at now, and a movement later today is in the point of today', async () => {
   pinClock();
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
@@ -68,32 +68,38 @@ test('the actual balance stops at now, including same-day boundaries', async () 
 
   assert.deepEqual(result.history[0], { day: '2026-10-01', balance: 0 });
   assert.deepEqual(result.history.at(-1), { day: '2026-10-15', balance: 10_000 });
-  assert.equal(result.days[0]?.balance, 10_000);
+  // The 5,000 booked for 11:00 arrive today, once; the correction dated tomorrow is no money moving (D2).
+  assert.deepEqual(balancesOf(result), Array(31).fill(15_000));
 });
 
-test('today’s booked payday is not doubled, overdue irregular income is ignored, and later paydays still arrive', async () => {
+test('a payday that arrived is not doubled, a late income is told and not counted, and today’s and later ones are (#247)', async () => {
   pinClock();
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
   seedBalance(sqlite);
   sqlite.exec(`
-    UPDATE \`transaction\` SET occurred_at = ${Date.parse('2026-10-15T15:00:00Z')} WHERE id = 'income-1';
     INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
     VALUES
       ('salary', 'user-1', 'Salary', 1000000, 'COP', 'weekly', '2026-10-08', 1, 1),
       ('overdue', 'user-1', 'Overdue', 200000, 'COP', 'irregular', '2026-10-14', 1, 1),
       ('today', 'user-1', 'Today', 400000, 'COP', 'irregular', '2026-10-15', 1, 1),
       ('later', 'user-1', 'Later', 800000, 'COP', 'irregular', '2026-10-16', 1, 1);
+    UPDATE expected_income SET settled_on = '2026-10-14' WHERE id = 'salary';
+    UPDATE \`transaction\` SET occurred_at = ${Date.parse('2026-10-15T15:00:00Z')}, expected_income_id = 'salary',
+      paid_due_on = '2026-10-15' WHERE id = 'income-1';
   `);
 
   const result = await getForecast(createDb(d1), USER_ID);
 
   assert.deepEqual(balancesOf(result), [
-    10_000,
-    ...Array(6).fill(18_000),
-    ...Array(7).fill(28_000),
-    ...Array(3).fill(38_000),
+    14_000,
+    ...Array(6).fill(22_000),
+    ...Array(7).fill(32_000),
+    ...Array(7).fill(42_000),
+    ...Array(7).fill(52_000),
+    ...Array(3).fill(62_000),
   ]);
+  assert.deepEqual(result.lateIncomes, [{ id: 'overdue', name: 'Overdue', amount: 2000, expectedOn: '2026-10-14' }]);
 });
 
 test('a monthly income retains its raw month-end anchor after February clamps the displayed payday', async () => {
@@ -105,10 +111,9 @@ test('a monthly income retains its raw month-end anchor after February clamps th
     VALUES ('salary', 'user-1', 'Salary', 1000000, 'COP', 'monthly', '2026-01-31', 1, 1);
   `);
   const db = createDb(d1);
-  const [income] = await listExpectedIncomes(db, USER_ID, '2026-02-01');
-  assert.equal(income?.nextOn, '2026-02-28');
+  const [income] = await listExpectedIncomes(db, USER_ID);
   assert.equal(income?.anchorOn, '2026-01-31');
-  assert.deepEqual(balancesOf(await getForecast(db, USER_ID)), [0, 0, 0, 10_000]);
+  assert.deepEqual(balancesOf(await getForecast(db, USER_ID)), [0, 0, 0, ...Array(28).fill(10_000)]);
 });
 
 test('an overdue bill lowers the balance on today, once', async () => {
@@ -121,8 +126,8 @@ test('an overdue bill lowers the balance on today, once', async () => {
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  // The 15th to the 31st: seventeen days, each at 7,000 once the overdue bill is paid.
-  assert.deepEqual(balancesOf(result), Array(17).fill(7_000));
+  // From the 15th on, each day at 7,000 once the overdue bill is paid.
+  assert.deepEqual(balancesOf(result), Array(31).fill(7_000));
 });
 
 test('a bill due later in the month lowers the balance from its day on', async () => {
@@ -160,7 +165,7 @@ test('the forecast projects cash-funded recurring bills but not credit-card-fund
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  assert.deepEqual(balancesOf(result), [...Array(5).fill(10_000), ...Array(12).fill(4_000)]);
+  assert.deepEqual(balancesOf(result), [...Array(5).fill(10_000), ...Array(26).fill(4_000)]);
 });
 
 test("another user's bill is not in the forecast", async () => {
@@ -175,7 +180,7 @@ test("another user's bill is not in the forecast", async () => {
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  assert.deepEqual(balancesOf(result), Array(17).fill(10_000));
+  assert.deepEqual(balancesOf(result), Array(31).fill(10_000));
 });
 
 test('the lowest point is the day the balance is lowest, even when it recovers after', async () => {

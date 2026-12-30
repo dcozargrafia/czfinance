@@ -5,6 +5,7 @@ import { currencyCode, fromCents, moneyAmount, toCents } from '../../shared/mone
 import { assertCurrencyEnabled, requireSettings } from '../settings/get-settings';
 import { expectedIncome } from './expected-income.schema';
 import { INCOME_FREQUENCIES } from './income-frequency';
+import { answeredFrom } from './income-schedule.ts';
 
 export const createExpectedIncomeInput = z.object({
   name: z.string().trim().min(1).max(60),
@@ -18,6 +19,8 @@ export async function createExpectedIncome(db: Db, userId: string, input: z.infe
   const settings = await requireSettings(db, userId);
   const currency = input.currency ?? settings.primaryCurrency;
   await assertCurrencyEnabled(db, userId, currency);
+  const today = todayIn(settings.timezone);
+  const nextOn = input.nextOn ?? today;
   const [row] = await db
     .insert(expectedIncome)
     .values({
@@ -26,7 +29,8 @@ export async function createExpectedIncome(db: Db, userId: string, input: z.infe
       amountCents: toCents(input.amount),
       currency,
       frequency: input.frequency,
-      nextOn: input.nextOn ?? todayIn(settings.timezone),
+      nextOn,
+      settledOn: answeredFrom(input.frequency, nextOn, today),
     })
     .returning();
   return {

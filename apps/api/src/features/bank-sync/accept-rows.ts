@@ -1,3 +1,4 @@
+import type { SettledIncome } from '../expected-incomes/settle-expected-income';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
@@ -47,7 +48,12 @@ export type AcceptRowsInput = z.infer<typeof acceptRowsInput>;
 /** Why a row the caller sent was left alone. The reason is a code; the UI translates it. */
 export type SkipReason = 'not_pending' | 'unmapped' | 'currency_mismatch' | 'duplicate';
 
-export type AcceptRowsResult = { accepted: number; skipped: { id: string; reason: SkipReason }[] };
+export type AcceptRowsResult = {
+  accepted: number;
+  /** The expected incomes the rows were the arrival of. */
+  settledIncomes: SettledIncome[];
+  skipped: { id: string; reason: SkipReason }[];
+};
 
 type AcceptedCandidate = {
   id: string;
@@ -227,6 +233,7 @@ export async function acceptRows(
         await importTransactions(db, userId, locale, commandOf(productId, rows, true), undefined, context);
 
   let accepted = 0;
+  const settledIncomes: SettledIncome[] = [];
   for (const [productId, rows] of byProduct) {
     const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects, context);
     const booked: string[] = [];
@@ -242,10 +249,12 @@ export async function acceptRows(
     const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>();
     for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate');
     accepted += preview.created + preview.joined + preview.matched;
+    settledIncomes.push(...preview.settledIncomes);
   }
 
   return {
     accepted,
+    settledIncomes,
     // The caller sees its own order, and the reason of every row it sent that booked nothing.
     skipped: ids.flatMap((id) => {
       const reason = skipped.get(id);

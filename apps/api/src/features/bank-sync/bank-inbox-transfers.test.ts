@@ -63,7 +63,7 @@ test('a pair that is a recorded transfer says so, and accepting it books nothing
     picks: { out: `leg:${id}:from`, in: `leg:${id}:to` },
   });
 
-  assert.deepEqual(await accept(s, pairs[0]!.recorded!.picks), { accepted: 2, skipped: [] });
+  assert.deepEqual(await accept(s, pairs[0]!.recorded!.picks), { accepted: 2, settledIncomes: [], skipped: [] });
   assert.deepEqual(await s.money(), before);
   assert.equal(s.transfers().length, 1);
   assert.equal(s.movements().length, 0);
@@ -161,7 +161,7 @@ test('a card payment whose income is already on the card is joined from the inbo
   out(s);
   const [match] = (await inbox(s)).rows.get('out')!.transfers;
   assert.deepEqual([match!.kind, match!.suggested], ['payment', false]);
-  assert.deepEqual(await accept(s, { out: match!.key }), { accepted: 1, skipped: [] });
+  assert.deepEqual(await accept(s, { out: match!.key }), { accepted: 1, settledIncomes: [], skipped: [] });
   assert.deepEqual(await s.money(), { account: -20_000, savings: 0, debt: -20_000 });
   assert.equal(s.movements().length, 0);
   await s.undo(s.transfers()[0]!.id);

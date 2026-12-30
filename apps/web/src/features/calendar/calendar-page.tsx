@@ -7,7 +7,7 @@ import { countsInstallments } from '#/features/balances/totals';
 import { ViewAll } from '#/features/balances/view-all';
 import { useSettings } from '#/features/settings/settings-api';
 import { ForecastChart } from '#/features/spending/forecast-chart';
-import { useCategorySpending } from '#/features/spending/spending-api';
+import { useCategorySpending, useForecast } from '#/features/spending/spending-api';
 import { sourceLabel } from '#/shared/source-label';
 import { TransactionRow } from '#/features/transactions/transaction-row';
 import { useTransactions } from '#/features/transactions/transactions-api';
@@ -68,6 +68,11 @@ export function CalendarPage() {
 
   const go = (patch: { month?: number; day?: string }) =>
     void navigate({ to: '/calendar', search: (previous) => ({ ...previous, ...patch }), replace: true });
+
+  // The forecast starts today, so this month always has it. Another one shows it only when it reaches
+  // that month: under any other it would read as the forecast of a month it does not cover (#249).
+  const forecast = useForecast();
+  const showsForecast = offset === 0 || (offset > 0 && (forecast.data?.periodEnd ?? '') >= grid.from);
 
   const gridRef = useRef<HTMLDivElement>(null);
   const tappedCell = useRef<HTMLElement | null>(null);
@@ -152,10 +157,12 @@ export function CalendarPage() {
 
       {selected && <DaySection day={selected} calendar={calendar} planned={plannedOn(selected)} />}
 
-      <Section label={m.calendar_forecast()}>
-        <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
-        <ForecastChart />
-      </Section>
+      {showsForecast && (
+        <Section label={m.calendar_forecast()}>
+          <p className="mb-6 max-w-prose text-sm text-muted-foreground">{m.forecast_hint()}</p>
+          <ForecastChart />
+        </Section>
+      )}
     </Sections>
   );
 }
@@ -378,7 +385,7 @@ function DaySection({
                   </h3>
                   <ul className={rowsClass}>
                     {incomes.map((income) => (
-                      <ExpectedIncomeRow key={income.id} income={income} />
+                      <ExpectedIncomeRow key={`${income.id}:${income.expectedOn}`} income={income} />
                     ))}
                   </ul>
                 </div>

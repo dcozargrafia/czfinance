@@ -3,10 +3,15 @@ import type { AppEnv } from '../../app-env';
 import { jsonBody, queryParams } from '../../shared/http';
 import { requireSession } from '../auth/require-session';
 import { httpPushEffects } from '../push/send-push';
-import { createTransaction, createTransactionInput } from './create-transaction';
+import { createTransaction, recordTransactionInput } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
 import { importTransactions, importTransactionsInput } from './import-transactions';
-import { listTransactions, listTransactionsInput, listTransactionsPage } from './list-transactions';
+import {
+  listTransactions,
+  listTransactionsInput,
+  listTransactionsPage,
+  listTransactionsPageInput,
+} from './list-transactions';
 import { setTransactionsCategory, setTransactionsCategoryInput } from './set-transactions-category';
 import { setTransactionsExcluded, setTransactionsExcludedInput } from './set-transactions-excluded';
 import { summarizeTransactions, summarizeTransactionsInput } from './summarize-transactions';
@@ -17,13 +22,13 @@ export const transactionsRoutes = new Hono<AppEnv>()
   .get('/', queryParams(listTransactionsInput), async (c) =>
     c.json(await listTransactions(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
-  .get('/page', queryParams(listTransactionsInput), async (c) =>
+  .get('/page', queryParams(listTransactionsPageInput), async (c) =>
     c.json(await listTransactionsPage(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
   .get('/summary', queryParams(summarizeTransactionsInput), async (c) =>
     c.json(await summarizeTransactions(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
-  .post('/', jsonBody(createTransactionInput), async (c) =>
+  .post('/', jsonBody(recordTransactionInput), async (c) =>
     c.json(await createTransaction(c.var.db, c.var.userId, c.req.valid('json'), {}, httpPushEffects(c)), 201),
   )
   .post('/import', jsonBody(importTransactionsInput), async (c) =>

@@ -7,6 +7,7 @@ import { sourceRefOf } from '../accounts/source';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
+import { expectedIncome } from '../expected-incomes/expected-income.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
@@ -20,13 +21,14 @@ export const undoTransferConversionInput = z.object({ id: z.string().min(1) });
 type RestoredRow = ReturnType<typeof restoredRows>[number];
 
 /**
- * The row without the recurring definitions deleted since: the same `set null` the database applies to a
+ * The row without the recurring definitions and expected incomes deleted since: the same `set null` the database applies to a
  * movement in the ledger, which it cannot apply to an id kept in JSON. Read inside the insert itself, so
  * a definition deleted at the same time never breaks it.
  */
 const withLiveLinks = (row: RestoredRow, userId: string) => ({
   ...row,
   recurringExpenseId: sql`(select ${recurringExpense.id} from ${recurringExpense} where ${recurringExpense.id} = ${row.recurringExpenseId ?? null} and ${recurringExpense.userId} = ${userId})`,
+  expectedIncomeId: sql`(select ${expectedIncome.id} from ${expectedIncome} where ${expectedIncome.id} = ${row.expectedIncomeId ?? null} and ${expectedIncome.userId} = ${userId})`,
   recurringTransferId: sql`(select ${recurringTransfer.id} from ${recurringTransfer} where ${recurringTransfer.id} = ${row.recurringTransferId ?? null} and ${recurringTransfer.userId} = ${userId})`,
 });
 

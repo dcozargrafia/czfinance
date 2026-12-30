@@ -75,6 +75,8 @@ const INCOME = {
   frequency: 'monthly' as const,
   nextOn: '2027-02-28',
   anchorOn: '2027-01-31',
+  undoableSkip: null,
+  lastArrival: null,
 };
 const TRANSFER: Transfer = {
   id: 'tr',

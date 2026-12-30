@@ -28,6 +28,8 @@ test('a movement refreshes every derived money view', () => {
     'forecast',
     'calendar',
     'category-spending',
+    // An income may be the one that was expected (#247).
+    queryKeys.expectedIncomes,
   ]) {
     assert.ok((invalidationGraph.money as readonly string[]).includes(root), root);
   }

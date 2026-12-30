@@ -1,4 +1,4 @@
-import { normalize } from '../transactions/suggest-key.ts';
+import { namedIn } from '../transactions/named-in.ts';
 import { nextDueDate, type Frequency } from './next-due-date.ts';
 import { isSimilarAmount } from './similar-amount.ts';
 
@@ -63,16 +63,7 @@ export const shiftDay = (day: string, days: number) =>
 const distance = (charge: BillCharge, target: BillTarget) =>
   Math.min(...target.days.map((day) => dayGap(charge.day, day)));
 
-/** Whole words, so "Luz" is not found inside "Andaluza". */
-const words = (text: string) =>
-  ` ${normalize(text)
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()} `;
-
-const namesBill = (charge: BillCharge, bill: Bill) => {
-  const name = words(bill.name);
-  return name.trim() !== '' && words(charge.text).includes(name);
-};
+const namesBill = (charge: BillCharge, bill: Bill) => namedIn(charge.text, bill.name);
 
 /**
  * The expenses recorded by hand that a charge may be. A bill confirmed late carries the day of the

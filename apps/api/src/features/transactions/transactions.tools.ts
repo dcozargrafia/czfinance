@@ -1,7 +1,7 @@
 import { toolDefinition } from '@tanstack/ai';
 import type { McpContext } from '../../shared/mcp-context';
 import { mcpPushEffects } from '../push/send-push';
-import { createTransaction, createTransactionInput } from './create-transaction';
+import { createTransaction, recordTransactionInput } from './create-transaction';
 import { deleteTransaction, deleteTransactionInput } from './delete-transaction';
 import { importTransactions, importTransactionsInput } from './import-transactions';
 import { listTransactionsInput, listTransactionsPage } from './list-transactions';
@@ -14,8 +14,8 @@ export const transactionTools = [
   toolDefinition({
     name: 'create_transaction',
     description:
-      "Record an income or expense on one of the user's sources. Not for moving money between their own sources: use create_transfer.",
-    inputSchema: createTransactionInput,
+      "Record an income or expense on one of the user's sources. Not for moving money between their own sources: use create_transfer. An income that is clearly one the user expected settles that date by itself: `settledIncome` says which, so tell the user; undo_expected_income_answer undoes it.",
+    inputSchema: recordTransactionInput,
   }).server<McpContext>((input, ctx) =>
     createTransaction(ctx.context.db, ctx.context.userId, input, {}, mcpPushEffects(ctx.context)),
   ),
@@ -23,7 +23,7 @@ export const transactionTools = [
   toolDefinition({
     name: 'import_transactions',
     description:
-      'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure: the preview then gives suggestedCategoryId, the category the user gave earlier movements like it. Nothing applies it on its own, so send it as categoryId when the user agrees. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. A row with bills may be a recurring expense: one that waits (dueOn) or one already recorded (recordedOn). Ask the user, and when it is, send that key as bill in the row: it pays that due date, or joins the recorded expense instead of adding a second one. Without it the charge is a separate expense. A row with transfers may be money moved between their own sources: kind recorded is a transfer already recorded, kind payment is the other movement of a credit card payment. Ask the user, and when it is, send that key as transfer in the row: no income or expense is added, and a payment becomes one transfer with its other movement. A refund on a card is not a payment. Never send bill and transfer together. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
+      'Record many movements of one source from a statement. Parse the PDF, screenshot or video yourself, one row per movement; omit categoryId when unsure: the preview then gives suggestedCategoryId, the category the user gave earlier movements like it. Nothing applies it on its own, so send it as categoryId when the user agrees. A row is skipped only when it matches a recorded movement (same source, type, amount, day, and a title or description both carry); a row that only looks like one is imported and marked as a possible duplicate. A row with bills may be a recurring expense: one that waits (dueOn) or one already recorded (recordedOn). Ask the user, and when it is, send that key as bill in the row: it pays that due date, or joins the recorded expense instead of adding a second one. Without it the charge is a separate expense. A row with transfers may be money moved between their own sources: kind recorded is a transfer already recorded, kind payment is the other movement of a credit card payment. Ask the user, and when it is, send that key as transfer in the row: no income or expense is added, and a payment becomes one transfer with its other movement. A refund on a card is not a payment. Never send bill and transfer together. An income that is clearly one the user expected settles that date by itself on the real import: `settledIncomes` says which, so tell the user; undo_expected_income_answer undoes it. Call with dryRun true, show the user the preview, then dryRun false after they agree.',
     inputSchema: importTransactionsInput,
   }).server<McpContext>((input, ctx) =>
     importTransactions(ctx.context.db, ctx.context.userId, ctx.context.locale, input, mcpPushEffects(ctx.context)),

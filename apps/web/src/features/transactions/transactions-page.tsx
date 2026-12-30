@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSources, type SourceOption } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories, type Category } from '#/features/categories/categories-api';
 import { formatDay, isoToDay } from '#/shared/dates';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
-import { m } from '#/shared/i18n';
+import { currentLocale, m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
 import { dayAfter } from '#/shared/periods';
@@ -21,10 +22,12 @@ import { PageHeader, rowsClass } from '@dqfinance/ui/page';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toggleVariants } from '@dqfinance/ui/toggle-variants';
 import { CategoryFilter } from './category-filter';
+import { monthAndYear } from './installment-plan';
 import { missingCategoryLabel } from './missing-category-label';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
+import { NO_SPENT_MONTH } from './transactions-search';
 import { TransactionsSelection } from './transactions-selection';
 import { useTransactionPages, type NewTransaction, type Transaction } from './transactions-api';
 
@@ -159,7 +162,12 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   const setFilters = (patch: Partial<typeof search>) =>
     void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true });
 
-  const filterProps: FilterProps = { sources, categories, type, filters, onChange: setFilters };
+  const { spentMonth, spentCurrency } = search;
+  // The dates are another period, so choosing one leaves the spent month.
+  const changeFilters = (patch: Partial<Filters>) =>
+    setFilters('from' in patch || 'to' in patch ? { ...patch, ...NO_SPENT_MONTH } : patch);
+
+  const filterProps: FilterProps = { sources, categories, type, filters, onChange: changeFilters };
 
   // The words live in the URL, like the other filters, and the field follows it.
   const q = search.q ?? '';
@@ -191,15 +199,36 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
     to: filters.to ? dayAfter(filters.to) : undefined,
     categoryId: filters.categoryId || undefined,
     q: q || undefined,
+    spentMonth,
+    spentCurrency,
   };
   const transactions = useTransactionPages(listed);
-  const isFiltered = Boolean(source || filters.categoryId || filters.from || filters.to || type !== 'all');
+  const isFiltered = Boolean(
+    source || filters.categoryId || filters.from || filters.to || spentMonth || type !== 'all',
+  );
   // The words stay: they have their own field to clear, with its own message.
   const clearFilters = () =>
-    setFilters({ type: undefined, source: undefined, categoryId: undefined, from: undefined, to: undefined });
+    setFilters({
+      type: undefined,
+      source: undefined,
+      categoryId: undefined,
+      from: undefined,
+      to: undefined,
+      ...NO_SPENT_MONTH,
+    });
 
   // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
+  // The spent month has no field, so its chip shows on a wide screen too.
   const chips = [
+    spentMonth &&
+      spentCurrency && {
+        label: m.transactions_spent_month({
+          month: monthAndYear(spentMonth, currentLocale()),
+          currency: spentCurrency,
+        }),
+        clear: NO_SPENT_MONTH,
+        hasField: false,
+      },
     source && { label: selected ? `${selected.group} · ${selected.label}` : m.label_source(), clear: { source: '' } },
     filters.categoryId && {
       label: category ? `${m.label_category()} ${category.name}` : missingCategoryLabel(categories),
@@ -208,7 +237,9 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
     filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
-  ].filter((chip) => !!chip);
+  ]
+    .filter((chip) => !!chip)
+    .map((chip) => ({ hasField: true, ...chip }));
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
   const selection = useRowSelection();
@@ -278,7 +309,8 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
             className="w-full"
             aria-label={m.label_kind()}
             value={type}
-            onValueChange={(value) => setFilters({ type: value as TypeFilter })}
+            // Only expenses count as spent, so another type leaves the spent month.
+            onValueChange={(value) => setFilters({ type: value as TypeFilter, ...NO_SPENT_MONTH })}
           >
             <ToggleGroupItem value="all">{m.transactions_all_types()}</ToggleGroupItem>
             <ToggleGroupItem value="expense">{m.label_expense()}</ToggleGroupItem>
@@ -286,12 +318,12 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           </ToggleGroup>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 lg:hidden">
+        <div className={cn('flex flex-wrap items-center gap-2 lg:col-span-12', !spentMonth && 'lg:hidden')}>
           {chips.map((chip) => (
             <button
               key={chip.label}
               type="button"
-              className={toggleVariants({ variant: 'outline' })}
+              className={cn(toggleVariants({ variant: 'outline' }), chip.hasField && 'lg:hidden')}
               aria-label={m.transactions_remove_filter({ filter: chip.label })}
               onClick={() => setFilters(chip.clear)}
             >
@@ -299,6 +331,9 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
               <X aria-hidden />
             </button>
           ))}
+          {spentMonth && (
+            <p className="max-w-prose basis-full text-sm text-muted-foreground">{m.transactions_spent_month_hint()}</p>
+          )}
         </div>
 
         <div className="hidden lg:col-span-12 lg:grid lg:grid-cols-4 lg:gap-4">

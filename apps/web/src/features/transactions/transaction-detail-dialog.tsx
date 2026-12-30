@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useState } from 'react';
-import { formatDate, formatDay } from '#/shared/dates';
-import { m } from '#/shared/i18n';
+import { formatDate, formatDay, isoToDay } from '#/shared/dates';
+import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
 import {
   AlertDialog,
@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { findSource, sourceKey, useSources } from '#/features/accounts/sources';
 import { convertible } from './convertible';
+import { installmentPlan, monthAndYear } from './installment-plan';
 import { TransactionForm } from './new-transaction-dialog';
 import { sourceLabel } from '#/shared/source-label';
 import { useDeleteTransaction, type Transaction } from './transactions-api';
@@ -93,8 +94,11 @@ function TransactionDetails({
     [m.label_source(), sourceLabel(transaction.source)],
     [m.label_category(), transaction.category.name],
   ];
-  if (transaction.description) details.push([m.label_description(), transaction.description]);
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
+  if (transaction.installmentMonths) {
+    details.push([m.transaction_installments_label(), installmentText(transaction, transaction.installmentMonths)]);
+  }
+  if (transaction.description) details.push([m.label_description(), transaction.description]);
 
   return (
     <div className="grid gap-6">
@@ -154,6 +158,28 @@ function TransactionDetails({
       )}
     </div>
   );
+}
+
+/** In how many months a purchase is spread, which ones, and what each takes, in the currency the spending counts it in. */
+function installmentText(transaction: Transaction, months: number) {
+  const locale = currentLocale();
+  const currency = transaction.primaryCurrency ?? transaction.currency;
+  const plan = installmentPlan(
+    transaction.primaryAmount ?? transaction.amount,
+    months,
+    isoToDay(transaction.occurredAt),
+  );
+  const first = formatMoney(plan.first, currency);
+  const span = m.transaction_installments_span({
+    months,
+    from: monthAndYear(plan.firstMonth, locale),
+    to: monthAndYear(plan.lastMonth, locale),
+  });
+  const each =
+    plan.first === plan.later
+      ? m.transaction_installments_each({ amount: first })
+      : m.transaction_installments_uneven({ first, later: formatMoney(plan.later, currency) });
+  return `${span} ${each}`;
 }
 
 /** What deleting the movement does beyond the ledger: to its recurring expense, and to the bank's charge. */

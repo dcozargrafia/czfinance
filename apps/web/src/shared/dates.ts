@@ -50,5 +50,15 @@ export const formatDate = (iso: string, locale: Locale = currentLocale()) => dat
 export const formatDay = (day: string, locale: Locale = currentLocale()) =>
   dateFormat(locale).format(new Date(dayToIso(day)));
 
+const shortDays = new Map<Locale, Intl.DateTimeFormat>();
+
+/** "30 dic": a day where the year is not in doubt, like the ticks of an axis. */
+export const formatShortDay = (day: string, locale: Locale = currentLocale()) => {
+  const format =
+    shortDays.get(locale) ?? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  shortDays.set(locale, format);
+  return format.format(new Date(`${day}T12:00Z`));
+};
+
 /** The date part of an ISO datetime, in the user's timezone. */
 export const isoToDay = (iso: string) => dayOf(new Date(iso));

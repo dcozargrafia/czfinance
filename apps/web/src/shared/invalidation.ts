@@ -22,6 +22,7 @@ const money = [
   k.cardCycles,
   k.categories,
   k.calendar,
+  k.expectedIncomes,
   ...spending,
 ] as const;
 const userData = Object.values(queryKeys).filter((root) => !NOT_INVALIDATED.includes(root));

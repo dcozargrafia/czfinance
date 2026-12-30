@@ -15,7 +15,7 @@ export const forecastQuery = queryOptions({
   staleTime: SPENDING_STALE_MS,
 });
 
-/** The projected balance of each day until the end of the month. */
+/** The projected balance of today and each of the next 30 days. */
 export function useForecast(options?: { enabled?: boolean }) {
   return useQuery({ ...forecastQuery, enabled: options?.enabled ?? true });
 }

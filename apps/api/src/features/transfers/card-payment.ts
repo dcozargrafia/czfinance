@@ -29,6 +29,7 @@ export function cardPayment(db: Db, userId: string, source: ResolvedSource, row:
     ...sourceColumns(source.ref),
     primaryAmountCents: null,
     recurringExpenseId: null,
+    expectedIncomeId: null,
     paidDueOn: null,
     recurringTransferId: null,
     transferId: null,

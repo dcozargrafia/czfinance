@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
+import { settledIncomesToast } from '#/features/expected-incomes/expected-incomes-api';
 import { api, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
@@ -53,9 +54,13 @@ function useInboxChanged() {
 /** Books the chosen rows through the statement import. */
 export function useAcceptRows() {
   const invalidate = useInboxChanged();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (json: AcceptInput) => unwrap(api.api['bank-sync'].inbox.accept.$post({ json })),
-    onSuccess: invalidate,
+    onSuccess: ({ settledIncomes }) => {
+      invalidate();
+      settledIncomesToast(queryClient, settledIncomes);
+    },
     // A refused accept means the inbox is out of date: a bill it offered was paid meanwhile (#171).
     onError: invalidate,
   });
