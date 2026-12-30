@@ -74,6 +74,10 @@ const previewRow = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+/** A line too long for a title: `splitTitle` cuts the title and keeps the whole line as the description. */
+const CUT = `RECIBO COMUNIDAD ${'CUOTA '.repeat(17)}`.trim();
+const LONG_LINE = `${CUT} MANDATO 0000123456`;
+
 const PREVIEW = {
   created: 0,
   settledIncomes: [],
@@ -102,7 +106,7 @@ function renderPage() {
   );
 }
 
-const titleField = (title: string) => screen.getByLabelText(m.title_row({ title })) as HTMLInputElement;
+const titleField = (title: string) => screen.getByLabelText(m.title_row({ title })) as HTMLTextAreaElement;
 
 /** What the import posted once the dry run had answered. */
 const submittedRows = () =>
@@ -143,5 +147,25 @@ describe('titles in the import preview (#131)', () => {
       ['Farmacia', undefined],
       ['Iberdrola', 'RECIBO LUZ'],
     ]);
+  });
+
+  it('shows the whole line of the statement, with its title or with another (#248)', async () => {
+    renderPage();
+    respond(
+      'transactions.import.$post',
+      { ...PREVIEW, rows: [previewRow({ title: CUT, description: LONG_LINE })] },
+      dryRunOf,
+    );
+    fireEvent.change(screen.getByLabelText(m.label_source()), { target: { value: 'product:p1' } });
+    fireEvent.change(screen.getByLabelText(m.import_paste()), {
+      target: { value: `fecha,concepto,importe\n2026-11-20,${LONG_LINE},-12.50` },
+    });
+    await screen.findByLabelText(m.title_row({ title: CUT }));
+
+    // The field has the start, so only the end goes below it.
+    expect(titleField(CUT).value).toBe(CUT);
+    expect(screen.getByText(m.title_statement({ text: '… MANDATO 0000123456' }))).toBeTruthy();
+    fireEvent.change(titleField(CUT), { target: { value: 'Comunidad' } });
+    expect(screen.getByText(m.title_statement({ text: LONG_LINE }))).toBeTruthy();
   });
 });

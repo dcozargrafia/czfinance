@@ -83,7 +83,7 @@ export function InboxMovement({
         onChange={() => selection.toggle(row.id)}
         aria-label={m.inbox_select_row({ title })}
       />
-      {/* One shrinkable column, so a long bank text truncates instead of widening the row. */}
+      {/* One shrinkable column, so a long bank text wraps instead of widening the row. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
         {editable ? (
           <TitleField
@@ -95,7 +95,7 @@ export function InboxMovement({
             titles={titles}
           />
         ) : (
-          <p className="text-ink">{title}</p>
+          <p className="wrap-anywhere text-ink">{title}</p>
         )}
         <p className="label-mono flex flex-wrap items-center gap-2 text-muted-foreground">
           <time dateTime={row.bookedOn}>{formatDay(row.bookedOn)}</time>

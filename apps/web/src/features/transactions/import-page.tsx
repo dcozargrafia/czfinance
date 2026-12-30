@@ -95,6 +95,8 @@ export function ImportPage() {
   const titleCandidate = (index: number): TitleCandidate => ({
     statement: previewRows[index]?.title ?? null,
     suggested: previewRows[index]?.suggestedTitle ?? null,
+    // The file only fills the description with a line too long for a title (`splitTitle`).
+    fullText: previewRows[index]?.description ?? null,
   });
   const matchRows = previewRows.map(({ bills, transfers }, index): MatchRow => ({
     rowKey: String(index),
@@ -365,7 +367,7 @@ export function ImportPage() {
                               titles={titles}
                             />
                           ) : (
-                            title
+                            (row.description ?? title)
                           )}
                           {/* The date column drops below sm: it goes under the title, as in the inbox. */}
                           <span className="flex flex-wrap items-center gap-2 empty:hidden">

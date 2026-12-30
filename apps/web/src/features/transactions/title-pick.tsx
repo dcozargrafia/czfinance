@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { m } from '#/shared/i18n';
 import { Badge } from '@dqfinance/ui/badge';
-import { Input } from '@dqfinance/ui/input';
+import { WrappingInput } from '@dqfinance/ui/wrapping-input';
 import { TITLE_MAX } from './csv';
 
 /** What a row about to be booked says about its title: the statement's text and the learned one. */
-export type TitleCandidate = { statement: string | null; suggested?: string | null };
+export type TitleCandidate = {
+  statement: string | null;
+  suggested?: string | null;
+  /** The whole line of a statement whose text is longer than a title, which `statement` cuts (D15). */
+  fullText?: string | null;
+};
 
 /**
  * Title choices for rows about to be booked (#131): the inbox and the import preview. A row shows
@@ -37,9 +42,16 @@ export function useTitlePick(scope?: unknown) {
 
 export type TitlePick = ReturnType<typeof useTitlePick>;
 
+/** What the bank said that the title does not: nothing, the end its title has no room for, or all of it. */
+function unsaidText(title: string, { statement, fullText }: TitleCandidate): string | null {
+  const bankText = fullText ?? statement;
+  if (!bankText || title === bankText) return null;
+  return title && title === statement && bankText.startsWith(title) ? `…${bankText.slice(title.length)}` : bankText;
+}
+
 /**
- * The title field of one row, with its suggestion mark, and the statement's text below it once the
- * title differs, so the user still sees what the bank said. Left empty, it goes back to that text.
+ * The title field of one row, whole on any width (#248), and below it the suggestion mark and the
+ * statement's text once the field does not say all of it. Left empty, it goes back to that text.
  */
 export function TitleField({
   id,
@@ -58,29 +70,27 @@ export function TitleField({
   titles: TitlePick;
 }) {
   const title = titles.titleOf(rowKey, row);
+  const unsaid = unsaidText(title.trim(), row);
   return (
-    // One shrinkable column: an <input> is wide by default and would push the row past a phone's width.
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <Input
-          id={id}
-          aria-label={label}
-          value={title}
-          maxLength={TITLE_MAX}
-          placeholder={placeholder}
-          onChange={(event) => titles.setTitle(rowKey, event.target.value)}
-          onBlur={() => {
-            if (!title.trim()) titles.setTitle(rowKey, row.statement ?? '');
-          }}
-          className="max-w-96 flex-1"
-        />
-        {titles.isSuggested(rowKey, row) && <Badge variant="outline">{m.title_suggested()}</Badge>}
-      </div>
-      {row.statement && title.trim() !== row.statement && (
-        <p className="label-mono truncate text-muted-foreground" title={row.statement}>
-          {m.title_statement({ text: row.statement })}
-        </p>
+      <WrappingInput
+        id={id}
+        aria-label={label}
+        value={title}
+        maxLength={TITLE_MAX}
+        placeholder={placeholder}
+        onChange={(event) => titles.setTitle(rowKey, event.target.value)}
+        onBlur={() => {
+          if (!title.trim()) titles.setTitle(rowKey, row.statement ?? '');
+        }}
+        className="max-w-96"
+      />
+      {titles.isSuggested(rowKey, row) && (
+        <Badge variant="outline" className="justify-self-start">
+          {m.title_suggested()}
+        </Badge>
       )}
+      {unsaid && <p className="text-sm wrap-anywhere text-muted-foreground">{m.title_statement({ text: unsaid })}</p>}
     </div>
   );
 }
