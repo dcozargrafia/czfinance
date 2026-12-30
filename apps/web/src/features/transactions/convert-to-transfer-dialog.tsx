@@ -13,6 +13,7 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { FieldError, FieldGroup } from '@dqfinance/ui/field';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
+import { withSettled } from './settled-recurring';
 import { useConvertToTransfer, type Transaction } from './transactions-api';
 
 /**
@@ -81,10 +82,10 @@ function ConvertToTransferForm({
         ? { transactionId: transaction.id, counterpartTransactionId: counterpart.id }
         : { transactionId: transaction.id, otherSide: other!.ref },
       {
-        onSuccess: () => {
+        onSuccess: ({ settledRecurring }) => {
           close();
           onConverted?.();
-          toast.success(m.toast_transfer_converted());
+          toast.success(withSettled(m.toast_transfer_converted(), settledRecurring));
         },
       },
     );

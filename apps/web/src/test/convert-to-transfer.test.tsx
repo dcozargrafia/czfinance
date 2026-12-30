@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransactionDetailDialog } from '#/features/transactions/transaction-detail-dialog';
 import type { Transaction } from '#/features/transactions/transactions-api';
+import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
 
@@ -165,5 +166,26 @@ describe('converting a movement into a transfer', () => {
     // The movement is gone and the transfer replaced it: every view derived from them is read again.
     await waitFor(() => expect(countOf('balances.$get')).toBeGreaterThan(readsBefore));
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.toast_transfer_converted());
+  });
+
+  it('says which recurring transfer the conversion settled (#242)', async () => {
+    respond('transfers.convert.$post', {
+      transferId: 'transfer-1',
+      settledRecurring: { name: 'Ahorro', dueOn: '2026-12-01', nextDueOn: '2027-01-01' },
+    });
+    renderMovement();
+    const picker = await screen.findByLabelText(m.transactions_convert_to());
+    await screen.findByRole('option', { name: 'Destino · EUR' });
+    fireEvent.change(picker, { target: { value: 'product:p2' } });
+    fireEvent.submit(picker.closest('form')!);
+
+    const settled = m.toast_recurring_settled({
+      name: 'Ahorro',
+      day: formatDay('2026-12-01'),
+      next: formatDay('2027-01-01'),
+    });
+    await waitFor(() =>
+      expect(vi.mocked(toast.success)).toHaveBeenCalledWith(`${m.toast_transfer_converted()} ${settled}`),
+    );
   });
 });

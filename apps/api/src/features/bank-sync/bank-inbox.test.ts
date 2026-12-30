@@ -113,6 +113,7 @@ test('the inbox lists the pending movements of each account with the day, the am
     duplicate: false,
     possibleDuplicate: false,
     bills: [],
+    transfers: [],
     pairRowId: null,
     absorbedInto: null,
     suggestedCategoryId: null,
@@ -215,6 +216,7 @@ test('two halves of the same transfer are suggested, never paired silently (S6)'
     currency: 'EUR',
     from: { bank: 'Openbank', ibanLast4: '1332' },
     to: { bank: 'CaixaBank', ibanLast4: '1332' },
+    recorded: null,
   };
   assert.deepEqual(view.pairs, [expected]);
   const paired = view.groups.flatMap((group) => group.rows).filter((row) => row.pairRowId !== null);

@@ -4,6 +4,8 @@ import { admin, anonymous } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
 
+const DAY_SECONDS = 24 * 60 * 60;
+
 export const SIGN_UP_PATH = '/sign-up/email';
 
 /** Moves a guest's ledger to the account the guest becomes when it signs up. */
@@ -26,6 +28,12 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
       resetPasswordTokenExpiresIn: 3600,
       // Off by default. Someone who resets a password may be doing it because another person has it.
       revokeSessionsOnPasswordReset: true,
+    },
+    session: {
+      // Thirty days without use: some people open the app less than once a week.
+      expiresIn: 30 * DAY_SECONDS,
+      // Better Auth's default too; the number is here so the rule is visible.
+      updateAge: DAY_SECONDS,
     },
     // The limiter only turns on when NODE_ENV is production, and a Worker never sets it:
     // without this the whole auth surface (sign-in, password reset, OAuth registration) is unthrottled.

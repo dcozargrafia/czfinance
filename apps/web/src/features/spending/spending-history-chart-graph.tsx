@@ -95,9 +95,9 @@ export default function SpendingHistoryChartGraph({
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-1" aria-live="polite">
+      <div className="grid gap-1" aria-live="polite" aria-atomic="true">
         <h3 className="type-heading-sm font-medium break-words text-ink">{title}</h3>
-        {hasSummary && (
+        {hasSummary ? (
           <p className="text-sm text-muted-foreground tabular-nums">
             {figures.average === null
               ? m.spending_no_average()
@@ -107,6 +107,9 @@ export default function SpendingHistoryChartGraph({
                 })}{' '}
             {m.spending_month_unfinished({ month: longMonth(month, locale) })}
           </p>
+        ) : (
+          // Read with the name when a row is chosen: the focus stays on the row, below all this.
+          <p className="sr-only">{m.spending_chosen()}</p>
         )}
       </div>
 

@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { fromCents } from '../../shared/money';
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
@@ -12,11 +12,17 @@ import { estimateYield } from '../accounts/product-yield';
 
 /**
  * Every movement of a user, as the pure balance core reads it. `excludeTransferId` leaves one
- * transfer out, so an edit can read the balances it changed from.
+ * transfer out, so an edit can read the balances it changed from, and `excludeTransactionIds` the
+ * movements a transfer is about to replace.
  * shortcut: loads every movement and sums in memory; switch to SQL aggregates when a user has
  * tens of thousands of movements.
  */
-export async function getLedger(db: Db, userId: string, excludeTransferId?: string) {
+export async function getLedger(
+  db: Db,
+  userId: string,
+  excludeTransferId?: string,
+  excludeTransactionIds: string[] = [],
+) {
   const [products, cashWallets, cards, transactions, transfers, adjustments] = await Promise.all([
     db
       .select({
@@ -76,7 +82,12 @@ export async function getLedger(db: Db, userId: string, excludeTransferId?: stri
         occurredAt: transaction.occurredAt,
       })
       .from(transaction)
-      .where(eq(transaction.userId, userId)),
+      .where(
+        and(
+          eq(transaction.userId, userId),
+          excludeTransactionIds.length ? notInArray(transaction.id, excludeTransactionIds) : undefined,
+        ),
+      ),
     db
       .select({
         fromProductId: transfer.fromProductId,

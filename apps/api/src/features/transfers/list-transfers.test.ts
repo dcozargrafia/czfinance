@@ -95,6 +95,9 @@ test('a transfer the inbox booked says so, and a converted one stays converted o
     VALUES ('link-1', 'user-1', 'connection-1', 'hash-1', 'uid-1', 'COP');
     INSERT INTO bank_sync_row (id, user_id, link_id, external_id, type, amount_cents, booked_on, status, transfer_id, created_at)
     VALUES ('row-out', 'user-1', 'link-1', 'ref-out', 'expense', 100, '2026-11-20', 'accepted', 'inbox-1', 1);
+    UPDATE transfer SET bank_lines = json_array(
+      json_object('side', 'from', 'day', '2026-11-20', 'amountCents', 100, 'title', NULL, 'description', NULL,
+        'hasBankId', json('true'), 'booked', json('true'))) WHERE id = 'inbox-1';
   `);
 
   const rows = await listTransfers(createDb(d1), USER_ID, {});

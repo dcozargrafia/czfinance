@@ -111,6 +111,7 @@ const row = (over: Record<string, unknown>) => ({
   duplicate: false,
   possibleDuplicate: false,
   bills: [],
+  transfers: [],
   pairRowId: null,
   ...over,
 });

@@ -104,6 +104,10 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
   }));
 }
 
+/** The movements a transfer replaced, for a reader that only looks: none when there is no snapshot it can read. */
+export const movementsOf = (stored: string | null): ConvertedMovement[] =>
+  (stored && convertedFromSnapshot.safeParse(JSON.parse(stored)).data?.movements) || [];
+
 /**
  * Reads the snapshot back. A transfer that never absorbed a movement has none to restore, and a
  * snapshot written by an older shape is treated the same way rather than restored partially.

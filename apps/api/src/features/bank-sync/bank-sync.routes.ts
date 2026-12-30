@@ -86,7 +86,7 @@ export const bankSyncRoutes = new Hono<AppEnv>()
   // The review inbox (S5, S12): nothing is booked until the user says so.
   .get('/inbox', async (c) => c.json(await getInbox(c.var.db, c.var.userId, c.var.locale)))
   .get('/inbox/count', async (c) => c.json(await countInbox(c.var.db, c.var.userId)))
-  .get('/inbox/pairs', async (c) => c.json({ pairs: await getInboxPairs(c.var.db, c.var.userId) }))
+  .get('/inbox/pairs', async (c) => c.json({ pairs: await getInboxPairs(c.var.db, c.var.userId, c.var.locale) }))
   .post('/inbox/accept', jsonBody(acceptRowsInput), async (c) =>
     c.json(await acceptRows(c.var.db, c.var.userId, c.var.locale, c.req.valid('json'), httpPushEffects(c))),
   )

@@ -187,6 +187,9 @@ const seedInboxRows = (sqlite: DatabaseSync, transferId: string) => {
     VALUES
       ('row-in', '${USER_ID}', 'link-2', 'ref-in', 'income', 10000, '2026-11-21', 'accepted', '${transferId}', 1),
       ('row-out', '${USER_ID}', 'link-1', 'ref-out', 'expense', 10000, '2026-11-20', 'accepted', '${transferId}', 1);
+    UPDATE transfer SET bank_lines = json_array(
+      json_object('side', 'from', 'day', '2026-11-20', 'amountCents', 10000, 'title', NULL, 'description', NULL,
+        'hasBankId', json('true'), 'booked', json('true'))) WHERE id = '${transferId}';
   `);
 };
 

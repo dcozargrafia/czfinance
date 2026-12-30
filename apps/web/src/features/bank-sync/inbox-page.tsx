@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useBillPick } from '#/features/transactions/bill-pick';
+import { useMatchPick } from '#/features/transactions/match-pick';
 import { useTitlePick } from '#/features/transactions/title-pick';
 import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
+import { formatDay } from '#/shared/dates';
 import { isLoading } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
@@ -42,25 +43,36 @@ const accountOf = (group: InboxGroup) => (group.ibanLast4 ? `${group.bank} •�
 /** The suggestion: one transfer, one card, and the way to refuse it. */
 function TransferCard({
   label,
+  recorded,
   onAccept,
   onSplit,
   busy,
 }: {
   label: string;
+  /** The transfer already recorded it looks like: joining it is offered first, and a new one beside it. */
+  recorded?: { note: string; onJoin: () => void };
   onAccept: () => void;
   onSplit: () => void;
   busy: boolean;
 }) {
   return (
     <li className="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <p className="text-ink">{label}</p>
+      <div className="grid gap-1">
+        <p className="text-ink">{label}</p>
+        {recorded && <p className="text-sm text-muted-foreground">{recorded.note}</p>}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={onSplit}>
           {m.inbox_pair_split()}
         </Button>
-        <Button disabled={busy} onClick={onAccept}>
+        {recorded && (
+          <Button variant="outline" disabled={busy} onClick={onAccept}>
+            {m.inbox_pair_another()}
+          </Button>
+        )}
+        <Button disabled={busy} onClick={recorded?.onJoin ?? onAccept}>
           {busy && <Spinner data-icon="inline-start" />}
-          {m.inbox_pair_accept()}
+          {recorded ? m.inbox_pair_is_recorded() : m.inbox_pair_accept()}
         </Button>
       </div>
     </li>
@@ -70,6 +82,9 @@ function TransferCard({
 /** The pair card's label, two accounts and the money between them: "Openbank → CaixaBank, 200.00 EUR". */
 const transferLabel = (from: string, to: string, amountCents: number, currency: string) =>
   m.inbox_pair_label({ from, to, amount: formatMoney(amountCents / 100, currency) });
+
+const recordedNote = ({ from, to, on }: NonNullable<InboxPair['recorded']>) =>
+  m.inbox_pair_recorded({ from, to, day: formatDay(on) });
 
 /** A waiting leg whose other half is booked already: the transfer it completes, as the pair card shows one. */
 type AbsorbedRow = {
@@ -86,8 +101,10 @@ export function InboxPage() {
   const inbox = useInbox();
   const categories = useInboxCategories();
   const titles = useTitlePick();
-  const bills = useBillPick(
-    inbox.data?.groups.flatMap((group) => group.rows.map((row) => ({ rowKey: row.id, bills: row.bills }))) ?? [],
+  const matches = useMatchPick(
+    inbox.data?.groups.flatMap((group) =>
+      group.rows.map(({ id, bills, transfers }) => ({ rowKey: id, bills, transfers })),
+    ) ?? [],
   );
   const accept = useAcceptRows();
   const dismiss = useDismissRows();
@@ -151,8 +168,8 @@ export function InboxPage() {
       // The inbox keeps a recorded movement out of "select all", so it is never converted either.
       .map((row) => ({ ...row, linkId: group.linkId, productId: group.productId, duplicate: row.duplicate })),
   );
-  // A row that is a bill takes the bill's category, so the bulk picker and the accept leave it out.
-  const categoryPicked = categorizableRows(picked, rows).filter((row) => !bills.billOf(row.id));
+  // A row that is a bill takes the bill's category and a transfer has none, so the bulk picker and the accept leave it out.
+  const categoryPicked = categorizableRows(picked, rows).filter((row) => !matches.matchOf(row.id));
 
   function onAccept() {
     setSkipped([]);
@@ -164,16 +181,18 @@ export function InboxPage() {
         return title ? [[row.id, title]] : [];
       }),
     );
-    const chosenBills = Object.fromEntries(
-      picked.flatMap((row) => {
-        const bill = bills.billOf(row.id);
-        return bill ? [[row.id, bill]] : [];
-      }),
-    );
+    const chosenBills: Record<string, string> = {};
+    const chosenTransfers: Record<string, string> = {};
+    for (const { id } of picked) {
+      const match = matches.sentMatch(id);
+      if (match && 'bill' in match) chosenBills[id] = match.bill;
+      if (match && 'transfer' in match) chosenTransfers[id] = match.transfer;
+    }
     accept.mutate(
       {
         rowIds: selected,
         ...(Object.keys(chosenBills).length > 0 ? { bills: chosenBills } : {}),
+        ...(Object.keys(chosenTransfers).length > 0 ? { transfers: chosenTransfers } : {}),
         ...(Object.keys(chosenTitles).length > 0 ? { titles: chosenTitles } : {}),
         ...(categoryIds ? { categoryIds } : {}),
       },
@@ -207,6 +226,19 @@ export function InboxPage() {
     );
   }
 
+  /** Both rows are the two sides of a transfer the user recorded, so nothing new is booked (#242). */
+  function onAcceptRecorded({ expenseRowId, incomeRowId, recorded }: InboxPair) {
+    accept.mutate(
+      { rowIds: [expenseRowId, incomeRowId], transfers: recorded!.picks },
+      {
+        onSuccess: (result) => {
+          setSkipped(result.skipped);
+          if (result.accepted) toast.success(m.toast_inbox_pair_recorded());
+        },
+      },
+    );
+  }
+
   /** Carries the waiting leg into the transfer that already holds its other half (S3). */
   function onAbsorb(entry: AbsorbedRow) {
     acceptInto.mutate(
@@ -237,7 +269,15 @@ export function InboxPage() {
                     <TransferCard
                       key={pair.expenseRowId}
                       label={transferLabel(pair.from.bank, pair.to.bank, pair.amountCents, pair.currency)}
-                      busy={acceptPair.isPending}
+                      recorded={
+                        pair.recorded
+                          ? {
+                              note: recordedNote(pair.recorded),
+                              onJoin: () => onAcceptRecorded(pair),
+                            }
+                          : undefined
+                      }
+                      busy={acceptPair.isPending || accept.isPending}
                       onAccept={() => onAcceptPair(pair)}
                       onSplit={() => setSplit((current) => [...current, pair.expenseRowId])}
                     />
@@ -296,7 +336,7 @@ export function InboxPage() {
                               selection={selection}
                               categories={categories}
                               titles={titles}
-                              bills={bills}
+                              matches={matches}
                             />
                           ))}
                         </ul>
@@ -332,7 +372,7 @@ export function InboxPage() {
         rows={rows}
         categoryPicked={categoryPicked}
         categories={categories}
-        bills={bills.pickedBills(selected)}
+        matches={matches.pickedMatches(selected)}
         listRef={pageRef}
         accept={{ run: onAccept, isPending: accept.isPending, error: accept.error }}
         dismiss={{ run: onDismiss, isPending: dismiss.isPending, error: dismiss.error }}

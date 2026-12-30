@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { ArrowDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SetBudget } from '#/features/budgets/budget-dialogs';
 import { useBudgets, type Budget } from '#/features/budgets/budgets-api';
@@ -7,12 +8,14 @@ import { useSettings } from '#/features/settings/settings-api';
 import { m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
+import { Button } from '@dqfinance/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { withBudgets, type BudgetedBlock } from './budgeted-spending';
 import { CategoryFigures } from './category-figures';
+import { backToRow, revealChart } from './reveal-chart';
 import { useSpendingHistory, type SpendingHistory } from './spending-api';
 import { SpendingHistoryChart } from './spending-history-chart';
 import { SpendingHistoryTable } from './spending-history-table';
@@ -32,27 +35,62 @@ function CurrencySpending({
 }) {
   // A link can name a category that spent nothing in this period: the total answers instead.
   const selected = block.categories.find((row) => row.categoryId === categoryId);
+  const selectedId = selected?.categoryId;
+
+  const detailRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const isChoosing = useRef(false);
+  const revealChoice = () => {
+    if (isChoosing.current && detailRef.current) revealChart(detailRef.current);
+    isChoosing.current = false;
+  };
+  // After the figures render, so the chart is measured with them. Only a choice made in the table
+  // moves the page here: one that comes from a link has its own scroll, on arrival.
+  useEffect(revealChoice, [selectedId]);
+
+  const choose = (id: string | undefined) => {
+    isChoosing.current = true;
+    // The row on screen is already in the chart: no change will run the effect.
+    if (id === selectedId) revealChoice();
+    onSelect(id);
+  };
 
   return (
     <Section label={block.currency}>
       <div className="grid gap-8">
-        <SpendingHistoryChart
-          title={selected?.name ?? m.spending_everything()}
-          currency={block.currency}
-          month={history.month}
-          earlierMonths={history.earlierMonths}
-          figures={selected ?? block.total}
-          budget={selected?.budget?.limit}
-          hasSummary={!selected}
-        />
-        {selected && <CategoryFigures row={selected} currency={block.currency} month={history.month} />}
-        <SpendingHistoryTable
-          block={block}
-          month={history.month}
-          earlierMonths={history.earlierMonths}
-          selectedId={selected?.categoryId}
-          onSelect={onSelect}
-        />
+        <div ref={detailRef} className="grid min-w-0 gap-8">
+          <SpendingHistoryChart
+            title={selected?.name ?? m.spending_everything()}
+            currency={block.currency}
+            month={history.month}
+            earlierMonths={history.earlierMonths}
+            figures={selected ?? block.total}
+            budget={selected?.budget?.limit}
+            hasSummary={!selected}
+          />
+          {selected && <CategoryFigures row={selected} currency={block.currency} month={history.month} />}
+        </div>
+        {selected && (
+          // A phone leaves the list to show the chart; a wide screen has it right below.
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-self-start sm:hidden"
+            onClick={() => listRef.current && backToRow(listRef.current)}
+          >
+            {m.spending_back_to_list()}
+            <ArrowDown aria-hidden />
+          </Button>
+        )}
+        <div ref={listRef} className="min-w-0">
+          <SpendingHistoryTable
+            block={block}
+            month={history.month}
+            earlierMonths={history.earlierMonths}
+            selectedId={selectedId}
+            onSelect={choose}
+          />
+        </div>
       </div>
     </Section>
   );
@@ -60,7 +98,7 @@ function CurrencySpending({
 
 /**
  * Brings the block of a link's category into view when others come before it. Only on arrival: a
- * choice made on the page leaves the page where it is.
+ * choice made in the table has its own scroll, `revealChart`.
  */
 function useArrivalScroll(currency: string | undefined, currencies: string[] | undefined) {
   const [arrivedAt] = useState(currency);

@@ -7,7 +7,7 @@ import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import { CategoryField, useCategoryPick, type CategoryRow } from '#/features/transactions/category-pick';
-import { BillField, type BillPick } from '#/features/transactions/bill-pick';
+import { MatchField, type MatchPick } from '#/features/transactions/match-pick';
 import type { InboxRow } from './inbox-api';
 
 /** The visible name of a staged movement: its text, else the kind in the reader's language. */
@@ -63,17 +63,17 @@ export function InboxMovement({
   selection,
   categories,
   titles,
-  bills,
+  matches,
 }: {
   row: InboxRow;
   selection: RowSelection;
   categories: InboxCategories;
   titles: TitlePick;
-  bills: BillPick;
+  matches: MatchPick;
 }) {
   const title = titleOf(row);
-  // A charge that is a bill takes the bill's name and category, so it has neither field.
-  const editable = categorizable(row) && !bills.billOf(row.id);
+  // A charge that is a bill takes the bill's name and category, and a transfer has none: neither field.
+  const editable = categorizable(row) && !matches.matchOf(row.id);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <SelectionTick
@@ -102,16 +102,15 @@ export function InboxMovement({
           {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
           {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
         </p>
-        {row.bills.length > 0 && (
-          <BillField
-            id={`inbox-bill-${row.id}`}
-            row={{ rowKey: row.id, bills: row.bills }}
-            title={title}
-            amount={row.amountCents / 100}
-            currency={row.currency}
-            picks={bills}
-          />
-        )}
+        <MatchField
+          id={`inbox-match-${row.id}`}
+          row={{ rowKey: row.id, bills: row.bills, transfers: row.transfers }}
+          type={row.type}
+          title={title}
+          amount={row.amountCents / 100}
+          currency={row.currency}
+          picks={matches}
+        />
         {editable && (
           <div className="pt-1">
             <CategoryField

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { toast } from 'sonner';
-import { billSummary, type BillMatch } from '#/features/transactions/bill-pick';
+import { matchSummary, type PickedMatches } from '#/features/transactions/match-pick';
 import type { RowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { ExplainedAction, SelectionActions, SelectionMore } from '#/shared/ui/selection-actions';
@@ -44,7 +44,7 @@ export function InboxSelection({
   rows,
   categoryPicked,
   categories,
-  bills,
+  matches,
   listRef,
   accept,
   dismiss,
@@ -56,8 +56,8 @@ export function InboxSelection({
   /** The ticked rows that can take a category. */
   categoryPicked: InboxRow[];
   categories: InboxCategories;
-  /** The recurring expenses the ticked rows are. */
-  bills: BillMatch[];
+  /** The recurring expenses and the transfers the ticked rows are. */
+  matches: PickedMatches;
   listRef: RefObject<HTMLElement | null>;
   accept: Action;
   dismiss: Action;
@@ -92,7 +92,7 @@ export function InboxSelection({
       selection={selection}
       count={count}
       listRef={listRef}
-      note={billSummary(bills)}
+      note={matchSummary(matches)}
       error={(accept.error ?? dismiss.error)?.message}
     >
       <SelectionMore>

@@ -70,7 +70,7 @@
   "error_transaction_from_transfer": "Una transferencia creó este movimiento; no se puede cambiar por separado.",
   "error_transaction_installment_not_convertible": "Una compra en cuotas no puede convertirse en una transferencia.",
   "error_transaction_recurring_not_convertible": "Un movimiento de un gasto recurrente no puede convertirse en una transferencia.",
-  "error_transaction_card_charge_not_convertible": "Un cargo de tarjeta es deuda, no salida de dinero, así que no puede convertirse en una transferencia.",
+  "error_transaction_card_charge_not_convertible": "Una compra con tarjeta es deuda, no salida de dinero, así que no puede convertirse en una transferencia. Solo el pago de la tarjeta puede.",
   "error_statement_dates_required": "Esta tarjeta no tiene día de corte o de pago: indica las fechas del extracto.",
   "error_network": "No hay respuesta. Comprueba tu conexión.",
   "error_generic": "Algo falló. Intenta de nuevo.",
@@ -385,6 +385,8 @@
   "spending_next_month": "Mes siguiente",
   "spending_total": "Total",
   "spending_hint": "Elige una categoría para ver su gráfica y su presupuesto, o una cantidad para ver sus movimientos.",
+  "spending_back_to_list": "Volver a la lista",
+  "spending_chosen": "Su gráfica y sus cifras están encima de la tabla.",
   "spending_everything": "Todo el gasto",
   "spending_period": "{count} meses",
   "spending_average": "Media",
@@ -493,10 +495,10 @@
   "transactions_merge": "Fusionar en transferencia",
   "transactions_merge_pick_two": "Marca el gasto y el ingreso que son la otra pata entre sí.",
   "transactions_merge_select": "Seleccionar {title}",
-  "transactions_merge_not_convertible": "Uno de los dos no puede ser transferencia: una compra en cuotas, el movimiento de un gasto recurrente, un cargo de tarjeta o la comisión de una transferencia.",
+  "transactions_merge_not_convertible": "Uno de los dos no puede ser transferencia: una compra en cuotas, el movimiento de un gasto recurrente o la comisión de una transferencia.",
   "transactions_merge_types": "Para fusionar hace falta un gasto y un ingreso.",
   "transactions_merge_amount": "Los dos movimientos deben ser de la misma cantidad.",
-  "transactions_merge_currency": "Los dos lados deben estar en la misma moneda.",
+  "transactions_merge_currency": "Los dos movimientos deben estar en la misma moneda, salvo que paguen una tarjeta.",
   "transactions_excluded_badge": "No cuenta",
   "transactions_excluded_toggle": "No contar en ingresos ni gastos",
   "transactions_excluded_sr": "No cuenta en ingresos ni gastos",
@@ -1135,6 +1137,8 @@
   "error_bill_changed": "Un gasto recurrente cambió mientras tanto; revisa de nuevo esos cargos.",
   "error_bill_paid_twice": "Dos cargos no pueden ser el mismo pago de un gasto recurrente. Marca uno como otro gasto.",
   "error_bill_earlier_due": "Ese gasto recurrente tiene un vencimiento anterior pendiente. Acepta su cargo junto con este, u omite esa fecha en Recurrentes.",
+  "error_transfer_match_changed": "Una transferencia cambió mientras tanto; revisa de nuevo esos movimientos.",
+  "error_transfer_match_twice": "Dos movimientos no pueden ser el mismo lado de una transferencia. Marca uno como otro movimiento.",
   "bill_row": "Gasto recurrente de {title}",
   "bill_pays": "Paga {name}, vence el {day}",
   "bill_recorded": "Es {name}, ya apuntado el {day}",
@@ -1172,6 +1176,51 @@
       }
     }
   ],
+  "match_row": "Qué es {title}",
+  "match_none": "Es otro movimiento",
+  "transfer_maybe": "¿Transferencia?",
+  "transfer_match_to": "Es la transferencia a {other}, apuntada el {day}",
+  "transfer_match_from": "Es la transferencia desde {other}, apuntada el {day}",
+  "transfer_match_receives": "Es la transferencia desde {other}, en camino desde el {day}",
+  "transfer_match_pays_card": "Paga la tarjeta {other}, apuntado allí el {day}",
+  "transfer_match_card_paid": "Es el pago de esta tarjeta desde {other}, apuntado el {day}",
+  "transfer_match_recorded_hint": "La transferencia ya lo cuenta, así que no se añade ningún movimiento.",
+  "transfer_match_payment_hint": "Los dos movimientos pasan a ser una transferencia: ni gasto ni ingreso. Una devolución no es un pago.",
+  "transfer_summary_recorded": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} movimiento ya es una transferencia, así que no se añade.",
+        "countPlural=other": "{count} movimientos ya son transferencias, así que no se añaden."
+      }
+    }
+  ],
+  "transfer_summary_payments": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} pago de tarjeta pasa a ser una transferencia.",
+        "countPlural=other": "{count} pagos de tarjeta pasan a ser transferencias."
+      }
+    }
+  ],
+  "import_matched": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} es parte de una transferencia.",
+        "countPlural=other": "{count} son parte de transferencias."
+      }
+    }
+  ],
+  "inbox_pair_recorded": "Parece la transferencia {from} → {to} que apuntaste el {day}.",
+  "inbox_pair_is_recorded": "Es esa",
+  "inbox_pair_another": "Es otra transferencia",
+  "toast_inbox_pair_recorded": "Unido a la transferencia que ya tenías apuntada.",
+  "toast_recurring_settled": "{name}, del {day}, queda saldada. Próxima: {next}.",
   "source_closed_mark": "cerrada",
   "transactions_closed_source": "Su cuenta está cerrada: el importe, la fecha y la cuenta no cambian. Reábrela para cambiarlos.",
   "transfers_closed_source": "Una de sus cuentas está cerrada, así que solo cambia la nota. Reábrela para cambiar el resto.",

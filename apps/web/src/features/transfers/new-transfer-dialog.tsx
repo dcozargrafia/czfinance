@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@dqfinance/ui/spinner';
 import { toast } from 'sonner';
 import { arrivedApart, transferPatch } from './transfer-patch';
+import { withSettled } from '#/features/transactions/settled-recurring';
 import { useCreateTransfer, useUpdateTransfer, type Transfer } from './transfers-api';
 
 /** What a debt still asks for, in its own currency. */
@@ -115,9 +116,9 @@ export function TransferForm({
         sentAt: movementDayToIso(day),
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ settledRecurring }) => {
           close();
-          toast.success(m.toast_transfer_created());
+          toast.success(withSettled(m.toast_transfer_created(), settledRecurring));
         },
       },
     );

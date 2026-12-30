@@ -10,6 +10,7 @@ import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenedDueDate } from '../recurring-expenses/next-due-date';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
+import { isBookedByInbox } from './bank-lines';
 import { bankChargesOf, type BankCharges } from './bank-charges';
 import { transferType, TRANSFER_TYPES } from './transfer-type';
 import { transfer } from './transfer.schema';
@@ -174,7 +175,8 @@ export async function listTransfersPage(db: Db, userId: string, input: z.infer<t
       // Undo is offered only for a transfer that absorbed a movement (S5).
       converted: t.convertedFrom !== null,
       // The other origin: a transfer the inbox booked, whose rows go back to waiting when it is undone.
-      fromInbox: fromInboxIds.has(t.id),
+      // One recorded by hand that a charge joined is not: it is deleted, and the charge goes back (#242).
+      fromInbox: fromInboxIds.has(t.id) && isBookedByInbox(t.bankLines),
       /**
        * The bank charges behind it, and where they go if it is deleted or undone: back to the `inbox`, or
        * `lost` because their bank is no longer connected. One recorded elsewhere is in neither.

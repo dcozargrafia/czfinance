@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { isoDate, isoDateTime } from '../../shared/dates';
@@ -6,7 +7,7 @@ import { AppError } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
 import { moneyAmount, toCents } from '../../shared/money';
 import { assertSourceOpen, openSourcesGuard } from '../accounts/open-guard';
-import { resolveSource, sourceColumns, sourceRef, type SourceRef } from '../accounts/source';
+import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName, systemCategoryId } from '../categories/system-categories';
 import { requireSettings } from '../settings/get-settings';
@@ -14,17 +15,31 @@ import type { PushEffects } from '../push/send-push';
 import { matchBills } from '../recurring-expenses/bill-match';
 import {
   advanceBill,
+  billQueries,
   isBillGuard,
   joinCharge,
-  loadBills,
   planBills,
   toBillMatchView,
+  toSourceBills,
   type BillMatchView,
-  type SourceBills,
 } from '../recurring-expenses/bill-payments';
-import { heldCharges } from './held-charges';
+import { lineSide } from '../transfers/bank-lines';
+import { cardPayment } from '../transfers/card-payment';
+import {
+  cardPaymentsQuery,
+  joinLine,
+  planTransfers,
+  toCardPayments,
+  toTransferLegs,
+  toTransferMatchView,
+  transferLegsQuery,
+  unchangedGuard,
+  type TransferMatchView,
+} from '../transfers/transfer-legs';
+import { matchTransfers } from '../transfers/transfer-match';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
-import { dayOf, dayWindow, duplicateFlags, instantOfDay, type MovementFingerprint } from './duplicate.ts';
+import { dayOf, duplicateFlags, instantOfDay } from './duplicate.ts';
+import { chunks, joinedOnCards, movementsQuery, takenIdsQuery, toFingerprints } from './recorded-movements';
 import { categorySuggestion } from './suggest-category';
 import { statementText } from './suggest-key';
 import { titleSuggestion } from './suggest-title';
@@ -70,6 +85,14 @@ export const importTransactionsInput = z.object({
           .describe(
             "The key of one of the row's bills in the preview, only when the user agrees the charge is that bill. It then takes the bill's name and category.",
           ),
+        transfer: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(
+            "The key of one of the row's transfers in the preview, only when the user agrees the row is that transfer. No movement is created for it. Never together with bill.",
+          ),
       }),
     )
     .min(1)
@@ -111,10 +134,23 @@ export type ImportRowView = {
   possibleDuplicate: boolean;
   /** The recurring expenses this charge may be: one that waits, or one already recorded (#171). */
   bills: BillMatchView[];
+  /** The transfers this row may be a side of: one already recorded (#242), or a card payment with its other movement (#244). */
+  transfers: TransferMatchView[];
 };
 
-/** `joined` counts the charges that went into an expense already recorded, so nothing new was created. */
-export type ImportView = { created: number; joined: number; skipped: number; rows: ImportRowView[] };
+/**
+ * `joined` counts the charges that went into an expense already recorded, and `matched` the rows that are
+ * a side of a transfer: neither created a movement.
+ */
+export type ImportView = { created: number; joined: number; matched: number; skipped: number; rows: ImportRowView[] };
+
+/** What a caller that imports or previews several accounts at once reads only once. */
+export type ImportContext = {
+  timezone: string;
+  suggestTitle: Awaited<ReturnType<typeof titleSuggestion>>;
+  /** The system category of each type, filled in as the accounts need them. A caller with a context learns the suggested ones itself. */
+  systemCategories: Map<'income' | 'expense', ResolvedCategory>;
+};
 
 type ParsedRow = {
   type: 'income' | 'expense';
@@ -128,6 +164,7 @@ type ParsedRow = {
   categoryId?: string;
   externalId: string | null;
   bill?: string;
+  transfer?: string;
 };
 
 /**
@@ -137,7 +174,8 @@ type ParsedRow = {
  *
  * A charge that may be a recurring expense says so in `bills`, and is that bill only when the row
  * picks it: it pays a due date, or joins the expense already recorded from it. Without a pick it is
- * an expense of its own (design D11).
+ * an expense of its own (design D11). A row that may be a side of a transfer works the same with
+ * `transfers`: picked, it creates no movement, because the transfer already counts that money (D3).
  */
 export async function importTransactions(
   db: Db,
@@ -145,12 +183,14 @@ export async function importTransactions(
   locale: Locale,
   input: ImportTransactionsCommand,
   effects?: PushEffects,
+  context?: ImportContext,
 ): Promise<ImportView> {
   const [source, { timezone }] = await Promise.all([
     resolveSource(db, userId, input.source),
-    requireSettings(db, userId),
+    context ?? requireSettings(db, userId),
   ]);
   assertSourceOpen(source);
+  if (input.rows.some((row) => row.bill && row.transfer)) throw new AppError('invalid_input');
   const rows: ParsedRow[] = input.rows.map((row) => ({
     type: row.type,
     amount: row.amount,
@@ -162,26 +202,29 @@ export async function importTransactions(
     categoryId: row.categoryId,
     externalId: row.externalId || null,
     bill: row.bill,
+    transfer: row.transfer,
   }));
   const days = rows.map((row) => dayOf(timezone, row.at));
+  const sorted = [...days].sort();
+  const span = { first: sorted[0]!, last: sorted.at(-1)! };
 
-  const [recorded, takenExternalIds, categories, sourceBills] = await Promise.all([
-    existingMovements(db, userId, source.ref, rows, timezone),
-    externalIdsTaken(db, userId, rows),
-    categoriesOf(db, userId, locale, rows),
-    loadBills(
-      db,
-      userId,
-      source,
-      timezone,
-      days.reduce((first, day) => (day < first ? day : first)),
-    ),
+  const categories = await categoriesOf(db, userId, locale, rows, context?.systemCategories);
+  // One query for D1, which counts them per request: the inbox runs this once for each of its accounts.
+  const [movements, takenIds, bills, linked, legs, payments] = await db.batch([
+    movementsQuery(db, userId, source.ref, rows, timezone),
+    takenIdsQuery(db, userId, rows),
+    ...billQueries(db, userId, source, timezone, span.first),
+    transferLegsQuery(db, userId, source, timezone, span),
+    cardPaymentsQuery(db, userId, source, timezone, span, rows),
   ]);
-  const existing = [...recorded, ...joinedOnCards(sourceBills, source.ref)];
-  const suggestTitle = input.dryRun ? await titleSuggestion(db, userId) : undefined;
-  // The inbox names every row's category and brings its own suggestion, so its dry runs skip this read.
+  const sourceBills = toSourceBills(timezone, bills, linked);
+  const transferLegs = toTransferLegs(source, timezone, legs);
+  const cardPayments = toCardPayments(source, timezone, payments);
+  const existing = [...toFingerprints(movements), ...joinedOnCards(sourceBills, source.ref), ...transferLegs.recorded];
+  const suggestTitle = input.dryRun ? (context?.suggestTitle ?? (await titleSuggestion(db, userId))) : undefined;
+  // The inbox brings its own suggestion, so its dry runs skip this read.
   const suggestCategory =
-    input.dryRun && rows.some((row) => !row.categoryId) ? await categorySuggestion(db, userId) : undefined;
+    input.dryRun && !context && rows.some((row) => !row.categoryId) ? await categorySuggestion(db, userId) : undefined;
   // Every rule that recognises a movement reads its statement text, whatever title it is booked with.
   const statements = rows.map(statementText);
   const verdicts = duplicateFlags(
@@ -195,7 +238,7 @@ export async function importTransactions(
     })),
     existing,
     timezone,
-    takenExternalIds,
+    takenIds.map(({ externalId }) => externalId),
   );
   const billsOfRow = matchBills(
     rows.map((row, index) =>
@@ -209,10 +252,27 @@ export async function importTransactions(
     ),
     sourceBills.bills,
   );
+  const charges = rows.map((row, index) =>
+    verdicts[index]!.duplicate ? null : { type: row.type, day: days[index]!, amountCents: row.amountCents },
+  );
+  const paymentsOfRow = matchTransfers(charges, cardPayments);
+  const transfersOfRow = matchTransfers(charges, transferLegs.legs).map((own, index) => [
+    // Money that may be a bill or a transfer is a guess either way, so neither is preselected.
+    ...own.map((match) => ({ ...match, suggested: match.suggested && billsOfRow[index]!.length === 0 })),
+    // A refund looks the same as a payment, so only the user says which one it is (#244).
+    ...paymentsOfRow[index]!.map((match) => ({ ...match, suggested: false })),
+  ]);
+  const billViews = billsOfRow.map((own, index) =>
+    own.map((bill) => ({ ...toBillMatchView(bill), suggested: bill.suggested && transfersOfRow[index]!.length === 0 })),
+  );
   // A row the import skips pays nothing, so an accept that is retried does not fail on its bill.
   const plan = planBills(
     rows.map((row, index) => (verdicts[index]!.duplicate ? undefined : row.bill)),
     billsOfRow,
+  );
+  const picks = planTransfers(
+    rows.map((row, index) => (verdicts[index]!.duplicate ? undefined : row.transfer)),
+    transfersOfRow,
   );
   const preview = rows.map((row, index) => ({
     type: row.type,
@@ -226,14 +286,15 @@ export async function importTransactions(
     suggestedCategoryId: row.categoryId ? null : (suggestCategory?.(statements[index]!) ?? null),
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
-    bills: billsOfRow[index]!.map(toBillMatchView),
+    bills: billViews[index]!,
+    transfers: transfersOfRow[index]!.map(toTransferMatchView),
   }));
-  if (input.dryRun) return { created: 0, joined: 0, skipped: 0, rows: preview };
+  if (input.dryRun) return { created: 0, joined: 0, matched: 0, skipped: 0, rows: preview };
 
   const billCategory = new Map(sourceBills.bills.map((bill) => [bill.id, bill.categoryId]));
   const fresh = rows.flatMap((row, index) => {
     const pick = plan.picks[index];
-    if (verdicts[index]!.duplicate || pick?.movement) return [];
+    if (verdicts[index]!.duplicate || pick?.movement || picks[index]) return [];
     // A charge that pays a bill is booked as confirming it would: its name, its category, its link.
     const booked = pick
       ? {
@@ -249,9 +310,28 @@ export async function importTransactions(
     const movement = plan.picks[index]?.movement;
     return movement ? [{ row, movement: sourceBills.movements.get(movement.id)! }] : [];
   });
+  const matchStatements = rows.flatMap((row, index): BatchItem<'sqlite'>[] => {
+    const leg = picks[index];
+    if (!leg) return [];
+    if (leg.payment) {
+      const movement = { ...row, occurredAt: row.at, categoryId: categories[index]!.id };
+      return cardPayment(db, userId, source, movement, leg.payment);
+    }
+    const line = {
+      side: lineSide(row.type),
+      day: days[index]!,
+      amountCents: row.amountCents,
+      title: statements[index]!.title,
+      description: row.description,
+      hasBankId: row.externalId !== null,
+      booked: false,
+    };
+    return [joinLine(db, userId, leg.transfer.id, line, row.externalId, timezone)];
+  });
+  const matched = picks.filter((leg) => leg !== undefined);
   // D1 allows 100 bound parameters per statement, so the rows go in chunks; one batch keeps them atomic.
-  if (fresh.length || joins.length) {
-    const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row));
+  if (fresh.length || joins.length || matched.length) {
+    const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row, timezone));
     const inserts = chunks(fresh, ROWS_PER_STATEMENT).map((chunk) =>
       db.insert(transaction).values(
         chunk.map(({ row, title, categoryId, recurringExpenseId, paidDueOn }) => ({
@@ -272,8 +352,19 @@ export async function importTransactions(
       ),
     );
     const advances = plan.advances.map((advance) => advanceBill(db, userId, advance));
-    const [, ...results] = await db
-      .batch([openSourcesGuard(db, userId, { sources: [source.ref] }), ...joinStatements, ...inserts, ...advances])
+    const guard = openSourcesGuard(db, userId, {
+      sources: [source.ref],
+      transactionIds: matched.flatMap(({ payment }) => (payment ? [payment.id] : [])),
+    });
+    const [, , ...results] = await db
+      .batch([
+        guard,
+        unchangedGuard(db, userId, matched),
+        ...joinStatements,
+        ...inserts,
+        ...advances,
+        ...matchStatements,
+      ])
       .catch((error: unknown) => {
         throw isBillGuard(error) ? new AppError('bill_changed', 409) : error;
       });
@@ -292,23 +383,11 @@ export async function importTransactions(
   return {
     created: fresh.length,
     joined: joins.length,
-    skipped: rows.length - fresh.length - joins.length,
+    matched: matched.length,
+    skipped: rows.length - fresh.length - joins.length - matched.length,
     rows: preview,
   };
 }
-
-/**
- * The bills paid with a debit card whose charge the account's statement already brought: they stay on
- * the card, so the account's own movements miss them and importing again would record them twice.
- */
-const joinedOnCards = ({ movements }: SourceBills, ref: SourceRef): MovementFingerprint[] =>
-  [...movements.values()]
-    .filter((movement) => ref.type === 'product' && movement.cardId !== null && movement.statementTitle !== null)
-    .map((movement) => ({
-      amountCents: movement.amountCents,
-      occurredAt: movement.occurredAt,
-      ...statementText({ type: 'expense', ...movement }),
-    }));
 
 /** A calendar date is the day it is in the user's timezone; a datetime keeps its instant. */
 const parseOccurredAt = (value: string, timeZone: string) =>
@@ -317,83 +396,19 @@ const parseOccurredAt = (value: string, timeZone: string) =>
 /** 17 bound columns per row (the category, the bill and its due date, the statement text and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
 const ROWS_PER_STATEMENT = 5;
 
-const chunks = <T>(rows: T[], size: number) =>
-  Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
-
-/** One source's movements, narrowed to the calendar days the batch touches, in the user's timezone. */
-async function existingMovements(
-  db: Db,
-  userId: string,
-  ref: SourceRef,
-  rows: ParsedRow[],
-  timeZone: string,
-): Promise<MovementFingerprint[]> {
-  const window = dayWindow(
-    timeZone,
-    rows.map((row) => row.at),
-  );
-
-  const movements = await db
-    .select({
-      type: transaction.type,
-      amountCents: transaction.amountCents,
-      occurredAt: transaction.occurredAt,
-      title: transaction.title,
-      statementTitle: transaction.statementTitle,
-      description: transaction.description,
-    })
-    .from(transaction)
-    .where(
-      and(
-        eq(transaction.userId, userId),
-        ref.type === 'product'
-          ? eq(transaction.productId, ref.id)
-          : ref.type === 'card'
-            ? eq(transaction.cardId, ref.id)
-            : eq(transaction.cashWalletId, ref.id),
-        gte(transaction.occurredAt, window.start),
-        lt(transaction.occurredAt, window.end),
-      ),
-    );
-  // A renamed movement is still the statement line it came from.
-  return movements.map((movement) => ({
-    amountCents: movement.amountCents,
-    occurredAt: movement.occurredAt,
-    ...statementText(movement),
-  }));
-}
-
-/**
- * The bank ids of this batch that the user already has recorded, on any source and any day: a bank
- * id identifies the movement on its own, so the fingerprint day window cannot narrow it. A charge
- * inside a transfer is recorded too, although it has no movement (#191, #220).
- */
-async function externalIdsTaken(db: Db, userId: string, rows: ParsedRow[]): Promise<string[]> {
-  const ids = [...new Set(rows.flatMap((row) => (row.externalId ? [row.externalId] : [])))];
-  if (!ids.length) return [];
-  // One of D1's 100 binds is reserved for the owner.
-  const [held, ...found] = await Promise.all([
-    db.all<{ externalId: string }>(sql`
-      select value as externalId from json_each(${JSON.stringify(ids)})
-      where value in (select external_id from ${heldCharges(userId)})
-    `),
-    ...chunks(ids, 99).map((chunk) =>
-      db
-        .select({ externalId: transaction.externalId })
-        .from(transaction)
-        .where(and(eq(transaction.userId, userId), inArray(transaction.externalId, chunk))),
-    ),
-  ]);
-  return [...held, ...found.flat()].flatMap((row) => (row.externalId ? [row.externalId] : []));
-}
-
 type ResolvedCategory = { id: string; name: string };
 
 /**
  * The category each row is booked in, in row order: the one it names, else the system "Other
  * expenses" / "Other income", created on first use and translated on read.
  */
-async function categoriesOf(db: Db, userId: string, locale: Locale, rows: ParsedRow[]) {
+async function categoriesOf(
+  db: Db,
+  userId: string,
+  locale: Locale,
+  rows: ParsedRow[],
+  others: Map<'income' | 'expense', ResolvedCategory> = new Map(),
+) {
   const chosen = [...new Set(rows.flatMap((row) => (row.categoryId ? [row.categoryId] : [])))];
   // One of D1's 100 binds is reserved for the owner.
   const found = await Promise.all(
@@ -405,7 +420,6 @@ async function categoriesOf(db: Db, userId: string, locale: Locale, rows: Parsed
     ),
   );
   const byId = new Map(found.flat().map((row) => [row.id, row]));
-  const others = new Map<'income' | 'expense', ResolvedCategory>();
 
   const resolved: ResolvedCategory[] = [];
   for (const row of rows) {
