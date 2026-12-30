@@ -11,6 +11,7 @@ import { useSetTransactionsCategory, useSetTransactionsExcluded, type Transactio
 /** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
 const mergeProblems: Record<MergeProblem, () => string> = {
   count: m.transactions_merge_pick_two,
+  card_purchase: m.error_transaction_card_charge_not_convertible,
   not_convertible: m.transactions_merge_not_convertible,
   types: m.transactions_merge_types,
   amount: m.transactions_merge_amount,

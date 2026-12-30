@@ -21,9 +21,9 @@ import { PageHeader, Section, Sections } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import { Textarea } from '@dqfinance/ui/textarea';
-import { BillField, BillSummary, useBillPick } from './bill-pick';
 import { BulkCategoryDialog, CategoryField, useCategoryPick, type CategoryRow } from './category-pick';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
+import { MatchField, MatchSummary, useMatchPick, type MatchRow } from './match-pick';
 import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
 import { useImportPreview, useImportTransactions, type ImportInput } from './transactions-api';
 
@@ -96,19 +96,21 @@ export function ImportPage() {
     statement: previewRows[index]?.title ?? null,
     suggested: previewRows[index]?.suggestedTitle ?? null,
   });
-  const bills = useBillPick(
-    previewRows.map((row, index) => ({ rowKey: String(index), bills: row.bills })),
-    statementKey,
-  );
+  const matchRows = previewRows.map(({ bills, transfers }, index): MatchRow => ({
+    rowKey: String(index),
+    bills,
+    transfers,
+  }));
+  const matches = useMatchPick(matchRows, statementKey);
   const categories = useCategoryPick(statementKey);
   const categoryRow = (index: number): CategoryRow => ({
     rowKey: String(index),
     type: previewRows[index]!.type,
     suggested: previewRows[index]!.suggestedCategoryId,
   });
-  // The ticks only give categories: a duplicate is not imported, and a bill's charge takes the bill's.
+  // The ticks only give categories: a duplicate is not imported, a bill's charge takes the bill's, and a transfer has none.
   const tickable = previewRows.flatMap((row, index) =>
-    row.duplicate || bills.billOf(String(index)) ? [] : [String(index)],
+    row.duplicate || matches.matchOf(String(index)) ? [] : [String(index)],
   );
   const selection = useRowSelection();
   const tableRef = useRef<HTMLElement>(null);
@@ -145,9 +147,9 @@ export function ImportPage() {
     // The title chosen in the preview rides with the row it was chosen for.
     const picked = rows.flatMap((row, index): ImportInput['rows'] => {
       if (previewRows[index]?.duplicate) return [];
-      // A charge that is a bill takes the bill's name.
-      const bill = bills.billOf(String(index));
-      if (bill) return [{ ...row, bill }];
+      // A charge that is a bill takes the bill's name, and a side of a transfer is no movement.
+      const match = matches.sentMatch(String(index));
+      if (match) return [{ ...row, ...match }];
       // A renamed row keeps the statement's text beside its title, so it is still recognised (#131).
       const title = titles.chosenTitle(String(index), titleCandidate(index));
       const categoryId = categories.categoryOf(categoryRow(index));
@@ -163,8 +165,12 @@ export function ImportPage() {
       { source: source.ref, rows: picked, dryRun: false },
       {
         onSuccess: (result) => {
-          const done = m.import_done({ created: result.created, skipped: result.skipped });
-          toast.success(result.joined ? `${done} ${m.import_joined({ count: result.joined })}` : done);
+          const done = [
+            m.import_done({ created: result.created, skipped: result.skipped }),
+            result.joined > 0 && m.import_joined({ count: result.joined }),
+            result.matched > 0 && m.import_matched({ count: result.matched }),
+          ];
+          toast.success(done.filter(Boolean).join(' '));
           void navigate({ to: '/transactions' });
         },
       },
@@ -274,7 +280,7 @@ export function ImportPage() {
               {importRows.isPending && <Spinner data-icon="inline-start" />}
               {m.import_submit({ count: fresh.length })}
             </Button>
-            <BillSummary bills={bills.pickedBills(previewRows.map((_, index) => String(index)))} />
+            <MatchSummary matches={matches.pickedMatches(matchRows.map(({ rowKey }) => rowKey))} />
           </>
         }
       >
@@ -328,7 +334,7 @@ export function ImportPage() {
                 {previewRows.map((row, index) => {
                   const key = String(index);
                   const title = row.title || row.categoryName;
-                  // A charge that is a bill takes the bill's name and category, so it has neither field.
+                  // A charge that is a bill takes its name and category, and a transfer has none: neither field.
                   const editable = tickable.includes(key);
                   return (
                     <TableRow key={key} className={row.duplicate ? 'text-muted-foreground' : undefined}>
@@ -369,16 +375,15 @@ export function ImportPage() {
                             {row.duplicate && <Badge variant="outline">{m.import_duplicate()}</Badge>}
                             {row.possibleDuplicate && <Badge variant="outline">{m.import_possible_duplicate()}</Badge>}
                           </span>
-                          {row.bills.length > 0 && (
-                            <BillField
-                              id={`import-bill-${index}`}
-                              row={{ rowKey: key, bills: row.bills }}
-                              title={title}
-                              amount={row.amount}
-                              currency={source.currency}
-                              picks={bills}
-                            />
-                          )}
+                          <MatchField
+                            id={`import-match-${index}`}
+                            row={matchRows[index]!}
+                            type={row.type}
+                            title={title}
+                            amount={row.amount}
+                            currency={source.currency}
+                            picks={matches}
+                          />
                           {editable && (
                             <CategoryField
                               id={`import-category-${index}`}
