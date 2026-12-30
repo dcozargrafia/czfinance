@@ -106,7 +106,7 @@ const paste = (value: string) =>
 
 async function openPreview() {
   respond('categories.$get', CATEGORIES);
-  respond('transactions.import.$post', { created: 0, joined: 0, skipped: 0, rows: ROWS }, isDryRun);
+  respond('transactions.import.$post', { created: 0, settledIncomes: [], joined: 0, skipped: 0, rows: ROWS }, isDryRun);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>

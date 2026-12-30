@@ -17,7 +17,7 @@ test('the charge of a deleted transfer waits in the inbox, and can be accepted a
   assert.deepEqual([status, body], [200, { id, deleted: true, reopenedOn: null, backInInbox: true }]);
   await s.sync();
   assert.equal(await s.pending(), 1);
-  assert.deepEqual(await s.accept('ref-1'), { accepted: 1, skipped: [] });
+  assert.deepEqual(await s.accept('ref-1'), { accepted: 1, settledIncomes: [], skipped: [] });
   assert.equal(s.movements().length, 1);
 });
 

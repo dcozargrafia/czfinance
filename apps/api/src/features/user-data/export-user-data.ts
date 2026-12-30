@@ -179,6 +179,7 @@ const projections: Record<string, Projection> = {
         primaryAmountCents: transaction.primaryAmountCents,
         categoryId: transaction.categoryId,
         recurringExpenseId: transaction.recurringExpenseId,
+        expectedIncomeId: transaction.expectedIncomeId,
         paidDueOn: transaction.paidDueOn,
         recurringTransferId: transaction.recurringTransferId,
         transferId: transaction.transferId,
@@ -323,6 +324,7 @@ const projections: Record<string, Projection> = {
         currency: expectedIncome.currency,
         frequency: expectedIncome.frequency,
         nextOn: expectedIncome.nextOn,
+        settledOn: expectedIncome.settledOn,
         active: expectedIncome.active,
         createdAt: expectedIncome.createdAt,
       })

@@ -105,6 +105,7 @@ function answer(overrides?: { spending?: unknown; history?: unknown; budgets?: u
   respond('recurring-expenses.$get', []);
   respond('recurring-transfers.$get', []);
   respond('card-statements.cycles.$get', []);
+  respond('incomes.$get', []);
   respond('transactions.summary.$get', []);
   respond('transactions.$get', overrides?.transactions ?? TRANSACTIONS);
   respond('spending.by-category.$get', overrides?.spending ?? SPENDING);

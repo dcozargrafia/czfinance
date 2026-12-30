@@ -4,7 +4,9 @@ import { Link } from '@tanstack/react-router';
 import { PendingCardPayments } from '#/features/card-statements/pending-card-payments';
 import { pendingCardPayments } from '#/features/card-statements/pending-payments';
 import { useCardCycles } from '#/features/card-statements/card-statements-api';
+import { useExpectedIncomes } from '#/features/expected-incomes/expected-incomes-api';
 import { useRecurringExpenses } from '#/features/recurring-expenses/recurring-expenses-api';
+import { PendingIncomes, pendingIncomes } from '#/features/recurring-expenses/pending-incomes';
 import { PendingRecurringExpenses } from '#/features/recurring-expenses/pending-recurring-expenses';
 import { PendingRecurringTransfers } from '#/features/recurring-transfers/pending-recurring-transfers';
 import { dueRecurringTransfers, useRecurringTransfers } from '#/features/recurring-transfers/recurring-transfers-api';
@@ -77,6 +79,7 @@ export function OverviewPage() {
   const pending = useRecurringExpenses(true);
   const transfers = useRecurringTransfers();
   const cycles = useCardCycles();
+  const incomes = useExpectedIncomes();
   const inbox = useInboxCount();
   const recent = useTransactions({ limit: RECENT_LIMIT });
   const currentMonth = today().slice(0, 7);
@@ -92,7 +95,7 @@ export function OverviewPage() {
   }
   if (balances.data === undefined) {
     // It stands for the whole page, so it brings back every read of it that failed.
-    return <LoadError queries={[balances, inbox, pending, transfers, cycles, recent]} className="py-10" />;
+    return <LoadError queries={[balances, inbox, pending, transfers, cycles, incomes, recent]} className="py-10" />;
   }
 
   const { accounts, creditCards, inTransit } = balances.data;
@@ -108,13 +111,15 @@ export function OverviewPage() {
   // A due recurring transfer waits here like a bill: the same confirm, with the amount it really moved.
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const cardPayments = pendingCardPayments(cycles.data ?? [], today());
+  const incomesDue = pendingIncomes(incomes.data ?? []);
   // A block hides only once its query succeeded with nothing; a failure keeps it and shows an alert.
   // The section shows while something is due, still loading or failed; `<Sections>` numbers what renders.
   const showPending =
-    [pending, transfers, cycles].some((query) => isLoading(query) || hasFailed(query)) ||
+    [pending, transfers, cycles, incomes].some((query) => isLoading(query) || hasFailed(query)) ||
     pendingItems.length > 0 ||
     dueTransfers.length > 0 ||
-    cardPayments.length > 0;
+    cardPayments.length > 0 ||
+    incomesDue.length > 0;
   const recentItems = (recent.data ?? []).slice(0, RECENT_LIMIT);
   const showRecent = isLoading(recent) || hasFailed(recent) || recentItems.length > 0;
   // A closed source counts in the totals and lists only on the accounts page.
@@ -174,11 +179,12 @@ export function OverviewPage() {
 
       {showPending && (
         <Section label={m.overview_pending()} action={<ViewAll to="/recurring" />}>
-          <LoadError queries={[pending, transfers, cycles]} />
+          <LoadError queries={[pending, transfers, cycles, incomes]} />
           {isLoading(pending) && <ListSkeleton rows={2} />}
           {pendingItems.length > 0 && <PendingRecurringExpenses items={pendingItems} />}
           {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
           {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
+          {incomesDue.length > 0 && <PendingIncomes items={incomesDue} />}
         </Section>
       )}
 

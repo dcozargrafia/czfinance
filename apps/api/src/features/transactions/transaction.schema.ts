@@ -3,6 +3,7 @@ import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-o
 import { ownerId } from '../auth/owner';
 import { card, cashWallet, product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
+import { expectedIncome } from '../expected-incomes/expected-income.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transfer } from '../transfers/transfer.schema';
@@ -29,6 +30,8 @@ export const transaction = sqliteTable(
       .notNull()
       .references(() => category.id, { onDelete: 'restrict' }),
     recurringExpenseId: text('recurring_expense_id').references(() => recurringExpense.id, { onDelete: 'set null' }),
+    // The expected income this movement is the arrival of; `paid_due_on` says of which date.
+    expectedIncomeId: text('expected_income_id').references(() => expectedIncome.id, { onDelete: 'set null' }),
     // The due date of the recurring expense this movement paid, so deleting it can put that date back.
     // Null when it paid none, or was linked to the recurring expense afterwards.
     paidDueOn: text('paid_due_on'),
@@ -58,6 +61,9 @@ export const transaction = sqliteTable(
     index('transaction_transfer_user_idx').on(table.transferId, table.userId),
     index('transaction_card_user_occurred_idx').on(table.cardId, table.userId, table.occurredAt),
     index('transaction_category_user_occurred_idx').on(table.categoryId, table.userId, table.occurredAt),
+    index('transaction_expected_income_idx')
+      .on(table.expectedIncomeId, table.paidDueOn)
+      .where(sql`${table.expectedIncomeId} is not null`),
     // One movement per bank id: a row without one is never constrained.
     uniqueIndex('transaction_user_external_idx')
       .on(table.userId, table.externalId)

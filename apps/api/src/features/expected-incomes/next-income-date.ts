@@ -1,7 +1,7 @@
 import type { IncomeFrequency } from './income-frequency';
 
 /** A calendar date `days` away, YYYY-MM-DD. */
-const addDays = (day: string, days: number) => {
+export const addDays = (day: string, days: number) => {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
   // Date.UTC maps the years 0-99 onto 1900-1999, so the year is set after the date is built.
   const shifted = new Date(0);

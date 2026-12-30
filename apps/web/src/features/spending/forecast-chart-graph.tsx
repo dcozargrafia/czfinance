@@ -237,7 +237,9 @@ function LeftOut({ forecast }: { forecast: Forecast }) {
       .join(', ');
   const missing = cardsWith('missing');
   const open = cardsWith('open');
+  const late = forecast.lateIncomes.map(({ name, expectedOn }) => `${name} (${formatShortDay(expectedOn)})`).join(', ');
   const lines = [
+    late && m.forecast_late_incomes({ incomes: late }),
     missing && m.forecast_uncounted_missing({ cards: missing }),
     open && m.forecast_uncounted_open({ cards: open }),
   ].filter(Boolean);

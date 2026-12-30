@@ -204,7 +204,7 @@ test('accepting books each row in the category chosen for it, and the rest in "O
     categoryIds: { [groceries]: 'groceries', [salary]: 'salary' },
   });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { accepted: 3, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 3, settledIncomes: [], skipped: [] });
   assert.deepEqual(bookedCategories(sqlite), [
     ['ref-a', 'groceries'],
     ['ref-b', 'salary'],
@@ -259,7 +259,7 @@ test('a row already recorded stays a duplicate whatever category it was given (S
   const row = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-same', title: 'Compra' });
 
   const res = await accept(request, cookie, { rowIds: [row], categoryIds: { [row]: 'eating-out' } });
-  assert.deepEqual(await res.json(), { accepted: 0, skipped: [{ id: row, reason: 'duplicate' }] });
+  assert.deepEqual(await res.json(), { accepted: 0, settledIncomes: [], skipped: [{ id: row, reason: 'duplicate' }] });
 });
 
 test('a whole inbox can be accepted at once with a category per row, past D1’s 100 bound parameters (S1)', async () => {
@@ -276,7 +276,7 @@ test('a whole inbox can be accepted at once with a category per row, past D1’s
 
   const res = await accept(request, cookie, { rowIds, categoryIds });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { accepted: 120, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 120, settledIncomes: [], skipped: [] });
   const booked = bookedCategories(sqlite);
   assert.equal(booked.length, 120);
   assert.deepEqual(booked[0], ['ref-000', 'eating-out']);
@@ -298,7 +298,7 @@ test('more distinct categories than one statement checks are all found, and each
 
   const res = await accept(request, cookie, { rowIds, categoryIds });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { accepted: 105, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 105, settledIncomes: [], skipped: [] });
   const booked = bookedCategories(sqlite);
   assert.equal(booked.length, 105);
   assert.deepEqual(booked[104], ['ref-104', 'category-104'], 'a category past the first statement');
@@ -322,7 +322,7 @@ test('a category given for a row outside the request, not pending, or another us
     categoryIds: { [booked]: 'groceries', [leftOut]: 'groceries', [dismissed]: 'groceries', [beaRow]: 'bea-groceries' },
   });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { accepted: 1, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 1, settledIncomes: [], skipped: [] });
   assert.deepEqual(bookedCategories(sqlite), [['ref-a', 'groceries']]);
   const statuses = new Map(
     (sqlite.prepare(`select id, status from bank_sync_row`).all() as { id: string; status: string }[]).map((row) => [

@@ -72,31 +72,34 @@ test('the actual balance stops at now, and a movement later today is in the poin
   assert.deepEqual(balancesOf(result), Array(31).fill(15_000));
 });
 
-test('today’s booked payday is not doubled, overdue irregular income is ignored, and later paydays still arrive', async () => {
+test('a payday that arrived is not doubled, a late income is told and not counted, and today’s and later ones are (#247)', async () => {
   pinClock();
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
   seedBalance(sqlite);
   sqlite.exec(`
-    UPDATE \`transaction\` SET occurred_at = ${Date.parse('2026-10-15T15:00:00Z')} WHERE id = 'income-1';
     INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
     VALUES
       ('salary', 'user-1', 'Salary', 1000000, 'COP', 'weekly', '2026-10-08', 1, 1),
       ('overdue', 'user-1', 'Overdue', 200000, 'COP', 'irregular', '2026-10-14', 1, 1),
       ('today', 'user-1', 'Today', 400000, 'COP', 'irregular', '2026-10-15', 1, 1),
       ('later', 'user-1', 'Later', 800000, 'COP', 'irregular', '2026-10-16', 1, 1);
+    UPDATE expected_income SET settled_on = '2026-10-14' WHERE id = 'salary';
+    UPDATE \`transaction\` SET occurred_at = ${Date.parse('2026-10-15T15:00:00Z')}, expected_income_id = 'salary',
+      paid_due_on = '2026-10-15' WHERE id = 'income-1';
   `);
 
   const result = await getForecast(createDb(d1), USER_ID);
 
   assert.deepEqual(balancesOf(result), [
-    10_000,
-    ...Array(6).fill(18_000),
-    ...Array(7).fill(28_000),
-    ...Array(7).fill(38_000),
-    ...Array(7).fill(48_000),
-    ...Array(3).fill(58_000),
+    14_000,
+    ...Array(6).fill(22_000),
+    ...Array(7).fill(32_000),
+    ...Array(7).fill(42_000),
+    ...Array(7).fill(52_000),
+    ...Array(3).fill(62_000),
   ]);
+  assert.deepEqual(result.lateIncomes, [{ id: 'overdue', name: 'Overdue', amount: 2000, expectedOn: '2026-10-14' }]);
 });
 
 test('a monthly income retains its raw month-end anchor after February clamps the displayed payday', async () => {
@@ -108,8 +111,7 @@ test('a monthly income retains its raw month-end anchor after February clamps th
     VALUES ('salary', 'user-1', 'Salary', 1000000, 'COP', 'monthly', '2026-01-31', 1, 1);
   `);
   const db = createDb(d1);
-  const [income] = await listExpectedIncomes(db, USER_ID, '2026-02-01');
-  assert.equal(income?.nextOn, '2026-02-28');
+  const [income] = await listExpectedIncomes(db, USER_ID);
   assert.equal(income?.anchorOn, '2026-01-31');
   assert.deepEqual(balancesOf(await getForecast(db, USER_ID)), [0, 0, 0, ...Array(28).fill(10_000)]);
 });

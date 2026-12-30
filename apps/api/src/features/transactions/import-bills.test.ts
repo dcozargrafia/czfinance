@@ -253,7 +253,7 @@ test('the inbox joins a confirmed bill and pays a pending one', async () => {
   const rows = await s.inbox();
   const bills = Object.fromEntries([netflixRow, gymRow].map((id) => [id, rows.get(id)!.bills[0]!.key]));
   const res = await s.accept({ rowIds: [netflixRow, gymRow], bills });
-  assert.deepEqual(await res.json(), { accepted: 2, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 2, settledIncomes: [], skipped: [] });
   assert.deepEqual(
     s.movements().map((movement) => [movement.title, movement.bill, movement.external]),
     [

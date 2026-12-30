@@ -53,8 +53,9 @@ export function ExpectedIncomeRow({ income }: { income: ExpectedIncome }) {
   return (
     <PlannedRow
       name={income.name}
-      badge={m.calendar_expected_badge()}
+      badge={income.late ? m.incomes_late() : m.calendar_expected_badge()}
       amount={formatSignedAmount('income', income.amount, income.currency)}
+      detail={income.late ? m.incomes_expected_on({ date: formatDay(income.expectedOn) }) : undefined}
     />
   );
 }

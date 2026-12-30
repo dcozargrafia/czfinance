@@ -86,7 +86,7 @@ test('a charge already waiting when a transfer holds it shows as recorded, and a
   });
   assert.deepEqual([asTransfer.status, asTransfer.body.code], [409, 'bank_sync_row_duplicate']);
 
-  assert.deepEqual(await s.accept('ref-1'), { accepted: 0, skipped: [] });
+  assert.deepEqual(await s.accept('ref-1'), { accepted: 0, settledIncomes: [], skipped: [] });
   assert.deepEqual([await s.pending(), s.movements().length], [0, 0]);
   await s.remove(id);
   assert.equal(await s.pending(), 1);

@@ -76,6 +76,7 @@ const previewRow = (over: Record<string, unknown>) => ({
 
 const PREVIEW = {
   created: 0,
+  settledIncomes: [],
   skipped: 0,
   rows: [
     previewRow({ title: STATEMENT, suggestedTitle: 'Mercadona' }),
@@ -88,7 +89,11 @@ const dryRunOf = (args: unknown[]) => (args[0] as { json: { dryRun: boolean } })
 
 function renderPage() {
   respond('transactions.import.$post', PREVIEW, dryRunOf);
-  respond('transactions.import.$post', { created: 3, skipped: 0, rows: PREVIEW.rows }, (args) => !dryRunOf(args));
+  respond(
+    'transactions.import.$post',
+    { created: 3, settledIncomes: [], skipped: 0, rows: PREVIEW.rows },
+    (args) => !dryRunOf(args),
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>

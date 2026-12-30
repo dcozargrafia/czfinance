@@ -385,7 +385,7 @@ function DaySection({
                   </h3>
                   <ul className={rowsClass}>
                     {incomes.map((income) => (
-                      <ExpectedIncomeRow key={income.id} income={income} />
+                      <ExpectedIncomeRow key={`${income.id}:${income.expectedOn}`} income={income} />
                     ))}
                   </ul>
                 </div>

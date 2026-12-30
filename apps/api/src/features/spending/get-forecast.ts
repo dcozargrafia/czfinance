@@ -17,7 +17,7 @@ import { shiftDay } from '../calendar/calendar-days.ts';
 import { listCardCycles } from '../card-statements/list-card-cycles';
 import { uncountedCardPayments } from '../card-statements/uncounted-card-payments.ts';
 import { listExpectedIncomesCents } from '../expected-incomes/list-expected-incomes';
-import { incomeDatesIn } from '../expected-incomes/next-income-date.ts';
+import { lateSince, openDatesIn } from '../expected-incomes/income-schedule.ts';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { requireSettings } from '../settings/get-settings';
 import { transaction } from '../transactions/transaction.schema';
@@ -90,7 +90,7 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
     everydayQuery,
     billsQuery,
     listCardCycles(db, userId, today, settings.timezone, now),
-    listExpectedIncomesCents(db, userId, today),
+    listExpectedIncomesCents(db, userId),
   ]);
 
   const assetsOf = (balances: Balances) =>
@@ -175,13 +175,19 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
     .flatMap((owned) => uncountedCardPayments(owned, debtOf.get(owned.id) ?? 0, periodEnd))
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 
-  const tomorrow = shiftDay(today, 1);
-  for (const income of incomes) {
-    if (income.currency !== currency) continue;
-    for (const day of incomeDatesIn(income.frequency, income.anchorOn, tomorrow, periodEnd)) {
-      add(incomeByDay, day, income.amountCents);
-    }
-  }
+  // An income waits until the user says what happened to it. One expected today still counts today; a late
+  // one does not, because it may never come, and counting it would hide the day the money runs out (#247).
+  const expected = incomes.filter((income) => income.currency === currency);
+  for (const income of expected)
+    for (const day of openDatesIn(income, today, periodEnd)) add(incomeByDay, day, income.amountCents);
+  const late = expected
+    .flatMap((income) => {
+      const expectedOn = lateSince(income, today);
+      return expectedOn
+        ? [{ id: income.id, name: income.name, amount: fromCents(income.amountCents), expectedOn }]
+        : [];
+    })
+    .sort((a, b) => a.expectedOn.localeCompare(b.expectedOn));
 
   const forecastDays = days.map((day) => ({
     day,
@@ -200,6 +206,8 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
     days: points.map((point) => ({ day: point.day, balance: fromCents(point.balanceCents) })),
     // What the line leaves out because nobody knows its amount: the reader has to be told (D16).
     uncountedCardPayments: uncounted,
+    // Expected before today and nobody said whether they came: not on the line either.
+    lateIncomes: late,
     lowest: lowest ? { day: lowest.day, balance: fromCents(lowest.balanceCents) } : null,
   };
 }

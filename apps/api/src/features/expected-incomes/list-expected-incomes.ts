@@ -1,55 +1,61 @@
-import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
 import { fromCents } from '../../shared/money';
 import { requireSettings } from '../settings/get-settings';
-import { expectedIncome } from './expected-income.schema';
 import type { IncomeFrequency } from './income-frequency';
-import { nextIncomeDate } from './next-income-date';
-
-/** Internal expected-income view kept in integer cents for domain use cases. */
-export type ExpectedIncomeCentsView = {
-  id: string;
-  name: string;
-  currency: string;
-  frequency: IncomeFrequency;
-  /** When the next one arrives. */
-  nextOn: string;
-  /** The original date recurrence is counted from, before clamping or rolling forward. */
-  anchorOn: string;
-  amountCents: number;
-};
+import { canReopen, firstOpenDate, undoableSkip } from './income-schedule.ts';
+import { expectedIncomeQueries, toExpectedIncomes, type ExpectedIncomeRow } from './settle-expected-income';
 
 /** What an expected income looks like to the web and to an agent. */
-export type ExpectedIncomeView = Omit<ExpectedIncomeCentsView, 'amountCents'> & {
+export type ExpectedIncomeView = {
+  id: string;
+  name: string;
   amount: number;
+  currency: string;
+  frequency: IncomeFrequency;
+  /** The first date that waits: before today it is late. Null when an irregular income is answered. */
+  nextOn: string | null;
+  /** The original date recurrence is counted from. */
+  anchorOn: string;
+  /** The last date skipped, while the skip can be taken back. */
+  undoableSkip: string | null;
+  /** The income that arrived for the last date answered, while that can be taken back. */
+  lastArrival: { transactionId: string; dueOn: string; day: string; amount: number } | null;
 };
 
-/** Internal query returning expected incomes in integer cents without decimal round-trips. */
-export async function listExpectedIncomesCents(
-  db: Db,
-  userId: string,
-  today?: string,
-): Promise<ExpectedIncomeCentsView[]> {
-  const day = today ?? todayIn((await requireSettings(db, userId)).timezone);
-  const rows = await db
-    .select()
-    .from(expectedIncome)
-    .where(and(eq(expectedIncome.userId, userId), eq(expectedIncome.active, true)))
-    .orderBy(asc(expectedIncome.nextOn));
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    currency: row.currency,
-    frequency: row.frequency,
-    nextOn: nextIncomeDate(row.frequency, row.nextOn, day),
-    anchorOn: row.nextOn,
-    amountCents: row.amountCents,
-  }));
+/** The incomes the user expects with their dates, in integer cents, for domain use cases. One query for D1. */
+export async function listExpectedIncomesCents(db: Db, userId: string): Promise<ExpectedIncomeRow[]> {
+  return toExpectedIncomes(...(await db.batch(expectedIncomeQueries(db, userId))));
 }
 
-/** The incomes the user expects, with the day each one next arrives. */
-export async function listExpectedIncomes(db: Db, userId: string, today?: string): Promise<ExpectedIncomeView[]> {
-  const rows = await listExpectedIncomesCents(db, userId, today);
-  return rows.map(({ amountCents, ...row }) => ({ ...row, amount: fromCents(amountCents) }));
+/** The incomes the user expects, the first to wait first. */
+export async function listExpectedIncomes(db: Db, userId: string): Promise<ExpectedIncomeView[]> {
+  const [{ timezone }, incomes] = await Promise.all([
+    requireSettings(db, userId),
+    listExpectedIncomesCents(db, userId),
+  ]);
+  return incomes
+    .map((income) => {
+      const [last] = income.arrivals;
+      return {
+        id: income.id,
+        name: income.name,
+        amount: fromCents(income.amountCents),
+        currency: income.currency,
+        frequency: income.frequency,
+        nextOn: firstOpenDate(income),
+        anchorOn: income.anchorOn,
+        undoableSkip: undoableSkip(income),
+        lastArrival:
+          last && canReopen(income, last.dueOn)
+            ? {
+                transactionId: last.transactionId,
+                dueOn: last.dueOn,
+                day: todayIn(timezone, last.occurredAt),
+                amount: fromCents(last.amountCents),
+              }
+            : null,
+      };
+    })
+    .sort((a, b) => (a.nextOn ?? '9999').localeCompare(b.nextOn ?? '9999'));
 }

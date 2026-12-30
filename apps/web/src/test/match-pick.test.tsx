@@ -120,7 +120,7 @@ describe('a charge that may be a recurring expense, in the import (#171)', () =>
   const isDryRun = (args: unknown[]) => (args[0] as { json: { dryRun: boolean } }).json.dryRun;
 
   async function openPreview() {
-    respond('transactions.import.$post', { created: 0, joined: 0, skipped: 0, rows }, isDryRun);
+    respond('transactions.import.$post', { created: 0, settledIncomes: [], joined: 0, skipped: 0, rows }, isDryRun);
     wrap(<ImportPage />);
     fireEvent.click(screen.getByText(m.label_source()));
     fireEvent.change(screen.getByLabelText(m.import_paste()), {
@@ -200,7 +200,7 @@ describe('a charge that may be a recurring expense, in the inbox (#171)', () => 
 
   function openInbox() {
     respond('categories.$get', [{ id: 'food', kind: 'expense', name: 'Food', systemKey: null }]);
-    respond('bank-sync.inbox.accept.$post', { accepted: 2, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 2, settledIncomes: [], skipped: [] });
     respond('bank-sync.inbox.$get', {
       pending: 3,
       pairs: [],
@@ -286,7 +286,11 @@ describe('a movement that is already a transfer, in the import (#242, #244)', ()
   const isDryRun = (args: unknown[]) => (args[0] as { json: { dryRun: boolean } }).json.dryRun;
 
   async function openPreview() {
-    respond('transactions.import.$post', { created: 1, joined: 0, matched: 2, skipped: 0, rows }, () => true);
+    respond(
+      'transactions.import.$post',
+      { created: 1, settledIncomes: [], joined: 0, matched: 2, skipped: 0, rows },
+      () => true,
+    );
     wrap(<ImportPage />);
     fireEvent.click(screen.getByText(m.label_source()));
     fireEvent.change(screen.getByLabelText(m.import_paste()), {
@@ -368,7 +372,7 @@ describe('a movement that is already a transfer, in the inbox (#242)', () => {
     rows,
   });
   const open = (inbox: unknown) => {
-    respond('bank-sync.inbox.accept.$post', { accepted: 1, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 1, settledIncomes: [], skipped: [] });
     respond('bank-sync.inbox.accept-pair.$post', { transferId: 't9' });
     respond('bank-sync.inbox.$get', inbox);
     wrap(<InboxPage />);

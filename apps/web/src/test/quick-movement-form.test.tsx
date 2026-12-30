@@ -204,6 +204,30 @@ describe('the quick new-movement form', () => {
     });
   });
 
+  it('records the income that was expected, with its amount, in a source of its currency (#247)', async () => {
+    localStorage.setItem(lastSourceStorageKey('u1', 'income'), 'product:usd');
+    respondForForm();
+    const usd = { ...product('usd', 'Dollars'), currency: 'USD' };
+    const bank = TREE.banks[0]!;
+    respond('accounts.$get', {
+      ...TREE,
+      banks: [{ ...bank, accounts: [{ ...bank.accounts[0]!, products: [product('p1', 'Main'), usd] }] }],
+    });
+    respond('categories.$get', [{ ...CATEGORIES[0]!, id: 'pay', kind: 'income' }]);
+    const expected = { id: 'salary', dueOn: '2026-11-05', amount: 2000, currency: 'EUR' };
+    wrap(<TransactionForm close={() => {}} fixedType="income" expected={expected} />);
+
+    await waitFor(() => expect(sourceSelect().value).toBe('product:p1'));
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    tapSave();
+    await waitFor(() => expect(posted()).toBeTruthy());
+    expect(posted()).toMatchObject({
+      type: 'income',
+      amount: 2000,
+      expectedIncome: { id: 'salary', dueOn: '2026-11-05' },
+    });
+  });
+
   it('remembers the source of a created movement for the next one of the same type', async () => {
     respondForForm();
     wrap(<TransactionForm close={() => {}} />);

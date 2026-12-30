@@ -66,6 +66,7 @@ test('a month with every kind of input keeps its exact numbers', async () => {
     dailyPace: 20_000,
     // The first card owes more than its statement asks for, and cuts again on the 30th.
     uncountedCardPayments: [{ cardId: 'card-1', name: 'Visa', dueOn: '2026-11-18', statement: 'open' }],
+    lateIncomes: [],
     lowest: { day: '2026-11-19', balance: 620_000 },
   });
   assert.deepEqual(

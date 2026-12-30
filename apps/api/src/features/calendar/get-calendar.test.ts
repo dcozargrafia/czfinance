@@ -100,26 +100,32 @@ test('without its statement the payment day shows with no amount, apart from an 
   assert.deepEqual(await read({ from: '2026-09-01', to: '2026-10-01' }), [['2026-09-20', 70]]);
 });
 
-test('expected incomes show on their dates from today on, never on past ones (#177)', async () => {
+test('an expected income shows on its dates that wait, and a late one once, today (#177, #247)', async () => {
   pinClock();
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
   addIncome(sqlite, 'weekly', 'weekly', '2026-10-01');
   addIncome(sqlite, 'monthly', 'monthly', '2026-08-31');
+  sqlite.exec(`UPDATE expected_income SET settled_on = '2026-10-10' WHERE id = 'weekly'`);
 
   const { incomes, days } = await getCalendar(createDb(d1), USER_ID, 'en', OCTOBER);
   assert.deepEqual(
-    incomes.map(({ day, id, amount }) => [day, id, amount]),
+    incomes.map(({ day, id, amount, expectedOn, late }) => [day, id, amount, expectedOn, late]),
     [
-      ['2026-10-15', 'weekly', 2000],
-      ['2026-10-22', 'weekly', 2000],
-      ['2026-10-29', 'weekly', 2000],
-      ['2026-10-31', 'monthly', 2000],
+      ['2026-10-15', 'monthly', 2000, '2026-08-31', true],
+      ['2026-10-15', 'weekly', 2000, '2026-10-15', false],
+      ['2026-10-22', 'weekly', 2000, '2026-10-22', false],
+      ['2026-10-29', 'weekly', 2000, '2026-10-29', false],
+      ['2026-10-31', 'monthly', 2000, '2026-10-31', false],
     ],
   );
   assert.deepEqual(days, []);
   const september = await getCalendar(createDb(d1), USER_ID, 'en', { from: '2026-09-01', to: '2026-10-01' });
-  assert.deepEqual(september.incomes, []);
+  // On its own day in a month before.
+  assert.deepEqual(
+    september.incomes.map(({ day, id, late }) => [day, id, late]),
+    [['2026-09-30', 'monthly', true]],
+  );
 });
 
 test('from tomorrow on, the calendar and the forecast move on the same days by the same money (#177)', async () => {

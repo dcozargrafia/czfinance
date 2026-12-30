@@ -8,7 +8,7 @@ import { card } from '../accounts/account.schema';
 import { cardPayments } from '../card-statements/card-payments';
 import { listCardCycles } from '../card-statements/list-card-cycles';
 import { listExpectedIncomesCents } from '../expected-incomes/list-expected-incomes';
-import { incomeDatesIn } from '../expected-incomes/next-income-date';
+import { lateSince, openDatesIn } from '../expected-incomes/income-schedule';
 import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
 import { listRecurringExpenses } from '../recurring-expenses/list-recurring-expenses';
 import { requireSettings } from '../settings/get-settings';
@@ -29,7 +29,7 @@ export const getCalendarInput = z
 
 /**
  * Per day of the user's calendar: what was spent and received (per currency), the recurring expenses
- * due, what each credit card still waits for (D16) and the incomes expected from today on. Transfers
+ * due, what each credit card still waits for (D16) and the expected incomes that still wait. Transfers
  * and adjustments are not movements, so they never count (D3): paying a card is one of them, so its
  * payments travel apart from what is due.
  */
@@ -56,7 +56,7 @@ export async function getCalendar(db: Db, userId: string, locale: Locale, input:
       ),
     listRecurringExpenses(db, userId, locale),
     listCardCycles(db, userId, today, timezone),
-    listExpectedIncomesCents(db, userId, today),
+    listExpectedIncomesCents(db, userId),
   ]);
 
   const due = recurring
@@ -75,19 +75,29 @@ export async function getCalendar(db: Db, userId: string, locale: Locale, input:
     )
     .sort((a, b) => a.day.localeCompare(b.day));
 
-  // A past date says nothing: the income arrived, and is a movement, or it did not.
-  const incomesFrom = input.from < today ? today : input.from;
+  // An answered date says nothing: the income arrived, and is a movement, or it is not coming. A late one
+  // waits as an overdue bill does: once, today, in a range that holds today, and on its date in one before.
+  const lastDay = shiftDay(input.to, -1);
   const incomes = expected
-    .flatMap(({ id, name, currency, frequency, anchorOn, amountCents }) =>
-      incomeDatesIn(frequency, anchorOn, incomesFrom, shiftDay(input.to, -1)).map((day) => ({
-        day,
+    .flatMap((income) => {
+      const { id, name, currency, amountCents } = income;
+      const holdsToday = input.from <= today && today <= lastDay;
+      const lateOn = holdsToday ? lateSince(income, today) : null;
+      const onTheirDay = openDatesIn(income, holdsToday ? today : input.from, lastDay);
+      const dates = [
+        ...(lateOn ? [{ day: today, expectedOn: lateOn }] : []),
+        ...onTheirDay.map((day) => ({ day, expectedOn: day })),
+      ];
+      return dates.map((date) => ({
+        ...date,
         id,
         name,
         currency,
         amount: fromCents(amountCents),
-      })),
-    )
-    .sort((a, b) => a.day.localeCompare(b.day));
+        late: date.expectedOn < today,
+      }));
+    })
+    .sort((a, b) => a.day.localeCompare(b.day) || a.expectedOn.localeCompare(b.expectedOn));
 
   return {
     days: groupByDay(

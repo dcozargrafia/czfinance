@@ -168,7 +168,7 @@ describe('review inbox', () => {
 
     // The duplicate stays out, so accepting cannot double it.
     expect(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) })).toBeTruthy();
-    respond('bank-sync.inbox.accept.$post', { accepted: 1, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 1, settledIncomes: [], skipped: [] });
     fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }));
 
     await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
@@ -208,7 +208,7 @@ describe('review inbox', () => {
 
     fireEvent.change(plain, { target: { value: 'Iberdrola' } });
     fireEvent.click(screen.getByRole('checkbox', { name: m.inbox_select_all({ account: 'Openbank •••• 1332' }) }));
-    respond('bank-sync.inbox.accept.$post', { accepted: 2, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 2, settledIncomes: [], skipped: [] });
     fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 2 }) }));
 
     await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
@@ -230,7 +230,11 @@ describe('review inbox', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('checkbox', { name: m.inbox_select_row({ title: 'Ya registrado' }) }));
-    respond('bank-sync.inbox.accept.$post', { accepted: 0, skipped: [{ id: 'row-dup', reason: 'duplicate' }] });
+    respond('bank-sync.inbox.accept.$post', {
+      accepted: 0,
+      settledIncomes: [],
+      skipped: [{ id: 'row-dup', reason: 'duplicate' }],
+    });
     fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }));
 
     expect(await screen.findByText(new RegExp(`Ya registrado .* ${m.inbox_skip_duplicate()}`))).toBeTruthy();

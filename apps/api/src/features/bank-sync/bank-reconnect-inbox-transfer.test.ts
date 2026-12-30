@@ -82,7 +82,7 @@ test('after reconnecting, Undo sends each charge back to the inbox once', async 
 
   await s.sync();
   assert.deepEqual([await s.pending(), (await s.transfers()).length], [2, 0]);
-  assert.deepEqual(await s.accept('ref-1'), { accepted: 1, skipped: [] });
+  assert.deepEqual(await s.accept('ref-1'), { accepted: 1, settledIncomes: [], skipped: [] });
 });
 
 test('while the bank is out the transfer can only be deleted, and its charge waits after reconnecting', async (t) => {
