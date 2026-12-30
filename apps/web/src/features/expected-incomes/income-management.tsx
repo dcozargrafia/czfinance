@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { changedFields } from '#/shared/changed-fields';
-import { formatDay } from '#/shared/dates';
+import { formatDay, today } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { PlanRow } from '#/shared/ui/plan-row';
+import { SkippedDue } from '#/shared/ui/skipped-due';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +27,7 @@ import { toast } from 'sonner';
 import {
   useCreateExpectedIncome,
   useDeleteExpectedIncome,
+  useReopenExpectedIncome,
   useUpdateExpectedIncome,
   type ExpectedIncome,
   type NewExpectedIncome,
@@ -71,7 +73,7 @@ export function IncomeForm({ close, income: openedOn }: { close: () => void; inc
       return;
     }
     const { name, amount, frequency } = income;
-    const json = changedFields({ name, amount, frequency, nextOn: income.nextOn }, { ...values, nextOn });
+    const json = changedFields({ name, amount, frequency, nextOn: income.nextOn ?? '' }, { ...values, nextOn });
     update.mutate({ id: income.id, json }, done(m.toast_recurring_updated()));
   }
 
@@ -121,8 +123,8 @@ export function IncomeForm({ close, income: openedOn }: { close: () => void; inc
             id="incomes-next-on"
             name="nextOn"
             type="date"
-            defaultValue={income?.nextOn}
-            required={Boolean(income)}
+            defaultValue={income?.nextOn ?? undefined}
+            required={Boolean(income?.nextOn)}
           />
         </Field>
         <FieldError>{save.error?.message}</FieldError>
@@ -140,22 +142,40 @@ export function IncomeForm({ close, income: openedOn }: { close: () => void; inc
   );
 }
 
-/** One expected income: what it is, how much, and the day the next one arrives. */
-export function IncomeRow({ income }: { income: ExpectedIncome }) {
+/**
+ * One expected income: what it is, how much, and the date that waits. `answer` is what records it, which
+ * needs the movement form of a later feature.
+ */
+export function IncomeRow({ income, answer }: { income: ExpectedIncome; answer?: React.ReactNode }) {
+  const { nextOn, lastArrival } = income;
+  const late = nextOn !== null && nextOn < today();
+  const reopen = useReopenExpectedIncome();
   const remove = useDeleteExpectedIncome();
 
   return (
     <PlanRow
       title={income.name}
-      badges={<Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>}
+      badges={
+        <>
+          <Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>
+          {late && <Badge variant="outline">{m.incomes_late()}</Badge>}
+        </>
+      }
       amount={formatMoney(income.amount, income.currency)}
       detail={
-        <>
-          {m.incomes_arrives()} <span className="text-ink">{formatDay(income.nextOn)}</span>
-        </>
+        nextOn === null ? (
+          m.incomes_no_next()
+        ) : late ? (
+          m.incomes_expected_on({ date: formatDay(nextOn) })
+        ) : (
+          <>
+            {m.incomes_arrives()} <span className="text-ink">{formatDay(nextOn)}</span>
+          </>
+        )
       }
       actions={
         <>
+          {answer}
           <DialogPanel
             trigger={
               <Button variant="ghost" size="sm">
@@ -190,6 +210,41 @@ export function IncomeRow({ income }: { income: ExpectedIncome }) {
           </AlertDialog>
         </>
       }
-    />
+    >
+      {lastArrival && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {m.incomes_last_arrival({
+            due: formatDay(lastArrival.dueOn),
+            date: formatDay(lastArrival.day),
+            amount: formatMoney(lastArrival.amount, income.currency),
+          })}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reopen.isPending}
+            aria-label={m.incomes_not_this_for({ name: income.name })}
+            onClick={() =>
+              reopen.mutate(
+                { id: income.id, dueOn: lastArrival.dueOn },
+                {
+                  onSuccess: () => toast.success(m.toast_recurring_undone()),
+                  onError: (error) => toast.error(error.message),
+                },
+              )
+            }
+          >
+            {m.incomes_not_this()}
+          </Button>
+        </p>
+      )}
+      {income.undoableSkip && (
+        <SkippedDue
+          name={income.name}
+          skippedOn={income.undoableSkip}
+          pending={reopen.isPending}
+          undo={() => reopen.mutateAsync({ id: income.id, dueOn: income.undoableSkip! })}
+        />
+      )}
+    </PlanRow>
   );
 }

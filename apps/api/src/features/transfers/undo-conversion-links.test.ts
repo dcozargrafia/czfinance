@@ -9,6 +9,7 @@ import '../../test/ts-imports.ts';
 const { createDb } = await import('../../db.ts');
 const { deleteCategory } = await import('../categories/delete-category.ts');
 const { mergeCategories } = await import('../categories/merge-categories.ts');
+const { listExpectedIncomes } = await import('../expected-incomes/list-expected-incomes.ts');
 const { deleteRecurringExpense } = await import('../recurring-expenses/confirm-recurring-expense.ts');
 const { convertRecurringExpense } = await import('../recurring-transfers/convert-recurring-expense.ts');
 const { deleteRecurringTransfer } = await import('../recurring-transfers/delete-recurring-transfer.ts');
@@ -225,4 +226,20 @@ test('a bank movement returns linked to its inbox row, and no other row is touch
 
   assert.deepEqual(syncRow(sqlite, 'row-1'), { status: 'accepted', transaction_id: 'tx-1' });
   assert.deepEqual(syncRow(sqlite, 'row-2'), { status: 'accepted', transaction_id: null });
+});
+
+test('an expected income waits again while its movement is a transfer, and is answered when it returns (#247)', async () => {
+  const { sqlite, db } = setup();
+  sqlite.exec(`INSERT INTO expected_income
+    (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
+    VALUES ('salary', '${USER_ID}', 'Salary', 10000, 'COP', 'monthly', '2026-01-10', 1, 1)`);
+  seedMovement(sqlite, 'pay', { type: 'income', category: 'category-pay' });
+  sqlite.exec(`UPDATE "transaction" SET expected_income_id = 'salary', paid_due_on = '2026-01-10' WHERE id = 'pay'`);
+  const nextOn = async () => (await listExpectedIncomes(db, USER_ID))[0]!.nextOn;
+  assert.equal(await nextOn(), '2026-02-10');
+
+  const { transferId } = await convertToTransfer(db, USER_ID, { transactionId: 'pay', otherSide: toSavings });
+  assert.equal(await nextOn(), '2026-01-10');
+  await undoTransferConversion(db, USER_ID, transferId);
+  assert.equal(await nextOn(), '2026-02-10');
 });

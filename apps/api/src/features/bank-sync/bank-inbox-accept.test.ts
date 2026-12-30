@@ -54,7 +54,7 @@ test('accepting rows books each one on the link’s product with its bank id, an
     title: 'Nómina',
   });
 
-  assert.deepEqual(await accept(request, cookie, [spent, paid]), { accepted: 2, skipped: [] });
+  assert.deepEqual(await accept(request, cookie, [spent, paid]), { accepted: 2, settledIncomes: [], skipped: [] });
 
   assert.deepEqual(
     transactionRows(sqlite).map((row) => [row.external_id, row.type, row.amount_cents, row.currency, row.product_id]),
@@ -111,6 +111,7 @@ test('accepting the same rows twice books nothing the second time (S5)', async (
   await accept(request, cookie, [spent]);
   assert.deepEqual(await accept(request, cookie, [spent]), {
     accepted: 0,
+    settledIncomes: [],
     skipped: [{ id: spent, reason: 'not_pending' }],
   });
   assert.equal(transactionRows(sqlite).length, 1);
@@ -127,7 +128,7 @@ test('a retry after the movement was booked but its row not marked converges ins
   // What a failure between the import and the mark leaves: the movement exists, the row still waits.
   sqlite.prepare(`update bank_sync_row set status = 'pending', transaction_id = null where id = ?`).run(row);
 
-  assert.deepEqual(await accept(request, cookie, [row]), { accepted: 0, skipped: [] });
+  assert.deepEqual(await accept(request, cookie, [row]), { accepted: 0, settledIncomes: [], skipped: [] });
   assert.equal(transactionRows(sqlite).length, 1, 'the retry books no second movement');
   assert.deepEqual(
     syncRows(sqlite).map((row) => [row.external_id, row.status, row.transaction_id]),
@@ -142,6 +143,7 @@ test('a row the user already recorded is reported a duplicate, left pending, and
 
   assert.deepEqual(await accept(request, cookie, [row]), {
     accepted: 0,
+    settledIncomes: [],
     skipped: [{ id: row, reason: 'duplicate' }],
   });
   assert.equal(transactionRows(sqlite).length, 1, 'only the movement the user already had');
@@ -158,6 +160,7 @@ test('a row whose account has no product, or whose product took another currency
 
   assert.deepEqual(await accept(request, cookie, [unmapped, otherCurrency]), {
     accepted: 0,
+    settledIncomes: [],
     skipped: [
       { id: unmapped, reason: 'unmapped' },
       { id: otherCurrency, reason: 'currency_mismatch' },
@@ -182,6 +185,7 @@ test('a row of another user is not one of the caller’s pending rows (S10)', as
 
   assert.deepEqual(await accept(request, bob.cookie, [hers]), {
     accepted: 0,
+    settledIncomes: [],
     skipped: [{ id: hers, reason: 'not_pending' }],
   });
   assert.equal(transactionRows(sqlite).length, 0);
@@ -201,6 +205,6 @@ test('a whole inbox can be accepted at once, past D1’s 100 bound parameters (S
     }),
   );
 
-  assert.deepEqual(await accept(request, cookie, rowIds), { accepted: 120, skipped: [] });
+  assert.deepEqual(await accept(request, cookie, rowIds), { accepted: 120, settledIncomes: [], skipped: [] });
   assert.equal(transactionRows(sqlite).length, 120);
 });

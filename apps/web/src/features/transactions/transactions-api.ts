@@ -1,5 +1,6 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
+import { settledIncomesToast } from '#/features/expected-incomes/expected-incomes-api';
 import { api, asRead, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
@@ -52,10 +53,13 @@ function useInvalidateTransactions() {
 }
 
 export function useCreateTransaction() {
-  const invalidate = useInvalidateTransactions();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (json: NewTransaction) => unwrap(api.api.transactions.$post({ json })),
-    onSuccess: invalidate,
+    onSuccess: ({ settledIncome }) => {
+      void invalidateFor(queryClient, 'money');
+      settledIncomesToast(queryClient, settledIncome ? [settledIncome] : []);
+    },
   });
 }
 
@@ -125,11 +129,13 @@ export function useImportPreview(input: ImportInput | null) {
 
 /** The real import: the same rows with `dryRun: false`. */
 export function useImportTransactions() {
-  const invalidate = useInvalidateTransactions();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (json: ImportInput) => unwrap(api.api.transactions.import.$post({ json })),
-    onSuccess: invalidate,
+    onSuccess: ({ settledIncomes }) => {
+      void invalidateFor(queryClient, 'money');
+      settledIncomesToast(queryClient, settledIncomes);
+    },
     // A refused import means the preview is out of date: a bill it offered was paid meanwhile (#171).
     onError: () => queryClient.invalidateQueries({ queryKey: [queryKeys.importPreview] }),
   });

@@ -10,6 +10,12 @@ import { assertSourceOpen, openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
 import { category } from '../categories/category.schema';
 import { categoryName, systemCategoryId } from '../categories/system-categories';
+import {
+  expectedIncomeQueries,
+  linkArrival,
+  toExpectedIncomes,
+  type SettledIncome,
+} from '../expected-incomes/settle-expected-income';
 import { requireSettings } from '../settings/get-settings';
 import type { PushEffects } from '../push/send-push';
 import { matchBills } from '../recurring-expenses/bill-match';
@@ -37,6 +43,7 @@ import {
   type TransferMatchView,
 } from '../transfers/transfer-legs';
 import { matchTransfers } from '../transfers/transfer-match';
+import { expectedArrivals, settledBy } from './expected-arrivals';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, duplicateFlags, instantOfDay } from './duplicate.ts';
 import { chunks, joinedOnCards, movementsQuery, takenIdsQuery, toFingerprints } from './recorded-movements';
@@ -142,7 +149,15 @@ export type ImportRowView = {
  * `joined` counts the charges that went into an expense already recorded, and `matched` the rows that are
  * a side of a transfer: neither created a movement.
  */
-export type ImportView = { created: number; joined: number; matched: number; skipped: number; rows: ImportRowView[] };
+export type ImportView = {
+  created: number;
+  joined: number;
+  matched: number;
+  skipped: number;
+  /** The expected incomes the rows were the arrival of; empty on a dry run. */
+  settledIncomes: SettledIncome[];
+  rows: ImportRowView[];
+};
 
 /** What a caller that imports or previews several accounts at once reads only once. */
 export type ImportContext = {
@@ -210,12 +225,13 @@ export async function importTransactions(
 
   const categories = await categoriesOf(db, userId, locale, rows, context?.systemCategories);
   // One query for D1, which counts them per request: the inbox runs this once for each of its accounts.
-  const [movements, takenIds, bills, linked, legs, payments] = await db.batch([
+  const [movements, takenIds, bills, linked, legs, payments, expected, arrivals] = await db.batch([
     movementsQuery(db, userId, source.ref, rows, timezone),
     takenIdsQuery(db, userId, rows),
     ...billQueries(db, userId, source, timezone, span.first),
     transferLegsQuery(db, userId, source, timezone, span),
     cardPaymentsQuery(db, userId, source, timezone, span, rows),
+    ...expectedIncomeQueries(db, userId),
   ]);
   const sourceBills = toSourceBills(timezone, bills, linked);
   const transferLegs = toTransferLegs(source, timezone, legs);
@@ -289,7 +305,7 @@ export async function importTransactions(
     bills: billViews[index]!,
     transfers: transfersOfRow[index]!.map(toTransferMatchView),
   }));
-  if (input.dryRun) return { created: 0, joined: 0, matched: 0, skipped: 0, rows: preview };
+  if (input.dryRun) return { created: 0, joined: 0, matched: 0, skipped: 0, settledIncomes: [], rows: preview };
 
   const billCategory = new Map(sourceBills.bills.map((bill) => [bill.id, bill.categoryId]));
   const fresh = rows.flatMap((row, index) => {
@@ -304,8 +320,14 @@ export async function importTransactions(
           paidDueOn: pick.dueOn,
         }
       : { title: row.title, categoryId: categories[index]!.id, recurringExpenseId: null, paidDueOn: null };
-    return [{ row, ...booked }];
+    return [{ id: crypto.randomUUID(), row, ...booked, index }];
   });
+  const awaited = expectedArrivals(
+    source,
+    fresh.map(({ id, row, index }) => ({ ...row, id, day: days[index]! })),
+    toExpectedIncomes(expected, arrivals),
+  );
+  let settledIncomes: SettledIncome[] = [];
   const joins = rows.flatMap((row, index) => {
     const movement = plan.picks[index]?.movement;
     return movement ? [{ row, movement: sourceBills.movements.get(movement.id)! }] : [];
@@ -334,7 +356,8 @@ export async function importTransactions(
     const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row, timezone));
     const inserts = chunks(fresh, ROWS_PER_STATEMENT).map((chunk) =>
       db.insert(transaction).values(
-        chunk.map(({ row, title, categoryId, recurringExpenseId, paidDueOn }) => ({
+        chunk.map(({ id, row, title, categoryId, recurringExpenseId, paidDueOn }) => ({
+          id,
           userId,
           type: row.type,
           amountCents: row.amountCents,
@@ -364,6 +387,7 @@ export async function importTransactions(
         ...inserts,
         ...advances,
         ...matchStatements,
+        ...awaited.map(({ id, match }) => linkArrival(db, userId, id, match)),
       ])
       .catch((error: unknown) => {
         throw isBillGuard(error) ? new AppError('bill_changed', 409) : error;
@@ -371,6 +395,7 @@ export async function importTransactions(
     // The expense was deleted meanwhile, so its charge went nowhere: the user has to review it again.
     // The rows that were written are duplicates by then, so trying again never doubles them.
     if (joins.some((_, index) => (results[index] as unknown[]).length === 0)) throw new AppError('bill_changed', 409);
+    settledIncomes = settledBy(awaited, results);
     // A preview or all-duplicate import changes nothing, so only a real import is announced.
     await effects?.notify('import');
     // One check for the whole import, so a bulk import alerts once per budget and threshold.
@@ -385,6 +410,7 @@ export async function importTransactions(
     joined: joins.length,
     matched: matched.length,
     skipped: rows.length - fresh.length - joins.length - matched.length,
+    settledIncomes,
     rows: preview,
   };
 }

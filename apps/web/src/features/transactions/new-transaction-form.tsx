@@ -41,11 +41,14 @@ export default function TransactionForm({
   close,
   transaction,
   fixedType,
+  expected,
 }: {
   close: () => void;
   transaction?: Transaction;
   /** The quick entry dialog provides its own operation selector. */
   fixedType?: NewTransaction['type'];
+  /** The expected income this one is, when the user said so: it proposes its amount and settles its date. */
+  expected?: { id: string; dueOn: string; amount: number; currency: string };
 }) {
   const [selectedType, setType] = useState<NewTransaction['type']>(transaction?.type ?? 'expense');
   const type = fixedType ?? selectedType;
@@ -63,7 +66,11 @@ export default function TransactionForm({
   const installmentOptions = [
     ...new Set([3, 6, 12, transaction?.installmentMonths ?? 0].filter((months) => months > 0)),
   ].sort((a, b) => a - b);
-  const { sources } = useOpenSources(transaction ? [keyOf(transaction.source)] : []);
+  const open = useOpenSources(transaction ? [keyOf(transaction.source)] : []);
+  // Its amount is in its own currency, and money on a credit card is a refund.
+  const sources = expected
+    ? open.sources.filter((option) => option.currency === expected.currency && option.cardKind !== 'credit')
+    : open.sources;
   const settings = useSettings();
   const categories = useCategories(type);
   const create = useCreateTransaction();
@@ -163,6 +170,7 @@ export default function TransactionForm({
         description: description || undefined,
         installmentMonths: months,
         occurredAt: movementDayToIso(day),
+        expectedIncome: expected && { id: expected.id, dueOn: expected.dueOn },
       },
       {
         onSuccess: () => {
@@ -209,7 +217,7 @@ export default function TransactionForm({
           name="amount"
           label={m.label_amount()}
           min="0.01"
-          defaultValue={transaction?.amount}
+          defaultValue={transaction?.amount ?? expected?.amount}
           required
           disabled={locked}
           autoFocus

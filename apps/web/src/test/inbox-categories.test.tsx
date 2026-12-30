@@ -138,7 +138,7 @@ describe('categories in the review inbox', () => {
   });
 
   it('sends the changed category on accept and leaves an empty row to Other (S1, S8, S9)', async () => {
-    respond('bank-sync.inbox.accept.$post', { accepted: 2, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 2, settledIncomes: [], skipped: [] });
     renderPage();
 
     const mercadona = (await screen.findByLabelText(m.inbox_category_row({ title: 'Mercadona' }))) as HTMLSelectElement;
@@ -156,7 +156,7 @@ describe('categories in the review inbox', () => {
   });
 
   it('assigns one category to the ticked rows of each kind, overriding their suggestions (S1, S8)', async () => {
-    respond('bank-sync.inbox.accept.$post', { accepted: 3, skipped: [] });
+    respond('bank-sync.inbox.accept.$post', { accepted: 3, settledIncomes: [], skipped: [] });
     renderPage();
 
     await screen.findByLabelText(m.inbox_category_row({ title: 'Mercadona' }));

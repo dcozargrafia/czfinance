@@ -37,6 +37,7 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { EditRecurringDialog } from './edit-recurring-dialog';
 import { RecurringExpenseForm } from './new-recurring-form';
+import { IncomeArrived, PendingIncomes, pendingIncomes } from './pending-incomes';
 import { PendingRecurringExpenses } from './pending-recurring-expenses';
 import {
   useDeleteRecurring,
@@ -69,8 +70,10 @@ export function RecurringPage() {
   const dueTransfers = dueRecurringTransfers(transfers.data ?? [], today());
   const pendingExpenses = pending.data ?? [];
   const cardPayments = pendingCardPayments(cycles.data ?? [], today());
-  const dueReads = [pending, transfers, cycles];
-  const hasDue = pendingExpenses.length > 0 || dueTransfers.length > 0 || cardPayments.length > 0;
+  const incomesDue = pendingIncomes(incomes.data ?? []);
+  const dueReads = [pending, transfers, cycles, incomes];
+  const hasDue =
+    pendingExpenses.length > 0 || dueTransfers.length > 0 || cardPayments.length > 0 || incomesDue.length > 0;
   // Nothing is due only once every list answered and none has anything: the transfers list has no
   // pending filter, so its empty state is the due list itself.
   const nothingDue = !hasDue && dueReads.every((query) => query.data !== undefined);
@@ -97,6 +100,7 @@ export function RecurringPage() {
             {pendingExpenses.length > 0 && <PendingRecurringExpenses items={pendingExpenses} />}
             {dueTransfers.length > 0 && <PendingRecurringTransfers items={dueTransfers} />}
             {cardPayments.length > 0 && <PendingCardPayments items={cardPayments} />}
+            {incomesDue.length > 0 && <PendingIncomes items={incomesDue} />}
           </>
         )}
       </Section>
@@ -219,7 +223,11 @@ export function RecurringPage() {
             ) : (
               <ul className={rowsClass}>
                 {incomes.data.map((income) => (
-                  <IncomeRow key={income.id} income={income} />
+                  <IncomeRow
+                    key={income.id}
+                    income={income}
+                    answer={income.nextOn && <IncomeArrived income={income} variant="ghost" size="sm" />}
+                  />
                 ))}
               </ul>
             )}

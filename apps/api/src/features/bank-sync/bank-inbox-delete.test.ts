@@ -61,7 +61,7 @@ test('the charge of a deleted movement waits in the inbox and can be accepted ag
 
   assert.equal(body.backInInbox, true);
   assert.equal(await s.pending(), 1);
-  assert.deepEqual(await s.accept(), { accepted: 1, skipped: [] });
+  assert.deepEqual(await s.accept(), { accepted: 1, settledIncomes: [], skipped: [] });
   assert.deepEqual(
     s.movements().map((movement) => movement.external_id),
     ['ref-1'],

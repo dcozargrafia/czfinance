@@ -8,7 +8,7 @@ import '../../test/ts-imports.ts';
 const { createDb } = await import('../../db.ts');
 const { getForecast } = await import('./get-forecast.ts');
 
-// Mid-October in Bogota: the forecast runs from the 15th to the end of the month.
+// Mid-October in Bogota: the forecast runs from the 15th to the 14th of November.
 const pinClock = () => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-15T15:00:00Z') });
 afterEach(() => mock.timers.reset());
 
@@ -54,7 +54,7 @@ test('a pending transfer toward a set-aside product never moves the projected li
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  assert.deepEqual(balancesOf(result), Array(17).fill(15_000));
+  assert.deepEqual(balancesOf(result), Array(31).fill(15_000));
 });
 
 test('a pending transfer out of a set-aside product never moves the projected line either', async () => {
@@ -69,7 +69,7 @@ test('a pending transfer out of a set-aside product never moves the projected li
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  assert.deepEqual(balancesOf(result), Array(17).fill(15_000));
+  assert.deepEqual(balancesOf(result), Array(31).fill(15_000));
 });
 
 test('a pending transfer between two products to spend from never moves the line', async () => {
@@ -82,5 +82,5 @@ test('a pending transfer between two products to spend from never moves the line
 
   const result = await getForecast(createDb(d1), USER_ID);
 
-  assert.deepEqual(balancesOf(result), Array(17).fill(10_000));
+  assert.deepEqual(balancesOf(result), Array(31).fill(10_000));
 });

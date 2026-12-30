@@ -27,6 +27,7 @@ export const convertedMovement = z.object({
   // Snapshots written before a column was kept read it as its default.
   paidDueOn: z.string().nullable().default(null),
   recurringTransferId: z.string().nullable().default(null),
+  expectedIncomeId: z.string().nullable().default(null),
   title: z.string().nullable(),
   statementTitle: z.string().nullable().default(null),
   description: z.string().nullable(),
@@ -62,6 +63,7 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     recurringExpenseId: row.recurringExpenseId,
     paidDueOn: row.paidDueOn,
     recurringTransferId: row.recurringTransferId,
+    expectedIncomeId: row.expectedIncomeId,
     title: row.title,
     statementTitle: row.statementTitle,
     description: row.description,
@@ -93,6 +95,7 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
     recurringExpenseId: m.recurringExpenseId,
     paidDueOn: m.paidDueOn,
     recurringTransferId: m.recurringTransferId,
+    expectedIncomeId: m.expectedIncomeId,
     title: m.title,
     statementTitle: m.statementTitle,
     description: m.description,

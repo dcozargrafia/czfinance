@@ -61,7 +61,7 @@ test('accepting books each row with the title chosen for it, and the rest with t
 
   const res = await accept(request, cookie, { rowIds: [renamed, kept], titles: { [renamed]: 'Mercadona' } });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { accepted: 2, skipped: [] });
+  assert.deepEqual(await res.json(), { accepted: 2, settledIncomes: [], skipped: [] });
   assert.deepEqual(booked(sqlite), [
     { external_id: 'ref-a', title: 'Mercadona', statement_title: STATEMENT },
     { external_id: 'ref-b', title: 'RECIBO LUZ', statement_title: 'RECIBO LUZ' },
