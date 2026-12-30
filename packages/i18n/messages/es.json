@@ -771,6 +771,7 @@
   "import_select_all": "Seleccionar todos los movimientos",
   "guest_name": "Invitado",
   "guest_mcp_denied": "Una cuenta de invitado no puede conectar un agente de IA. Crea una cuenta para usar el servidor MCP.",
+  "mcp_account_denied": "Esta cuenta no puede usar el servidor MCP.",
   "consent_guest_title": "Un invitado no puede conectar un agente",
   "guest_banner": "Estás explorando la demo. Crea una cuenta para conservar lo que registres.",
   "demo_opening_balance": "Saldo inicial",

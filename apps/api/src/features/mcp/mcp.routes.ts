@@ -24,7 +24,7 @@ import { spendingTools } from '../spending/spending.tools';
 import { transactionTools } from '../transactions/transactions.tools';
 import { webhookTools } from '../webhooks/webhooks.tools';
 import { transferTools } from '../transfers/transfers.tools';
-import { getMcpLocale } from './guest-access';
+import { getMcpLocale } from './mcp-access';
 import { wrapMcpTools } from './tool-handler';
 
 // Each feature contributes its tools here.
@@ -54,10 +54,10 @@ export const mcpRoutes = new Hono<AuthServerEnv>().all('/', (c) =>
     c.var.auth,
     async (request, claims) => {
       if (!claims.sub) return Response.json({ error: 'invalid_token' }, { status: 401 });
-      // A guest may not reach the tools: it explores the app, it does not hand it to an agent.
+      // Null for an account that may not reach the tools: a guest, a banned user or one that is gone.
       const locale = await getMcpLocale(c.var.db, claims.sub);
       if (locale === null) {
-        return Response.json({ error: 'forbidden', error_description: m.guest_mcp_denied() }, { status: 403 });
+        return Response.json({ error: 'forbidden', error_description: m.mcp_account_denied() }, { status: 403 });
       }
       // Pass only the bindings tools need, not the env that holds auth secrets.
       const push = pushConfigFrom(c.env);

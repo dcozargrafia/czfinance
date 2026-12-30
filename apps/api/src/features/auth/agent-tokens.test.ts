@@ -67,8 +67,12 @@ async function setup() {
     return (await token.json()) as Tokens;
   }
 
-  const refresh = (tokens: Tokens) =>
-    agentPost('token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token! });
+  const refresh = (tokens: Tokens, resource?: string) =>
+    agentPost('token', {
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token!,
+      ...(resource && { resource }),
+    });
   const isActive = async (token: string) => {
     const response = await agentPost('introspect', { token });
     assert.equal(response.status, 200);
@@ -121,18 +125,56 @@ for (const [name, end] of Object.entries(ENDINGS)) {
   });
 }
 
+const MCP_RESOURCE = `${ORIGIN}/mcp`;
+
+const listTools = (app: Setup['app'], accessToken?: string) =>
+  app.request('/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...(accessToken && { authorization: `Bearer ${accessToken}` }),
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+
 test('an authorized agent reaches the tools at /mcp', async () => {
   const { app, authorize } = await setup();
-  const { access_token } = await authorize('offline_access finance:read finance:write', `${ORIGIN}/mcp`);
-  const listTools = (headers: Record<string, string>) =>
-    app.request('/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-    });
+  const { access_token } = await authorize('offline_access finance:read finance:write', MCP_RESOURCE);
 
-  assert.equal((await listTools({})).status, 401);
-  const response = await listTools({ authorization: `Bearer ${access_token}` });
+  assert.equal((await listTools(app)).status, 401);
+  const response = await listTools(app, access_token);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /create_transaction/);
+});
+
+test('/mcp follows the ban of the user, for the token it had and for a renewed one', async () => {
+  const { app, userId, postJson, authorize, refresh } = await setup();
+  const admin = await app.signUp('admin@example.com');
+  app.sqlite.prepare(`UPDATE user SET role = 'super_admin' WHERE id = ?`).run(admin.userId);
+  const administer = async (action: string, body: object = {}) =>
+    assert.equal((await postJson(`/api/auth/admin/${action}`, { userId, ...body }, admin.cookie)).status, 200);
+  const before = await authorize('offline_access finance:read finance:write', MCP_RESOURCE);
+  assert.equal((await listTools(app, before.access_token)).status, 200);
+
+  await administer('ban-user');
+  const renewal = await refresh(before, MCP_RESOURCE);
+  assert.equal(renewal.status, 200);
+  const renewed = (await renewal.json()) as Tokens;
+  for (const token of [before.access_token, renewed.access_token]) {
+    const denied = await listTools(app, token);
+    assert.equal(denied.status, 403);
+    assert.equal(((await denied.json()) as { error: string }).error, 'forbidden');
+  }
+
+  await administer('unban-user');
+  assert.equal((await listTools(app, renewed.access_token)).status, 200);
+
+  await administer('ban-user', { banExpiresIn: 3600 });
+  assert.equal((await listTools(app, renewed.access_token)).status, 403);
+  app.sqlite.prepare('UPDATE user SET ban_expires = ? WHERE id = ?').run(Date.now() - 1000, userId);
+  assert.equal((await listTools(app, renewed.access_token)).status, 200);
+  // The web agrees: the same expired ban lets the user sign in.
+  const signIn = await postJson('/api/auth/sign-in/email', { email: 'ana@example.com', password: 'password123' }, '');
+  assert.equal(signIn.status, 200);
 });
