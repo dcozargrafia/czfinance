@@ -8,6 +8,7 @@ import { fromCents } from '../../shared/money';
 import { openSourcesGuardSql } from '../accounts/open-guard';
 import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
 import { requireSettings } from '../settings/get-settings';
+import { inboxLine } from '../transfers/bank-lines';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
 import { transfer } from '../transfers/transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
@@ -41,9 +42,9 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
     // A pair has no fee, no card and no FX difference, so only these columns are ever set.
     sql: `insert into transfer (
       id, user_id, from_product_id, to_product_id, sent_amount_cents, sent_currency,
-      received_amount_cents, received_currency, bank_charge_ids, sent_at, received_at
+      received_amount_cents, received_currency, bank_charge_ids, bank_lines, sent_at, received_at
     )
-    select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     where ${pending} and ${pending}`,
     params: [
       values.id,
@@ -55,6 +56,7 @@ function pairTransfer(values: typeof transfer.$inferInsert, expenseRowId: string
       values.receivedAmountCents,
       values.receivedCurrency,
       values.bankChargeIds ?? null,
+      values.bankLines ?? null,
       values.sentAt.getTime(),
       values.receivedAt ? values.receivedAt.getTime() : null,
       expenseRowId,
@@ -107,6 +109,7 @@ export async function acceptPair(
   const id = crypto.randomUUID();
   const { values, linked } = await transferRows(db, userId, id, transferInput);
   values.bankChargeIds = JSON.stringify([expense.externalId, income.externalId]);
+  values.bankLines = JSON.stringify([inboxLine(expense, true), inboxLine(income, true)]);
   /**
    * Marks both halves in one statement, and only while both still wait: both are paired, or neither
    * is. Each row keeps the transfer it became, so a leg that arrives later can be absorbed (S3).

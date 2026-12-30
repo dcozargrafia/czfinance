@@ -1,6 +1,9 @@
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, not, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
+import { sideTaken } from '../transfers/bank-lines';
+import { TRANSFER_WINDOW_DAYS } from '../transfers/transfer-match';
+import { transfer } from '../transfers/transfer.schema';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankConnection } from './bank-connection.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -8,7 +11,7 @@ import { bankSyncRow } from './bank-sync-row.schema';
 /**
  * The one statement behind S3: every waiting row joined to the booked row that completes it — an
  * accepted row on ANOTHER account, of the opposite type, for the same amount and in the same currency,
- * carrying the transfer it became. Its callers add the `where` they need, so the verdict the inbox
+ * a few days apart, carrying the transfer it became. Its callers add the `where` they need, so the verdict the inbox
  * offers and the guard that marks the row are read from the same rule.
  */
 function absorbedLegQuery(db: Db, userId: string) {
@@ -31,6 +34,19 @@ function absorbedLegQuery(db: Db, userId: string) {
           ne(leg.linkId, bankSyncRow.linkId),
           ne(leg.type, bankSyncRow.type),
           eq(leg.amountCents, bankSyncRow.amountCents),
+          // The same amount every month is another transfer, not the late half of an old one.
+          sql`abs(julianday(${leg.bookedOn}) - julianday(${bankSyncRow.bookedOn})) <= ${TRANSFER_WINDOW_DAYS}`,
+        ),
+      )
+      // The row's own account has to be the side it completes, and a side takes one line of the bank: with
+      // it there, another charge is another movement (#242).
+      .innerJoin(
+        transfer,
+        and(
+          eq(transfer.id, leg.transferId),
+          eq(transfer.userId, leg.userId),
+          sql`${ownLink.productId} = case ${bankSyncRow.type} when 'expense' then ${transfer.fromProductId} else ${transfer.toProductId} end`,
+          not(sideTaken(sql`case ${bankSyncRow.type} when 'expense' then 'from' else 'to' end`)),
         ),
       )
       .innerJoin(

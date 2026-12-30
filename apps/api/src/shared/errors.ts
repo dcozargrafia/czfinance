@@ -58,6 +58,8 @@ export const ERROR_CODES = [
   'bill_changed',
   'bill_paid_twice',
   'bill_earlier_due',
+  'transfer_match_changed',
+  'transfer_match_twice',
   'recurring_transfer_already_confirmed',
   'balance_changed',
   'budget_not_found',
@@ -121,12 +123,15 @@ export class AppError extends Error {
 
 /**
  * What failed as the error a caller can act on, or undefined when it is not one. A batch that writes on
- * a closed account fails inside SQLite (accounts/open-guard.ts), so its code comes in the message.
+ * a closed account fails inside SQLite (accounts/open-guard.ts), so its code comes in the message, and so
+ * does the one of a transfer that changed since the user picked it (transfers/transfer-legs.ts).
  */
 export function asAppError(error: unknown): AppError | undefined {
   for (let current = error; current instanceof Error; current = current.cause) {
     if (current instanceof AppError) return current;
     if (/JSON path[^\n]*source_closed/i.test(current.message)) return new AppError('source_closed', 409);
+    if (/JSON path[^\n]*transfer_match_changed/i.test(current.message))
+      return new AppError('transfer_match_changed', 409);
   }
   return undefined;
 }

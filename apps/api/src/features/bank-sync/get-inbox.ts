@@ -2,9 +2,11 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
-import { systemCategoryId } from '../categories/system-categories';
+import { categoryName, systemCategoryId } from '../categories/system-categories';
+import { requireSettings } from '../settings/get-settings';
 import { importTransactions, type ImportRowView } from '../transactions/import-transactions';
 import { categorySuggestion } from '../transactions/suggest-category';
+import { titleSuggestion } from '../transactions/suggest-title';
 import { absorbedLegs } from './absorbed-leg';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankConnection } from './bank-connection.schema';
@@ -43,6 +45,8 @@ export type InboxRowView = {
   suggestedTitle: string | null;
   /** The recurring expenses this charge may be: one that waits, or one already recorded (#171). */
   bills: ImportRowView['bills'];
+  /** The transfers this row may be a side of: one already recorded, or a card payment (#242, #244). */
+  transfers: ImportRowView['transfers'];
 };
 
 export type InboxGroupView = {
@@ -64,6 +68,8 @@ export type InboxPairView = {
   currency: string;
   from: { bank: string; ibanLast4: string | null };
   to: { bank: string; ibanLast4: string | null };
+  /** The transfer already recorded that both rows are, with what accepting them as it takes; null when it is a new one (#242). */
+  recorded: { on: string; from: string; to: string; picks: Record<string, string> } | null;
 };
 
 export type InboxView = { pending: number; groups: InboxGroupView[]; pairs: InboxPairView[] };
@@ -151,6 +157,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       suggestedCategoryId: null,
       suggestedTitle: null,
       bills: [],
+      transfers: [],
     });
   }
   return [...groups.values()];
@@ -168,8 +175,29 @@ function pairsOf(rows: PendingRow[]): InboxPairView[] {
       currency: expense.currency,
       from: { bank: expense.bank, ibanLast4: expense.ibanLast4 },
       to: { bank: income.bank, ibanLast4: income.ibanLast4 },
+      recorded: null,
     };
   });
+}
+
+/**
+ * A suggested pair against what is recorded: the transfer both rows are the two sides of, or no pair at all
+ * when one of them alone is surely another transfer, or when the two could be more than one.
+ */
+function checkPair(pair: InboxPairView, rows: Map<string, InboxRowView>): InboxPairView[] {
+  const expense = rows.get(pair.expenseRowId)!.transfers;
+  const income = rows.get(pair.incomeRowId)!.transfers;
+  const both = expense.flatMap((side) => {
+    const other = side.transferId && income.find(({ transferId }) => transferId === side.transferId);
+    return other ? [{ side, other }] : [];
+  });
+  if (both.length === 0) return [...expense, ...income].some(({ suggested }) => suggested) ? [] : [pair];
+  const [match, ...more] = both;
+  if (more.length > 0) return [];
+  const { side, other } = match!;
+  const picks = { [pair.expenseRowId]: side.key, [pair.incomeRowId]: other.key };
+  // Each side names the source on the other one.
+  return [{ ...pair, recorded: { on: side.on, from: other.other, to: side.other, picks } }];
 }
 
 /**
@@ -183,35 +211,28 @@ function pairsOf(rows: PendingRow[]): InboxPairView[] {
  */
 export async function getInbox(db: Db, userId: string, locale: Locale): Promise<InboxView> {
   const rows = await pendingRows(db, userId);
-  const pairs = pairsOf(rows);
-  const pairOfRow = new Map(
-    pairs.flatMap((pair) => [
-      [pair.expenseRowId, pair.incomeRowId],
-      [pair.incomeRowId, pair.expenseRowId],
-    ]),
-  );
+  if (rows.length === 0) return { pending: 0, groups: [], pairs: [] };
   const groups = groupsOf(rows);
-  const absorbed = await absorbedLegs(db, userId);
-  const suggest = await categorySuggestion(db, userId);
-  for (const { view } of groups)
-    view.rows = view.rows.map((row) => {
-      const pairRowId = pairOfRow.get(row.id) ?? null;
-      const absorbedInto = absorbed.get(row.id) ?? null;
-      // A transfer leg is never income or expense, so it gets no category (D3).
-      const transferLeg = pairRowId !== null || absorbedInto !== null;
-      return { ...row, pairRowId, absorbedInto, suggestedCategoryId: transferLeg ? null : (suggest(row) ?? null) };
-    });
+  const [absorbed, suggest, suggestTitle, { timezone }] = await Promise.all([
+    absorbedLegs(db, userId),
+    categorySuggestion(db, userId),
+    titleSuggestion(db, userId),
+    requireSettings(db, userId),
+  ]);
 
   // Each dry run books under the system category of a row's type, creating it on first use. Resolved
   // once here, before the parallel work, so a first visit with several accounts cannot create it
   // from two of them at the same time.
-  const systemCategories = new Map<'income' | 'expense', string>();
+  const systemCategories = new Map<'income' | 'expense', { id: string; name: string }>();
   for (const { view, rows: accountRows } of groups) {
     if (!view.productId) continue;
     for (const row of accountRows) {
       if (systemCategories.has(row.type)) continue;
       const key = row.type === 'income' ? 'other_income' : 'other_expense';
-      systemCategories.set(row.type, await systemCategoryId(db, userId, key));
+      systemCategories.set(row.type, {
+        id: await systemCategoryId(db, userId, key),
+        name: categoryName({ name: null, systemKey: key }, locale),
+      });
     }
   }
 
@@ -219,8 +240,8 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
     groups.map(async ({ view, rows: accountRows }) => {
       // An unmapped account has no product to check the duplicates of, and nowhere to book them.
       if (!view.productId) return;
-      const preview = await importTransactions(db, userId, locale, {
-        source: { type: 'product', id: view.productId },
+      const command = {
+        source: { type: 'product' as const, id: view.productId },
         dryRun: true,
         rows: accountRows.map((row) => ({
           type: row.type,
@@ -229,31 +250,50 @@ export async function getInbox(db: Db, userId: string, locale: Locale): Promise<
           title: row.title ?? undefined,
           description: row.description ?? undefined,
           externalId: row.externalId,
-          categoryId: systemCategories.get(row.type),
         })),
+      };
+      const preview = await importTransactions(db, userId, locale, command, undefined, {
+        timezone,
+        suggestTitle,
+        systemCategories,
       });
-      view.rows = preview.rows.map((row, index) => {
-        const current = view.rows[index]!;
-        // A transfer leg is named by its transfer, so it gets no title.
-        const transferLeg = current.pairRowId !== null || current.absorbedInto !== null;
-        return {
-          ...current,
-          duplicate: row.duplicate,
-          possibleDuplicate: row.possibleDuplicate,
-          suggestedTitle: transferLeg ? null : row.suggestedTitle,
-          // Money between own accounts is never a bill (D3).
-          bills: transferLeg ? [] : row.bills,
-        };
-      });
+      view.rows = preview.rows.map((row, index) => ({
+        ...view.rows[index]!,
+        duplicate: row.duplicate,
+        possibleDuplicate: row.possibleDuplicate,
+        suggestedTitle: row.suggestedTitle,
+        bills: row.bills,
+        transfers: row.transfers,
+      }));
     }),
   );
+
+  const byId = new Map(groups.flatMap(({ view }) => view.rows.map((row) => [row.id, row] as const)));
+  const pairs = pairsOf(rows).flatMap((pair) => checkPair(pair, byId));
+  const pairOfRow = new Map(
+    pairs.flatMap((pair) => [
+      [pair.expenseRowId, pair.incomeRowId],
+      [pair.incomeRowId, pair.expenseRowId],
+    ]),
+  );
+  for (const { view } of groups)
+    view.rows = view.rows.map((row) => {
+      const pairRowId = pairOfRow.get(row.id) ?? null;
+      const absorbedInto = absorbed.get(row.id) ?? null;
+      const linked = { ...row, pairRowId, absorbedInto };
+      if (pairRowId === null && absorbedInto === null) return { ...linked, suggestedCategoryId: suggest(row) ?? null };
+      // A transfer leg is never income, expense or a bill (D3), and its transfer names it. Split from its
+      // card it is something else until the user says so, so nothing is preselected.
+      const transfers = row.transfers.map((match) => ({ ...match, suggested: false }));
+      return { ...linked, suggestedTitle: null, bills: [], transfers };
+    });
 
   return { pending: rows.length, groups: groups.map((group) => group.view), pairs };
 }
 
 /** The suggested transfer pairs alone, for a caller that wants only the suggestions. */
-export async function getInboxPairs(db: Db, userId: string): Promise<InboxPairView[]> {
-  return pairsOf(await pendingRows(db, userId));
+export async function getInboxPairs(db: Db, userId: string, locale: Locale): Promise<InboxPairView[]> {
+  return (await getInbox(db, userId, locale)).pairs;
 }
 
 /** How many rows wait: the count the navigation shows on every page. */

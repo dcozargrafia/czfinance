@@ -7,9 +7,14 @@ import { fromCents } from '../../shared/money';
 import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
-import { convertedCharges } from '../transactions/held-charges';
+import { requireSettings } from '../settings/get-settings';
+import { bookedCharges, heldCharges } from '../transactions/held-charges';
 import { TITLE_MAX } from '../transactions/create-transaction';
-import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
+import {
+  importTransactions,
+  type ImportContext,
+  type ImportTransactionsCommand,
+} from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -31,6 +36,10 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().min(1).max(200))
     .optional()
     .describe('The recurring expense a row is, by row id: the key of one of its bills in the inbox'),
+  transfers: z
+    .record(z.string().min(1), z.string().min(1).max(200))
+    .optional()
+    .describe('The transfer a row is a side of, by row id: the key of one of its transfers in the inbox'),
 });
 
 export type AcceptRowsInput = z.infer<typeof acceptRowsInput>;
@@ -124,7 +133,8 @@ function pendingRowsPage(db: Db, userId: string, ids: string[]) {
 /**
  * Marks the rows the import booked as accepted, each pointing at the movement its bank id became.
  * One statement, and only while the row waits and its bank id is a movement of the user's, or is inside a
- * converted transfer: that row points at nothing, as it did when its movement was converted. A row the
+ * transfer: the row of one it joined points at it (#242), and the row of a converted movement at nothing, as it
+ * did when that movement was converted. A row the
  * import skipped because that movement is already in the ledger was booked by an attempt that stopped
  * before this mark, so it is accepted here and a retry converges; a row whose duplicate has no bank id
  * gets no movement, stays pending, and only the user can dismiss it.
@@ -138,6 +148,9 @@ async function markAccepted(db: Db, userId: string, rowIds: string[]) {
         select ${transaction.id} from ${transaction}
         where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
       )`,
+      transferId: sql`(
+        select min(transfer_id) from ${bookedCharges(userId)} where external_id = ${bankSyncRow.externalId}
+      )`,
     })
     .where(
       and(
@@ -149,7 +162,7 @@ async function markAccepted(db: Db, userId: string, rowIds: string[]) {
             select 1 from ${transaction}
             where ${transaction.userId} = ${userId} and ${transaction.externalId} = ${bankSyncRow.externalId}
           )
-          or ${bankSyncRow.externalId} in (select external_id from ${convertedCharges(userId)})
+          or ${bankSyncRow.externalId} in (select external_id from ${heldCharges(userId)})
         )`,
       ),
     )
@@ -200,18 +213,22 @@ export async function acceptRows(
       externalId: row.externalId,
       categoryId: categoryOf.get(row.id),
       bill: input.bills?.[row.id],
+      transfer: input.transfers?.[row.id],
     })),
   });
-  // A bill that changed since the inbox was read refuses the whole accept, so with several accounts
+  // A bill or a transfer that changed since the inbox was read refuses the whole accept, so with several accounts
   // every one is checked before the first is booked. One account is checked by its own import.
+  const { timezone } = await requireSettings(db, userId);
+  // Nobody reads these previews' suggestions.
+  const context: ImportContext = { timezone, suggestTitle: () => undefined, systemCategories: new Map() };
   if (byProduct.size > 1)
     for (const [productId, rows] of byProduct)
-      if (rows.some((row) => input.bills?.[row.id]))
-        await importTransactions(db, userId, locale, commandOf(productId, rows, true));
+      if (rows.some((row) => input.bills?.[row.id] ?? input.transfers?.[row.id]))
+        await importTransactions(db, userId, locale, commandOf(productId, rows, true), undefined, context);
 
   let accepted = 0;
   for (const [productId, rows] of byProduct) {
-    const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects);
+    const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects, context);
     const booked: string[] = [];
     const duplicated: string[] = [];
     preview.rows.forEach((row, index) => {
@@ -224,7 +241,7 @@ export async function acceptRows(
     const toMark = [...booked, ...duplicated];
     const marked = toMark.length ? await markAccepted(db, userId, toMark) : new Set<string>();
     for (const id of duplicated) if (!marked.has(id)) skipped.set(id, 'duplicate');
-    accepted += preview.created + preview.joined;
+    accepted += preview.created + preview.joined + preview.matched;
   }
 
   return {

@@ -37,6 +37,10 @@ export const transfer = sqliteTable(
     // with the bank's connection, so this is how a reconnected bank finds the transfer of its charge (#220).
     // Never in `converted_from`: undoing a conversion restores movements from there, and these had none.
     bankChargeIds: text('bank_charge_ids'),
+    // The statement lines this transfer already has, one per side, as a JSON array (bank-lines.ts): what
+    // recognises them when a statement is imported again (#242). The bank's ids stay in `bank_charge_ids`,
+    // and the lines of a converted movement in `converted_from`.
+    bankLines: text('bank_lines'),
     // The recurring transfer whose due date this transfer settled: confirmed by hand, or recognised in the inbox (S2).
     recurringTransferId: text('recurring_transfer_id').references(() => recurringTransfer.id, { onDelete: 'set null' }),
     // The due date it settled, so deleting or undoing the transfer can put it back.

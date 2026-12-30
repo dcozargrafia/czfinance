@@ -21,10 +21,14 @@ test('the four movements a transfer cannot absorb are refused (S6)', () => {
   const refusals: [string, ConvertibleMovement][] = [
     ['a purchase in instalments', movement({ installmentMonths: 3 })],
     ["a recurring expense's movement", movement({ recurringExpenseId: 'r1' })],
-    ['a card charge', movement({ source: { type: 'card' } })],
+    ['a purchase with a card', movement({ source: { type: 'card' } })],
     ['a fee or FX difference of a transfer', movement({ transferId: 't1' })],
   ];
   for (const [label, value] of refusals) assert.equal(convertible(value), false, label);
+});
+
+test("an income on a card can become a transfer: it may be the card's payment (#244)", () => {
+  assert.equal(convertible(movement({ type: 'income', source: { type: 'card' } })), true);
 });
 
 test('two movements of the same amount and currency merge when one is an expense and the other an income', () => {
@@ -39,11 +43,22 @@ test('merging needs exactly two movements', () => {
 
 test('either movement refusing conversion stops the merge', () => {
   assert.equal(mergeProblem([movement({ transferId: 't1' }), movement({ type: 'income' })]), 'not_convertible');
-  assert.equal(mergeProblem([movement(), movement({ type: 'income', source: { type: 'card' } })]), 'not_convertible');
+  assert.equal(
+    mergeProblem([movement({ source: { type: 'card' } }), movement({ type: 'income' })]),
+    'card_purchase',
+    'a purchase with a card says why',
+  );
 });
 
 test('merging needs one expense and one income, the same amount and the same currency', () => {
   assert.equal(mergeProblem([movement(), movement()]), 'types');
   assert.equal(mergeProblem([movement(), movement({ type: 'income', amount: 45.51 })]), 'amount');
   assert.equal(mergeProblem([movement(), movement({ type: 'income', currency: 'COP' })]), 'currency');
+});
+
+test("a card's payment merges with the movement it left from, in another currency too (#244, D7)", () => {
+  const paid = { type: 'income', source: { type: 'card' } } as const;
+  assert.equal(mergeProblem([movement(), movement(paid)]), null);
+  assert.equal(mergeProblem([movement(paid), movement({ amount: 50, currency: 'USD' })]), null);
+  assert.equal(mergeProblem([movement(), movement({ ...paid, amount: 45.51 })]), 'amount');
 });

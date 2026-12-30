@@ -4,6 +4,7 @@ import { AppError, found } from '../../shared/errors';
 import { log } from '../../shared/log';
 import { openSourcesGuard } from '../accounts/open-guard';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
+import { isBookedByInbox } from '../transfers/bank-lines';
 import { transfer } from '../transfers/transfer.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
 
@@ -23,7 +24,12 @@ import { bankSyncRow } from './bank-sync-row.schema';
 export async function undoInboxTransfer(db: Db, userId: string, id: string) {
   const owned = found(
     await db
-      .select({ id: transfer.id, recurringTransferId: transfer.recurringTransferId, paidDueOn: transfer.paidDueOn })
+      .select({
+        id: transfer.id,
+        recurringTransferId: transfer.recurringTransferId,
+        paidDueOn: transfer.paidDueOn,
+        bankLines: transfer.bankLines,
+      })
       .from(transfer)
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .get(),
@@ -31,8 +37,8 @@ export async function undoInboxTransfer(db: Db, userId: string, id: string) {
   );
   const inboxRows = and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id));
   const booked = await db.select({ id: bankSyncRow.id }).from(bankSyncRow).where(inboxRows);
-  // No row behind it: the transfer was recorded by hand, or came from a movement.
-  if (booked.length === 0) throw new AppError('transfer_not_from_inbox', 409);
+  // No row behind it, or only charges that joined it: the user recorded the transfer, or it came from a movement.
+  if (booked.length === 0 || !isBookedByInbox(owned.bankLines)) throw new AppError('transfer_not_from_inbox', 409);
   const rowsAgain = db
     .update(bankSyncRow)
     .set({ status: 'pending', transferId: null, pairRowId: null })

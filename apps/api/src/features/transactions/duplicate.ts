@@ -15,6 +15,8 @@ export type MovementFingerprint = {
   description: string | null;
   /** The bank's own movement id, when the row came from a sync: it identifies the movement on its own. */
   externalId?: string | null;
+  /** The bank's id of this recorded movement is known, so a row with another id is another movement. */
+  hasBankId?: boolean;
 };
 
 /** The calendar day an instant belongs to, in the user's timezone. */
@@ -84,7 +86,7 @@ export function duplicateFlags(
     if (row.externalId && taken.has(row.externalId)) return { duplicate: true, possible: false };
     // A skipped row never writes its id, so it must not let a later row carry the same one.
     if (row.externalId) taken.add(row.externalId);
-    const bucket = byKey.get(key(row)) ?? [];
+    const bucket = (byKey.get(key(row)) ?? []).filter((other) => !(row.externalId && other.hasBankId));
     const duplicate = bucket.some((other) => compare(other, row) === 'same');
     // Nothing says it is the same movement, so it is imported and only shown as a possible one.
     const possible = !duplicate && bucket.some((other) => compare(other, row) === 'unknown');
