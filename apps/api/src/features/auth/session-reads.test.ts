@@ -123,18 +123,57 @@ test('get-session expires the cookies of an expired session', async () => {
   assert.match(cookies.get(SESSION_COOKIE) ?? '', /Max-Age=0/);
 });
 
+const DAY = 24 * 60 * 60 * 1000;
+
+const expiryOf = ({ sqlite }: TestApp) =>
+  (sqlite.prepare('SELECT expires_at FROM session').get() as { expires_at: number }).expires_at;
+
+/** Seven days of life, renewed once a day: with five left, the session is due. Returns its expiry. */
+function makeRenewalDue({ sqlite }: TestApp) {
+  const expiresAt = Date.now() + 5 * DAY;
+  sqlite.prepare('UPDATE session SET expires_at = ?').run(expiresAt);
+  return expiresAt;
+}
+
+/** Fails unless this response moved the row and gave the browser a cookie that lasts as long. */
+function assertRenewed(app: TestApp, response: Response, before: number) {
+  assert.match(setCookies(response).get(SESSION_COOKIE) ?? '', new RegExp(`Max-Age=${(7 * DAY) / 1000}`));
+  assert.ok(expiryOf(app) > before + DAY);
+}
+
 test('get-session renews a session that is due, row and cookie', async () => {
   const app = createTestApp();
   const { cookie } = await app.signUp();
-  const day = 24 * 60 * 60 * 1000;
-  // Seven days of life, renewed once a day: with five left, this one is due.
-  const before = Date.now() + 5 * day;
-  app.sqlite.prepare('UPDATE session SET expires_at = ?').run(before);
+  const before = makeRenewalDue(app);
+  assertRenewed(app, await get(app, GET_SESSION, cookie), before);
+});
 
-  const cookies = setCookies(await get(app, GET_SESSION, cookie));
-  assert.match(cookies.get(SESSION_COOKIE) ?? '', new RegExp(`Max-Age=${(7 * day) / 1000}`));
-  const { expires_at: after } = app.sqlite.prepare('SELECT expires_at FROM session').get() as { expires_at: number };
-  assert.ok(after > before + day);
+for (const path of [REST_ROUTE, ADMIN_ROUTE]) {
+  test(`${path} leaves a session that is due for get-session to renew`, async () => {
+    const app = createTestApp();
+    const { cookie } = await app.signUp();
+    const before = makeRenewalDue(app);
+
+    const response = await get(app, path, cookie);
+    assert.equal(response.status, 200);
+    assert.equal(expiryOf(app), before, 'the row keeps its date');
+    assert.deepEqual(response.headers.getSetCookie(), []);
+
+    assertRenewed(app, await get(app, GET_SESSION, cookie), before);
+  });
+}
+
+test('data asked for at the same time as a session that is due does not take its renewal', async () => {
+  const app = createTestApp();
+  const { cookie } = await app.signUp();
+  const before = makeRenewalDue(app);
+
+  const [first, session, last] = await Promise.all(
+    [REST_ROUTE, GET_SESSION, ADMIN_ROUTE].map((path) => get(app, path, cookie)),
+  );
+  assert.deepEqual([first?.status, last?.status], [200, 200]);
+  assert.ok(session);
+  assertRenewed(app, session, before);
 });
 
 test('get-session is never throttled, and still refuses a POST', async () => {

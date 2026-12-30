@@ -89,6 +89,8 @@ Better Auth has two instances, both created per request and never at module scop
 
 What both must agree on (secret, origin, limits, password rules, the role and guest plugins) lives once, in `features/auth/auth-options.ts`. `features/auth/session-reads.test.ts` fails when a REST route reads `oauth_resource` or `jwks` again.
 
+Only `/api/auth/get-session` renews a session: it lasts 7 days, and a read at least a day after the last renewal moves the row and sends a new cookie. The guards read it with `disableRefresh` (`readSession`), because their response does not carry that cookie, and a row renewed without it lets the browser's expire while the app is in use. The web asks for the session when it opens, on every navigation (`appGate`) and when it comes back to the foreground or online (`authClient.useSession`, mounted in the shell; do not turn off its `refetchOnWindowFocus`).
+
 The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`).
 
 ## Vertical slices
