@@ -1,20 +1,18 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
-import { startOfDayIn } from '../../shared/day-range';
-import { isoDate, todayIn } from '../../shared/dates';
-import { AppError, found } from '../../shared/errors';
+import { isoDate } from '../../shared/dates';
+import { AppError, failedWith, found } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
 import { openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
-import { reopenedDueDate } from '../recurring-expenses/next-due-date';
-import { sameSchedule } from '../recurring-expenses/same-schedule';
-import { requireSettings } from '../settings/get-settings';
+import { nextDueDate, reopenedDueDate } from '../recurring-expenses/next-due-date';
+import { isScheduleGuard, sameSchedule } from '../recurring-expenses/same-schedule';
 import { transaction } from '../transactions/transaction.schema';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
 import { transfer } from '../transfers/transfer.schema';
-import { advanceRecurringTransfer } from './advance';
+import { advanceInBatch, advanceRecurringTransfer } from './advance';
 import { recurringTransfer } from './recurring-transfer.schema';
 
 export const confirmRecurringTransferInput = z.object({
@@ -51,7 +49,8 @@ export const sideOf = (productId: string | null, cashWalletId: string | null) =>
 
 /**
  * The transfer this due date settles: the row's two sources, the amount for this occurrence
- * (S4: editable at confirm, the row keeps its default), booked at the start of today.
+ * (S4: editable at confirm, the row keeps its default), booked now, since the user confirms it
+ * as it happens: the start of the day would fall before an adjustment made today, which absorbs it (D2).
  */
 async function transferInputFor(
   db: Db,
@@ -62,13 +61,10 @@ async function transferInputFor(
   const from = sideOf(item.fromProductId, item.fromCashWalletId);
   const to = sideOf(item.toProductId, item.toCashWalletId);
   const [origin, destination] = await Promise.all([resolveSource(db, userId, from), resolveSource(db, userId, to)]);
-  const timeZone = (await requireSettings(db, userId)).timezone;
   return {
     from,
     to,
     amount: fromCents(amountCents),
-    // A transfer booked by hand happened today, in the user's own timezone.
-    sentAt: startOfDayIn(timeZone, todayIn(timeZone)).toISOString(),
     // The money never left the bank only when both sides are in the same currency at the same bank;
     // a cash wallet has no bank, so a leg through cash or another bank waits to be received.
     inTransit: !(origin.currency === destination.currency && origin.bankId === destination.bankId),
@@ -90,30 +86,26 @@ export async function confirmRecurringTransfer(
     id,
     await transferInputFor(db, userId, item, input.amountCents ?? item.amountCents),
   );
-  // The date moves first, so a second click finds it already moved and stops. If the transfer then
-  // fails, the date goes back where it was: the due date waits to be confirmed again.
-  const next = await advanceRecurringTransfer(db, userId, item);
-  try {
-    const insertTransfer = db
-      .insert(transfer)
-      .values({ ...values, recurringTransferId: item.id, paidDueOn: item.nextDueOn });
-    // One batch: the transfer and its linked entries are written together or not at all.
-    await db.batch([
+  const next = nextDueDate(item.startsOn, item.nextDueOn, item.frequency);
+  // One batch: the date moves and the transfer is written with its linked entries, or nothing is.
+  await db
+    .batch([
       openSourcesGuard(db, userId, {
         sources: [sideOf(item.fromProductId, item.fromCashWalletId), sideOf(item.toProductId, item.toCashWalletId)],
       }),
-      insertTransfer,
+      advanceInBatch(db, userId, item, next),
+      db.insert(transfer).values({ ...values, recurringTransferId: item.id, paidDueOn: item.nextDueOn }),
       ...(linked.length ? [db.insert(transaction).values(linked)] : []),
-    ]);
-    await effects?.notify('transfer');
-    return { transferId: id, nextDueOn: next };
-  } catch (error) {
-    await db
-      .update(recurringTransfer)
-      .set({ nextDueOn: item.nextDueOn })
-      .where(and(eq(recurringTransfer.id, item.id), eq(recurringTransfer.nextDueOn, next)));
-    throw error;
-  }
+    ])
+    .catch(async (error: unknown) => {
+      // Somebody else moved it already: this confirmation is not the one that counts.
+      if (isScheduleGuard(error)) throw new AppError('recurring_transfer_already_confirmed', 409);
+      // Deleted since it was read, so the transfer had nothing to point at: this answers not found.
+      if (failedWith(error, /FOREIGN KEY constraint failed/)) await loadRecurringTransfer(db, userId, item.id);
+      throw error;
+    });
+  await effects?.notify('transfer');
+  return { transferId: id, nextDueOn: next };
 }
 
 export async function skipRecurringTransfer(db: Db, userId: string, input: z.infer<typeof skipRecurringTransferInput>) {

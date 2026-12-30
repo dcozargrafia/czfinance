@@ -131,6 +131,13 @@ export function asAppError(error: unknown): AppError | undefined {
   return undefined;
 }
 
+/** Whether something on the way down failed with that message: drizzle wraps the database's own error. */
+export function failedWith(error: unknown, message: RegExp): boolean {
+  for (let current = error; current instanceof Error; current = current.cause)
+    if (message.test(current.message)) return true;
+  return false;
+}
+
 export const errorMessage = (code: ErrorCode, locale: Locale) => m[`error_${code}`]({}, { locale });
 
 /** Throws AppError(code, 404) when a row lookup came back empty. */
