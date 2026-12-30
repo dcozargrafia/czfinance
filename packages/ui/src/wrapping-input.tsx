@@ -33,7 +33,7 @@ function WrappingInput({
       // The trailing space keeps the height of a last line that ends in one.
       data-text={`${value || placeholder || ''} `}
       className={cn(
-        'grid min-w-0 grid-cols-[minmax(0,1fr)] after:invisible after:border after:border-transparent after:content-[attr(data-text)]',
+        'grid w-full min-w-0 grid-cols-[minmax(0,1fr)] after:invisible after:border after:border-transparent after:content-[attr(data-text)]',
         'after:px-3 after:py-2.25 after:text-base after:wrap-anywhere after:whitespace-pre-wrap after:[grid-area:1/1]',
         className,
       )}
