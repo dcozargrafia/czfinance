@@ -122,7 +122,8 @@ test('imported while pending: the charge pays the bill and the forecast stops su
   const id = await s.bill();
   const now = new Date(`${DAY}T18:00:00Z`);
   const lastDay = async () => (await getForecast(s.db, s.userId, now)).days.at(-1)!.balance;
-  assert.equal(await lastDay(), -12.99);
+  // The one due today, and the one of the 10th of December, the last day of the window.
+  assert.equal(await lastDay(), -25.98);
 
   const [row] = (await s.run([charge()], true)).rows;
   assert.equal(row!.bills[0]!.dueOn, DAY);
@@ -132,7 +133,8 @@ test('imported while pending: the charge pays the bill and the forecast stops su
   const [only] = s.movements();
   assert.deepEqual([only!.title, only!.category, only!.bill, only!.statement], ['Netflix', 'subs', id, NETFLIX]);
   assert.equal(s.dueOn(id), '2026-12-10');
-  assert.equal(await lastDay(), -12.99);
+  // The charge took the place of today's: a third one would mean it was subtracted again.
+  assert.equal(await lastDay(), -25.98);
 });
 
 test('without a pick the charge is an expense of its own, so two real purchases are both recorded', async () => {

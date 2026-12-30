@@ -5,7 +5,7 @@ export type ForecastPoint = { day: string; balanceCents: number };
 
 /**
  * The balance at the end of each day, and the day it is lowest. The lowest point is the answer to
- * "will I run out of money before the month ends". With a pace, it is spent on every day after
+ * "will I run out of money in the next days". With a pace, it is spent on every day after
  * `today`: today's spending is already in the balance.
  */
 export const projectBalances = (

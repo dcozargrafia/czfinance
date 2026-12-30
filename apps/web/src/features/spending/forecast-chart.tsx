@@ -6,7 +6,7 @@ import { useForecast } from './spending-api';
 // Recharts is ~344 kB. This boundary keeps it out of the chunk that paints the overview.
 const ForecastChartGraph = lazy(() => import('./forecast-chart-graph'));
 
-/** The projected balance, day by day, until the end of the month. */
+/** The projected balance, day by day, of the next 30 days. */
 export function ForecastChart({ className }: { className?: string }) {
   const forecast = useForecast();
   return (

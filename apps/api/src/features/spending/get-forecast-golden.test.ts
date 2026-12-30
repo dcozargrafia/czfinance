@@ -62,9 +62,11 @@ test('a month with every kind of input keeps its exact numbers', async () => {
   assert.deepEqual(summary, {
     currency: 'COP',
     day: '2026-10-20',
-    periodEnd: '2026-10-31',
+    periodEnd: '2026-11-19',
     dailyPace: 20_000,
-    lowest: { day: '2026-10-29', balance: 1_840_000 },
+    // The first card owes more than its statement asks for, and cuts again on the 30th.
+    uncountedCardPayments: [{ cardId: 'card-1', name: 'Visa', dueOn: '2026-11-18', statement: 'open' }],
+    lowest: { day: '2026-11-19', balance: 620_000 },
   });
   assert.deepEqual(
     history.map((point) => point.balance),
@@ -91,6 +93,26 @@ test('a month with every kind of input keeps its exact numbers', async () => {
       ['2026-10-29', 1_840_000],
       ['2026-10-30', 2_070_000],
       ['2026-10-31', 2_050_000],
+      ['2026-11-01', 2_030_000],
+      ['2026-11-02', 2_010_000],
+      ['2026-11-03', 1_990_000],
+      ['2026-11-04', 1_970_000],
+      // The third card's statement (990,000) and the gym (20,000), on top of the day's pace.
+      ['2026-11-05', 940_000],
+      ['2026-11-06', 920_000],
+      ['2026-11-07', 900_000],
+      ['2026-11-08', 880_000],
+      ['2026-11-09', 860_000],
+      ['2026-11-10', 840_000],
+      ['2026-11-11', 820_000],
+      ['2026-11-12', 780_000],
+      ['2026-11-13', 760_000],
+      ['2026-11-14', 740_000],
+      ['2026-11-15', 720_000],
+      ['2026-11-16', 700_000],
+      ['2026-11-17', 680_000],
+      ['2026-11-18', 660_000],
+      ['2026-11-19', 620_000],
     ],
   );
 });

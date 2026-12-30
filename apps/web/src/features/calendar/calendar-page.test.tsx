@@ -12,7 +12,7 @@ import { CalendarPage } from './calendar-page';
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 // Recharts is a heavy leaf and not the subject: the page test checks where the forecast block sits.
 vi.mock('#/features/spending/forecast-chart-graph', () => ({
-  default: () => <p>{m.forecast_title()}</p>,
+  default: () => <p>forecast chart</p>,
 }));
 // The search is a small store here, so choosing a day renders it as the router would.
 type Search = { month?: number; day?: string };
@@ -40,8 +40,8 @@ const FORECAST = {
   currency: 'EUR',
   day: today(),
   periodEnd: today(),
-  dailyAverage: 10,
-  daysElapsed: 12,
+  dailyPace: 10,
+  uncountedCardPayments: [],
   history: [{ day: today(), balance: 500 }],
   days: [{ day: today(), balance: 500 }],
   lowest: null,
@@ -87,13 +87,38 @@ describe('calendar page', () => {
     renderPage();
 
     expect(await screen.findByText(m.forecast_hint())).toBeTruthy();
-    expect(await screen.findByText(m.forecast_title())).toBeTruthy();
+    expect(await screen.findByText('forecast chart')).toBeTruthy();
     expect(calls.some((call) => call.path === 'api.spending.forecast.$get')).toBe(true);
 
     const titles = headings();
     expect(titles[0]).toMatch(/^01/);
     expect(titles[1]).toBe(`02${formatDay(today())}`);
     expect(titles[2]).toBe(`03${m.calendar_forecast()}`);
+  });
+
+  it('shows the forecast only under a month it reaches (#249)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00') });
+    respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
+    respond('calendar.$get', { days: [], due: [] });
+    respond('spending.by-category.$get', { currencies: [] });
+    respond('transactions.$get', []);
+    respond('spending.forecast.$get', { ...FORECAST, day: '2026-12-30', periodEnd: '2027-01-29' });
+    const shownIn = async (month: number) => {
+      router.search = { month };
+      renderPage();
+      await waitFor(() => expect(calls.some((call) => call.path === 'api.spending.forecast.$get')).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const shown = headings().some((title) => title?.includes(m.calendar_forecast()));
+      cleanup();
+      return shown;
+    };
+    expect([await shownIn(-1), await shownIn(0), await shownIn(1), await shownIn(2)]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+    vi.useRealTimers();
   });
 
   it('keeps the month totals and the chosen day due list (preserve)', async () => {
@@ -233,8 +258,8 @@ describe('calendar page', () => {
       onScreen();
       router.search = { month: -1 };
       renderPage();
-      expect(headings()).toHaveLength(2);
-      scrollBy.mockImplementation(() => expect(headings()).toHaveLength(3));
+      expect(headings()).toHaveLength(1);
+      scrollBy.mockImplementation(() => expect(headings()).toHaveLength(2));
 
       fireEvent.click(cells()[0]!);
       await waitFor(() => expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 353, behavior: 'smooth' }));

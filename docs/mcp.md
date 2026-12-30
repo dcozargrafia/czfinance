@@ -105,7 +105,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `import_transactions` | Record a whole statement at once, with a dry-run preview and duplicate detection |
 | `list_documents`, `delete_document` | The files attached to the user's sources, and removing one |
 | `list_expected_incomes`, `create_expected_income`, `update_expected_income`, `delete_expected_income` | The money the user expects, and the day each one next arrives; the forecast counts on them |
-| `forecast`, `spending_by_category` | The projected balance of each day until the month ends, with its lowest point; and what a month's expenses went to, per currency and category, beside the month before |
+| `forecast`, `spending_by_category` | The projected balance of today and the next 30 days, with its lowest point and the card payments nobody can put an amount on yet (`uncountedCardPayments`); and what a month's expenses went to, per currency and category, beside the month before |
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
 | `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill or a card payment falls due, and the secret its signature uses |

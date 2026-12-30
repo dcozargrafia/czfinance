@@ -62,7 +62,7 @@ const WEEKS = ['2026-09-05', '2026-09-12', '2026-09-19', '2026-09-26'];
 const seedWeeks = (sqlite: DatabaseSync, expense: Partial<Expense> = {}) =>
   WEEKS.forEach((on) => seedExpense(sqlite, { cents: 7_000, on, ...expense }));
 
-/** What the line loses from today to the end of the month: 28 days at the pace, with nothing else due. */
+/** What the line loses from today to the end of the window: 30 days at the pace, with nothing else due. */
 const projectedSpend = (result: Awaited<ReturnType<typeof getForecast>>) =>
   result.days[0]!.balance - result.days.at(-1)!.balance;
 
@@ -73,8 +73,8 @@ test('a rent paid by hand on the first days does not repeat every day (#176)', a
   seedExpense(sqlite, { cents: 90_000, on: '2026-10-01' });
   const after = await getForecast(db, USER_ID);
 
-  assert.equal(projectedSpend(before), 10 * 28);
-  assert.equal(projectedSpend(after), 10 * 28);
+  assert.equal(projectedSpend(before), 10 * 30);
+  assert.equal(projectedSpend(after), 10 * 30);
   // The rent is not lost: the balance the line starts from lacks it.
   assert.equal(before.days[0]!.balance - after.days[0]!.balance, 900);
 });
@@ -90,7 +90,7 @@ test('a credit card purchase does not move the forecast, and its statement does 
   sqlite.exec(
     "INSERT INTO card_statement (id, user_id, card_id, closed_on, due_on, payment_cents, created_at) VALUES ('statement', 'user-1', 'card-1', '2026-09-30', '2026-10-20', 40000, 1)",
   );
-  assert.equal(projectedSpend(await getForecast(db, USER_ID)), 10 * 28 + 400);
+  assert.equal(projectedSpend(await getForecast(db, USER_ID)), 10 * 30 + 400);
 });
 
 test('a debit card and cash are everyday spending like the account', async () => {
@@ -121,12 +121,12 @@ test('a new account with a rent has no pace until three weeks have passed', asyn
   const { sqlite, db } = openAna();
   seedExpense(sqlite, { cents: 90_000, on: '2026-10-01' });
   seedExpense(sqlite, { cents: 7_000, on: '2026-10-02' });
-  seedExpense(sqlite, { cents: 7_000, on: '2026-10-09' });
-  seedExpense(sqlite, { cents: 7_000, on: '2026-10-16' });
   const early = await getForecast(db, USER_ID);
   assert.equal(early.dailyPace, null);
   assert.equal(projectedSpend(early), 0);
 
+  seedExpense(sqlite, { cents: 7_000, on: '2026-10-09' });
+  seedExpense(sqlite, { cents: 7_000, on: '2026-10-16' });
   mock.timers.setTime(Date.parse('2026-10-22T15:00:00Z'));
   assert.equal((await getForecast(db, USER_ID)).dailyPace, 10);
 });

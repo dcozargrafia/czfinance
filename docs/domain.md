@@ -97,12 +97,20 @@ Card total in its own currency = debt in its currency + Σ over foreign currenci
 
 **Yield estimate.** `balance × ((1 + rate)^(1/12) − 1)` a month and `balance × ((1 + rate)^(1/365) − 1)` a day, from `annual_rate_bps`. An estimate shown as "≈": the real interest arrives as an income or an adjustment (D2), never from this field.
 
+**Forecast window (#249).** The forecast covers today and the next 30 days, whatever the day of the month; the days already lived start with the month. A movement already recorded with a date ahead moves the line once, on the day it changes what the accounts hold:
+
+- **Counts:** an income or an expense, excluded or not, one later today included; a transfer leaves on `sent_at` and arrives on `received_at`, so one between the user's own accounts is 0. A purchase with a credit card is debt, and leaves with its statement (D16). A correction dated ahead moves nothing (D2).
+- **A bill it paid** is already settled, so it is not projected again.
+- **A payment to a card** that has not arrived, dated ahead or in transit, is taken from what the statement asks for, never below 0: the money leaves by the transfer. One that arrives after the next cut pays the next statement.
+- **Two card payments** can fall in the window, and one recorded statement gives one amount. The other is not counted and never derived from the debt (D16): `uncountedCardPayments` names it, when the card owes more than its statement asks for. Its statement is `missing` (the user can record it) or `open` (its cut is still to come).
+
 **Forecast pace.** What the forecast subtracts each day from tomorrow on, for the spending nobody can date (`normal-week.ts`): the **normal week** divided by 7. The normal week is the median of the last 8 complete weeks, counted back from yesterday in the user's timezone, and a week without spending is zero.
 
 - **Counts:** expenses in the primary currency paid from a product, a cash wallet or a debit card. One spread over months counts whole, in the week it was paid, because the money left then; budgets and spending still see it in parts.
 - **Does not count:** a recurring expense's movements (projected on their dates), credit card purchases (the statement carries them, D16), excluded transactions, transfers and adjustments (D3).
 - **A large payment** made by hand, a rent for example, makes its own week large and leaves the one in the middle nearly alone. It is not lost: today's balance already lacks it. The next one is only projected if it is a recurring expense.
 - **Fewer than 3 complete weeks** since the first expense paid that way: there is no pace (`null`), the screen says so, and the line moves by what is known alone.
+- **Known limit:** an expense recorded with a date ahead is on the line and the pace is still subtracted that day: the pace cannot know that it is part of the usual spending.
 - **Known limit:** whoever spends in fewer than half of the weeks has a pace of 0.
 
 ## FX difference on card payments (D7)

@@ -43,7 +43,7 @@ const FOUNDATIONS = new Set(['auth']);
 // The overview also names how many bank movements wait for review (S12); bank-sync never reads it.
 // The recurring screen composes the recurring transfers (design S7); transfers never reads back.
 // It also lists the card payments that wait; card-statements never reads back.
-// The calendar screen presents the month forecast; spending never reads back.
+// The calendar screen presents the forecast; spending never reads back.
 // A credit card's page holds its statement (D16); card-statements never reads back.
 // The accounts page lists the closed sources, and a source's page closes and reopens it; closing never reads back.
 // /spending shows each category's budget and changes it (#187); budgets never reads spending.

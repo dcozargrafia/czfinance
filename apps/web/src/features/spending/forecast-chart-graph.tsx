@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import { useId } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts';
-import { formatDay } from '#/shared/dates';
+import { formatDay, formatShortDay } from '#/shared/dates';
 import { axisSignificantDigits } from '#/shared/axis-digits';
 import { m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
@@ -15,10 +15,10 @@ import {
   type ChartConfig,
 } from '@dqfinance/ui/chart';
 import { Skeleton } from '@dqfinance/ui/skeleton';
-import type { useForecast } from './spending-api';
+import type { Forecast, useForecast } from './spending-api';
 
-/** One day of the month: what the accounts held, what they are projected to hold, or both (today). */
-type Point = { at: string; label: string; actual?: number; forecast?: number };
+/** One day: what the accounts held, what they are projected to hold, or both (today). */
+type Point = { at: string; actual?: number; forecast?: number };
 
 const tick = { fontSize: 11, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' };
 const TICK_COUNT = 4;
@@ -29,8 +29,7 @@ const config = {
 } satisfies ChartConfig;
 
 /**
- * The whole month: the balance at the end of each day so far in `ink`, then the projection from
- * today to the end of the month in `signal`, dashed over a hatch because it has not happened yet.
+ * The balance at the end of each day of the month so far in `ink`, then the projection of the next 30 days in `signal`, dashed over a hatch because it has not happened yet.
  * The line at zero says when the money runs out. The table under it is the same data for screen
  * readers, since a chart is a picture of them.
  */
@@ -49,8 +48,7 @@ export default function ForecastChartGraph({
 
   const data = forecast.data;
   const byDay = new Map<string, Point>();
-  const pointOf = (day: string) =>
-    byDay.get(day) ?? byDay.set(day, { at: day, label: String(Number(day.slice(-2))) }).get(day)!;
+  const pointOf = (day: string) => byDay.get(day) ?? byDay.set(day, { at: day }).get(day)!;
   for (const day of data.history) pointOf(day.day).actual = day.balance;
   for (const day of data.days) pointOf(day.day).forecast = day.balance;
   const points = [...byDay.values()];
@@ -62,14 +60,16 @@ export default function ForecastChartGraph({
   const digits = axisSignificantDigits(values, TICK_COUNT);
   const today = points.find((point) => point.at === data.day);
   const last = points.at(-1)!;
-  // The first day, the 10th, the 20th and the last: the month reads at a glance.
-  const ticks = [points[0]!.label, '10', '20', last.label].filter((label, index, all) => all.indexOf(label) === index);
+  // Evenly apart, whatever the day: two months can share the axis, so a tick says its month too.
+  const ticks = [0, 1, 2, 3].map((step) => points[Math.round((step * (points.length - 1)) / 3)]!.at);
 
   return (
     <div className={cn('grid gap-5', className)}>
       <LoadError queries={[forecast]} className="not-last:mb-0" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="label-mono text-muted-foreground">{m.forecast_title()}</p>
+        <p className="label-mono text-muted-foreground">
+          {m.forecast_title({ from: formatShortDay(data.day), to: formatShortDay(data.periodEnd) })}
+        </p>
         {data.lowest && (
           <p className="label-mono text-soft">
             {m.forecast_lowest({
@@ -110,8 +110,9 @@ export default function ForecastChartGraph({
             tickFormatter={(value) => formatCompact(Number(value), undefined, digits)}
           />
           <XAxis
-            dataKey="label"
+            dataKey="at"
             ticks={ticks}
+            tickFormatter={(day) => formatShortDay(String(day))}
             interval={0}
             padding={{ left: 12, right: 12 }}
             tickLine={false}
@@ -121,10 +122,15 @@ export default function ForecastChartGraph({
           />
           {/* The line at zero says when the money runs out. */}
           <ReferenceLine y={0} stroke="var(--line-strong)" />
-          {today && <ReferenceLine x={today.label} stroke="var(--line-strong)" strokeDasharray="2 4" />}
+          {today && <ReferenceLine x={today.at} stroke="var(--line-strong)" strokeDasharray="2 4" />}
           <ChartTooltip
             cursor={{ stroke: 'var(--line-strong)' }}
-            content={<ChartTooltipContent formatter={(value) => formatMoney(Number(value), data.currency)} />}
+            content={
+              <ChartTooltipContent
+                labelFormatter={(day) => formatDay(String(day))}
+                formatter={(value) => formatMoney(Number(value), data.currency)}
+              />
+            }
           />
           <Area
             dataKey="forecast"
@@ -156,7 +162,7 @@ export default function ForecastChartGraph({
           />
           {today?.forecast !== undefined && (
             <ReferenceDot
-              x={today.label}
+              x={today.at}
               y={today.forecast}
               r={3}
               fill="var(--canvas)"
@@ -166,7 +172,7 @@ export default function ForecastChartGraph({
           )}
           {last.forecast !== undefined && (
             <ReferenceDot
-              x={last.label}
+              x={last.at}
               y={last.forecast}
               r={3}
               fill="var(--canvas)"
@@ -196,6 +202,8 @@ export default function ForecastChartGraph({
         </li>
       </ul>
 
+      <LeftOut forecast={data} />
+
       {/* The table is the chart's data for screen readers. */}
       <div className="sr-only">
         <table>
@@ -217,5 +225,28 @@ export default function ForecastChartGraph({
         </table>
       </div>
     </div>
+  );
+}
+
+/** What the line does not count and the user should know about: one line per reason. */
+function LeftOut({ forecast }: { forecast: Forecast }) {
+  const cardsWith = (statement: Forecast['uncountedCardPayments'][number]['statement']) =>
+    forecast.uncountedCardPayments
+      .filter((payment) => payment.statement === statement)
+      .map(({ name, dueOn }) => `${name} (${formatShortDay(dueOn)})`)
+      .join(', ');
+  const missing = cardsWith('missing');
+  const open = cardsWith('open');
+  const lines = [
+    missing && m.forecast_uncounted_missing({ cards: missing }),
+    open && m.forecast_uncounted_open({ cards: open }),
+  ].filter(Boolean);
+  if (lines.length === 0) return null;
+  return (
+    <ul className="grid gap-1 text-sm text-muted-foreground">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
   );
 }

@@ -130,7 +130,8 @@ test('from tomorrow on, the calendar and the forecast move on the same days by t
   addIncome(sqlite, 'weekly', 'weekly', '2026-10-01');
   const db = createDb(d1);
 
-  const calendar = await getCalendar(db, USER_ID, 'en', OCTOBER);
+  // The days the forecast covers: the 15th of October and the next 30.
+  const calendar = await getCalendar(db, USER_ID, 'en', { from: '2026-10-15', to: '2026-11-15' });
   const planned = new Map<string, number>();
   const add = (day: string, amount: number) => planned.set(day, (planned.get(day) ?? 0) + amount);
   for (const income of calendar.incomes) if (income.day > '2026-10-15') add(income.day, income.amount);
