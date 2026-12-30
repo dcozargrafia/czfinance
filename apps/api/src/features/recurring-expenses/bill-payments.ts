@@ -2,15 +2,16 @@ import { and, eq, gte, isNotNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
 import { startOfDayIn } from '../../shared/day-range';
-import { AppError } from '../../shared/errors';
+import { AppError, failedWith } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
 import { card } from '../accounts/account.schema';
 import type { ResolvedSource } from '../accounts/source';
 import { transaction } from '../transactions/transaction.schema';
 import { BILL_WINDOW_DAYS, shiftDay, type Bill, type BillCandidate } from './bill-match';
+import { joinedAt } from './joined-at';
 import { nextDueDate } from './next-due-date';
 import { recurringExpense } from './recurring-expense.schema';
-import { sameSchedule } from './same-schedule';
+import { guardedDueDate, isScheduleGuard } from './same-schedule';
 
 type LinkedMovement = Pick<
   typeof transaction.$inferSelect,
@@ -161,11 +162,7 @@ export function planBills(chosen: (string | undefined)[], candidates: BillCandid
   return { picks, advances };
 }
 
-/**
- * Moves a paid bill to its next date. When somebody moved or edited it first the CASE is null, which the
- * column refuses, so the whole batch fails and no expense is left without its bill: an UPDATE that
- * matched no row would let the rest of the batch through.
- */
+/** Moves a paid bill to its next date, or fails the whole batch when somebody moved or edited it first. */
 export const advanceBill = (
   db: Db,
   userId: string,
@@ -173,20 +170,19 @@ export const advanceBill = (
 ) =>
   db
     .update(recurringExpense)
-    .set({
-      nextDueOn: sql`case when ${sameSchedule(recurringExpense, { startsOn, frequency, nextDueOn: from })} then ${to} end`,
-    })
+    .set({ nextDueOn: guardedDueDate(recurringExpense, { startsOn, frequency, nextDueOn: from }, to) })
     .where(and(eq(recurringExpense.id, id), eq(recurringExpense.userId, userId)));
 
 /**
  * Joins the bank's charge to the expense already recorded: the bank is right about the amount and
- * the day, the user about the title and the category. The statement text and the bank id are what
- * makes a later import recognise it. Guarded like `advanceBill`: a charge already joined fails.
+ * the day (`joinedAt` picks the time), the user about the title and the category. The statement text
+ * and the bank id are what makes a later import recognise it. Guarded like `advanceBill`: a charge
+ * already joined fails.
  */
 export const joinCharge = (
   db: Db,
   userId: string,
-  movement: Pick<LinkedMovement, 'id' | 'description'>,
+  movement: Pick<LinkedMovement, 'id' | 'description' | 'occurredAt'>,
   charge: {
     amountCents: number;
     at: Date;
@@ -194,12 +190,13 @@ export const joinCharge = (
     description: string | null;
     externalId: string | null;
   },
+  timeZone: string,
 ) =>
   db
     .update(transaction)
     .set({
       amountCents: sql`case when ${transaction.statementTitle} is null and ${transaction.externalId} is null then ${charge.amountCents} end`,
-      occurredAt: charge.at,
+      occurredAt: joinedAt(timeZone, movement.occurredAt, charge.at),
       statementTitle: charge.statementTitle,
       description: movement.description ?? charge.description,
       externalId: charge.externalId,
@@ -208,9 +205,5 @@ export const joinCharge = (
     .returning({ id: transaction.id });
 
 /** Whether a batch failed on one of the two guards above. */
-export function isBillGuard(error: unknown): boolean {
-  for (let current = error; current instanceof Error; current = current.cause)
-    if (/NOT NULL constraint failed: (recurring_expense\.next_due_on|transaction\.amount_cents)/.test(current.message))
-      return true;
-  return false;
-}
+export const isBillGuard = (error: unknown): boolean =>
+  isScheduleGuard(error) || failedWith(error, /NOT NULL constraint failed: transaction\.amount_cents/);

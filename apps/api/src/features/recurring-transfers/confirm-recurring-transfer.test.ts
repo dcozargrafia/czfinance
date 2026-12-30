@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openTestDb } from '../../test/fake-d1.ts';
-import { seedCardUser, TIMEZONE, USER_ID } from '../../test/seed.ts';
+import { seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 import type { PushKind } from '../push/push-copy.ts';
 import type { PushEffects } from '../push/send-push.ts';
 
 const { createDb } = await import('../../db.ts');
-const { startOfDayIn } = await import('../../shared/day-range.ts');
-const { todayIn } = await import('../../shared/dates.ts');
 const { createRecurringTransfer } = await import('./create-recurring-transfer.ts');
 const { confirmRecurringTransfer, skipRecurringTransfer } = await import('./confirm-recurring-transfer.ts');
 
@@ -27,6 +25,7 @@ function spyEffects() {
 
 /** A checking account in one bank, a savings account in it, another savings account in another bank. */
 function setup(t: TestContext) {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
   seedCardUser(sqlite);
@@ -71,8 +70,8 @@ const recurringRow = (sqlite: Sqlite, id: string) =>
     next_due_on: string;
   };
 
-/** The instant the user's today starts: what a confirmation booked by hand is settled at. */
-const todayStart = () => startOfDayIn(TIMEZONE, todayIn(TIMEZONE)).getTime();
+/** 08:00 in Bogotá: a confirmation is booked at this instant. */
+const NOW = Date.parse('2026-03-10T13:00:00Z');
 
 /** Every message on the way down: drizzle wraps a failed statement around the driver's own error. */
 const causeMessages = (error: unknown) => {
@@ -105,9 +104,9 @@ test('confirming books one transfer with the edited amount and leaves the row de
   assert.equal(transfer?.sent_currency, 'COP');
   assert.equal(transfer?.received_currency, 'COP');
   assert.equal(transfer?.recurring_transfer_id, created.id);
-  assert.equal(transfer?.sent_at, todayStart());
+  assert.equal(transfer?.sent_at, NOW);
   // The same bank: the money never left it, so it arrived at the same instant it was sent.
-  assert.equal(transfer?.received_at, todayStart());
+  assert.equal(transfer?.received_at, NOW);
 
   assert.equal(result.nextDueOn, '2026-04-10');
   const row = recurringRow(sqlite, created.id);
@@ -126,7 +125,7 @@ test('a confirmation between two banks stays in transit until it arrives', async
   // The origin's default: the row's own amount, in cents.
   assert.equal(transfer.sent_amount_cents, 200_000);
   assert.equal(transfer.received_amount_cents, 200_000);
-  assert.equal(transfer.sent_at, todayStart());
+  assert.equal(transfer.sent_at, NOW);
   assert.equal(transfer.received_at, null);
 });
 
@@ -151,7 +150,7 @@ test('a second confirm on the same due date answers 409 and writes nothing more'
   assert.equal(recurringRow(sqlite, created.id).next_due_on, '2026-04-10');
 });
 
-test('a failing transfer write rolls the due date back', async (t) => {
+test('a failing transfer write leaves the due date where it was', async (t) => {
   const { sqlite, db } = setup(t);
   const created = await createRecurringTransfer(db, USER_ID, schedule('2026-03-10'));
   sqlite.exec(`
