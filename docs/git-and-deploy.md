@@ -134,6 +134,9 @@ bindings and secrets, and Cloudflare limits which ones you can go back to:
 pnpm --filter @dqfinance/web exec wrangler d1 time-travel restore dqfinance-db --bookmark=<bookmark>
 ```
 
+> **From a script or an agent there is no question first.** In a terminal the command asks
+> before it restores; without one, it answers "yes" by itself and restores.
+
 It overwrites the database in place and cancels the queries in flight. **Copy the
 "previous bookmark" it prints**: it is the only easy way to undo it. Bookmarks last 30
 days on Workers Paid (7 on Free). Without the run's bookmark, use
@@ -170,6 +173,17 @@ pnpm --filter @dqfinance/web exec wrangler d1 time-travel restore dqfinance-db -
 
 The database returns to the moment before the restore, bad migration included, and what
 was written after the restore is lost.
+
+### Rehearsal
+
+Done once, on 2026-12-30 with wrangler 4.151.1, on a throwaway D1 database with the 43
+migrations and one row. A bad migration changed the row and dropped a table. Restoring
+the bookmark brought both back in 2.2 s and left the migration pending again; undoing
+the restore took 2.5 s and brought the damage back.
+
+Those times are no promise for production: the database was almost empty and had no
+traffic. **Not rehearsed:** rolling back the Worker, and the order of the two commands
+while the app is writing.
 
 ## Who merges
 
