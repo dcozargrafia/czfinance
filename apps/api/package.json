@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./app-type": "./src/index.ts",
     "./appearance": "./src/shared/appearance.ts",
-    "./constants": "./src/shared/constants.ts"
+    "./constants": "./src/shared/constants.ts",
+    "./installments": "./src/features/transactions/installments.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

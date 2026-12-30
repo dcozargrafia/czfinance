@@ -226,8 +226,8 @@ describe('spending page', () => {
     expect(Object.fromEntries(href.searchParams)).toEqual({
       type: 'expense',
       categoryId: 'cat-food',
-      from: '2026-11-01',
-      to: '2026-11-30',
+      spentMonth: '2026-11',
+      spentCurrency: 'EUR',
     });
     expect(within(clothes!).getAllByRole('link')).toHaveLength(2);
     expect(within(total!).queryByRole('link')).toBeNull();

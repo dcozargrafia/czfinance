@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { isoDate } from '../../shared/dates';
 import type { Locale } from '../../shared/locale';
-import { fromCents } from '../../shared/money';
+import { currencyCode, fromCents } from '../../shared/money';
 import { afterCursor, cutPage, pageCursor, rowIdOf } from '../../shared/page-cursor';
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
 import { cardProduct } from './card-currency';
@@ -19,6 +19,7 @@ import { requireSettings } from '../settings/get-settings';
 import { dayFilter } from './day-filter';
 import { searchFilter, searchPattern } from './search-filter';
 import { searchTerms } from './search-terms';
+import { monthShareOf, spentMonthFilter } from './spent-month';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
 const utf8 = new TextEncoder();
@@ -51,6 +52,28 @@ export const listTransactionsInput = z.object({
   limit: z.number().int().min(1).max(200).optional().describe('Defaults to 50'),
   cursor: pageCursor.optional(),
 });
+
+/**
+ * The web's list also opens from an amount of the spending page: the movements that make it up. They
+ * are not the ones dated in the month, since a spread purchase weighs on later months too, so this never
+ * goes with a range of days.
+ */
+export const listTransactionsPageInput = listTransactionsInput
+  .extend({
+    // A month next to year 0 or 10000 has no four-digit year to read its days from.
+    spentMonth: z
+      .string()
+      .regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/)
+      .optional(),
+    spentCurrency: currencyCode.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const refuse = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if (!input.spentMonth !== !input.spentCurrency) refuse('spentMonth', 'spentMonth and spentCurrency go together');
+    if (!input.spentMonth) return;
+    if (input.from || input.to) refuse('spentMonth', 'spentMonth does not combine with from or to');
+    if (input.type && input.type !== 'expense') refuse('type', 'Only expenses count as spent');
+  });
 
 // The bank behind a source: the product's own bank account, and the one of a card's product.
 const sourceAccount = alias(bankAccount, 'source_account');
@@ -127,10 +150,15 @@ export async function listTransactionsPage(
   db: Db,
   userId: string,
   locale: Locale,
-  input: z.infer<typeof listTransactionsInput>,
+  input: z.infer<typeof listTransactionsPageInput>,
 ) {
   const limit = input.limit ?? 50;
   const { timezone } = await requireSettings(db, userId);
+  const { spentMonth, spentCurrency } = input;
+  const bySpentMonth =
+    spentMonth && spentCurrency
+      ? await spentMonthFilter(db, userId, timezone, { month: spentMonth, currency: spentCurrency })
+      : undefined;
   const rows = await db
     .select({
       transaction,
@@ -165,6 +193,7 @@ export async function listTransactionsPage(
     .where(
       and(
         transactionFilters(userId, input, timezone, locale),
+        bySpentMonth,
         afterCursor(transaction.occurredAt, transaction, input.cursor),
       ),
     )
@@ -195,6 +224,8 @@ export async function listTransactionsPage(
     title: t.title,
     description: t.description,
     installmentMonths: t.installmentMonths,
+    /** Only in the list of a spent month: `amount` is still the whole purchase. */
+    ...(spentMonth && { monthShare: monthShareOf(t, timezone, spentMonth) }),
     excluded: t.excluded,
     transferId: t.transferId,
     recurringExpenseId: t.recurringExpenseId,

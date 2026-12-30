@@ -1,8 +1,7 @@
-import { and, eq, gte, inArray, isNotNull, lt, or } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
-import { startOfDayIn } from '../../shared/day-range.ts';
 import type { Locale } from '../../shared/locale';
 import { fromCents } from '../../shared/money';
 import { card } from '../accounts/account.schema';
@@ -11,6 +10,7 @@ import { category } from '../categories/category.schema';
 import { requireSettings } from '../settings/get-settings';
 import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
 import { monthOf } from '../transactions/installments';
+import { mayWeighOnMonths } from '../transactions/spent-month';
 import { transaction } from '../transactions/transaction.schema';
 import { categorySpending, previousMonthOf, type CategoryExpense } from './category-spending';
 
@@ -23,17 +23,11 @@ export const getCategorySpendingInput = z.object({
 });
 
 /**
- * The expenses that weigh on a month and the `earlierMonths` before it, on the user's clock, plus
- * every spread expense that may still owe any of them a share. Installments are capped at 24 months,
- * so two years before the earliest month. The query is returned unawaited, so a caller can batch it.
+ * The expenses that may weigh on a month and the `earlierMonths` before it, on the user's clock. The
+ * query is returned unawaited, so a caller can batch it.
  */
-export function monthExpenseRows(db: Db, userId: string, timeZone: string, month: string, earlierMonths = 1) {
-  const [year, monthNumber] = month.split('-').map(Number) as [number, number];
-  const firstDay = (monthIndex: number, yearOffset = 0) =>
-    startOfDayIn(timeZone, new Date(Date.UTC(year + yearOffset, monthIndex, 1)).toISOString().slice(0, 10));
-  const earliestMonth = monthNumber - 1 - earlierMonths;
-
-  return db
+export const monthExpenseRows = (db: Db, userId: string, timeZone: string, month: string, earlierMonths = 1) =>
+  db
     .select({
       categoryId: transaction.categoryId,
       currency: movementCurrency,
@@ -44,19 +38,7 @@ export function monthExpenseRows(db: Db, userId: string, timeZone: string, month
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
     .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
-    .where(
-      and(
-        eq(transaction.userId, userId),
-        eq(transaction.type, 'expense'),
-        eq(transaction.excluded, false),
-        lt(transaction.occurredAt, firstDay(monthNumber)),
-        // Its own condition, not part of the `or`: SQLite only bounds the index range by an AND term,
-        // and without it the query reads the user's whole history.
-        gte(transaction.occurredAt, firstDay(earliestMonth, -2)),
-        or(isNotNull(transaction.installmentMonths), gte(transaction.occurredAt, firstDay(earliestMonth))),
-      ),
-    );
-}
+    .where(mayWeighOnMonths(userId, timeZone, month, earlierMonths));
 
 /** The rows of `monthExpenseRows` as the pure rule reads them. */
 export const categoryExpenses = (

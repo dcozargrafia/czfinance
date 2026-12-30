@@ -9,7 +9,7 @@ import { formatMoney } from '#/shared/money';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import type { BudgetedBlock, BudgetedRow } from './budgeted-spending';
 import type { SpendingFigures } from './spending-api';
-import { columnMonth, monthRange, shortMonth } from './spending-months';
+import { columnMonth, shortMonth } from './spending-months';
 
 type CurrencyBlock = BudgetedBlock<Budget>;
 type CategoryRow = BudgetedRow<Budget>;
@@ -41,7 +41,7 @@ function MonthAmount({
   return (
     <Link
       to="/transactions"
-      search={{ type: 'expense', categoryId: row.categoryId, ...monthRange(month) }}
+      search={{ type: 'expense', categoryId: row.categoryId, spentMonth: month, spentCurrency: currency }}
       aria-label={m.spending_open_movements({ name: row.name, month: label, amount: text })}
       className="group flex min-h-11 items-center justify-end px-3 max-sm:px-2"
     >
