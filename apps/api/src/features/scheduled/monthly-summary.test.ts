@@ -132,12 +132,12 @@ test('guests, users without a device and runs without push keys are left out (#6
   seedCardUser(sqlite);
   seedExpense(sqlite, USER_ID, 1_000_000, '2026-11-15T17:00:00Z');
   seedUser(sqlite, 'guest', 'America/Bogota', 1);
-  // A live session keeps the guest past the cleanup that opens the run.
+  // A session in use keeps the guest past the cleanup that opens the run.
   sqlite
     .prepare(
-      `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s-guest', ?, 't-guest', 1, 1, 'guest')`,
+      `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s-guest', ?, 't-guest', 1, ?, 'guest')`,
     )
-    .run(DECEMBER_1 + 30 * DAY_MS);
+    .run(DECEMBER_1 + 30 * DAY_MS, DECEMBER_1);
   seedPushSubscription(sqlite, 'guest', 'https://push.example.com/guest');
   const { endpoints, restore } = deliveries();
   try {

@@ -85,27 +85,37 @@ test('deleting an expired guest removes every row it owns, and nothing else', as
   assert.equal(kept.n, 1);
 });
 
-test('a guest past its retention that still has a live session keeps its ledger', async () => {
+test('a guest past its retention stays while it uses the demo, and goes a week after it stops', async () => {
   const { sqlite, d1 } = openTestDb();
   const now = Date.now();
-  sqlite
-    .prepare(
-      `INSERT INTO user (id, name, email, email_verified, is_anonymous, created_at, updated_at) VALUES ('guest-active', 'Guest', 'a@example.test', 0, 1, ?, 1)`,
-    )
-    .run(now - 30 * DAY_MS);
-  sqlite
-    .prepare(
-      `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s', ?, 't', 1, 1, 'guest-active')`,
-    )
-    .run(now + DAY_MS);
-  await seedDemo(createDb(d1), 'guest-active', 'en');
+  // Both sessions are alive for weeks; only how long ago each was renewed tells the guests apart.
+  for (const [id, renewedDaysAgo] of [
+    ['guest-active', 6],
+    ['guest-gone', 8],
+  ] as const) {
+    sqlite
+      .prepare(
+        `INSERT INTO user (id, name, email, email_verified, is_anonymous, created_at, updated_at) VALUES (?, 'Guest', ?, 0, 1, ?, 1)`,
+      )
+      .run(id, `${id}@example.test`, now - 30 * DAY_MS);
+    sqlite
+      .prepare(`INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, ?, ?, 1, ?, ?)`)
+      .run(id, now + (30 - renewedDaysAgo) * DAY_MS, id, now - renewedDaysAgo * DAY_MS, id);
+    await seedDemo(createDb(d1), id, 'en');
+  }
 
   await runScheduled(createDb(d1));
 
-  const kept = sqlite.prepare(`SELECT count(*) AS n FROM user_settings WHERE user_id = 'guest-active'`).get() as {
-    n: number;
-  };
-  assert.equal(kept.n, 1);
+  const kept = sqlite.prepare('SELECT user_id AS id FROM user_settings').all() as { id: string }[];
+  assert.deepEqual(
+    kept.map(({ id }) => id),
+    ['guest-active'],
+  );
+  const guests = sqlite.prepare('SELECT id FROM user').all() as { id: string }[];
+  assert.deepEqual(
+    guests.map(({ id }) => id),
+    ['guest-active'],
+  );
 });
 
 test('every table that a user owns cascades from the user row', () => {
