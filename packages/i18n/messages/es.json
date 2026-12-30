@@ -385,6 +385,8 @@
   "spending_next_month": "Mes siguiente",
   "spending_total": "Total",
   "spending_hint": "Elige una categoría para ver su gráfica y su presupuesto, o una cantidad para ver sus movimientos.",
+  "spending_back_to_list": "Volver a la lista",
+  "spending_chosen": "Su gráfica y sus cifras están encima de la tabla.",
   "spending_everything": "Todo el gasto",
   "spending_period": "{count} meses",
   "spending_average": "Media",

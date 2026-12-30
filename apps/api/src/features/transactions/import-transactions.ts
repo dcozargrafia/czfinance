@@ -324,7 +324,7 @@ export async function importTransactions(
   const matched = picks.filter((leg) => leg !== undefined);
   // D1 allows 100 bound parameters per statement, so the rows go in chunks; one batch keeps them atomic.
   if (fresh.length || joins.length || matched.length) {
-    const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row));
+    const joinStatements = joins.map(({ row, movement }) => joinCharge(db, userId, movement, row, timezone));
     const inserts = chunks(fresh, ROWS_PER_STATEMENT).map((chunk) =>
       db.insert(transaction).values(
         chunk.map(({ row, title, categoryId, recurringExpenseId, paidDueOn }) => ({

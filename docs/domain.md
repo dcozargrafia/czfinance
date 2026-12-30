@@ -134,7 +134,7 @@ difference        = sent_amount − released_basis
 ## Recurring expenses (D11)
 
 - Pending = `active` and `next_due_on ≤ today` (in the user's timezone).
-- **Confirm** creates a transaction (amount and date editable, defaults from the recurring expense), links it, and advances `next_due_on`.
+- **Confirm** creates a transaction (amount and date editable, defaults from the recurring expense), links it, and advances `next_due_on`, in one batch: all of it or nothing (#245). Of two confirmations at once, the second one's batch fails. Without a date it is booked now, and a recurring transfer always is: the start of the day would fall before an adjustment made today, which would absorb it (D2, #243).
 - **Skip** advances `next_due_on` and keeps the date in `skipped_on`.
 - **Undo** (#173): only the last due date settled goes back, whether it was paid or skipped (`reopenedDueDate` in `recurring-expenses/next-due-date.ts`). With a later one settled, going back would ask for that one twice, so the schedule stays.
   - **A confirmation** is undone by deleting its movement, from the toast, its details or MCP. The movement knows the date it paid (`paid_due_on`); one linked to the bill afterwards, or recorded before #173, has none and moves nothing.
@@ -154,6 +154,8 @@ difference        = sent_amount − released_basis
   - **Preselected** when the amount is exact or the bank's text has the bill's name. The exact amount wins, then the name, then, within one bill, the nearest day; two bills that tie are offered with none preselected. A similar amount alone is offered and never preselected.
   - **Pays a due date:** the charge is booked with the bill's name, category and link, and `next_due_on` advances. A due date takes one charge, and an earlier one still waiting has to be paid or skipped first.
   - **Joins an expense already recorded:** no second expense. It takes the bank's amount, day, statement text and id, and keeps its title and category, so importing again finds a duplicate.
+    - **Its time** (#243, `joined-at.ts`): the instant of the bank's day nearest to the time it had, never later than now. On the same day it keeps its time, so an adjustment made that day stays on the side it was, and only a different amount moves the balance.
+    - **An adjustment between the bank's day and the expense** does move the balance, and that is right. Seen 1,000 today, then a bill of 50 confirmed (950), and the bank says it was paid yesterday: those 1,000 already lacked it (D2), so the balance is 1,000 again.
 - **Detected subscriptions** (#59): unlinked charges of one merchant, at a similar amount and a monthly or yearly rhythm, are suggested in `/recurring`. Dismissing or converting one is an answer, and it is about one plan (#215, `recurring-expenses/answered-subscriptions.ts`):
   - **Two plans of one merchant** are told apart by being charged side by side: at least twice closer together than one plan would charge. Answering one leaves the other.
   - **A price change** brings nothing back, however large. An answer hides the suggestion nearest in amount unless that one is proven to be another plan, so a plan that replaces the answered one, or shares a single period with it, counts as its new price.

@@ -2,16 +2,17 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { isoDate, isoDateTime } from '../../shared/dates';
-import { AppError, found } from '../../shared/errors';
+import { AppError, failedWith, found } from '../../shared/errors';
 import { fromCents, moneyAmount } from '../../shared/money';
 import { openSourcesGuard } from '../accounts/open-guard';
 import { sourceRefOf } from '../accounts/source';
 import type { PushEffects } from '../push/send-push';
 import { toTransactionView, transactionValues } from '../transactions/create-transaction';
 import { transaction } from '../transactions/transaction.schema';
+import { advanceBill } from './bill-payments';
 import { nextDueDate, reopenedDueDate } from './next-due-date';
 import { recurringExpense } from './recurring-expense.schema';
-import { sameSchedule } from './same-schedule';
+import { isScheduleGuard, sameSchedule } from './same-schedule';
 
 export const confirmRecurringExpenseInput = z.object({
   id: z.string().min(1),
@@ -38,12 +39,12 @@ export async function loadRecurringExpense(db: Db, userId: string, id: string) {
   );
 }
 
-/** Advances the due date only if nobody else did it first (guards a double click). */
+/** Skips the due date only if nobody else settled it first (guards a double click). */
 async function advance(
   db: Db,
   userId: string,
   item: typeof recurringExpense.$inferSelect,
-  mark: { skippedOn?: string } = {},
+  mark: { skippedOn: string },
 ) {
   const next = nextDueDate(item.startsOn, item.nextDueOn, item.frequency);
   const advanced = await db
@@ -53,7 +54,7 @@ async function advance(
       and(eq(recurringExpense.id, item.id), eq(recurringExpense.userId, userId), sameSchedule(recurringExpense, item)),
     )
     .returning({ nextDueOn: recurringExpense.nextDueOn });
-  // Somebody else moved it already: this confirmation (or skip) is not the one that counts.
+  // Somebody else moved it already: this skip is not the one that counts.
   if (advanced.length === 0) throw new AppError('recurring_already_confirmed', 409);
   return next;
 }
@@ -76,26 +77,28 @@ export async function confirmRecurringExpense(
     title: item.name,
     occurredAt: input.occurredAt,
   });
-  // The date moves first, so a second click finds it already moved and stops. If the movement then
-  // fails, the date goes back where it was: the bill waits to be confirmed again.
-  const next = await advance(db, userId, item);
-  try {
-    const insert = db
-      .insert(transaction)
-      .values({ userId, ...values, recurringExpenseId: item.id, paidDueOn: item.nextDueOn })
-      .returning();
-    const [, [row]] = await db.batch([openSourcesGuard(db, userId, { sources: [sourceRefOf(item)] }), insert]);
-    const result = { transaction: toTransactionView(row!), nextDueOn: next };
-    await effects?.notify('expense');
-    await effects?.checkBudgets([result.transaction.categoryId]);
-    return result;
-  } catch (error) {
-    await db
-      .update(recurringExpense)
-      .set({ nextDueOn: item.nextDueOn })
-      .where(and(eq(recurringExpense.id, item.id), eq(recurringExpense.nextDueOn, next)));
-    throw error;
-  }
+  const next = nextDueDate(item.startsOn, item.nextDueOn, item.frequency);
+  // One batch: the date moves and the expense is recorded together, or neither is.
+  const [, , [row]] = await db
+    .batch([
+      openSourcesGuard(db, userId, { sources: [sourceRefOf(item)] }),
+      advanceBill(db, userId, { ...item, from: item.nextDueOn, to: next }),
+      db
+        .insert(transaction)
+        .values({ userId, ...values, recurringExpenseId: item.id, paidDueOn: item.nextDueOn })
+        .returning(),
+    ])
+    .catch(async (error: unknown) => {
+      // Somebody else moved it already: this confirmation is not the one that counts.
+      if (isScheduleGuard(error)) throw new AppError('recurring_already_confirmed', 409);
+      // Deleted since it was read, so the expense had nothing to point at: this answers not found.
+      if (failedWith(error, /FOREIGN KEY constraint failed/)) await loadRecurringExpense(db, userId, item.id);
+      throw error;
+    });
+  const result = { transaction: toTransactionView(row!), nextDueOn: next };
+  await effects?.notify('expense');
+  await effects?.checkBudgets([result.transaction.categoryId]);
+  return result;
 }
 
 export async function skipRecurringExpense(db: Db, userId: string, input: z.infer<typeof skipRecurringExpenseInput>) {

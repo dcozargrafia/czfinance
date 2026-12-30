@@ -376,6 +376,8 @@
   "spending_next_month": "Next month",
   "spending_total": "Total",
   "spending_hint": "Choose a category to see its chart and its budget, or an amount to see its movements.",
+  "spending_back_to_list": "Back to the list",
+  "spending_chosen": "Its chart and its figures are above the table.",
   "spending_everything": "All spending",
   "spending_period": "{count} months",
   "spending_average": "Average",
