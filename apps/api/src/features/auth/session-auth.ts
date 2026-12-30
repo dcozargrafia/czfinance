@@ -31,3 +31,11 @@ export function createSessionAuth(
 }
 
 export type SessionAuth = ReturnType<typeof createSessionAuth>;
+
+/**
+ * The session of a data request, never renewed: a renewal moves the row and sends a new cookie, and a
+ * guard's answer does not carry that cookie, so the browser's would expire first. The web asks for
+ * `/api/auth/get-session` when it opens, navigates and comes back to the foreground, and that renews both.
+ */
+export const readSession = (auth: SessionAuth, headers: Headers) =>
+  auth.api.getSession({ headers, query: { disableRefresh: true } });
