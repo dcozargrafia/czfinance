@@ -89,9 +89,9 @@ Better Auth has two instances, both created per request and never at module scop
 
 What both must agree on (secret, origin, limits, password rules, the role and guest plugins) lives once, in `features/auth/auth-options.ts`. `features/auth/session-reads.test.ts` fails when a REST route reads `oauth_resource` or `jwks` again.
 
-Only `/api/auth/get-session` renews a session: it lasts 7 days, and a read at least a day after the last renewal moves the row and sends a new cookie. The guards read it with `disableRefresh` (`readSession`), because their response does not carry that cookie, and a row renewed without it lets the browser's expire while the app is in use. The web asks for the session when it opens, on every navigation (`appGate`) and when it comes back to the foreground or online (`authClient.useSession`, mounted in the shell; do not turn off its `refetchOnWindowFocus`).
+Only `/api/auth/get-session` renews a session: it lasts 30 days without use (`auth-options.ts`), and a read at least a day after the last renewal moves the row and sends a new cookie. Better Auth works out that last renewal as the expiry minus the length, so making sessions longer makes every open one due on its next read: it gets the new length then, and none is closed. The guards read it with `disableRefresh` (`readSession`), because their response does not carry that cookie, and a row renewed without it lets the browser's expire while the app is in use. The web asks for the session when it opens, on every navigation (`appGate`) and when it comes back to the foreground or online (`authClient.useSession`, mounted in the shell; do not turn off its `refetchOnWindowFocus`).
 
-The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`).
+The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`). The length of a session does not reach an agent: an access token lasts an hour, and the refresh token of `offline_access` has its own 30 days, counted from its last use.
 
 ## Vertical slices
 
@@ -148,7 +148,7 @@ Anything two features need that is not a domain noun moves to `shared/`, and `sh
 
 A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in `apps/api/src/features/scheduled/run-scheduled.ts`. It does five jobs, in order:
 
-1. **Guest cleanup.** Deletes the guests created more than seven days ago with no live session, and every row they own. Their R2 documents stay.
+1. **Guest cleanup.** Deletes the guests created more than seven days ago whose sessions were all last renewed before that too, and every row they own. It reads the renewal (`session.updated_at`), not the expiry, because a session stays alive for 30 days after its last use. Their R2 documents stay.
 2. **Bill reminders.** Announces the bills, recurring transfers and credit card payments due to each user who set a reminder and can be reached: an active webhook, or a push device when the VAPID keys are set. The web shell runs the same check on load, webhooks only. How a due date is announced once per channel is in `webhooks/check-due-bills.ts`; the cards are read in the same batch as the bills, so they cost no query.
 3. **Consent reminders.** One push to each user whose bank consent ends inside its last week.
 4. **Bank sync.** Brings new movements into the review inbox. Off without `BANK_CREDENTIALS_KEY`.

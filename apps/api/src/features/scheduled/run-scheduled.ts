@@ -267,25 +267,26 @@ function reminderCohort(db: Db, day: number, size: number, push: PushConfig | nu
 /**
  * Deletes the abandoned guests and every row they own, in one batch: one statement per table whatever
  * the number of guests, so a backlog stays inside D1's per-invocation query limit. A guest is abandoned
- * when it is past its retention and no session of it is still alive; a guest still using the app keeps
+ * when it is past its retention and no session of it was renewed within it; a guest still using the app keeps
  * its ledger. The cascade from the user row alone fails: a `restrict` foreign key rejects deleting a row
  * that a child still references, and the cascade does not order the children first. `deleteOwnedRows`
  * removes the guest-owned tables in reverse, then the auth rows, then the user rows. It returns how many
  * guests and rows went, read from the batch's own answer.
  */
 async function deleteAbandonedGuests(db: Db, now: Date) {
+  const cutoff = guestCutoff(now);
   const abandoned = db
     .select({ id: user.id })
     .from(user)
     .where(
       and(
         eq(user.isAnonymous, true),
-        lt(user.createdAt, guestCutoff(now)),
+        lt(user.createdAt, cutoff),
         notExists(
           db
             .select({ id: session.id })
             .from(session)
-            .where(and(eq(session.userId, user.id), gt(session.expiresAt, now))),
+            .where(and(eq(session.userId, user.id), gt(session.updatedAt, cutoff))),
         ),
       ),
     );

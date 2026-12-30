@@ -128,18 +128,79 @@ const DAY = 24 * 60 * 60 * 1000;
 const expiryOf = ({ sqlite }: TestApp) =>
   (sqlite.prepare('SELECT expires_at FROM session').get() as { expires_at: number }).expires_at;
 
-/** Seven days of life, renewed once a day: with five left, the session is due. Returns its expiry. */
-function makeRenewalDue({ sqlite }: TestApp) {
-  const expiresAt = Date.now() + 5 * DAY;
+/** Thirty days of life, renewed at most once a day. */
+const SESSION_DAYS = 30;
+
+/** Leaves the session with these days of life. Returns its expiry. */
+function setDaysLeft({ sqlite }: TestApp, days: number) {
+  const expiresAt = Date.now() + days * DAY;
   sqlite.prepare('UPDATE session SET expires_at = ?').run(expiresAt);
   return expiresAt;
 }
 
+/** A session last renewed two days ago. */
+const makeRenewalDue = (app: TestApp) => setDaysLeft(app, SESSION_DAYS - 2);
+
+/** Fails unless the row and the cookie of this response both end thirty days from now. */
+function assertFullLength(app: TestApp, response: Response) {
+  const maxAge = Number(/Max-Age=(\d+)/.exec(setCookies(response).get(SESSION_COOKIE) ?? '')?.[1]);
+  assert.equal(maxAge, (SESSION_DAYS * DAY) / 1000);
+  assert.ok(Math.abs(expiryOf(app) - (Date.now() + maxAge * 1000)) < 60_000, 'the row ends with the cookie');
+}
+
 /** Fails unless this response moved the row and gave the browser a cookie that lasts as long. */
 function assertRenewed(app: TestApp, response: Response, before: number) {
-  assert.match(setCookies(response).get(SESSION_COOKIE) ?? '', new RegExp(`Max-Age=${(7 * DAY) / 1000}`));
+  assertFullLength(app, response);
   assert.ok(expiryOf(app) > before + DAY);
 }
+
+const signInRequest = (app: TestApp, path: string, body: object, cookie = '') =>
+  app.request(`/api/auth/${path}`, {
+    method: 'POST',
+    headers: { cookie, origin: 'https://app.test', 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+test('signing in opens a session of thirty days, row and cookie', async () => {
+  const app = createTestApp();
+  await app.signUp();
+  app.sqlite.exec('DELETE FROM session');
+  const credentials = { email: 'ana@example.com', password: 'password123' };
+  assertFullLength(app, await signInRequest(app, 'sign-in/email', credentials));
+});
+
+test('a guest that signs up gets the thirty days of any account', async () => {
+  const app = createTestApp();
+  const guest = await signInRequest(app, 'sign-in/anonymous', {});
+  const cookie = guest.headers
+    .getSetCookie()
+    .map((line) => line.split(';')[0])
+    .join('; ');
+  const account = { email: 'ana@example.com', password: 'password123', confirmPassword: 'password123', name: 'Ana' };
+  const response = await signInRequest(app, 'sign-up/email', account, cookie);
+  assert.equal(response.status, 200);
+  const users = app.sqlite.prepare('SELECT is_anonymous FROM user').all();
+  assert.deepEqual(
+    users.map((row) => ({ ...row })),
+    [{ is_anonymous: 0 }],
+  );
+  assertFullLength(app, response);
+});
+
+test('get-session leaves a session renewed less than a day ago as it is', async () => {
+  const app = createTestApp();
+  const { cookie } = await app.signUp();
+  const before = setDaysLeft(app, SESSION_DAYS - 0.9);
+  assert.equal(setCookies(await get(app, GET_SESSION, cookie)).get(SESSION_COOKIE), undefined);
+  assert.equal(expiryOf(app), before);
+});
+
+test('a session opened when they lasted seven days gets its thirty on its next use, however new', async () => {
+  const app = createTestApp();
+  const { cookie } = await app.signUp();
+  const before = setDaysLeft(app, 7);
+  assertRenewed(app, await get(app, GET_SESSION, cookie), before);
+});
 
 test('get-session renews a session that is due, row and cookie', async () => {
   const app = createTestApp();
