@@ -24,6 +24,8 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
       enabled: true,
       // Better Auth's default is one hour too; the number is here so the rule is visible.
       resetPasswordTokenExpiresIn: 3600,
+      // Off by default. Someone who resets a password may be doing it because another person has it.
+      revokeSessionsOnPasswordReset: true,
     },
     // The limiter only turns on when NODE_ENV is production, and a Worker never sets it:
     // without this the whole auth surface (sign-in, password reset, OAuth registration) is unthrottled.

@@ -753,6 +753,7 @@
   "import_select_all": "Select all the movements",
   "guest_name": "Guest",
   "guest_mcp_denied": "A guest account cannot connect an AI agent. Create an account to use the MCP server.",
+  "mcp_account_denied": "This account cannot use the MCP server.",
   "consent_guest_title": "A guest cannot connect an agent",
   "guest_banner": "You are exploring the demo. Create an account to keep what you record.",
   "demo_opening_balance": "Opening balance",

@@ -32,7 +32,7 @@ Folders whose name says what they own are not listed below.
   - **Deleting** an accepted movement puts its row back to pending too (#207, `transactions/delete-transaction.ts`), also when it paid a recurring expense. Dismissing it there is how a charge stays out for good. With the bank removed there is no row to go back to. Deleting a converted transfer does the same with the charge of each movement it replaced (#211, `transfers/bank-charges.ts`).
   - `remind-expiring-consents.ts` pushes once per expiry when a consent enters its last seven days.
 - `closing/`: closing, reopening and deleting an account, cash wallet or card (D17). `get-closing-state.ts` answers every reason it cannot close at once, the cards that close with it and whether it can be deleted; `source-scope.ts` holds what counts as history and the fingerprint `close-source.ts` compares in its write. The guard the other features put in their batches is `accounts/open-guard.ts`.
-- `mcp/`: the MCP server; collects every feature's tools and guards `/mcp`. `guest-rule.ts` (pure) keeps a guest away from the tools.
+- `mcp/`: the MCP server; collects every feature's tools and guards `/mcp`. `mcp-access-rule.ts` (pure) keeps a guest or a banned user away from the tools.
 
 Build on `source.ts` and `compute-balances.ts` instead of re-deriving their rules.
 
