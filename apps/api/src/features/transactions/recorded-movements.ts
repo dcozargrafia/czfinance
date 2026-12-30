@@ -25,20 +25,14 @@ export const joinedOnCards = ({ movements }: SourceBills, ref: SourceRef): Movem
       ...statementText({ type: 'expense', ...movement }),
     }));
 
-/** One source's movements, narrowed to the calendar days the batch touches, in the user's timezone. */
-export async function existingMovements(
-  db: Db,
-  userId: string,
-  ref: SourceRef,
-  rows: { at: Date }[],
-  timeZone: string,
-): Promise<MovementFingerprint[]> {
+/** One source's movements, narrowed to the calendar days the batch touches, in the user's timezone, for `toFingerprints`. */
+export function movementsQuery(db: Db, userId: string, ref: SourceRef, rows: { at: Date }[], timeZone: string) {
   const window = dayWindow(
     timeZone,
     rows.map((row) => row.at),
   );
 
-  const movements = await db
+  return db
     .select({
       type: transaction.type,
       amountCents: transaction.amountCents,
@@ -60,33 +54,31 @@ export async function existingMovements(
         lt(transaction.occurredAt, window.end),
       ),
     );
-  // A renamed movement is still the statement line it came from.
-  return movements.map((movement) => ({
+}
+
+/** A renamed movement is still the statement line it came from. */
+export const toFingerprints = (movements: Awaited<ReturnType<typeof movementsQuery>>): MovementFingerprint[] =>
+  movements.map((movement) => ({
     amountCents: movement.amountCents,
     occurredAt: movement.occurredAt,
     ...statementText(movement),
   }));
-}
 
 /**
  * The bank ids of this batch that the user already has recorded, on any source and any day: a bank
  * id identifies the movement on its own, so the fingerprint day window cannot narrow it. A charge
  * inside a transfer is recorded too, although it has no movement (#191, #220).
  */
-export async function externalIdsTaken(
-  db: Db,
-  userId: string,
-  rows: { externalId: string | null }[],
-): Promise<string[]> {
+export function takenIdsQuery(db: Db, userId: string, rows: { externalId: string | null }[]) {
   const ids = [...new Set(rows.flatMap((row) => (row.externalId ? [row.externalId] : [])))];
-  if (!ids.length) return [];
-  const taken = await db.all<{ externalId: string }>(sql`
-    select value as externalId from json_each(${JSON.stringify(ids)})
-    where value in (select external_id from ${heldCharges(userId)})
-      or exists (
-        select 1 from ${transaction}
-        where ${transaction.userId} = ${userId} and ${transaction.externalId} = value
-      )
-  `);
-  return taken.map((row) => row.externalId);
+  return db
+    .select({ externalId: sql<string>`value` })
+    .from(sql`json_each(${JSON.stringify(ids)})`)
+    .where(
+      sql`value in (select external_id from ${heldCharges(userId)})
+        or exists (
+          select 1 from ${transaction}
+          where ${transaction.userId} = ${userId} and ${transaction.externalId} = value
+        )`,
+    );
 }

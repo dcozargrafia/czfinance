@@ -123,3 +123,15 @@ test('recording by hand the transfer a recurring one waited for settles it, and 
   assert.equal((await s.transfer({ to: s.SAVINGS, amount: 50 })).settledRecurring, null);
   assert.equal(s.dueOn(), DAY);
 });
+
+test('merging a card payment keeps the day it reached the card, so no balance changes', async () => {
+  const s = await transferWorld();
+  await s.spendOnCard(200);
+  await s.run([row('expense', 200, 'RECIBO')]);
+  s.adjustCard('2026-11-11T17:00:00Z', 20_000);
+  await s.run([{ ...row('income', 200, 'PAGO RECIBIDO'), occurredAt: '2026-11-12' }], s.VISA);
+  const before = await s.money();
+  await s.convert({ transactionId: idOf(s, 'RECIBO'), counterpartTransactionId: idOf(s, 'PAGO RECIBIDO') });
+  assert.deepEqual(await s.money(), before);
+  assert.equal(before.debt, 0);
+});

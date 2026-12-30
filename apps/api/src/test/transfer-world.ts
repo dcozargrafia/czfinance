@@ -121,6 +121,14 @@ export async function transferWorld() {
         title: 'PURCHASE',
         occurredAt: '2026-10-20T15:00:00.000Z',
       }),
+    /** The user writes down what the card owes at that moment. */
+    adjustCard: (at: string, observedCents: number) =>
+      app.sqlite
+        .prepare(
+          `insert into balance_adjustment (id, user_id, card_id, currency, observed_balance_cents, delta_cents, adjusted_at, created_at)
+           values ('adjustment', ?, 'visa', 'EUR', ?, 0, ?, 1)`,
+        )
+        .run(userId, observedCents, Date.parse(at)),
     movements: () =>
       rowsOf(`select id, type, title, amount_cents as cents from "transaction" order by occurred_at, title`) as {
         id: string;

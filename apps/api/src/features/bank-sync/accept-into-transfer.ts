@@ -5,7 +5,7 @@ import { startOfDayIn } from '../../shared/day-range';
 import { AppError, found } from '../../shared/errors';
 import { shiftDay } from '../recurring-expenses/bill-match';
 import { requireSettings } from '../settings/get-settings';
-import { hasLine, inboxLine, joinedFields } from '../transfers/bank-lines';
+import { inboxLine, joinedFields, sideTaken } from '../transfers/bank-lines';
 import { transfer } from '../transfers/transfer.schema';
 import { absorbedLegMatch } from './absorbed-leg';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -60,7 +60,7 @@ export async function acceptIntoTransfer(
       and(
         eq(transfer.id, input.transferId),
         eq(transfer.userId, userId),
-        not(hasLine(line.side)),
+        not(sideTaken(line.side)),
         sql`exists (
           select 1 from ${bankSyncRow}
           where ${bankSyncRow.id} = ${row.id} and ${bankSyncRow.userId} = ${userId} and ${bankSyncRow.transferId} = ${input.transferId}

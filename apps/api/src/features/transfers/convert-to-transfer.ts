@@ -79,6 +79,10 @@ function destinationOf(movement: Movement): Pick<CreateTransferInput, 'to' | 'de
   return { to: sourceRefOf(movement), debtCurrency: movement.cardId ? movement.currency : undefined };
 }
 
+/** When the money of two merged movements arrived: on the income's own day, never before it left. */
+export const arrivalOf = (paid: Movement, received: Movement) =>
+  received.occurredAt > paid.occurredAt ? received.occurredAt : paid.occurredAt;
+
 /** A transfer carries a short label; the movement's own title becomes it, and undo restores the rest. */
 export function noteFrom(movement: Movement): string | undefined {
   const title = movement.title?.trim();
@@ -241,7 +245,7 @@ export async function convertToTransfer(
         sentAt: outgoing.occurredAt.toISOString(),
         note: noteFrom(outgoing),
       },
-      { excludeTransactionIds: [first.id, second.id] },
+      { excludeTransactionIds: [first.id, second.id], receivedAt: arrivalOf(outgoing, incoming) },
     );
     values = rows.values;
     values.convertedFrom = JSON.stringify(serialiseConvertedFrom([first, second]));

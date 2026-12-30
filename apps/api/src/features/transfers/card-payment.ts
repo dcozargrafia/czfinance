@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { sourceColumns, type ResolvedSource } from '../accounts/source';
 import { transaction } from '../transactions/transaction.schema';
-import { noteFrom } from './convert-to-transfer';
+import { arrivalOf, noteFrom } from './convert-to-transfer';
 import { serialiseConvertedFrom } from './converted-movements';
 import { transfer } from './transfer.schema';
 
@@ -17,7 +17,7 @@ type PaymentRow = Pick<
 /**
  * The transfer a row of an import makes with the movement on the other side of a card payment (#244), as
  * converting the two would: the row is never written as a movement, but Undo gives it back with the other.
- * Both are in the card's currency, so nothing has to be read first (`loadCardPayments`) and an import with
+ * Both are in the card's currency, so nothing has to be read first (`cardPaymentsQuery`) and an import with
  * many payments is still one batch.
  */
 export function cardPayment(db: Db, userId: string, source: ResolvedSource, row: PaymentRow, other: Movement) {
@@ -50,7 +50,8 @@ export function cardPayment(db: Db, userId: string, source: ResolvedSource, row:
       note: noteFrom(paid),
       convertedFrom: JSON.stringify(serialiseConvertedFrom([other, movement])),
       sentAt: paid.occurredAt,
-      receivedAt: paid.occurredAt,
+      // Each side keeps its own day, so the debt stays what the two movements made it.
+      receivedAt: arrivalOf(paid, received),
     }),
     db.delete(transaction).where(and(eq(transaction.id, other.id), eq(transaction.userId, userId))),
   ];

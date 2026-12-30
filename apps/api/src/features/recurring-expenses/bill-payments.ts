@@ -32,18 +32,12 @@ const paidFrom = (source: ResolvedSource, table: typeof transaction | typeof rec
 };
 
 /**
- * The user's bills in the source's currency, with the expenses recorded from them on this source
- * since the first day of the batch. Two queries for the whole batch, however many rows it has.
+ * The user's bills in the source's currency, and the expenses recorded from them on this source since
+ * the first day of the batch, for `toSourceBills`. Two statements, for the one batch the import reads with.
  */
-export async function loadBills(
-  db: Db,
-  userId: string,
-  source: ResolvedSource,
-  timeZone: string,
-  firstDay: string,
-): Promise<SourceBills> {
+export function billQueries(db: Db, userId: string, source: ResolvedSource, timeZone: string, firstDay: string) {
   const since = startOfDayIn(timeZone, shiftDay(firstDay, -BILL_WINDOW_DAYS));
-  const [bills, linked] = await Promise.all([
+  return [
     db
       .select({ bill: recurringExpense, here: sql<number>`(${paidFrom(source, recurringExpense)}) is true` })
       .from(recurringExpense)
@@ -75,7 +69,16 @@ export async function loadBills(
           paidFrom(source, transaction),
         ),
       ),
-  ]);
+  ] as const;
+}
+
+type BillReads = ReturnType<typeof billQueries>;
+
+export function toSourceBills(
+  timeZone: string,
+  bills: Awaited<BillReads[0]>,
+  linked: Awaited<BillReads[1]>,
+): SourceBills {
   return {
     bills: bills.map(({ bill, here }) => ({
       id: bill.id,

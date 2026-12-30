@@ -7,9 +7,14 @@ import { fromCents } from '../../shared/money';
 import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
+import { requireSettings } from '../settings/get-settings';
 import { bookedCharges, heldCharges } from '../transactions/held-charges';
 import { TITLE_MAX } from '../transactions/create-transaction';
-import { importTransactions, type ImportTransactionsCommand } from '../transactions/import-transactions';
+import {
+  importTransactions,
+  type ImportContext,
+  type ImportTransactionsCommand,
+} from '../transactions/import-transactions';
 import { transaction } from '../transactions/transaction.schema';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -213,14 +218,17 @@ export async function acceptRows(
   });
   // A bill or a transfer that changed since the inbox was read refuses the whole accept, so with several accounts
   // every one is checked before the first is booked. One account is checked by its own import.
+  const { timezone } = await requireSettings(db, userId);
+  // Nobody reads these previews' suggestions.
+  const context: ImportContext = { timezone, suggestTitle: () => undefined, systemCategories: new Map() };
   if (byProduct.size > 1)
     for (const [productId, rows] of byProduct)
       if (rows.some((row) => input.bills?.[row.id] ?? input.transfers?.[row.id]))
-        await importTransactions(db, userId, locale, commandOf(productId, rows, true));
+        await importTransactions(db, userId, locale, commandOf(productId, rows, true), undefined, context);
 
   let accepted = 0;
   for (const [productId, rows] of byProduct) {
-    const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects);
+    const preview = await importTransactions(db, userId, locale, commandOf(productId, rows, false), effects, context);
     const booked: string[] = [];
     const duplicated: string[] = [];
     preview.rows.forEach((row, index) => {

@@ -224,3 +224,40 @@ test('a year of statement with twelve payments and joins stays inside the 50 que
   assert.deepEqual([result.created, result.matched], [476, 24]);
   assert.ok(queries < 50, `the import took ${queries}`);
 });
+
+test('a transfer made from a movement typed by hand still takes its bank line', async () => {
+  const s = await transferWorld();
+  await s.ok('/transactions', {
+    type: 'expense',
+    amount: 200,
+    source: s.ACCOUNT,
+    categoryId: 'food',
+    title: 'To savings',
+    occurredAt: `${DAY}T15:00:00.000Z`,
+  });
+  await s.convert({ transactionId: s.movements()[0]!.id, otherSide: s.SAVINGS });
+  await s.join([charge()]);
+  assert.deepEqual(await s.money(), { account: -20_000, savings: 20_000, debt: 0 });
+});
+
+test('an edit made while a line joins the transfer keeps the line', async () => {
+  const s = await transferWorld();
+  const { id } = await s.transfer({ to: s.SAVINGS });
+  const { batch } = s.d1;
+  s.d1.batch = (async (list: D1PreparedStatement[]) => {
+    s.d1.batch = batch;
+    await s.join([charge()]);
+    return batch.call(s.d1, list);
+  }) as D1Database['batch'];
+  await s.ok(`/transfers/${id}`, { amount: 210 }, 'PATCH');
+  assert.equal((await s.preview([charge()])).rows[0]!.duplicate, true);
+});
+
+test('a card payment arrives on the day the card says, so a debt written down before it does not swallow it', async () => {
+  const s = await transferWorld();
+  await s.spendOnCard(200);
+  await s.run([charge()]);
+  s.adjustCard('2026-11-11T17:00:00Z', 20_000);
+  await s.join([received({ occurredAt: '2026-11-12' })], s.VISA);
+  assert.deepEqual(await s.money(), { account: -20_000, savings: 0, debt: 0 });
+});

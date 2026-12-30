@@ -179,19 +179,55 @@ test('an account edited away takes its line with it; an amount or a date keeps i
   assert.equal((await s.preview([row])).rows[0]!.duplicate, false);
 });
 
-test('an inbox of five accounts stays inside the 50 queries of D1', async () => {
+test('an inbox of five accounts, read and accepted whole, stays inside the 50 queries of D1', async () => {
   const s = await transferWorld();
   for (const index of [3, 4, 5]) {
     seedProduct(s.sqlite, s.userId, `product-${index}`);
     seedConsent(s.sqlite, s.userId, { id: `connection-${index}` }, [
       { hash: `hash-${index}`, uid: `link-${index}`, productId: `product-${index}` },
     ]);
-    out(s, { id: `out-${index}`, linkId: `link-${index}`, externalId: `ref-${index}`, amountCents: index });
+    await s.transfer({ from: { type: 'product', id: `product-${index}` }, to: s.SAVINGS, amount: index });
+    out(s, { id: `out-${index}`, linkId: `link-${index}`, externalId: `ref-${index}`, amountCents: index * 100 });
   }
+  await s.transfer({ to: s.SAVINGS });
   out(s);
   into(s);
   // The first visit also creates the two system categories, once in the user's life.
   await inbox(s);
-  const { queries } = await s.counted(() => inbox(s));
-  assert.ok(queries < 50, `the inbox took ${queries}`);
+  const read = await s.counted(() => inbox(s));
+  assert.ok(read.queries < 50, `the inbox took ${read.queries}`);
+  // Every account with a transfer picked is the dearest accept: each one is checked before the first is booked.
+  const picks = Object.fromEntries([...read.result.rows].map(([id, row]) => [id, row.transfers[0]!.key]));
+  const accepted = await s.counted(() => accept(s, picks));
+  assert.equal(accepted.result.accepted, 5);
+  assert.ok(accepted.queries < 50, `the accept took ${accepted.queries}`);
+});
+
+test('a row completes a transfer only on the account it is a side of, near its day, and while the side is free', async () => {
+  const s = await transferWorld();
+  const payment = await s.transfer({ to: s.VISA });
+  out(s);
+  await accept(s, { out: `leg:${payment.id}:from` });
+  into(s, { title: 'SALARY' });
+  assert.equal((await inbox(s)).rows.get('in')!.absorbedInto, null, 'the money went to the card, not to savings');
+  const refused = await s.call('/bank-sync/inbox/accept-into-transfer', { rowId: 'in', transferId: payment.id });
+  assert.equal(refused.body.code, 'bank_sync_row_transfer_mismatch');
+
+  const later = await transferWorld();
+  out(later);
+  await later.ok('/bank-sync/inbox/accept-transfer', { rowId: 'out', otherSide: later.SAVINGS });
+  into(later, { bookedOn: '2027-03-20' });
+  assert.equal((await inbox(later)).rows.get('in')!.absorbedInto, null, 'four months later is another one');
+
+  // The movement a conversion replaced came from the bank, so that side has its line.
+  const converted = await transferWorld();
+  await converted.run([{ type: 'expense', amount: 200, occurredAt: DAY, title: 'A SAVINGS' }]);
+  const { transferId } = await converted.convert({
+    transactionId: converted.movements()[0]!.id,
+    otherSide: converted.SAVINGS,
+  });
+  into(converted);
+  await accept(converted, { in: `leg:${transferId}:to` });
+  out(converted, { title: 'RENT' });
+  assert.equal((await inbox(converted)).rows.get('out')!.absorbedInto, null);
 });

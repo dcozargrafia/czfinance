@@ -15,28 +15,31 @@ import type { PushEffects } from '../push/send-push';
 import { matchBills } from '../recurring-expenses/bill-match';
 import {
   advanceBill,
+  billQueries,
   isBillGuard,
   joinCharge,
-  loadBills,
   planBills,
   toBillMatchView,
+  toSourceBills,
   type BillMatchView,
 } from '../recurring-expenses/bill-payments';
 import { lineSide } from '../transfers/bank-lines';
 import { cardPayment } from '../transfers/card-payment';
 import {
+  cardPaymentsQuery,
   joinLine,
-  loadCardPayments,
-  loadTransferLegs,
   planTransfers,
+  toCardPayments,
+  toTransferLegs,
   toTransferMatchView,
+  transferLegsQuery,
   unchangedGuard,
   type TransferMatchView,
 } from '../transfers/transfer-legs';
 import { matchTransfers } from '../transfers/transfer-match';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, duplicateFlags, instantOfDay } from './duplicate.ts';
-import { chunks, existingMovements, externalIdsTaken, joinedOnCards } from './recorded-movements';
+import { chunks, joinedOnCards, movementsQuery, takenIdsQuery, toFingerprints } from './recorded-movements';
 import { categorySuggestion } from './suggest-category';
 import { statementText } from './suggest-key';
 import { titleSuggestion } from './suggest-title';
@@ -141,11 +144,11 @@ export type ImportRowView = {
  */
 export type ImportView = { created: number; joined: number; matched: number; skipped: number; rows: ImportRowView[] };
 
-/** What a caller that previews several accounts at once already read, so each preview does not read it again. */
+/** What a caller that imports or previews several accounts at once reads only once. */
 export type ImportContext = {
   timezone: string;
   suggestTitle: Awaited<ReturnType<typeof titleSuggestion>>;
-  /** The system category of each type in the batch; the caller also learns the suggested ones itself. */
+  /** The system category of each type, filled in as the accounts need them. A caller with a context learns the suggested ones itself. */
   systemCategories: Map<'income' | 'expense', ResolvedCategory>;
 };
 
@@ -205,15 +208,19 @@ export async function importTransactions(
   const sorted = [...days].sort();
   const span = { first: sorted[0]!, last: sorted.at(-1)! };
 
-  const [recorded, takenExternalIds, categories, sourceBills, transferLegs, cardPayments] = await Promise.all([
-    existingMovements(db, userId, source.ref, rows, timezone),
-    externalIdsTaken(db, userId, rows),
-    categoriesOf(db, userId, locale, rows, context?.systemCategories),
-    loadBills(db, userId, source, timezone, span.first),
-    loadTransferLegs(db, userId, source, timezone, span),
-    loadCardPayments(db, userId, source, timezone, span, rows),
+  const categories = await categoriesOf(db, userId, locale, rows, context?.systemCategories);
+  // One query for D1, which counts them per request: the inbox runs this once for each of its accounts.
+  const [movements, takenIds, bills, linked, legs, payments] = await db.batch([
+    movementsQuery(db, userId, source.ref, rows, timezone),
+    takenIdsQuery(db, userId, rows),
+    ...billQueries(db, userId, source, timezone, span.first),
+    transferLegsQuery(db, userId, source, timezone, span),
+    cardPaymentsQuery(db, userId, source, timezone, span, rows),
   ]);
-  const existing = [...recorded, ...joinedOnCards(sourceBills, source.ref), ...transferLegs.recorded];
+  const sourceBills = toSourceBills(timezone, bills, linked);
+  const transferLegs = toTransferLegs(source, timezone, legs);
+  const cardPayments = toCardPayments(source, timezone, payments);
+  const existing = [...toFingerprints(movements), ...joinedOnCards(sourceBills, source.ref), ...transferLegs.recorded];
   const suggestTitle = input.dryRun ? (context?.suggestTitle ?? (await titleSuggestion(db, userId))) : undefined;
   // The inbox brings its own suggestion, so its dry runs skip this read.
   const suggestCategory =
@@ -231,7 +238,7 @@ export async function importTransactions(
     })),
     existing,
     timezone,
-    takenExternalIds,
+    takenIds.map(({ externalId }) => externalId),
   );
   const billsOfRow = matchBills(
     rows.map((row, index) =>

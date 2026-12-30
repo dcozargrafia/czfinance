@@ -8,7 +8,7 @@ import { resolveSource, sourceColumns, type SourceRef } from '../accounts/source
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
 import { transaction } from '../transactions/transaction.schema';
-import { linesAfterEdit } from './bank-lines';
+import { linesWithout, type BankLine } from './bank-lines';
 import { createTransferInput, transferRows, type CreateTransferInput } from './create-transfer';
 import { mergeTransferUpdate, type TransferPatch } from './merge-transfer-update';
 import { transfer } from './transfer.schema';
@@ -118,12 +118,8 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
   const receivedAt = editedArrival(row, merged.inTransit, sentAt);
   if (receivedAt && receivedAt < sentAt) throw new AppError('invalid_input', 400);
   if (movesMoney(merged, current, row.sentCurrency !== row.receivedCurrency)) {
-    return rewrite(db, userId, id, receivedAt, merged, {
-      bankLines: linesAfterEdit(row.bankLines, {
-        from: !sameSource(merged.from, current.from),
-        to: !sameSource(merged.to, current.to),
-      }),
-    });
+    const moved = (['from', 'to'] as const).filter((side) => !sameSource(merged[side], current[side]));
+    return rewrite(db, userId, id, receivedAt, merged, moved);
   }
 
   const feeCents = merged.fee === undefined ? null : toCents(merged.fee);
@@ -182,7 +178,7 @@ async function rewrite(
   id: string,
   receivedAt: Date | null,
   merged: CreateTransferInput,
-  kept: Pick<typeof transfer.$inferInsert, 'bankLines'>,
+  moved: BankLine['side'][],
 ) {
   const { values, linked, fxDifference, feeCents } = await transferRows(db, userId, id, merged, {
     excludeTransferId: id,
@@ -194,7 +190,7 @@ async function rewrite(
     openSourcesGuard(db, userId, { sources: [merged.from, merged.to], transferIds: [id] }),
     db
       .update(transfer)
-      .set({ ...fields, ...kept })
+      .set({ ...fields, ...(moved.length > 0 && { bankLines: linesWithout(moved) }) })
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
     ...(linked.length ? [db.insert(transaction).values(linked)] : []),

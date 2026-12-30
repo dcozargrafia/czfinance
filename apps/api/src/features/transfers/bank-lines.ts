@@ -48,18 +48,38 @@ export const inboxLine = (row: InboxRow, booked: boolean): BankLine => ({
   booked,
 });
 
-/** The lines left after an edit: one of an account the transfer no longer touches is not its line any more. */
-export function linesAfterEdit(stored: string | null, moved: { from: boolean; to: boolean }): string | null {
-  const kept = parseBankLines(stored).filter((line) => !moved[line.side]);
-  return kept.length ? JSON.stringify(kept) : null;
-}
+/**
+ * The lines left after an edit: one of an account the transfer no longer touches is not its line any more.
+ * Worked out in the update itself, so a line that joined since the edit read the transfer is kept.
+ */
+export const linesWithout = (sides: BankLine['side'][]) => sql`(
+  select nullif(json_group_array(json(line.value)), '[]') from json_each(${transfer.bankLines}) as line
+  where line.value ->> 'side' not in (select value from json_each(${JSON.stringify(sides)}))
+)`;
 
 /** Whether the inbox booked the transfer, rather than joining a charge to one recorded by hand. */
 export const isBookedByInbox = (stored: string | null) => parseBankLines(stored).some((line) => line.booked);
 
-/** Whether the bank's line of a side is already in the transfer of the query. */
-export const hasLine = (side: BankLine['side'] | SQL) => sql`exists (
-  select 1 from json_each(${transfer.bankLines}) as line where line.value ->> 'side' = ${side}
+/** Whether a movement came from a statement or a bank: one typed by hand has neither text nor id. */
+export const isFromBank = ({
+  externalId,
+  statementTitle,
+}: {
+  externalId: string | null;
+  statementTitle: string | null;
+}) => externalId !== null || statementTitle !== null;
+
+/**
+ * Whether a side of the transfer of the query already has its bank's line: one that joined it, or the
+ * movement it was converted from, unless the user had typed that one by hand (`isFromBank`).
+ */
+export const sideTaken = (side: BankLine['side'] | SQL) => sql`(
+  exists (select 1 from json_each(${transfer.bankLines}) as line where line.value ->> 'side' = ${side})
+  or exists (
+    select 1 from json_each(${transfer.convertedFrom}, '$.movements') as movement
+    where case movement.value ->> 'type' when 'expense' then 'from' else 'to' end = ${side}
+      and coalesce(movement.value ->> 'externalId', movement.value ->> 'statementTitle') is not null
+  )
 )`;
 
 /**

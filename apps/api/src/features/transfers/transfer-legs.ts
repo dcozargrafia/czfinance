@@ -10,7 +10,7 @@ import type { ResolvedSource } from '../accounts/source';
 import { shiftDay } from '../recurring-expenses/bill-match';
 import type { MovementFingerprint } from '../transactions/duplicate';
 import { transaction } from '../transactions/transaction.schema';
-import { hasLine, joinedFields, lineSide, parseBankLines, type BankLine } from './bank-lines';
+import { isFromBank, joinedFields, lineSide, parseBankLines, sideTaken, type BankLine } from './bank-lines';
 import { movementsOf } from './converted-movements';
 import { TRANSFER_WINDOW_DAYS, type TransferCandidate, type TransferLeg } from './transfer-match';
 import { transfer } from './transfer.schema';
@@ -56,65 +56,67 @@ const isDestination = ({ type, id }: ResolvedSource['ref']) => {
  * lines they already have, which a statement imported again repeats. A line can be far from its
  * transfer (two movements merged by hand, a date edited since), so it is looked up by its own day.
  */
-export async function loadTransferLegs(
-  db: Db,
-  userId: string,
-  source: ResolvedSource,
-  timeZone: string,
-  days: Days,
-): Promise<{ legs: SourceLeg[]; recorded: MovementFingerprint[] }> {
+export function transferLegsQuery(db: Db, userId: string, source: ResolvedSource, timeZone: string, days: Days) {
   const { start, end } = windowOf(timeZone, days);
   const near = (column: typeof transfer.sentAt | typeof transfer.receivedAt) =>
     and(gte(column, start), lt(column, end));
-  const rows = await db
-    .select({
-      transfer,
-      leaves: sql<number>`${isOrigin(source.ref)}`,
-      // The fee and the FX difference are entries of their own: with them it is what left the origin.
-      linkedCents: sql<number>`(
+  return (
+    db
+      .select({
+        transfer,
+        leaves: sql<number>`${isOrigin(source.ref)}`,
+        // The fee and the FX difference are entries of their own: with them it is what left the origin.
+        linkedCents: sql<number>`(
         select coalesce(sum(case ${transaction.type} when 'expense' then ${transaction.amountCents} else -${transaction.amountCents} end), 0)
         from ${transaction} where ${transaction.transferId} = ${transfer.id} and ${transaction.userId} = ${userId}
       )`,
-      from: sql<string>`coalesce(${fromProduct.name}, ${fromWallet.name})`,
-      to: sql<string>`coalesce(${toProduct.name}, ${toWallet.name}, ${card.name})`,
-    })
-    .from(transfer)
-    // Every join hangs off an id of the user's own transfer.
-    .leftJoin(fromProduct, eq(fromProduct.id, transfer.fromProductId))
-    .leftJoin(fromWallet, eq(fromWallet.id, transfer.fromCashWalletId))
-    .leftJoin(toProduct, eq(toProduct.id, transfer.toProductId))
-    .leftJoin(toWallet, eq(toWallet.id, transfer.toCashWalletId))
-    .leftJoin(card, eq(card.id, transfer.toCardId))
-    .where(
-      and(
-        eq(transfer.userId, userId),
-        or(isOrigin(source.ref), isDestination(source.ref)),
-        or(
-          near(transfer.sentAt),
-          near(transfer.receivedAt),
-          and(
-            gte(transfer.paidDueOn, shiftDay(days.first, -TRANSFER_WINDOW_DAYS)),
-            sql`${transfer.paidDueOn} <= ${shiftDay(days.last, TRANSFER_WINDOW_DAYS)}`,
-          ),
-          sql`exists (
+        from: sql<string>`coalesce(${fromProduct.name}, ${fromWallet.name})`,
+        to: sql<string>`coalesce(${toProduct.name}, ${toWallet.name}, ${card.name})`,
+      })
+      .from(transfer)
+      // Every join hangs off an id of the user's own transfer.
+      .leftJoin(fromProduct, eq(fromProduct.id, transfer.fromProductId))
+      .leftJoin(fromWallet, eq(fromWallet.id, transfer.fromCashWalletId))
+      .leftJoin(toProduct, eq(toProduct.id, transfer.toProductId))
+      .leftJoin(toWallet, eq(toWallet.id, transfer.toCashWalletId))
+      .leftJoin(card, eq(card.id, transfer.toCardId))
+      .where(
+        and(
+          eq(transfer.userId, userId),
+          or(isOrigin(source.ref), isDestination(source.ref)),
+          or(
+            near(transfer.sentAt),
+            near(transfer.receivedAt),
+            and(
+              gte(transfer.paidDueOn, shiftDay(days.first, -TRANSFER_WINDOW_DAYS)),
+              sql`${transfer.paidDueOn} <= ${shiftDay(days.last, TRANSFER_WINDOW_DAYS)}`,
+            ),
+            sql`exists (
             select 1 from json_each(${transfer.bankLines}) as line
             where line.value ->> 'day' >= ${days.first} and line.value ->> 'day' <= ${days.last}
           )`,
-          sql`exists (
+            sql`exists (
             select 1 from json_each(${transfer.convertedFrom}, '$.movements') as movement
             where movement.value ->> 'occurredAt' >= ${start.getTime()} and movement.value ->> 'occurredAt' < ${end.getTime()}
           )`,
+          ),
         ),
-      ),
-    );
+      )
+  );
+}
 
+export function toTransferLegs(
+  source: ResolvedSource,
+  timeZone: string,
+  rows: Awaited<ReturnType<typeof transferLegsQuery>>,
+): { legs: SourceLeg[]; recorded: MovementFingerprint[] } {
   const recorded: MovementFingerprint[] = [];
   const legs = rows.map(({ transfer: row, leaves, linkedCents, from, to }): SourceLeg => {
     const type = leaves ? 'expense' : 'income';
     const lines = [
       ...parseBankLines(row.bankLines)
         .filter((line) => line.side === lineSide(type))
-        .map((line) => ({ ...line, occurredAt: startOfDayIn(timeZone, line.day) })),
+        .map((line) => ({ ...line, fromBank: true, occurredAt: startOfDayIn(timeZone, line.day) })),
       ...movementsOf(row.convertedFrom)
         .filter((movement) => (movement.productId ?? movement.cashWalletId ?? movement.cardId) === source.ref.id)
         .map((movement) => ({
@@ -123,6 +125,7 @@ export async function loadTransferLegs(
           title: movement.statementTitle ?? movement.title,
           description: movement.description,
           hasBankId: movement.externalId !== null,
+          fromBank: isFromBank(movement),
         })),
     ];
     for (const { amountCents, occurredAt, title, description, hasBankId } of lines)
@@ -137,7 +140,7 @@ export async function loadTransferLegs(
       amounts: leaves ? [paid, paid + fee] : [row.receivedAmountCents],
       // The bank writes a side some days around the other, and a late confirmation carries the day it was made.
       days: [on, todayIn(timeZone, row.sentAt), ...(row.paidDueOn ? [row.paidDueOn] : [])],
-      taken: lines.length > 0,
+      taken: lines.some(({ fromBank }) => fromBank),
       other: leaves ? to : from,
       on,
       inTransit: !leaves && row.receivedAt === null,
@@ -152,24 +155,30 @@ export async function loadTransferLegs(
   };
 }
 
+/** The side of a card payment a source's statement has: what the card received, or what left the account. */
+const paymentType = (source: ResolvedSource) => (source.ref.type === 'card' ? 'income' : 'expense');
+
 /**
  * The movements that may be the other half of a card payment (#244): for a card's income, what left an
  * account or a wallet; for an account's expense, what arrived at a credit card. Only the same amount in
  * the card's own currency, so the transfer they make has no FX difference to work out.
  */
-export async function loadCardPayments(
+export function cardPaymentsQuery(
   db: Db,
   userId: string,
   source: ResolvedSource,
   timeZone: string,
   days: Days,
   rows: { type: 'income' | 'expense'; amountCents: number }[],
-): Promise<SourceLeg[]> {
-  const type = source.ref.type === 'card' ? 'income' : 'expense';
-  const amounts = [...new Set(rows.filter((row) => row.type === type).map((row) => row.amountCents))];
-  if (source.cardKind === 'debit' || !amounts.length) return [];
+) {
+  const type = paymentType(source);
+  // A debit card has no debt to pay, and no amounts match nothing.
+  const amounts =
+    source.cardKind === 'debit'
+      ? []
+      : [...new Set(rows.filter((row) => row.type === type).map((row) => row.amountCents))];
   const { start, end } = windowOf(timeZone, days);
-  const movements = await db
+  return db
     .select({ movement: transaction, name: sql<string>`coalesce(${card.name}, ${cashWallet.name}, ${product.name})` })
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
@@ -190,11 +199,18 @@ export async function loadCardPayments(
         sql`${transaction.amountCents} in (select value from json_each(${JSON.stringify(amounts)}))`,
       ),
     );
-  return movements.map(({ movement, name }) => {
+}
+
+export const toCardPayments = (
+  source: ResolvedSource,
+  timeZone: string,
+  movements: Awaited<ReturnType<typeof cardPaymentsQuery>>,
+) =>
+  movements.map(({ movement, name }): SourceLeg => {
     const on = todayIn(timeZone, movement.occurredAt);
     return {
       key: `payment:${movement.id}`,
-      type,
+      type: paymentType(source),
       amounts: [movement.amountCents],
       days: [on],
       taken: false,
@@ -205,7 +221,6 @@ export async function loadCardPayments(
       payment: movement,
     };
   });
-}
 
 /** One transfer a row may be, as the preview shows it. */
 export type TransferMatchView = {
@@ -292,7 +307,7 @@ export function unchangedGuard(db: Db, userId: string, legs: SourceLeg[]) {
       and pick.value ->> 'source' = case pick.value ->> 'side'
         when 'from' then coalesce(${transfer.fromProductId}, ${transfer.fromCashWalletId})
         else coalesce(${transfer.toProductId}, ${transfer.toCashWalletId}, ${transfer.toCardId}) end
-      and not ${hasLine(sql`pick.value ->> 'side'`)}
+      and not ${sideTaken(sql`pick.value ->> 'side'`)}
   ) + (
     select count(*) from json_each(${JSON.stringify(payments)}) as pick
     join ${transaction} on ${transaction.id} = pick.value ->> 'id' and ${transaction.userId} = ${userId}
