@@ -1,10 +1,22 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { networkError } from '#/shared/api';
 import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient } from '#/features/auth/auth-client';
 import { useSeedDemo } from './demo-api';
+
+/** Better Auth's answer to someone who is a guest already. An ordinary account never gets it. */
+const ALREADY_GUEST = 'ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY';
+
+/** Makes the visitor a guest, or keeps the one a try cut halfway already made. */
+async function signInAsGuest() {
+  const { error } = await authClient.signIn.anonymous().catch((cause: unknown) => {
+    throw networkError(cause);
+  });
+  if (error && error.code !== ALREADY_GUEST) throw new Error(error.message ?? m.error_generic());
+}
 
 /**
  * "Try the demo": signs the visitor in as a guest and fills the app with sample data.
@@ -21,12 +33,8 @@ export function DemoButton({ variant = 'default' }: { variant?: 'default' | 'out
   async function start() {
     setPending(true);
     setError(undefined);
-    const { error: signInError } = await authClient.signIn.anonymous();
-    if (signInError) {
-      setPending(false);
-      return setError(signInError.message ?? m.error_generic());
-    }
     try {
+      await signInAsGuest();
       await seed.mutateAsync();
     } catch (cause) {
       setPending(false);

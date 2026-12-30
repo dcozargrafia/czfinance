@@ -8,6 +8,36 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-30
+
+### Changed
+
+- **Budgets and spending by category are one screen** (PR #238, #187) — **Daniel Cózar** (`@dcozargrafia`):
+  - `/spending` shows the budget of each category beside what it spent, what is left or how far over it is, and the budget as a line in the chart. A category with a budget and no spending shows too, at zero.
+  - A budget is set, changed and removed there. Budgets leaves the menu, and `/budgets` leads to `/spending`.
+  - A budget push opens its category on `/spending`, with the budget in sight; it opened the home page.
+  - Changing the amount of a budget lets its alerts fire again that month. It keeps its currency unless another is given, also through MCP (`set_budget`).
+  - One word across the app: "presupuesto" in Spanish and "budget" in English, instead of "tope" and "limit".
+- **Faster screens: two database reads fewer on every request** (PR #236, #227) — **Daniel Cózar** (`@dcozargrafia`):
+  - Checking who is signed in no longer loads the OAuth server that AI agents use, so each request to the API makes two reads before its own instead of four, and so does the session check of every navigation.
+
+### Fixed
+
+- **The demo and agent authorization buttons no longer stay loading** (PR #237, #231) — **Daniel Cózar** (`@dcozargrafia`):
+  - With no answer in 15 s, "Try the demo", Allow and Deny can be pressed again, and an error says to check the connection.
+  - A second try at the demo goes on with the guest the first one made, instead of failing every time.
+  - The authorization page says when it could not check which application asks for access, and offers to try again. Allow stays off until it knows; Deny always works.
+- **The accounts page fits a phone again** (PR #235, #234) — **Daniel Cózar** (`@dcozargrafia`):
+  - An account linked to a bank says only "Synced", instead of repeating the message of "Sync now" on one long line that made the page scroll sideways and hid the balance. In Spanish, an account waiting for its first sync now says "Pendiente de sincronizar", which fits beside the balance.
+  - A long account name wraps, in the list and under bank connections, even when it is a single word.
+
+### Development
+
+- **A plan to take production back after a bad migration** (PR #239, PR #240, #183) — **Daniel Cózar** (`@dcozargrafia`):
+  - A deploy writes the database bookmark and the live Worker version to its summary before it migrates, and does not migrate without the bookmark.
+  - After deploying, it checks that the API and the home page answer. If not, it ends red and says what state production is in; it never rolls anything back.
+  - `docs/git-and-deploy.md` says when to roll back the Worker, when to restore the database, in which order, and what is lost.
+
 ## [0.18.0] - 2026-12-29
 
 ### Added
@@ -436,32 +466,12 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 - **`docs/fork.md` is an index** (PR #47) — **Daniel Cózar** (`@dcozargrafia`): each divergence row links to its full entry under `docs/divergences/`, one file per area.
 
 
-## [0.6.0] - 2026-12-17
-
-### Added
-
-- **Movements that do not count** (PR #46) — **Daniel Cózar** (`@dcozargrafia`):
-  - Any editable income or expense can be marked «No cuenta» ("Not counted") with a switch in the form, or in bulk from the list ("No contar" / "Volver a contar"), through `POST /api/transactions/exclusion`. A marked movement keeps moving the balance, debt, net worth and card cycles; summary totals, budgets, `/spending`, the spending pace of safe-to-spend, the forecast projection, the calendar and contacts leave it out.
-  - It still appears in lists, searches and filters, dimmed with the «No cuenta» label. Undoing a transfer conversion restores the mark; an installment expense marked is left out of every month it splits into.
-  - MCP: `create_transaction` and `update_transaction` accept `excluded`, `list_transactions` and `search_transactions` return it; summary, spending and budget tools leave it out. New column `transaction.excluded` (additive migration 0029).
-
-### Changed
-
-- **`docs/fork.md` is now an index** (PR #47) — **Daniel Cózar** (`@dcozargrafia`): the 15 divergence rows link to their full entry under `docs/divergences/`, one file per area (`small`, `bank-sync`, `design-system`, `transfers`, `reports`).
-
-## [0.5.0] - 2026-12-17
-
-### Added
-
-- **Categories in the bank inbox** (PR #44) — **Daniel Cózar** (`@dcozargrafia`):
-  - The inbox suggests a category per pending bank movement from accepted movements of the same counterparty (normalized name or digitless concept; most used, most recent on a tie; same kind; never a system category), with no suggestion on transfer legs.
-  - Rows that can take a category have a picker of their kind showing the suggestion marked "Suggested", and ticking rows offers a bulk picker per kind; choices live on screen only, so a reload restores suggestions.
-  - `POST /api/bank-sync/inbox/accept` accepts optional `categoryIds` and checks ownership and kind before booking anything, refusing the request with `404 category_not_found` or `400 category_kind_mismatch`.
-
 ## Older releases
 
 Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
+- [0.6.0](./changelog/archive/0.6.0.md) — 2026-12-17
+- [0.5.0](./changelog/archive/0.5.0.md) — 2026-12-17
 - [0.4.0](./changelog/archive/0.4.0.md) — 2026-12-17
 - [0.3.0](./changelog/archive/0.3.0.md) — 2026-12-13
 - [0.2.0](./changelog/archive/0.2.0.md) — 2026-12-11

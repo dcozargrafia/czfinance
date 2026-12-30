@@ -2,12 +2,12 @@ import { mcp } from '@better-auth/mcp';
 import * as m from '@dqfinance/i18n/messages';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { admin, anonymous, jwt } from 'better-auth/plugins';
-import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { jwt } from 'better-auth/plugins';
 import { resolveLocale } from '../../shared/locale.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
+import { sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
 
@@ -48,7 +48,6 @@ const RESET_PASSWORD_PATH = '/reset-password';
 /** The OAuth endpoint that hands an access token to an agent. A guest never gets one. */
 const AUTHORIZE_PATH = '/oauth2/authorize';
 
-const SIGN_UP_PATH = '/sign-up/email';
 const SIGN_IN_PATH = '/sign-in/email';
 const ANONYMOUS_SIGN_IN_PATH = '/sign-in/anonymous';
 const ADMIN_MUTATION_PATHS = new Set([
@@ -275,8 +274,7 @@ export function createAuth(
   env: CloudflareBindings & EmailEnv & AccessEnv,
   origin: string,
   database: BetterAuthOptions['database'],
-  /** Moves a guest's ledger to the account the guest becomes when it signs up. */
-  onGuestLink?: (fromUserId: string, toUserId: string) => Promise<void>,
+  onGuestLink?: OnGuestLink,
   /** Instance-level registration, demo, invite, and super_admin access hooks. */
   access?: AuthAccessControl,
   /** This request's `waitUntil`. Without one (tests, Node) the reset email is sent before the answer. */
@@ -284,15 +282,11 @@ export function createAuth(
 ) {
   const sender = emailSenderFrom(env);
   const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), access);
+  const shared = sharedAuthOptions(env.BETTER_AUTH_SECRET, origin, database);
   return betterAuth({
-    baseURL: origin,
-    basePath: '/api/auth',
-    secret: env.BETTER_AUTH_SECRET,
-    database,
+    ...shared,
     emailAndPassword: {
-      enabled: true,
-      // Better Auth's default is one hour too; the number is here so the rule is visible.
-      resetPasswordTokenExpiresIn: 3600,
+      ...shared.emailAndPassword,
       // Without a sender there is no email, so password reset stays off.
       ...(sender && {
         sendResetPassword: async ({ user, url }, request) => {
@@ -306,48 +300,10 @@ export function createAuth(
         },
       }),
     },
-    // The limiter only turns on when NODE_ENV is production, and a Worker never sets it:
-    // without this the whole auth surface (sign-in, password reset, OAuth registration) is unthrottled.
-    rateLimit: {
-      enabled: true,
-      storage: 'database',
-      window: 60,
-      max: 60,
-      customRules: {
-        // A read, not a credential check: the shell re-reads it on every navigation and preload,
-        // and the base rule (60 per minute) throttled ordinary use of a signed-in app.
-        '/get-session': false,
-        '/sign-in/email': { window: 300, max: 10 },
-        '/request-password-reset': { window: 3600, max: 5 },
-        // A code short enough to guess in a few thousand tries stays out of reach.
-        [SIGN_UP_PATH]: { window: 3600, max: 10 },
-      },
-    },
-    advanced: {
-      // Cloudflare sets the real client IP here; without it every visitor shares one bucket.
-      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
-    },
     hooks,
-    // The OAuth provider issues tokens through /oauth2/token; the session JWT endpoint is not needed.
-    disabledPaths: ['/token'],
     plugins: [
       jwt(),
-      admin({
-        defaultRole: 'user',
-        adminRoles: ['super_admin'],
-        roles: {
-          super_admin: adminAc,
-          user: userAc,
-        },
-      }),
-      // A guest: a real user with no email the person owns, so the app can be explored.
-      // The plugin deletes that user when the guest signs up, after moving its ledger over.
-      anonymous({
-        generateName: (ctx) => m.guest_name({}, { locale: resolveLocale(ctx.request?.headers.get('accept-language')) }),
-        onLinkAccount: async ({ anonymousUser, newUser }) => {
-          await onGuestLink?.(anonymousUser.user.id, newUser.user.id);
-        },
-      }),
+      ...userPlugins(onGuestLink),
       mcp({
         loginPage: `${origin}/sign-in`,
         consentPage: `${origin}/consent`,

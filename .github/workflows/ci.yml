@@ -94,11 +94,48 @@ jobs:
         if: steps.creds.outputs.enabled == 'true'
         run: pnpm build
 
-      # Applies the pending D1 migrations to the remote database, then deploys
-      # the Worker. Same command as the documented manual path.
-      - name: Migrate and deploy
+      # Before anything changes: the database bookmark and the Worker version to go back to, in the run's
+      # summary. Without a bookmark it fails, and the steps below do not run.
+      - name: Record the restore point
         if: steps.creds.outputs.enabled == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm run deploy
+        run: node scripts/production-deploy.mjs restore-point
+
+      # This step and the next are the two halves of `pnpm run deploy`, the documented manual path. Apart, a
+      # failure says whether the database had already been migrated.
+      - name: Migrate the database
+        id: migrate
+        if: steps.creds.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @dqfinance/web run deploy:migrate
+
+      - name: Deploy the Worker
+        id: worker
+        if: steps.creds.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-deploy.ndjson
+        run: pnpm --filter @dqfinance/web run deploy:worker
+
+      # The address wrangler reports, so not the custom domain, which lives only in the dashboard. Turning
+      # workers_dev off makes this step fail. It never rolls anything back.
+      - name: Check that the app answers on workers.dev
+        id: check
+        if: steps.creds.outputs.enabled == 'true'
+        timeout-minutes: 5
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-deploy.ndjson
+        run: node scripts/production-deploy.mjs check
+
+      - name: Say what state production is in
+        if: (failure() || cancelled()) && steps.creds.outputs.enabled == 'true'
+        env:
+          MIGRATE: ${{ steps.migrate.outcome }}
+          WORKER: ${{ steps.worker.outcome }}
+          CHECK: ${{ steps.check.outcome }}
+        run: node scripts/production-deploy.mjs state

@@ -65,6 +65,6 @@ A conflict here means `develop` moved during a hotfix: keep both sides, and the 
 
 ## 6. Watch the deploy
 
-`gh run list --branch main --limit 1`: the `deploy-production` job ends green. A red deploy leaves production on the previous Worker; read its log (`gh run view <id> --log-failed`) and report it. A rollback is in [Rolling back](../../../docs/git-and-deploy.md#rolling-back).
+`gh run list --branch main --limit 1`: the `deploy-production` job ends green. A red deploy can leave production in several states: read its log (`gh run view <id> --log-failed`), whose last step names the state, and report it with the matching row of [Recovering production](../../../docs/git-and-deploy.md#recovering-production). The recovery is the maintainer's to run.
 
 Done when: the tag is on `main`, `develop` contains `main`, the deploy is green, and you have reported the version and the run.

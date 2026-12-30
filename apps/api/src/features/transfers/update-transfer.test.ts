@@ -470,7 +470,7 @@ test('the route patches by id, answers 404 for a foreign one and 401 without a s
       c.set('db', db);
       c.set('locale', 'en');
       const who = c.req.header('x-test-user');
-      c.set('auth', {
+      c.set('sessionAuth', {
         api: { getSession: async () => (who ? { user: { id: who }, session: { id: 'session' } } : null) },
       } as never);
       await next();

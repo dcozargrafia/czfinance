@@ -61,7 +61,8 @@ async function apiFailure(response: { status: number; json?(): Promise<unknown> 
 /** The server could not be reached, or did not answer in time (`timeout`): the browser's own text stays out. */
 export const networkError = (cause?: unknown) =>
   new ApiError(
-    cause instanceof Error && cause.name === 'TimeoutError' ? 'timeout' : 'network',
+    // The auth client ends its own wait with an AbortError; `AbortSignal.timeout`, with a TimeoutError.
+    cause instanceof Error && ['TimeoutError', 'AbortError'].includes(cause.name) ? 'timeout' : 'network',
     m.error_network(undefined, { locale: currentLocale() }),
     0,
   );

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { budgetLeftText } from '#/features/budgets/budget-text';
 import { useBudgets } from '#/features/budgets/budgets-api';
 import { CategoryMark } from '#/features/categories/category-mark';
 import { useSpendingHistory, type SpendingHistory } from '#/features/spending/spending-api';
@@ -24,11 +25,8 @@ function reasonText(reason: WatchReason, currency: string) {
     };
   }
   return {
-    against: `${m.budgets_limit()} ${money(reason.limit)}`,
-    standing:
-      reason.left < 0
-        ? `${m.budgets_over_limit()} ${money(-reason.left)}`
-        : m.overview_watch_left({ amount: money(reason.left) }),
+    against: `${m.budgets_monthly()} ${money(reason.limit)}`,
+    standing: budgetLeftText(reason.left, currency),
   };
 }
 
@@ -61,8 +59,8 @@ function WatchRow({ row, currency }: { row: CategoryRow & { reason: WatchReason 
 
 /**
  * The categories of the current month that need a look, per currency (the API sends the primary one
- * first), each with its reason. The figures are those of `/spending` and `/budgets`: this block only
- * chooses which ones to show.
+ * first), each with its reason. The figures are those of `/spending`: this block only chooses which ones
+ * to show.
  */
 export function OverviewWatch() {
   const history = useSpendingHistory(USUAL_MONTHS);
