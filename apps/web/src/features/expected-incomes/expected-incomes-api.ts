@@ -44,6 +44,9 @@ export function useArrivalCandidates({ id, nextOn }: Pick<ExpectedIncome, 'id' |
     queryKey: [queryKeys.expectedIncomes, 'candidates', id, nextOn],
     queryFn: async () =>
       unwrap(api.api.incomes[':id'].candidates.$get({ param: { id }, query: { dueOn: nextOn ?? undefined } })),
+    // Read once per dialog: answering refreshes the rest, and by then this date takes no candidate.
+    enabled: (query) => query.state.data === undefined,
+    gcTime: 0,
   });
 }
 

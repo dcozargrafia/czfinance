@@ -38,6 +38,8 @@ function PendingIncome({ income }: { income: ExpectedIncome }) {
   const { id, name, amount, currency, nextOn } = income;
   const skip = useSkipExpectedIncome();
   const reopen = useReopenExpectedIncome();
+  const day = formatDay(nextOn!);
+  const late = nextOn! < today();
 
   const notComing = () =>
     skip.mutate(
@@ -56,10 +58,11 @@ function PendingIncome({ income }: { income: ExpectedIncome }) {
       <div className="grid gap-1">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink sm:type-heading-sm">
           {name}
-          {nextOn! < today() && <Badge variant="outline">{m.incomes_late()}</Badge>}
+          {late && <Badge variant="outline">{m.incomes_late()}</Badge>}
         </p>
         <p className="label-mono text-muted-foreground">
-          {m.incomes_expected_on({ date: formatDay(nextOn!) })} / {formatMoney(amount, currency)}
+          {late ? m.incomes_expected_on({ date: day }) : `${m.incomes_arrives()} ${day}`} /{' '}
+          {formatMoney(amount, currency)}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
