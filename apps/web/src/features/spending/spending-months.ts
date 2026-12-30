@@ -27,10 +27,3 @@ export const columnMonth = (month: string, currentMonth: string, locale: string)
   month.slice(0, 4) === currentMonth.slice(0, 4)
     ? shortMonth(month, locale)
     : formatMonth(month, locale, { month: 'short', year: 'numeric' });
-
-/** The first and the last day of a month, as the movements list takes them (both included). */
-export function monthRange(month: string) {
-  const [year, monthNumber] = month.split('-').map(Number) as [number, number];
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  return { from: `${month}-01`, to: `${month}-${lastDay}` };
-}
