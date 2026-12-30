@@ -8,6 +8,7 @@ import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
+import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
 import { isRecordedElsewhere } from './bank-charges';
@@ -106,12 +107,18 @@ const relinkInboxRows = (db: Db, userId: string, externalId: string) =>
  * A movement whose bank charge is in the ledger again (accepted a second time after reconnecting the bank)
  * is not restored: the one the user has now stays, and `alreadyRecorded` counts it (#191).
  *
- * Any change made to the transfer since is discarded with it.
+ * Any change made to the transfer since is discarded with it. One that settled a recurring transfer puts its
+ * due date back, as deleting it does (#242).
  */
 export async function undoTransferConversion(db: Db, userId: string, id: string) {
   const row = found(
     await db
-      .select({ convertedFrom: transfer.convertedFrom })
+      .select({
+        id: transfer.id,
+        convertedFrom: transfer.convertedFrom,
+        recurringTransferId: transfer.recurringTransferId,
+        paidDueOn: transfer.paidDueOn,
+      })
       .from(transfer)
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .get(),
@@ -123,10 +130,18 @@ export async function undoTransferConversion(db: Db, userId: string, id: string)
   const relinks = snapshot.movements.flatMap(({ externalId }) =>
     externalId ? [relinkInboxRows(db, userId, externalId)] : [],
   );
+  // A charge that joined the transfer later has no movement to go back to, so it waits in the inbox again.
+  const chargesAgain = db
+    .update(bankSyncRow)
+    .set({ status: 'pending', transferId: null, pairRowId: null })
+    .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id)));
+  const reopen = await reopenTransferDueDate(db, userId, row);
   // One batch: the movements and their links come back exactly when the transfer that replaced them goes.
   const statements = [
     ...restores,
     ...relinks,
+    chargesAgain,
+    ...(reopen ? [reopen.statement] : []),
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
     db
       .delete(transfer)

@@ -1,7 +1,11 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
+import { startOfDayIn } from '../../shared/day-range';
 import { AppError, found } from '../../shared/errors';
+import { shiftDay } from '../recurring-expenses/bill-match';
+import { requireSettings } from '../settings/get-settings';
+import { hasLine, inboxLine, joinedFields } from '../transfers/bank-lines';
 import { transfer } from '../transfers/transfer.schema';
 import { absorbedLegMatch } from './absorbed-leg';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -22,7 +26,7 @@ export type AcceptIntoTransferInput = z.infer<typeof acceptIntoTransferInput>;
  * transfer would count it twice (D3, S8). The row is marked, and the transfer remembers its bank id (#220).
  *
  * As in `accept-pair.ts` the guard IS the statement: the rule is checked once to refuse a row that does
- * not match with its own code, and again inside both updates, so a leg booked away or undone in between
+ * not match with its own code, and again inside the update that marks it, so a leg booked away or undone in between
  * leaves the row waiting instead of joining nothing.
  */
 export async function acceptIntoTransfer(
@@ -34,12 +38,8 @@ export async function acceptIntoTransfer(
   if (!(await absorbedLegMatch(db, userId, row.id, input.transferId).get())) {
     throw new AppError('bank_sync_row_transfer_mismatch');
   }
+  const { timezone } = await requireSettings(db, userId);
   const stillMatches = sql`exists ${absorbedLegMatch(db, userId, row.id, input.transferId)}`;
-  const remember = db
-    .update(transfer)
-    .set({ bankChargeIds: sql`json_insert(coalesce(${transfer.bankChargeIds}, '[]'), '$[#]', ${row.externalId})` })
-    .where(and(eq(transfer.id, input.transferId), eq(transfer.userId, userId), stillMatches))
-    .toSQL();
   const claim = db
     .update(bankSyncRow)
     .set({ status: 'accepted', transferId: input.transferId })
@@ -47,9 +47,30 @@ export async function acceptIntoTransfer(
       and(eq(bankSyncRow.id, row.id), eq(bankSyncRow.userId, userId), eq(bankSyncRow.status, 'pending'), stillMatches),
     )
     .toSQL();
-  // The row is marked last: the transfer is only written while it still waits.
-  const [, marked] = await db.$client.batch(
-    [remember, claim].map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
+  const line = inboxLine(row, false);
+  const remember = db
+    .update(transfer)
+    .set(
+      joinedFields(line, row.externalId, {
+        start: startOfDayIn(timezone, row.bookedOn),
+        end: startOfDayIn(timezone, shiftDay(row.bookedOn, 1)),
+      }),
+    )
+    .where(
+      and(
+        eq(transfer.id, input.transferId),
+        eq(transfer.userId, userId),
+        not(hasLine(line.side)),
+        sql`exists (
+          select 1 from ${bankSyncRow}
+          where ${bankSyncRow.id} = ${row.id} and ${bankSyncRow.userId} = ${userId} and ${bankSyncRow.transferId} = ${input.transferId}
+        )`,
+      ),
+    )
+    .toSQL();
+  // The row is marked first, and the transfer remembers its line only when this request marked it.
+  const [marked] = await db.$client.batch(
+    [claim, remember].map(({ sql, params }) => db.$client.prepare(sql).bind(...params)),
   );
   // Nothing was marked: the leg it matched is gone, so there is no transfer left to join.
   if (!marked?.meta.changes) throw new AppError('bank_sync_row_not_found');

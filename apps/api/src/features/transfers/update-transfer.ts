@@ -8,6 +8,7 @@ import { resolveSource, sourceColumns, type SourceRef } from '../accounts/source
 import { category } from '../categories/category.schema';
 import { systemCategoryId } from '../categories/system-categories';
 import { transaction } from '../transactions/transaction.schema';
+import { linesAfterEdit } from './bank-lines';
 import { createTransferInput, transferRows, type CreateTransferInput } from './create-transfer';
 import { mergeTransferUpdate, type TransferPatch } from './merge-transfer-update';
 import { transfer } from './transfer.schema';
@@ -117,7 +118,12 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
   const receivedAt = editedArrival(row, merged.inTransit, sentAt);
   if (receivedAt && receivedAt < sentAt) throw new AppError('invalid_input', 400);
   if (movesMoney(merged, current, row.sentCurrency !== row.receivedCurrency)) {
-    return rewrite(db, userId, id, receivedAt, merged);
+    return rewrite(db, userId, id, receivedAt, merged, {
+      bankLines: linesAfterEdit(row.bankLines, {
+        from: !sameSource(merged.from, current.from),
+        to: !sameSource(merged.to, current.to),
+      }),
+    });
   }
 
   const feeCents = merged.fee === undefined ? null : toCents(merged.fee);
@@ -170,7 +176,14 @@ export async function updateTransfer(db: Db, userId: string, id: string, patch: 
 }
 
 /** Writes the transfer and its linked entries again, so the fee and the FX difference follow the new values. */
-async function rewrite(db: Db, userId: string, id: string, receivedAt: Date | null, merged: CreateTransferInput) {
+async function rewrite(
+  db: Db,
+  userId: string,
+  id: string,
+  receivedAt: Date | null,
+  merged: CreateTransferInput,
+  kept: Pick<typeof transfer.$inferInsert, 'bankLines'>,
+) {
   const { values, linked, fxDifference, feeCents } = await transferRows(db, userId, id, merged, {
     excludeTransferId: id,
     // An arrival already recorded keeps its date; a new sending date does not move it.
@@ -181,7 +194,7 @@ async function rewrite(db: Db, userId: string, id: string, receivedAt: Date | nu
     openSourcesGuard(db, userId, { sources: [merged.from, merged.to], transferIds: [id] }),
     db
       .update(transfer)
-      .set(fields)
+      .set({ ...fields, ...kept })
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId))),
     db.delete(transaction).where(and(eq(transaction.transferId, id), eq(transaction.userId, userId))),
     ...(linked.length ? [db.insert(transaction).values(linked)] : []),

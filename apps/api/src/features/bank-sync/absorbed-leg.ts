@@ -1,6 +1,8 @@
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, not, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
+import { hasLine } from '../transfers/bank-lines';
+import { transfer } from '../transfers/transfer.schema';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankConnection } from './bank-connection.schema';
 import { bankSyncRow } from './bank-sync-row.schema';
@@ -31,6 +33,15 @@ function absorbedLegQuery(db: Db, userId: string) {
           ne(leg.linkId, bankSyncRow.linkId),
           ne(leg.type, bankSyncRow.type),
           eq(leg.amountCents, bankSyncRow.amountCents),
+        ),
+      )
+      // A side takes one line of the bank: with it there, another charge is another movement (#242).
+      .innerJoin(
+        transfer,
+        and(
+          eq(transfer.id, leg.transferId),
+          eq(transfer.userId, leg.userId),
+          not(hasLine(sql`case ${bankSyncRow.type} when 'expense' then 'from' else 'to' end`)),
         ),
       )
       .innerJoin(

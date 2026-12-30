@@ -1135,6 +1135,8 @@
   "error_bill_changed": "Un gasto recurrente cambió mientras tanto; revisa de nuevo esos cargos.",
   "error_bill_paid_twice": "Dos cargos no pueden ser el mismo pago de un gasto recurrente. Marca uno como otro gasto.",
   "error_bill_earlier_due": "Ese gasto recurrente tiene un vencimiento anterior pendiente. Acepta su cargo junto con este, u omite esa fecha en Recurrentes.",
+  "error_transfer_match_changed": "Una transferencia cambió mientras tanto; revisa de nuevo esos movimientos.",
+  "error_transfer_match_twice": "Dos movimientos no pueden ser el mismo lado de una transferencia. Marca uno como otro movimiento.",
   "bill_row": "Gasto recurrente de {title}",
   "bill_pays": "Paga {name}, vence el {day}",
   "bill_recorded": "Es {name}, ya apuntado el {day}",

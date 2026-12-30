@@ -1099,6 +1099,8 @@
   "error_bill_changed": "A recurring expense changed meanwhile, so review those charges again.",
   "error_bill_paid_twice": "Two charges can't be the same payment of a recurring expense. Mark one as another expense.",
   "error_bill_earlier_due": "That recurring expense has an earlier due date waiting. Accept its charge together with this one, or skip that date in Recurring.",
+  "error_transfer_match_changed": "A transfer changed meanwhile, so review those movements again.",
+  "error_transfer_match_twice": "Two movements can't be the same side of a transfer. Mark one as another movement.",
   "bill_row": "Recurring expense for {title}",
   "bill_pays": "Pays {name}, due {day}",
   "bill_recorded": "It is {name}, recorded {day}",

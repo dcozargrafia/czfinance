@@ -277,6 +277,7 @@ const projections: Record<string, Projection> = {
         note: transfer.note,
         convertedFrom: transfer.convertedFrom,
         bankChargeIds: transfer.bankChargeIds,
+        bankLines: transfer.bankLines,
         recurringTransferId: transfer.recurringTransferId,
         paidDueOn: transfer.paidDueOn,
         sentAt: transfer.sentAt,

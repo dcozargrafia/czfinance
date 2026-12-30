@@ -9,6 +9,7 @@ import { resolveSource, sourceRef, type SourceRef } from '../accounts/source';
 import { openSourcesGuardSql } from '../accounts/open-guard';
 import { recognizeRecurringTransfer } from '../recurring-transfers/recognize-recurring-transfer';
 import { requireSettings } from '../settings/get-settings';
+import { inboxLine } from '../transfers/bank-lines';
 import { transferRows, type CreateTransferInput } from '../transfers/create-transfer';
 import { transfer } from '../transfers/transfer.schema';
 import { transaction } from '../transactions/transaction.schema';
@@ -51,6 +52,7 @@ const TRANSFER_COLUMNS = [
   'cost_basis_cents',
   'note',
   'bank_charge_ids',
+  'bank_lines',
   'sent_at',
   'received_at',
 ];
@@ -87,6 +89,7 @@ function rowTransferInsert(values: typeof transfer.$inferInsert, rowId: string, 
       values.costBasisCents ?? null,
       values.note ?? null,
       values.bankChargeIds ?? null,
+      values.bankLines ?? null,
       values.sentAt.getTime(),
       values.receivedAt ? values.receivedAt.getTime() : null,
       rowId,
@@ -133,6 +136,7 @@ export async function acceptTransfer(
   const id = crypto.randomUUID();
   const { values, linked } = await transferRows(db, userId, id, transferInput);
   values.bankChargeIds = JSON.stringify([row.externalId]);
+  values.bankLines = JSON.stringify([inboxLine(row, true)]);
   const claim = db
     .update(bankSyncRow)
     .set({ status: 'accepted', transferId: id })

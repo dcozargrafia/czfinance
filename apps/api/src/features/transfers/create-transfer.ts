@@ -12,6 +12,7 @@ import { systemCategoryId } from '../categories/system-categories';
 import { assertCurrencyEnabled } from '../settings/get-settings';
 import { transaction } from '../transactions/transaction.schema';
 import { settleForeignDebt } from './fx-settlement';
+import { settleRecurringTransfer } from './settle-recurring-transfer';
 import { transfer } from './transfer.schema';
 
 export const createTransferInput = z.object({
@@ -35,6 +36,8 @@ export type CreateTransferInput = z.infer<typeof createTransferInput>;
 export type TransferRowOptions = {
   /** Balances read as if this transfer did not exist, so an edit recomputes from the state before it. */
   excludeTransferId?: string;
+  /** The movements this transfer replaces: they paid the same debt, so they cannot count beside it. */
+  excludeTransactionIds?: string[];
   /** An edit keeps the arrival it already had instead of taking the sending date. */
   receivedAt?: Date | null;
 };
@@ -68,7 +71,7 @@ export async function transferRows(
   let fxDifference = 0;
   if (to.ref.type === 'card' && receivedCurrency !== to.currency) {
     const at = receivedAt ?? sentAt;
-    const ledger = await getLedger(db, userId, options.excludeTransferId);
+    const ledger = await getLedger(db, userId, options.excludeTransferId, options.excludeTransactionIds);
     const debt = cardDebtOf(computeBalancesAt({ ...ledger, at }), to.ref.id, receivedCurrency);
     // Unreceived payments do not reduce ledger debt yet, but they have already priced part of it.
     for (const pending of ledger.transfers) {
@@ -152,6 +155,12 @@ export async function createTransfer(
     insertTransfer,
     ...(linked.length ? [db.insert(transaction).values(linked)] : []),
   ]);
+  const settledRecurring = await settleRecurringTransfer(db, userId, values);
   await effects?.notify('transfer');
-  return { id, fxDifference: fromCents(fxDifference), fee: feeCents === null ? null : fromCents(feeCents) };
+  return {
+    id,
+    fxDifference: fromCents(fxDifference),
+    fee: feeCents === null ? null : fromCents(feeCents),
+    settledRecurring,
+  };
 }

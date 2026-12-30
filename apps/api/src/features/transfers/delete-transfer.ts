@@ -6,6 +6,7 @@ import { openSourcesGuard } from '../accounts/open-guard';
 import { bankSyncRow } from '../bank-sync/bank-sync-row.schema';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { transaction } from '../transactions/transaction.schema';
+import { isBookedByInbox } from './bank-lines';
 import { returningRowIds } from './bank-charges';
 import { transfer } from './transfer.schema';
 
@@ -24,11 +25,17 @@ export const deleteTransferInput = z.object({ id: z.string().min(1) });
  * at nothing and with no movement behind them, so the money would vanish from both the ledger and the
  * inbox. Undo is the way out, because it puts the rows back to waiting (S5). With its banks disconnected
  * there is no row left to undo, so it can be deleted, and the charges wait if a bank comes back (#220).
+ * One recorded by hand that a charge joined is the user's to delete: the charge goes back to the inbox.
  */
 export async function deleteTransfer(db: Db, userId: string, id: string) {
   const owned = found(
     await db
-      .select({ id: transfer.id, recurringTransferId: transfer.recurringTransferId, paidDueOn: transfer.paidDueOn })
+      .select({
+        id: transfer.id,
+        recurringTransferId: transfer.recurringTransferId,
+        paidDueOn: transfer.paidDueOn,
+        bankLines: transfer.bankLines,
+      })
       .from(transfer)
       .where(and(eq(transfer.id, id), eq(transfer.userId, userId)))
       .get(),
@@ -40,7 +47,7 @@ export async function deleteTransfer(db: Db, userId: string, id: string) {
     .from(bankSyncRow)
     .where(and(eq(bankSyncRow.userId, userId), eq(bankSyncRow.transferId, id)))
     .get();
-  if (inboxRow) throw new AppError('transfer_from_inbox_use_undo', 409);
+  if (inboxRow && isBookedByInbox(owned.bankLines)) throw new AppError('transfer_from_inbox_use_undo', 409);
   const reopen = await reopenTransferDueDate(db, userId, owned);
   const chargesAgain = db
     .update(bankSyncRow)
@@ -48,7 +55,8 @@ export async function deleteTransfer(db: Db, userId: string, id: string) {
     .where(
       and(
         eq(bankSyncRow.userId, userId),
-        // The second half is a row that a sync linked since the check above: its bank was just reconnected.
+        // The second half is a charge that joined a transfer recorded by hand (#242), or one that a sync
+        // linked since the check above: its bank was just reconnected.
         or(sql`${bankSyncRow.id} in ${returningRowIds(userId, id)}`, eq(bankSyncRow.transferId, id)),
       ),
     )
