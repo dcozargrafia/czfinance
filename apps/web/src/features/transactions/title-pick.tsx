@@ -8,7 +8,7 @@ import { TITLE_MAX } from './csv';
 export type TitleCandidate = {
   statement: string | null;
   suggested?: string | null;
-  /** The whole line of a statement whose text is longer than a title, which `statement` cuts (D15). */
+  /** The whole text of a statement or a bank when it is longer than a title, which `statement` cuts (D15). */
   fullText?: string | null;
 };
 

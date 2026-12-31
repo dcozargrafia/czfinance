@@ -44,6 +44,9 @@ export const transaction = sqliteTable(
     // What the statement called it (bank sync or import), kept when the user renames the title: the
     // duplicate check, subscriptions and learning read this. Null for a movement recorded by hand.
     statementTitle: text('statement_title'),
+    // The bank's whole text when `statementTitle` cuts it, null otherwise. Two columns on purpose: that
+    // one is compared, so it must stay cut as in every movement stored before; this one is only shown.
+    statementFullText: text('statement_full_text'),
     description: text('description'),
     // When the user spreads the expense over several months for budgeting; null when it is paid
     // in one go.

@@ -100,7 +100,7 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
   if (rows.length) {
     const inserted = await db.all<{ status: string }>(sql`
       insert or ignore into ${bankSyncRow}
-        (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, description, status, transfer_id)
+        (id, user_id, link_id, external_id, type, amount_cents, booked_on, title, statement_full_text, description, status, transfer_id)
       select
         entry.value ->> 'id',
         ${userId},
@@ -110,6 +110,7 @@ export async function storeMovements(db: Db, userId: string, fetches: LinkFetch[
         entry.value ->> 'amountCents',
         entry.value ->> 'bookedOn',
         entry.value ->> 'title',
+        entry.value ->> 'statementFullText',
         entry.value ->> 'description',
         case when booked.transfer_id is not null
             or entry.value ->> 'externalId' in (select external_id from ${convertedCharges(userId)})

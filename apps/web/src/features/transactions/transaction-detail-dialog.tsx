@@ -61,7 +61,8 @@ export function TransactionDetailDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editing ? m.transactions_edit() : title}</DialogTitle>
+          {/* A bank text with no spaces breaks too, instead of widening the sheet. */}
+          <DialogTitle className="wrap-anywhere">{editing ? m.transactions_edit() : title}</DialogTitle>
           {!editing && <DialogDescription className="sr-only">{formatDate(transaction.occurredAt)}</DialogDescription>}
         </DialogHeader>
         {editing ? (
@@ -99,6 +100,7 @@ function TransactionDetails({
     details.push([m.transaction_installments_label(), installmentText(transaction, transaction.installmentMonths)]);
   }
   if (transaction.description) details.push([m.label_description(), transaction.description]);
+  if (transaction.statementFullText) details.push([m.label_bank_text(), transaction.statementFullText]);
 
   return (
     <div className="grid gap-6">

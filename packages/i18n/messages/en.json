@@ -141,6 +141,7 @@
   "label_currency": "Currency",
   "label_date": "Date",
   "label_description": "Description",
+  "label_bank_text": "Bank text",
   "label_title": "Title",
   "title_row": "Title of {title}",
   "title_suggested": "Suggested",

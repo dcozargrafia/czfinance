@@ -28,7 +28,10 @@ export const bankSyncRow = sqliteTable(
     amountCents: cents('amount_cents').notNull(),
     /** The day the bank books it, YYYY-MM-DD. */
     bookedOn: text('booked_on').notNull(),
+    // Cut to a movement's title. Rows already stored are recognised by it, so it stays cut.
     title: text('title'),
+    // The whole text when `title` cuts it, null otherwise. Only shown: no rule compares it.
+    statementFullText: text('statement_full_text'),
     description: text('description'),
     /** `pending` waits in the inbox, `accepted` was booked, `dismissed` was left out on purpose. */
     status: text('status', { enum: SYNC_ROW_STATUSES }).notNull(),
