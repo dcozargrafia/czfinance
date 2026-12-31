@@ -10,7 +10,7 @@ import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiS
 import { useSettings, useUpdateSettings } from './settings-api';
 
 /** The one place the app asks for notification permission, and only when the user clicks. */
-export function PushSection() {
+export function PushSection({ userId }: { userId: string }) {
   const [state, setState] = useState<PushUiState>('checking');
   const [brave, setBrave] = useState(false);
   const [pending, setPending] = useState(false);
@@ -39,28 +39,28 @@ export function PushSection() {
       setState(pushUiState({ ...base, permission, supported: true }));
       return;
     }
-    void Promise.all([pushServerConfigured(), hasPushSubscription()]).then(([serverConfigured, subscribed]) => {
+    void Promise.all([pushServerConfigured(), hasPushSubscription(userId)]).then(([serverConfigured, subscribed]) => {
       if (!active) return;
       setState(pushUiState({ ...base, permission, supported: true, subscribed, serverConfigured }));
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
 
   async function toggle() {
     setPending(true);
     setError(undefined);
     try {
       if (state === 'on') {
-        await disablePush();
+        await disablePush(userId);
         setState('off');
       } else {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
           setState(permission === 'denied' ? 'denied' : 'off');
         } else {
-          await enablePush();
+          await enablePush(userId);
           setState('on');
         }
       }
