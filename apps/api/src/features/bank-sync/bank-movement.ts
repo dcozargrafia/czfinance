@@ -9,6 +9,8 @@ export type SyncMovement = {
   amountCents: number;
   bookedOn: string;
   title: string | null;
+  /** The whole text, only when `title` had to cut it. */
+  statementFullText: string | null;
   description: string | null;
 };
 
@@ -28,11 +30,17 @@ const line = (value: string | string[] | null | undefined) => {
   return joined ? joined : null;
 };
 
+const characters = new Intl.Segmenter();
+
+/** The start of a text, up to `max` and never through the middle of a character: an emoji or an accent can take several. */
+const upTo = (text: string, max: number) =>
+  text.length > max ? text.slice(0, characters.segment(text).containing(max)!.index) : text;
+
 /**
  * Maps one page of provider movements to what the inbox stores (design "Mapping a bank row"):
  * `CRDT` is income and `DBIT` is an expense, the decimal amount becomes positive cents, the booking
- * day is kept as a calendar date, the remittance lines are the title and the creditor or debtor name
- * the description. Only `BOOK` movements are kept: a pending one is not money yet. A movement with
+ * day is kept as a calendar date, the remittance lines are the title (and the full text, when a title
+ * has no room for them) and the creditor or debtor name the description. Only `BOOK` movements are kept: a pending one is not money yet. A movement with
  * no id is dropped rather than identified by a hash of its day, amount and text, because a real
  * account has the same amount twice on the same day (seven such pairs in 90 days of one account).
  * Pure: no D1 and no clock, so the rules test on their own.
@@ -68,12 +76,14 @@ export function mapMovements(entries: ProviderTransaction[], currency: string): 
       skipped.otherCurrency += 1;
       continue;
     }
+    const text = line(entry.remittance_information);
     movements.push({
       externalId,
       type: paysWith === 'CRDT' ? 'income' : 'expense',
       amountCents: toCents(amount),
       bookedOn,
-      title: line(entry.remittance_information)?.slice(0, TITLE_MAX) ?? null,
+      title: text?.slice(0, TITLE_MAX) ?? null,
+      statementFullText: text && text.length > TITLE_MAX ? upTo(text, DESCRIPTION_MAX) : null,
       description: (line(entry.creditor?.name) ?? line(entry.debtor?.name))?.slice(0, DESCRIPTION_MAX) ?? null,
     });
   }

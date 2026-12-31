@@ -19,6 +19,7 @@ export const titleOf = (row: InboxRow) =>
 export const titleCandidate = (row: InboxRow): TitleCandidate => ({
   statement: row.title,
   suggested: row.suggestedTitle ?? null,
+  fullText: row.statementFullText,
 });
 
 /** Transfers carry no category (D3), and a row already recorded has no selector to book with. */

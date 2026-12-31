@@ -45,6 +45,7 @@ const sofa: Transaction = {
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
+  statementFullText: null,
   bankCharge: null,
   occurredAt: '2026-10-20T10:00:00.000Z',
   excluded: false,

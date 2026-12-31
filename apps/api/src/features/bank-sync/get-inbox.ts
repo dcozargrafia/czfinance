@@ -20,6 +20,8 @@ export type InboxRowView = {
   currency: string;
   bookedOn: string;
   title: string | null;
+  /** The bank's whole text, when `title` cuts it. */
+  statementFullText: string | null;
   description: string | null;
   /** Already recorded on the account: accepting it books nothing and leaves the row pending. */
   duplicate: boolean;
@@ -80,6 +82,7 @@ type PendingRow = {
   amountCents: number;
   bookedOn: string;
   title: string | null;
+  statementFullText: string | null;
   description: string | null;
   externalId: string;
   linkId: string;
@@ -99,6 +102,7 @@ function pendingRows(db: Db, userId: string) {
       amountCents: bankSyncRow.amountCents,
       bookedOn: bankSyncRow.bookedOn,
       title: bankSyncRow.title,
+      statementFullText: bankSyncRow.statementFullText,
       description: bankSyncRow.description,
       externalId: bankSyncRow.externalId,
       linkId: bankAccountLink.id,
@@ -149,6 +153,7 @@ function groupsOf(rows: PendingRow[]): { view: InboxGroupView; rows: PendingRow[
       currency: row.currency,
       bookedOn: row.bookedOn,
       title: row.title,
+      statementFullText: row.statementFullText,
       description: row.description,
       duplicate: false,
       possibleDuplicate: false,

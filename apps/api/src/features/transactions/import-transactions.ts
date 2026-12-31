@@ -110,11 +110,11 @@ export const importTransactionsInput = z.object({
 export type ImportTransactionsInput = z.infer<typeof importTransactionsInput>;
 
 /**
- * What the import writes for one row: the public row, plus the bank's movement id. Only the bank
- * sync sends it; HTTP and MCP keep `importTransactionsInput`, which drops what is not in it.
+ * What the import writes for one row: the public row, plus the bank's movement id and its whole text
+ * when `statementTitle` cuts it. Only the bank sync sends them; HTTP and MCP keep `importTransactionsInput`, which drops what is not in it.
  */
 export type ImportTransactionsCommand = Omit<ImportTransactionsInput, 'rows'> & {
-  rows: Array<ImportTransactionsInput['rows'][number] & { externalId?: string }>;
+  rows: Array<ImportTransactionsInput['rows'][number] & { externalId?: string; statementFullText?: string | null }>;
 };
 
 export type ImportRowView = {
@@ -175,6 +175,7 @@ type ParsedRow = {
   title: string | null;
   /** The statement's own text; empty when the statement sent none. */
   statementTitle: string;
+  statementFullText: string | null;
   description: string | null;
   categoryId?: string;
   externalId: string | null;
@@ -213,6 +214,7 @@ export async function importTransactions(
     at: parseOccurredAt(row.occurredAt, timezone),
     title: row.title || null,
     statementTitle: row.statementTitle ?? row.title ?? '',
+    statementFullText: row.statementFullText ?? null,
     description: row.description || null,
     categoryId: row.categoryId,
     externalId: row.externalId || null,
@@ -368,6 +370,7 @@ export async function importTransactions(
           paidDueOn,
           title,
           statementTitle: row.statementTitle,
+          statementFullText: row.statementFullText,
           description: row.description,
           occurredAt: row.at,
           externalId: row.externalId,
@@ -419,7 +422,7 @@ export async function importTransactions(
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value);
 
-/** 17 bound columns per row (the category, the bill and its due date, the statement text and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
+/** 18 bound columns per row (the category, the bill and its due date, both statement texts and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
 const ROWS_PER_STATEMENT = 5;
 
 type ResolvedCategory = { id: string; name: string };

@@ -109,6 +109,7 @@ test('the inbox lists the pending movements of each account with the day, the am
     currency: 'EUR',
     bookedOn: '2026-11-20',
     title: 'Compra',
+    statementFullText: null,
     description: null,
     duplicate: false,
     possibleDuplicate: false,
