@@ -223,6 +223,8 @@ export async function listTransactionsPage(
     },
     title: t.title,
     description: t.description,
+    /** The bank's whole text, when it is longer than a title; null otherwise. */
+    statementFullText: t.statementFullText,
     installmentMonths: t.installmentMonths,
     /** Only in the list of a spent month: `amount` is still the whole purchase. */
     ...(spentMonth && { monthShare: monthShareOf(t, timezone, spentMonth) }),

@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { CategorySelect } from '#/features/categories/category-select';
 import { formatDay } from '#/shared/dates';
 import type { RowSelection } from '#/shared/hooks/use-row-selection';
@@ -18,6 +19,7 @@ export const titleOf = (row: InboxRow) =>
 export const titleCandidate = (row: InboxRow): TitleCandidate => ({
   statement: row.title,
   suggested: row.suggestedTitle ?? null,
+  fullText: row.statementFullText,
 });
 
 /** Transfers carry no category (D3), and a row already recorded has no selector to book with. */
@@ -64,18 +66,20 @@ export function InboxMovement({
   categories,
   titles,
   matches,
+  rowRef,
 }: {
   row: InboxRow;
   selection: RowSelection;
   categories: InboxCategories;
   titles: TitlePick;
   matches: MatchPick;
+  rowRef?: Ref<HTMLLIElement>;
 }) {
   const title = titleOf(row);
   // A charge that is a bill takes the bill's name and category, and a transfer has none: neither field.
   const editable = categorizable(row) && !matches.matchOf(row.id);
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
+    <li ref={rowRef} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <SelectionTick
         tickKey={row.id}
         selection={selection}

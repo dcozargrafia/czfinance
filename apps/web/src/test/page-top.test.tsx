@@ -134,11 +134,44 @@ describe('where a page starts (#270)', () => {
     expect(area().scrollTop).toBe(700);
   });
 
-  it('stops there once the reader moves the page', async () => {
+  // The click alone is a screen reader pressing "See more" under a list shorter than it was.
+  it.each(['wheel', 'click'] as const)('stops there once the reader uses the page: %s', async (use) => {
     await leaveAndReturn(100);
-    fireEvent.wheel(area());
+    fireEvent[use](area());
     growTo(2000);
     expect(area().scrollTop).toBe(100);
+  });
+
+  it('keeps the place when the page is reloaded again before its data comes (#284)', async () => {
+    await leaveAndReturn(100);
+    // The step down it could take so far: the browser tells of it like of any other scroll.
+    fireEvent.scroll(area());
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+    grown = [];
+    render(<RouterProvider router={getRouter()} />);
+    await screen.findByText('an amount');
+    growTo(2000);
+    expect(area().scrollTop).toBe(700);
+  });
+
+  it('goes back to another list of the same page after a reload (#283)', async () => {
+    const router = await openAt('/transactions');
+    scrollTo(700);
+    await act(() => router.navigate({ to: '/transactions', search: { to: '2025-11-30' } }));
+    await waitFor(() => expect(area().scrollTop).toBe(0));
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+    grown = [];
+    const reloaded = getRouter();
+    render(<RouterProvider router={reloaded} />);
+    await screen.findByRole('searchbox');
+
+    furthest = 100;
+    act(() => reloaded.history.back());
+    await waitFor(() => expect(reloaded.state.resolvedLocation?.search).toEqual({}));
+    growTo(2000);
+    expect(area().scrollTop).toBe(700);
   });
 
   it('stays still when a filter of Movements changes', async () => {

@@ -18,6 +18,8 @@ const PROTECTED_ROUTES: Array<[method: string, path: string]> = [
   ['GET', '/api/transfers/page'],
   ['GET', '/api/documents'],
   ['GET', '/api/balance-adjustments'],
+  ['GET', '/api/balance-adjustments/any/correction'],
+  ['PATCH', '/api/balance-adjustments/any'],
   ['GET', '/api/recurring-expenses'],
   ['GET', '/api/recurring-transfers'],
   ['GET', '/api/calendar'],

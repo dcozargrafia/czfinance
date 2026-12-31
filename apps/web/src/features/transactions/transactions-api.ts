@@ -1,7 +1,15 @@
-import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { settledIncomesToast } from '#/features/expected-incomes/expected-incomes-api';
 import { api, asRead, unwrap } from '#/shared/api';
+import { useReturnPages } from '#/shared/hooks/use-return-pages';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
@@ -25,15 +33,27 @@ export function useTransactions(filters?: TransactionFilters) {
 
 /** The whole list, a page at a time. A write refreshes every loaded page in order, each from the new end of the one before. */
 export function useTransactionPages(filters: Omit<TransactionFilters, 'cursor'>) {
-  return useInfiniteQuery({
+  const pages = infiniteQueryOptions({
     queryKey: [queryKeys.transactions, 'pages', filters],
     queryFn: async ({ pageParam }) =>
       unwrap(api.api.transactions.page.$get({ query: { ...filters, cursor: pageParam } })),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor,
+  });
+  useReturnPages(pages);
+  return useInfiniteQuery({
+    ...pages,
     select: (data) => data.pages.flatMap((page) => page.items),
     // A filter keeps the list on screen until the new one comes: a short page would lose its position.
     placeholderData: (previous) => previous,
+  });
+}
+
+/** The day of the oldest movement, whatever the filters: null when there is none. */
+export function useFirstTransactionDay() {
+  return useQuery({
+    queryKey: [queryKeys.transactions, 'first-day'],
+    queryFn: async () => (await unwrap(api.api.transactions['first-day'].$get())).day,
   });
 }
 

@@ -107,6 +107,8 @@ export async function getLedger(
       .where(and(eq(transfer.userId, userId), excludeTransferId ? ne(transfer.id, excludeTransferId) : undefined)),
     db
       .select({
+        id: balanceAdjustment.id,
+        note: balanceAdjustment.note,
         productId: balanceAdjustment.productId,
         cashWalletId: balanceAdjustment.cashWalletId,
         cardId: balanceAdjustment.cardId,

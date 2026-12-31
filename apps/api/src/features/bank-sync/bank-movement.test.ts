@@ -40,6 +40,7 @@ test('a booked movement maps to the inbox row: sign, cents, day, title and credi
       amountCents: 4550,
       bookedOn: '2026-11-20',
       title: 'Compra Mercadona',
+      statementFullText: null,
       description: null,
     },
     {
@@ -48,6 +49,7 @@ test('a booked movement maps to the inbox row: sign, cents, day, title and credi
       amountCents: 120000,
       bookedOn: '2026-11-21',
       title: 'Nómina',
+      statementFullText: null,
       description: 'Acme SL',
     },
   ]);
@@ -121,4 +123,22 @@ test('a movement without an amount, a day or a direction is unusable and counted
 test('a title longer than a movement title is cut to what a movement takes', () => {
   const { movements } = mapMovements([movement({ remittance_information: ['x'.repeat(300)] })], 'EUR');
   assert.equal(movements[0]!.title!.length, 120);
+});
+
+const mapped = (text: string) => mapMovements([movement({ remittance_information: [text] })], 'EUR').movements[0]!;
+
+test('a text longer than a title is kept whole beside the cut one, and a shorter one only once (#271)', () => {
+  const long = 'TRANSFERENCIA '.repeat(10).trim();
+  assert.deepEqual([mapped(long).title, mapped(long).statementFullText], [long.slice(0, 120), long]);
+
+  const exact = 'x'.repeat(120);
+  assert.deepEqual([mapped(exact).title, mapped(exact).statementFullText], [exact, null]);
+});
+
+test('the whole text stops at 2,000, before a character it would split (#271)', () => {
+  assert.equal(mapped('x'.repeat(2000)).statementFullText!.length, 2000);
+  assert.equal(mapped('x'.repeat(2500)).statementFullText, 'x'.repeat(2000));
+  // Each one takes the units 1,999 and 2,000: an emoji, an accent written apart, and a family of emoji.
+  for (const character of ['😀', 'e\u0301', '👨‍👩‍👧'])
+    assert.equal(mapped('x'.repeat(1999) + character + 'y'.repeat(50)).statementFullText, 'x'.repeat(1999), character);
 });

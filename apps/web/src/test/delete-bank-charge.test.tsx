@@ -26,6 +26,7 @@ const MOVEMENT: Transaction = {
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
+  statementFullText: null,
   bankCharge: null,
   occurredAt: '2026-11-20T12:00:00.000Z',
 };
@@ -45,6 +46,33 @@ function askToDelete(bankCharge: Transaction['bankCharge']) {
   fireEvent.click(screen.getByRole('button', { name: m.action_delete() }));
   return { invalidate, question: screen.getByRole('alertdialog').textContent };
 }
+
+/** Opens the movement and reads the row of its details that has the bank's text. */
+function bankText(statementFullText: string | null) {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <AppUiStrings>
+        <TransactionDetailDialog transaction={{ ...MOVEMENT, statementFullText }} trigger={<button>open</button>} />
+      </AppUiStrings>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByText('open'));
+  return screen.queryByText(m.label_bank_text())?.nextElementSibling?.textContent ?? null;
+}
+
+describe('a movement whose bank text is longer than a title (#271)', () => {
+  beforeEach(resetApi);
+  afterEach(cleanup);
+
+  it('says all of it in its details', () => {
+    expect(bankText('Compra and the rest')).toBe('Compra and the rest');
+  });
+
+  it('has no line for it when the title is the whole text', () => {
+    expect(bankText(null)).toBeNull();
+  });
+});
 
 describe('deleting a movement says where its bank charge goes (#207)', () => {
   beforeEach(resetApi);

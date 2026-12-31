@@ -17,21 +17,39 @@ export function ListMore({ query, shown }: { query: Pages; shown: number }) {
     <div className="grid justify-items-start gap-3">
       <LoadError queries={[query]} className="not-last:mb-0" />
       {query.hasNextPage && (
-        <>
-          <p role="status" className="label-mono text-muted-foreground">
-            {m.list_more_shown({ count: shown })}
-          </p>
-          <Button
-            variant="outline"
-            // Asking for a page cancels a refresh in progress and would leave the loaded rows stale.
-            disabled={query.isFetching}
-            onClick={() => void query.fetchNextPage()}
-          >
-            {query.isFetchingNextPage && <Spinner data-icon="inline-start" />}
-            {m.action_see_more()}
-          </Button>
-        </>
+        <SeeMore
+          shown={shown}
+          // Asking for a page cancels a refresh in progress and would leave the loaded rows stale.
+          disabled={query.isFetching}
+          loading={query.isFetchingNextPage}
+          onMore={() => void query.fetchNextPage()}
+        />
       )}
     </div>
+  );
+}
+
+/** The words and the button on their own, for a list whose rows are all in the browser already. */
+export function SeeMore({
+  shown,
+  disabled,
+  loading,
+  onMore,
+}: {
+  shown: number;
+  disabled?: boolean;
+  loading?: boolean;
+  onMore: () => void;
+}) {
+  return (
+    <>
+      <p role="status" className="label-mono text-muted-foreground">
+        {m.list_more_shown({ count: shown })}
+      </p>
+      <Button variant="outline" disabled={disabled} onClick={onMore}>
+        {loading && <Spinner data-icon="inline-start" />}
+        {m.action_see_more()}
+      </Button>
+    </>
   );
 }

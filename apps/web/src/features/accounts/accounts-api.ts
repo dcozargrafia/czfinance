@@ -37,6 +37,7 @@ export type CardInput = InferRequestType<typeof api.api.accounts.cards.$post>['j
 export type CardPatch = InferRequestType<(typeof api.api.accounts.cards)[':id']['$patch']>['json'];
 export type CashWalletInput = InferRequestType<(typeof api.api.accounts)['cash-wallets']['$post']>['json'];
 export type AdjustBalanceInput = InferRequestType<(typeof api.api)['balance-adjustments']['$post']>['json'];
+export type OpeningCorrection = InferRequestType<(typeof api.api)['balance-adjustments'][':id']['$patch']>['json'];
 
 export const useCreateBank = () =>
   useAccountMutation((json: BankInput) => unwrap(api.api.accounts.banks.$post({ json })));
@@ -52,6 +53,12 @@ export const useCreateCashWallet = () =>
 /** "Edit balance": records the difference, never rewrites movements. */
 export const useAdjustBalance = () =>
   useAccountMutation((json: AdjustBalanceInput) => unwrap(api.api['balance-adjustments'].$post({ json })));
+
+/** Corrects an opening balance (design D2); refused when today's balance would not be the one announced. */
+export const useCorrectOpening = () =>
+  useAccountMutation(({ id, json }: { id: string; json: OpeningCorrection }) =>
+    unwrap(api.api['balance-adjustments'][':id'].$patch({ param: { id }, json })),
+  );
 
 /** Renaming a product, changing its type, or setting its annual rate (null clears it). */
 export const useUpdateProduct = () =>

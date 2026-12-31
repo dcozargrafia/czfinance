@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useMatchPick } from '#/features/transactions/match-pick';
 import { useTitlePick } from '#/features/transactions/title-pick';
@@ -6,6 +6,7 @@ import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { m } from '#/shared/i18n';
 import { formatDay } from '#/shared/dates';
 import { isLoading } from '#/shared/load-state';
+import { SeeMore } from '#/shared/ui/list-more';
 import { LoadError } from '#/shared/ui/load-error';
 import { formatMoney } from '#/shared/money';
 import { SelectionTick } from '#/shared/ui/selection-actions';
@@ -21,6 +22,7 @@ import {
   useAcceptRows,
   useDismissRows,
   useInbox,
+  useInboxLimit,
   type AcceptResult,
   type InboxGroup,
   type InboxPair,
@@ -28,6 +30,7 @@ import {
 } from './inbox-api';
 import { categorizableRows, InboxMovement, titleCandidate, titleOf, useInboxCategories } from './inbox-categories';
 import { InboxSelection } from './inbox-selection';
+import { shownGroups } from './inbox-shown';
 
 /** The reason a row the user sent was left alone, in the reader's language. */
 const reasonLabel: Record<SkipReason, () => string> = {
@@ -110,11 +113,17 @@ export function InboxPage() {
   const dismiss = useDismissRows();
   const acceptPair = useAcceptPair();
   const acceptInto = useAcceptIntoTransfer();
-  const selection = useRowSelection();
-  const selected = selection.ids;
+  const ticks = useRowSelection();
+  const { limit, showMore } = useInboxLimit();
   const pageRef = useRef<HTMLElement>(null);
   const [split, setSplit] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<AcceptResult['skipped']>([]);
+  // The first row the last "See more" brought: it takes the focus, since the button moves away or goes.
+  const [firstNew, setFirstNew] = useState<string>();
+  const firstNewRef = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    if (firstNew) firstNewRef.current?.querySelector('input')?.focus({ preventScroll: true });
+  }, [firstNew]);
 
   if (isLoading(inbox)) {
     return (
@@ -156,6 +165,12 @@ export function InboxPage() {
       rows: group.rows.filter((row) => !paired.has(row.id) && !absorbedIds.has(row.id)),
     }))
     .filter((group) => group.rows.length > 0);
+  const { shown, next, firstHidden } = shownGroups(groups, limit);
+  // A refresh can push a ticked row past the end, or turn it into a card. Its tick waits there, out of
+  // the count and of every action, until the row is on screen again.
+  const onScreen = new Set(shown.flatMap((group) => group.rows.map((row) => row.id)));
+  const selected = ticks.ids.filter((id) => onScreen.has(id));
+  const selection = { ...ticks, ids: selected };
   const rows = new Map(allGroups.flatMap((group) => group.rows.map((row) => [row.id, row] as const)));
   const titleById = (id: string) => {
     const row = rows.get(id);
@@ -307,13 +322,19 @@ export function InboxPage() {
               <Section label={m.inbox_movements()}>
                 <div className="grid gap-8">
                   <p className="text-sm text-muted-foreground">{m.inbox_tick_hint()}</p>
-                  {groups.map((group) => {
+                  {shown.map((group) => {
+                    const isCut = group.rows.length < group.total;
+                    const account = accountOf(group);
                     const selectable = group.rows.filter((row) => !row.duplicate);
                     const allSelected = selectable.length > 0 && selectable.every((row) => selected.includes(row.id));
                     return (
                       <section key={group.linkId} className="grid gap-2">
                         <div className="flex items-center justify-between gap-4">
-                          <h3 className="label-mono text-muted-foreground">{accountOf(group)}</h3>
+                          <h3 className="label-mono text-muted-foreground">
+                            {isCut
+                              ? m.inbox_account_shown({ account, shown: group.rows.length, total: group.total })
+                              : account}
+                          </h3>
                           {/* The duplicates stay out, so accepting never doubles a movement. */}
                           <SelectionTick
                             tickKey={group.linkId}
@@ -325,7 +346,7 @@ export function InboxPage() {
                                 selectable.map((row) => row.id),
                               )
                             }
-                            aria-label={m.inbox_select_all({ account: accountOf(group) })}
+                            aria-label={isCut ? m.inbox_select_shown({ account }) : m.inbox_select_all({ account })}
                           />
                         </div>
                         <ul className={rowsClass}>
@@ -337,6 +358,7 @@ export function InboxPage() {
                               categories={categories}
                               titles={titles}
                               matches={matches}
+                              rowRef={row.id === firstNew ? firstNewRef : undefined}
                             />
                           ))}
                         </ul>
@@ -346,6 +368,24 @@ export function InboxPage() {
                       </section>
                     );
                   })}
+                  {firstHidden && (
+                    <div className="grid justify-items-start gap-3">
+                      {next.length > 0 && (
+                        <p className="max-w-prose text-sm text-muted-foreground">
+                          {m.inbox_accounts_next({
+                            accounts: next.map((group) => `${accountOf(group)} (${group.total})`).join(', '),
+                          })}
+                        </p>
+                      )}
+                      <SeeMore
+                        shown={onScreen.size}
+                        onMore={() => {
+                          setFirstNew(firstHidden);
+                          showMore();
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {skipped.length > 0 && (

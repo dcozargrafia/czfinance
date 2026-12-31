@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { ListChecks, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSources, type SourceOption } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories, type Category } from '#/features/categories/categories-api';
 import { formatDay, isoToDay } from '#/shared/dates';
-import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { currentLocale, m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
@@ -24,12 +23,14 @@ import { toggleVariants } from '@dqfinance/ui/toggle-variants';
 import { CategoryFilter } from './category-filter';
 import { monthAndYear } from './installment-plan';
 import { missingCategoryLabel } from './missing-category-label';
+import { MonthJump, touchClass } from './month-jump';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
 import { NO_SPENT_MONTH } from './transactions-search';
 import { TransactionsSelection } from './transactions-selection';
 import { useTransactionPages, type NewTransaction, type Transaction } from './transactions-api';
+import { useSelectionMode } from './use-selection-mode';
 
 type TypeFilter = NewTransaction['type'] | 'all';
 type Filters = { source: string; categoryId: string; from: string; to: string };
@@ -128,6 +129,23 @@ function FiltersSheet(props: FilterProps) {
   );
 }
 
+/** Starts picking rows. While that lasts it keeps its place, unseen: the way out is in the bar of the actions. */
+function SelectButton({ ref, active, onStart }: { ref: Ref<HTMLButtonElement>; active: boolean; onStart: () => void }) {
+  return (
+    <Button
+      ref={ref}
+      variant="outline"
+      size="sm"
+      // Beside "Go to a month" and "See the newest" a phone has room for the icon only.
+      className={cn(touchClass, 'max-sm:w-9 max-sm:after:-inset-x-1', active && 'invisible')}
+      onClick={onStart}
+    >
+      <ListChecks aria-hidden />
+      <span className="max-sm:sr-only">{m.transactions_select()}</span>
+    </Button>
+  );
+}
+
 /** Movements in their list order (newest first), grouped under the day they happened. */
 function groupByDay(transactions: Transaction[]) {
   const days = new Map<string, Transaction[]>();
@@ -166,6 +184,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       replace: true,
       resetScroll: false,
     });
+
+  // Another period is another place, not a filter of this one: it starts at its top, and Back returns here.
+  const goTo = (period: Partial<Filters>) =>
+    void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...period, ...NO_SPENT_MONTH }) });
 
   const { spentMonth, spentCurrency } = search;
   // The dates are another period, so choosing one leaves the spent month.
@@ -222,7 +244,8 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       ...NO_SPENT_MONTH,
     });
 
-  // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
+  // On mobile the sheet hides the values, so each active filter shows as a chip that clears it. The end
+  // date has no chip: the row above the list says it, and takes it away, on every width.
   // The spent month has no field, so its chip shows on a wide screen too.
   const chips = [
     spentMonth &&
@@ -240,16 +263,17 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       clear: { categoryId: '' },
     },
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
-    filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
   ]
     .filter((chip) => !!chip)
     .map((chip) => ({ hasField: true, ...chip }));
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
-  const selection = useRowSelection();
   const listRef = useRef<HTMLElement>(null);
+  const mode = useSelectionMode(listRef);
+  const { active, selection, entryRef, start } = mode;
   // Another filter or search is another list: a tick left on a row out of sight would act unseen.
+  // The mode stays: choosing a filter is how the rows to pick are found.
   const view = JSON.stringify(listed);
   const [tickedView, setTickedView] = useState(view);
   if (view !== tickedView) {
@@ -284,7 +308,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         {notice}
       </PageHeader>
 
-      <section aria-label={m.transactions_filters()} className="grid gap-3 pb-8 lg:grid-cols-12 lg:items-end lg:gap-4">
+      <section
+        aria-label={m.transactions_filters()}
+        className="grid gap-3 pb-3 lg:grid-cols-12 lg:items-end lg:gap-4 lg:pb-4"
+      >
         <div className="lg:col-span-8">
           <Field>
             <FieldLabel htmlFor="transactions-search">{m.transactions_search()}</FieldLabel>
@@ -323,7 +350,9 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           </ToggleGroup>
         </div>
 
-        <div className={cn('flex flex-wrap items-center gap-2 lg:col-span-12', !spentMonth && 'lg:hidden')}>
+        <div
+          className={cn('flex flex-wrap items-center gap-2 empty:hidden lg:col-span-12', !spentMonth && 'lg:hidden')}
+        >
           {chips.map((chip) => (
             <button
               key={chip.label}
@@ -345,6 +374,17 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           <FilterFields idPrefix="filter" {...filterProps} />
         </div>
       </section>
+
+      <MonthJump
+        from={filters.from}
+        to={filters.to}
+        onGo={goTo}
+        action={
+          transactions.data?.length ? (
+            <SelectButton ref={entryRef} active={active} onStart={() => start()} />
+          ) : undefined
+        }
+      />
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
         {/* An empty list says nothing yet about the filter that comes after it. */}
@@ -374,17 +414,22 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
                       showDate={false}
                       // A source filter makes the source the same on every row.
                       showSource={!source}
-                      selection={selection}
+                      mode={mode}
                     />
                   ))}
                 </ul>
               </section>
             ))}
-            <ListMore query={transactions} shown={transactions.data.length} />
+            <ListMore
+              // Mounted again with the rows of another list, so its count is not announced as if it had grown.
+              key={`${view}${transactions.isPlaceholderData}`}
+              query={transactions}
+              shown={transactions.data.length}
+            />
           </div>
         )}
       </section>
-      <TransactionsSelection selection={selection} picked={picked} listRef={listRef} />
+      <TransactionsSelection mode={mode} picked={picked} listRef={listRef} />
     </>
   );
 }

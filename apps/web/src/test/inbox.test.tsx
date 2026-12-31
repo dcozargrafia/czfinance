@@ -21,6 +21,7 @@ const row = (over: Record<string, unknown>) => ({
   currency: 'EUR',
   bookedOn: '2026-11-20',
   title: 'Compra',
+  statementFullText: null,
   description: null,
   duplicate: false,
   possibleDuplicate: false,
@@ -392,5 +393,13 @@ describe('review inbox', () => {
     // Back among the movements of its account, where it can be booked or dismissed on its own.
     expect(await screen.findByText('Transferencia recibida')).toBeTruthy();
     expect(call('bank-sync.inbox.accept-into-transfer.$post')).toBeUndefined();
+  });
+
+  it('shows the end of a bank text longer than a title under its field (#271)', async () => {
+    const title = 'x'.repeat(120);
+    const [group] = ROWS.groups;
+    const rows = [row({ id: 'row-long', title, statementFullText: `${title} the end` })];
+    renderPage({ pending: 1, pairs: [], groups: [{ ...group, rows }] });
+    expect(await screen.findByText(m.title_statement({ text: '… the end' }))).toBeTruthy();
   });
 });

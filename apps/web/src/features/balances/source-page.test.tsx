@@ -36,6 +36,19 @@ const BALANCES = {
   inTransit: [],
 };
 
+const ADJUSTMENTS = [
+  {
+    id: 'opening',
+    source: { type: 'product', id: 'product-1' },
+    currency: 'EUR',
+    observedBalance: 1000,
+    delta: 1000,
+    isOpening: true,
+    note: null,
+    adjustedAt: '2026-12-15T15:00:00Z',
+  },
+];
+
 function renderPage() {
   respond('balances.$get', BALANCES);
   respond('accounts.$get', { banks: [], cashWallets: [] });
@@ -44,6 +57,7 @@ function renderPage() {
     { type: 'expense', currency: 'EUR', amount: 100 },
     { type: 'income', currency: 'EUR', amount: 250 },
   ]);
+  respond('balance-adjustments.$get', ADJUSTMENTS);
   respond('documents.$get', []);
   respond('recurring-expenses.$get', []);
   respond('categories.$get', []);
@@ -87,5 +101,12 @@ describe('source detail page', () => {
 
     fireEvent.click(screen.getByText(m.period_months({ count: 12 })));
     expect(fromOf().length).toBeGreaterThan(asked);
+  });
+
+  it('numbers the sections in order when the adjustments arrive after the rest', async () => {
+    renderPage();
+    expect(await screen.findByText(m.source_adjustments())).toBeTruthy();
+    const numbers = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent?.slice(0, 2));
+    expect(numbers).toEqual(['01', '02', '03', '04', '05']);
   });
 });

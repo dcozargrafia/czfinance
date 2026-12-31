@@ -1,5 +1,4 @@
-import type { RefObject } from 'react';
-import type { RowSelection } from '#/shared/hooks/use-row-selection';
+import { useEffect, type RefObject } from 'react';
 import { m } from '#/shared/i18n';
 import { ExplainedAction, SelectionActions, SelectionMore } from '#/shared/ui/selection-actions';
 import { Button } from '@dqfinance/ui/button';
@@ -7,6 +6,7 @@ import { BulkCategoryDialog } from './category-pick';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { mergeProblem, type MergeProblem } from './convertible';
 import { useSetTransactionsCategory, useSetTransactionsExcluded, type Transaction } from './transactions-api';
+import type { SelectionMode } from './use-selection-mode';
 
 /** Why "Merge into a transfer" is still off: the rule the two ticked rows miss. */
 const mergeProblems: Record<MergeProblem, () => string> = {
@@ -18,18 +18,31 @@ const mergeProblems: Record<MergeProblem, () => string> = {
   currency: m.transactions_merge_currency,
 };
 
-/** What the ticked movements can become: one transfer (S1d), movements of another category (#175), or ones that do not count (S6). */
+/**
+ * What the ticked movements can become: one transfer (S1d), movements of another category (#175), or
+ * ones that do not count (S6). An action leaves the mode once it is saved; a refused one keeps the ticks.
+ */
 export function TransactionsSelection({
-  selection,
+  mode,
   picked,
   listRef,
 }: {
-  selection: RowSelection;
+  mode: SelectionMode;
   picked: Transaction[];
   listRef: RefObject<HTMLElement | null>;
 }) {
   const setExcluded = useSetTransactionsExcluded();
   const setCategory = useSetTransactionsCategory();
+  const { active } = mode;
+  const { reset: resetExcluded } = setExcluded;
+  const { reset: resetCategory } = setCategory;
+  useEffect(() => {
+    if (active) return;
+    // The next time starts with no error of this one, and an answer still to come does not end it.
+    resetExcluded();
+    resetCategory();
+  }, [active, resetExcluded, resetCategory]);
+  const isEmpty = picked.length === 0;
   const problem = mergeProblem(picked);
   // A transfer's fee and FX difference belong to it, so their category is not the user's to change.
   const own = picked.filter((transaction) => !transaction.transferId);
@@ -39,12 +52,13 @@ export function TransactionsSelection({
   /** Marks the ticked movements that are not there yet; nothing when they all are. */
   const exclusionButton = (excluded: boolean) => {
     const ids = idsWhere(!excluded);
-    return ids.length === 0 ? null : (
+    // With nothing ticked the bar already has its buttons, off, so it does not change as the first tick comes.
+    return ids.length === 0 && !(isEmpty && excluded) ? null : (
       <Button
         variant="outline"
         className="max-lg:flex-1 max-lg:px-3"
-        disabled={setExcluded.isPending}
-        onClick={() => setExcluded.mutate({ ids, excluded }, { onSuccess: selection.clear })}
+        disabled={isEmpty || setExcluded.isPending}
+        onClick={() => setExcluded.mutate({ ids, excluded }, { onSuccess: mode.exit })}
       >
         {excluded ? m.transactions_excluded_action() : m.transactions_included_action()}
       </Button>
@@ -54,15 +68,26 @@ export function TransactionsSelection({
   const [main, second] = [exclusionButton(true), exclusionButton(false)].filter((button) => button !== null);
 
   return (
-    <SelectionActions selection={selection} count={picked.length} listRef={listRef} error={setExcluded.error?.message}>
-      <SelectionMore>
+    <SelectionActions
+      selection={mode.selection}
+      count={picked.length}
+      listRef={listRef}
+      mode={{
+        active,
+        hint: m.transactions_selecting(),
+        ended: mode.hasEnded ? m.transactions_select_ended() : undefined,
+        onCancel: mode.exit,
+      }}
+      error={setExcluded.error?.message}
+    >
+      <SelectionMore disabled={isEmpty}>
         {picked[0] && (
           <ExplainedAction reason={problem ? mergeProblems[problem]() : undefined}>
             {(describedBy) => (
               <ConvertToTransferDialog
                 transaction={picked[0]!}
                 counterpart={picked[1]}
-                onConverted={selection.finish}
+                onConverted={mode.finish}
                 trigger={
                   <Button variant="outline" disabled={problem !== null} aria-describedby={describedBy}>
                     {m.transactions_merge()}
@@ -75,6 +100,7 @@ export function TransactionsSelection({
         {second}
       </SelectionMore>
       <BulkCategoryDialog
+        disabled={isEmpty}
         kinds={own.map((transaction) => transaction.type)}
         note={own.length < picked.length ? m.category_change_transfer() : undefined}
         isPending={setCategory.isPending}
@@ -85,7 +111,7 @@ export function TransactionsSelection({
             {
               onSuccess: () => {
                 close();
-                selection.clear();
+                mode.exit();
               },
             },
           )

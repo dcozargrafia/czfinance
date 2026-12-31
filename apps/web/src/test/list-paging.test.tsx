@@ -10,6 +10,7 @@ import type { Transfer } from '#/features/transfers/transfers-api';
 import { m } from '#/shared/i18n';
 import { invalidateFor } from '#/shared/invalidation';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -30,6 +31,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useSearch: () => router.search,
   useNavigate: () => router.navigate,
+  useRouter: () => idleRouter,
 }));
 
 const movement = (id: string): Transaction => ({
@@ -47,6 +49,7 @@ const movement = (id: string): Transaction => ({
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
+  statementFullText: null,
   bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
@@ -90,9 +93,10 @@ function renderPage(page: () => ReactNode) {
 }
 
 const seeMore = () => screen.findByRole('button', { name: m.action_see_more() });
+const startSelecting = () => fireEvent.click(screen.getByRole('button', { name: m.transactions_select() }));
 const tick = (id: string) =>
   screen.getByRole('checkbox', {
-    name: m.transactions_merge_select({ title: `Purchase ${id}` }),
+    name: new RegExp(`^Purchase ${id}`),
   }) as HTMLInputElement;
 
 describe('lists read page by page', () => {
@@ -111,6 +115,7 @@ describe('lists read page by page', () => {
     renderPage(() => <TransactionsPage />);
     const more = await seeMore();
     expect(screen.getByText(m.list_more_shown({ count: 2 }))).toBeTruthy();
+    startSelecting();
     fireEvent.click(tick('1'));
     fireEvent.click(more);
 
@@ -131,23 +136,24 @@ describe('lists read page by page', () => {
     await invalidateFor(client, 'money');
 
     expect(await screen.findByText('Purchase new')).toBeTruthy();
-    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(
-      ['new', '1', '2', '3'].map((id) => m.transactions_merge_select({ title: `Purchase ${id}` })),
+    expect(screen.getAllByText(/^Purchase /).map((title) => title.firstChild!.textContent)).toEqual(
+      ['new', '1', '2', '3'].map((id) => `Purchase ${id}`),
     );
   });
 
-  it('drops the ticks when the filter changes', async () => {
+  it('drops the ticks when the filter changes, and goes on selecting (#288)', async () => {
     const { rerender } = renderPage(() => <TransactionsPage />);
     await seeMore();
+    startSelecting();
     fireEvent.click(tick('1'));
-    expect(screen.getByRole('button', { name: m.transactions_excluded_action() })).toBeTruthy();
+    expect(screen.getByText(m.selection_count({ count: 1 }))).toBeTruthy();
 
     router.search = { type: 'expense' };
     rerender();
     await screen.findByText('Purchase 1');
 
     expect(tick('1').checked).toBe(false);
-    expect(screen.queryByRole('button', { name: m.transactions_excluded_action() })).toBeNull();
+    expect(screen.getByText(m.transactions_selecting())).toBeTruthy();
   });
 
   it('keeps the rows on screen when the next page fails, and lets it be asked again', async () => {

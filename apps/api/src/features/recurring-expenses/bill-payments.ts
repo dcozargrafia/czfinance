@@ -190,6 +190,7 @@ export const joinCharge = (
     amountCents: number;
     at: Date;
     statementTitle: string;
+    statementFullText: string | null;
     description: string | null;
     externalId: string | null;
   },
@@ -201,6 +202,7 @@ export const joinCharge = (
       amountCents: sql`case when ${transaction.statementTitle} is null and ${transaction.externalId} is null then ${charge.amountCents} end`,
       occurredAt: joinedAt(timeZone, movement.occurredAt, charge.at),
       statementTitle: charge.statementTitle,
+      statementFullText: charge.statementFullText,
       description: movement.description ?? charge.description,
       externalId: charge.externalId,
     })

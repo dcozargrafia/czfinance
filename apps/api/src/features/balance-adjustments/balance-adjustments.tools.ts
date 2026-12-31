@@ -3,16 +3,17 @@ import { z } from 'zod';
 import type { McpContext } from '../../shared/mcp-context';
 import { mcpPushEffects } from '../push/send-push';
 import { adjustBalance, adjustBalanceInput } from './adjust-balance';
-import { listBalanceAdjustments } from './list-balance-adjustments';
+import { listLatestAdjustments } from './list-balance-adjustments';
 
 export const balanceAdjustmentTools = [
   toolDefinition({
     name: 'list_balance_adjustments',
-    description: 'The last 100 balance corrections, newest first: source, balance observed, difference recorded.',
+    description:
+      'The last 100 balance corrections, newest first: source, balance observed, the difference it makes, and whether it is the opening the past works back from.',
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => ({
-    adjustments: await listBalanceAdjustments(ctx.context.db, ctx.context.userId),
+    adjustments: await listLatestAdjustments(ctx.context.db, ctx.context.userId),
   })),
 
   toolDefinition({

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Category } from '#/features/categories/categories-api';
 import type { Transaction } from '#/features/transactions/transactions-api';
 import { TransactionsSelection } from '#/features/transactions/transactions-selection';
-import { useRowSelection } from '#/shared/hooks/use-row-selection';
+import { useSelectionMode } from '#/features/transactions/use-selection-mode';
 import { m } from '#/shared/i18n';
 import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
@@ -51,6 +51,7 @@ const movement = (id: string, over: Partial<Transaction> = {}): Transaction => (
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,
+  statementFullText: null,
   bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
@@ -58,22 +59,24 @@ const movement = (id: string, over: Partial<Transaction> = {}): Transaction => (
 });
 
 function Harness({ movements }: { movements: Transaction[] }) {
-  const selection = useRowSelection();
   const listRef = useRef<HTMLElement>(null);
+  const mode = useSelectionMode(listRef);
+  const { selection } = mode;
   return (
     <>
       <button
-        onClick={() =>
+        onClick={() => {
+          mode.start();
           selection.toggleAll(
             'all',
             movements.map((row) => row.id),
-          )
-        }
+          );
+        }}
       >
         tick all
       </button>
       <TransactionsSelection
-        selection={selection}
+        mode={mode}
         picked={movements.filter((row) => selection.ids.includes(row.id))}
         listRef={listRef}
       />
@@ -118,7 +121,7 @@ describe('changing the category of the ticked movements (#175)', () => {
     fireEvent.click(apply());
 
     await waitFor(() => expect(sent()).toEqual([{ json: { ids: ['a', 'b'], expense: 'food', income: 'salary' } }]));
-    await waitFor(() => expect(screen.queryByRole('button', { name: m.selection_clear() })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: m.label_category() })).toBeNull());
   });
 
   it('offers only the kinds that are ticked, and none for a transfer alone', async () => {

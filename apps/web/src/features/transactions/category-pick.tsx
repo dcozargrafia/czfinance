@@ -102,11 +102,14 @@ export function BulkCategoryDialog({
   kinds,
   note,
   isPending = false,
+  disabled,
   error,
   onApply,
 }: {
   kinds: MovementType[];
   note?: string;
+  /** Off while there is no row to change. */
+  disabled?: boolean;
   isPending?: boolean;
   error?: string;
   /** Receives the way to close the dialog, for once the change is saved. */
@@ -116,7 +119,7 @@ export function BulkCategoryDialog({
     <DialogPanel
       title={m.category_change()}
       trigger={
-        <Button variant="outline" className="max-lg:flex-1 max-lg:px-3">
+        <Button variant="outline" className="max-lg:flex-1 max-lg:px-3" disabled={disabled}>
           {m.label_category()}
         </Button>
       }
