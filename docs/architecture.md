@@ -158,6 +158,8 @@ A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in 
 
 Every user runs in its own try/catch, so one dead bank or push endpoint costs nobody else their day.
 
+**A banned user** is in none of the cohorts of jobs 2–5 (`auth/not-banned.ts`, the same rule as `/mcp`), so nothing is sent or synced for it and it takes nobody's turn. Nothing is stamped either: once the ban is lifted or expires, the next run sends what is still due. A new cohort adds that condition.
+
 **The summary:** each job logs one `scheduled.job_summary` line (`info`) when it ends, failed or not: the users it handled against its cohort `cap`, what it processed, `failed`, and `elapsedMs` (wall time; the Workers clock only moves on I/O). A job that is off says `enabled: false`. The line holds counts and flags only, never an id, name, amount or endpoint, and every count comes from what the job already returns: a summary never costs a query. A new job logs its own line through the same `job` wrapper.
 
 **The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The monthly summary takes 3 users a run (7 queries) only on the days it can be due, about eight a month, and those days the bill and consent reminders shrink to 6 and 1 (`cohortSizes` in `run-scheduled.ts`). Its cohort needs no rotation: a claimed user leaves it, so the week reaches about twenty users on Free. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. These sizes fit the Workers Free plan, so the app still runs there; Workers Paid allows 1,000 queries per invocation.

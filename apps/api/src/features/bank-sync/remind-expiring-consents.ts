@@ -1,6 +1,8 @@
 import { and, eq, gt, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import type { Locale } from '../../shared/locale';
+import { user } from '../auth/auth.schema';
+import { notBanned } from '../auth/not-banned';
 import type { PushConfig } from '../push/push-config';
 import { pushSubscription } from '../push/push-subscription.schema';
 import { deliverPush, type PushOutcome } from '../push/send-push';
@@ -38,7 +40,8 @@ export async function expiringConsentCohort(db: Db, { day, size, now }: { day: n
     .select({ userId: bankConnection.userId, locale: userSettings.locale })
     .from(bankConnection)
     .innerJoin(userSettings, eq(userSettings.userId, bankConnection.userId))
-    .where(expiring(now))
+    .innerJoin(user, eq(user.id, bankConnection.userId))
+    .where(and(expiring(now), notBanned(now)))
     .groupBy(bankConnection.userId)
     .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
     .limit(size);

@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { Db } from '../../db';
 import type { Locale } from '../../shared/locale';
 import { user } from '../auth/auth.schema';
+import { notBanned } from '../auth/not-banned';
 import { categoryName } from '../categories/category-display';
 import { category } from '../categories/category.schema';
 import type { PushConfig } from '../push/push-config';
@@ -45,6 +46,7 @@ export async function monthlySummaryCohort(
     .where(
       and(
         or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
+        notBanned(now),
         inArray(userSettings.userId, db.select({ userId: pushSubscription.userId }).from(pushSubscription)),
         or(isNull(userSettings.monthlySummaryFor), lt(userSettings.monthlySummaryFor, latestSummaryMonth(now))),
       ),

@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-or
 import type { Db } from '../../db';
 import { log } from '../../shared/log';
 import { session, user } from '../auth/auth.schema';
+import { notBanned } from '../auth/not-banned';
 import { expiringConsentCohort, remindExpiringConsents } from '../bank-sync/remind-expiring-consents';
 import { bankSyncSecret } from '../bank-sync/save-credentials';
 import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts';
@@ -71,7 +72,8 @@ export function cohortSizes(summaryDay: boolean) {
  * consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
  * movements reach the review inbox without the user doing anything. In the first week of a month it
  * last sends each user with a push device the summary of the month before (#60). A guest, a bill check, a reminder or
- * a bank account that fails is logged, and the rest still run. Without the instance secret bank sync is
+ * a bank account that fails is logged, and the rest still run. A banned user is in none of the cohorts, and
+ * what it is owed stays unmarked, so it goes out once the ban ends. Without the instance secret bank sync is
  * off (S2), and without the push keys no reminder leaves the Worker; so a user who never configured a
  * bank sees no behavior change (S1).
  */
@@ -93,7 +95,7 @@ export async function runScheduled(
   const sizes = cohortSizes(summaryDay);
 
   await job('due_bills', { cap: sizes.reminders, users: 0, failedUsers: 0, ...dueCounts() }, async (summary) => {
-    const candidates = await reminderCohort(db, day, sizes.reminders, options.push);
+    const candidates = await reminderCohort(db, { day, size: sizes.reminders, now }, options.push);
     summary.users = candidates.length;
     for (const { userId, ...settings } of candidates) {
       try {
@@ -232,7 +234,11 @@ function addPush(summary: ReturnType<typeof pushCounts>, push: PushOutcome) {
  * Today's bill reminders: the users who asked for one and can be reached by an active hook or, when
  * push is configured, a push device, rotated daily so a cohort smaller than the list reaches everyone.
  */
-function reminderCohort(db: Db, day: number, size: number, push: PushConfig | null | undefined) {
+function reminderCohort(
+  db: Db,
+  { day, size, now }: { day: number; size: number; now: Date },
+  push: PushConfig | null | undefined,
+) {
   const count = sql`count(*) over ()`;
   const position = sql`row_number() over (order by ${userSettings.userId}) - 1`;
   const webhookCohort = inArray(
@@ -256,7 +262,12 @@ function reminderCohort(db: Db, day: number, size: number, push: PushConfig | nu
       .from(userSettings)
       .innerJoin(user, eq(user.id, userSettings.userId))
       .where(
-        and(gt(userSettings.reminderLeadDays, 0), or(eq(user.isAnonymous, false), isNull(user.isAnonymous)), reachable),
+        and(
+          gt(userSettings.reminderLeadDays, 0),
+          or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
+          notBanned(now),
+          reachable,
+        ),
       )
       // Advance the window daily rather than permanently skipping users beyond the first batch.
       .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
