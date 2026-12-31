@@ -49,13 +49,21 @@ with an expiry ends by itself. Unbanning a user lets its agents in again without
 
 Changing the password in Settings, resetting it from the email, and one set by an admin
 (`/admin/set-user-password`, which the web does not use) follow one rule: **everything is disconnected
-but the device in use, the authorized agents included**, those with long-lived access (`offline_access`)
-too. Each agent has to be authorized again, and the user sees the consent page again.
+but the device in use, the authorized agents and the push notifications of the other devices
+included**. An agent with long-lived access (`offline_access`) goes too. Each agent has to be authorized again, and the user sees the consent page again.
 
-- **Where:** `auth/password-disconnect.ts`, in a hook on the write of the password. The agents go before
-  the password is saved, so a failure leaves the old password and never the new one with an agent in.
-  They go once more after it, for an agent that was renewing its token meanwhile.
-- **What:** the user's consents, refresh tokens and opaque access tokens are deleted.
+- **Where:** `auth/password-disconnect.ts`, in a hook on the write of the password. The other sessions
+  go first, then the agents and the push subscriptions, and only then is the password saved, so a
+  failure leaves the old password and never the new one with something connected. The agents and the
+  subscriptions go once more after it, for an agent that was renewing its token meanwhile or a device
+  that was subscribing.
+- **What:** the user's other sessions, consents, refresh tokens, opaque access tokens and push
+  subscriptions are deleted. Webhooks stay: they are the user's automations, not devices.
+- **Pushes on the device in use:** a subscription is not tied to a session, so all of them go, and the
+  browser sends its own again when its session is a new one (`usePushUpdates` in the web's
+  `settings/push-api.ts`). That covers the device in use after a change in Settings, and any device
+  where the user signs in again. An admin who sets their own password through the API keeps the same
+  session, so that device gets pushes again at its next sign-in, or by turning them off and on.
 - **At once:** `/mcp` reads an access token by its signature, and it lasts an hour. So every request also
   needs a consent of that user for that agent, no newer than the token (`mcp/mcp-access.ts`). Without
   one the answer is a `401` with the challenge, which starts the authorization again.
