@@ -24,8 +24,12 @@ export type ListedTransfer = { id: string; bankCharges: { inbox: number; lost: n
 /**
  * Ana with two banks that send the same charge on every sync, an expense on `account` (`ref-1`) and the
  * matching income on `savings` (`ref-2`), and the steps a charge goes through until it is a transfer.
+ * `charge` changes what the bank says of the expense.
  */
-export async function convertedChargeSetup(t: { after: (fn: () => void) => void }) {
+export async function convertedChargeSetup(
+  t: { after: (fn: () => void) => void },
+  charge: Parameters<typeof movementOf>[0] = {},
+) {
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
   const { userId, cookie } = await app.signUp();
   seedSettings(app.sqlite, userId);
@@ -33,7 +37,7 @@ export async function convertedChargeSetup(t: { after: (fn: () => void) => void 
   seedProduct(app.sqlite, userId, 'savings');
   await connectCredentials(app.request, cookie);
   const provider = stubProvider((call) => {
-    if (call.path === '/accounts/uid-account/transactions') return transactionsPage([movementOf()]);
+    if (call.path === '/accounts/uid-account/transactions') return transactionsPage([movementOf(charge)]);
     if (call.path === '/accounts/uid-savings/transactions')
       return transactionsPage([movementOf({ entry_reference: 'ref-2', credit_debit_indicator: 'CRDT' })]);
     return json({}, 200);

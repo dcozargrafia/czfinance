@@ -61,6 +61,7 @@ type AcceptedCandidate = {
   amountCents: number;
   bookedOn: string;
   title: string | null;
+  statementFullText: string | null;
   description: string | null;
   externalId: string;
   currency: string;
@@ -121,6 +122,7 @@ function pendingRowsPage(db: Db, userId: string, ids: string[]) {
       amountCents: bankSyncRow.amountCents,
       bookedOn: bankSyncRow.bookedOn,
       title: bankSyncRow.title,
+      statementFullText: bankSyncRow.statementFullText,
       description: bankSyncRow.description,
       externalId: bankSyncRow.externalId,
       currency: bankAccountLink.currency,
@@ -215,6 +217,7 @@ export async function acceptRows(
       title: input.titles?.[row.id] ?? row.title ?? undefined,
       // The bank's text stays the movement's statement text, renamed or not (#131).
       statementTitle: row.title ?? '',
+      statementFullText: row.statementFullText,
       description: row.description ?? undefined,
       externalId: row.externalId,
       categoryId: categoryOf.get(row.id),

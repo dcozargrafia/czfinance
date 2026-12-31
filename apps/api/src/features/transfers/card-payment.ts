@@ -11,7 +11,15 @@ type Movement = typeof transaction.$inferSelect;
 /** A row of an import, with what its movement would have been booked with. */
 type PaymentRow = Pick<
   Movement,
-  'type' | 'amountCents' | 'title' | 'statementTitle' | 'description' | 'categoryId' | 'occurredAt' | 'externalId'
+  | 'type'
+  | 'amountCents'
+  | 'title'
+  | 'statementTitle'
+  | 'statementFullText'
+  | 'description'
+  | 'categoryId'
+  | 'occurredAt'
+  | 'externalId'
 >;
 
 /**
