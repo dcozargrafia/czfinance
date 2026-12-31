@@ -21,7 +21,7 @@ An audit answers two questions: what can be **exploited**, and what was **looked
 
 The repository is public, so anything pushed to it or written on GitHub tells an attacker as much as it tells the maintainer.
 
-- **Findings go in the reply to the user, and nowhere else.** Issues, pull requests, commits, branch names, the changelog, repository files, published pages and saved memories stay free of them. Another session that needs to know hears only that there are findings and that the maintainer has them.
+- **Findings go in the reply to the user, and nowhere else.** Issues, pull requests, commits, branch names, the changelog, repository files, published pages and saved memories stay free of them. Another session hears only that there are findings and that the maintainer has them, unless the maintainer says it may have the details.
 - **What happens to a finding** is in AGENTS.md, under How work flows. Ask before opening anything about one.
 
 ## Local only
