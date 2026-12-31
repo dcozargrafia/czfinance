@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 export function useSteadyScroll<Area extends HTMLElement, Spacer extends HTMLElement>() {
   const areaRef = useRef<Area>(null);
   const spacerRef = useRef<Spacer>(null);
+  const restartRef = useRef(() => {});
 
   useEffect(() => {
     const area = areaRef.current;
@@ -38,6 +39,12 @@ export function useSteadyScroll<Area extends HTMLElement, Spacer extends HTMLEle
       top = area.scrollTop;
       if (spacer.offsetHeight > 0) holdEnd();
     };
+    // Another page: where the last one was, and the end it held, say nothing about this one.
+    restartRef.current = () => {
+      spacer.style.height = '0px';
+      top = area.scrollTop;
+      height = area.clientHeight;
+    };
     // Both run after the layout that pulled the page down and before the paint, so nobody sees it move.
     const observer = new ResizeObserver(undoPull);
 
@@ -49,5 +56,5 @@ export function useSteadyScroll<Area extends HTMLElement, Spacer extends HTMLEle
     };
   }, []);
 
-  return { areaRef, spacerRef };
+  return { areaRef, spacerRef, restartRef };
 }

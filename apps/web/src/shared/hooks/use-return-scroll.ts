@@ -1,0 +1,62 @@
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useElementScrollRestoration, useLocation, useRouter } from '@tanstack/react-router';
+import { PAGE_AREA_ID } from '#/shared/scroll-page';
+
+/** What says the reader is moving the page, or using it, themselves. */
+const TAKE_OVER = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
+/**
+ * Takes a page someone returns to (Back, a reload) down to where they left it. The router does it once,
+ * as the page renders: with its data still to come the page is short, and after a reload the shell is
+ * not even there. So this keeps at it while the content grows, until it arrives or the reader takes over.
+ * `restartRef` is told of each new page.
+ */
+export function useReturnScroll(
+  areaRef: RefObject<HTMLElement | null>,
+  contentRef: RefObject<HTMLElement | null>,
+  restartRef: RefObject<() => void>,
+) {
+  const router = useRouter();
+  // The saved position is read as this renders, so each new page has to render it.
+  useLocation({ select: ({ pathname }) => pathname });
+  // None for a page opened for the first time: the router takes it to its top.
+  const saved = useElementScrollRestoration({ id: PAGE_AREA_ID })?.scrollY;
+  const savedRef = useRef(saved);
+  useLayoutEffect(() => {
+    savedRef.current = saved;
+  });
+
+  useEffect(() => {
+    const area = areaRef.current;
+    const content = contentRef.current;
+    if (!area || !content) return;
+    let target: number | undefined;
+
+    const approach = () => {
+      if (target === undefined) return;
+      area.scrollTop = target;
+      // A pixel of slack: the browser may round the position.
+      if (area.scrollTop >= target - 1) target = undefined;
+    };
+    const arrive = () => {
+      target = savedRef.current;
+      restartRef.current();
+      approach();
+    };
+    const takeOver = () => {
+      target = undefined;
+    };
+
+    arrive();
+    // A change of search params on the same page is a filter, which leaves the page where it is.
+    const unsubscribe = router.subscribe('onRendered', ({ pathChanged }) => pathChanged && arrive());
+    const observer = new ResizeObserver(approach);
+    observer.observe(content);
+    for (const type of TAKE_OVER) window.addEventListener(type, takeOver, { passive: true, capture: true });
+    return () => {
+      unsubscribe();
+      observer.disconnect();
+      for (const type of TAKE_OVER) window.removeEventListener(type, takeOver, { capture: true });
+    };
+  }, [router, areaRef, contentRef, restartRef]);
+}

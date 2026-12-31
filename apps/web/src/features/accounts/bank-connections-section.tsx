@@ -338,7 +338,12 @@ export function BankConnectionsSection({ result }: { result?: 'connected' | 'err
     if (!result) return;
     if (result === 'error') toast.error(m.bank_connections_error());
     else toast.success(m.bank_connections_connected());
-    void navigate({ to: '/accounts', search: (previous) => ({ ...previous, bankSync: undefined }), replace: true });
+    void navigate({
+      to: '/accounts',
+      search: (previous) => ({ ...previous, bankSync: undefined }),
+      replace: true,
+      resetScroll: false,
+    });
   }, [result, navigate]);
 
   if (isLoading(connections) || isLoading(credentials)) return <ListSkeleton rows={3} />;
