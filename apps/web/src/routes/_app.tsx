@@ -52,7 +52,7 @@ function AppLayout() {
   // The pending review count belongs in the navigation everywhere, so the shell asks for it once.
   const inbox = useInboxCount(Boolean(session));
   const inboxCount = inbox.data?.pending ?? 0;
-  usePushUpdates(session?.user.id);
+  usePushUpdates(session?.user.id, session?.session.id);
   // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
   const isGuest = Boolean(session?.user.isAnonymous);
 

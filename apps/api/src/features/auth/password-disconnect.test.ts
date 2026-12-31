@@ -254,3 +254,112 @@ test('an agent connected long ago keeps entering, with its token and with a rene
   const renewed = (await (await refresh(tokens, MCP_RESOURCE)).json()) as Tokens;
   assert.equal((await listTools(app, renewed.access_token)).status, 200);
 });
+
+const endpointOf = (device: string) => `https://push.example.com/${device}`;
+
+const subscribe = ({ app }: AgentSetup, cookie: string, device: string) =>
+  app.request('/api/push-subscriptions', {
+    method: 'PUT',
+    headers: { cookie, origin: 'https://app.test', 'content-type': 'application/json' },
+    body: JSON.stringify({ endpoint: endpointOf(device), p256dh: 'key', auth: 'secret' }),
+  });
+
+const pushDevices = ({ app }: AgentSetup, userId: string) =>
+  app.sqlite
+    .prepare('SELECT endpoint FROM push_subscription WHERE user_id = ? ORDER BY endpoint')
+    .all(userId)
+    .map((row) => row.endpoint);
+
+for (const [name, { run, keepsDevice }] of Object.entries(WAYS)) {
+  test(`${name} stops the pushes, and only a signed-in device gets them again`, async (t) => {
+    const context = await setup();
+    const { app, cookie, userId } = context;
+    const otherDevice = cookieOf(await signIn(context, OLD_PASSWORD));
+    const neighbour = await app.signUp('luis@example.com');
+    for (const [as, device] of [
+      [cookie, 'in-use'],
+      [otherDevice, 'other'],
+      [neighbour.cookie, 'neighbour'],
+    ] as const)
+      assert.equal((await subscribe(context, as, device)).status, 200);
+
+    const response = await run(context, t);
+    assert.equal(response.status, 200);
+
+    assert.deepEqual(pushDevices(context, userId), []);
+    assert.deepEqual(pushDevices(context, neighbour.userId), [endpointOf('neighbour')]);
+    for (const as of [cookie, otherDevice]) assert.equal((await subscribe(context, as, 'other')).status, 401);
+
+    const device = keepsDevice ? cookieOf(response) : cookieOf(await signIn(context, NEW_PASSWORD));
+    assert.equal((await subscribe(context, device, 'in-use')).status, 200);
+    assert.deepEqual(pushDevices(context, userId), [endpointOf('in-use')]);
+  });
+
+  test(`${name} is not saved when the pushes cannot be stopped`, async (t) => {
+    const context = await setup();
+    await subscribe(context, context.cookie, 'in-use');
+    context.app.sqlite.exec(`
+      CREATE TRIGGER keep_push BEFORE DELETE ON push_subscription BEGIN SELECT RAISE(ABORT, 'no'); END;
+    `);
+    t.mock.method(console, 'error', () => {});
+
+    assert.equal((await run(context, t)).status, 500);
+    assert.equal((await signIn(context, NEW_PASSWORD)).status, 401);
+    assert.equal((await signIn(context, OLD_PASSWORD)).status, 200);
+  });
+
+  test(`${name} closes the other sessions before it is saved, and drops a device that was subscribing`, async (t) => {
+    const context = await setup();
+    await signIn(context, OLD_PASSWORD);
+    // How many sessions were open as the password was written, and a subscription landing right after.
+    context.app.sqlite.exec(`
+      CREATE TABLE open_sessions (count INTEGER);
+      CREATE TRIGGER late_push AFTER UPDATE OF password ON account BEGIN
+        INSERT INTO open_sessions SELECT COUNT(*) FROM session WHERE user_id = NEW.user_id;
+        INSERT INTO push_subscription (id, user_id, endpoint, p256dh, auth, created_at)
+        VALUES ('late', NEW.user_id, 'https://push.example.com/late', 'k', 'a', 1);
+      END;
+    `);
+
+    assert.equal((await run(context, t)).status, 200);
+    assert.equal(context.app.sqlite.prepare('SELECT count FROM open_sessions').get()!.count, 0);
+    assert.deepEqual(pushDevices(context, context.userId), []);
+  });
+}
+
+test('a refused password stops no pushes', async () => {
+  const context = await setup();
+  await subscribe(context, context.cookie, 'in-use');
+  const passwords = { newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD };
+
+  assert.equal((await change(context, 'not-the-password')).status, 400);
+  const byLink = await context.postJson('/api/auth/reset-password', { token: 'made-up', ...passwords }, '');
+  assert.equal(byLink.status, 400);
+
+  assert.deepEqual(pushDevices(context, context.userId), [endpointOf('in-use')]);
+});
+
+test('a reset opened in a signed-in browser closes that session too', async (t) => {
+  const context = await setup();
+  const { cookie, postJson } = context;
+  const asSignedIn = { ...context, postJson: (path: string, body: object) => postJson(path, body, cookie) };
+
+  assert.equal((await reset(asSignedIn, t)).status, 200);
+  assert.equal(await isSignedIn(context, cookie), false);
+});
+
+test('pushes that cannot be stopped after the password is saved are logged, and the user is told it was saved', async (t) => {
+  const context = await setup();
+  context.app.sqlite.exec(`
+    CREATE TRIGGER late_push AFTER UPDATE OF password ON account BEGIN
+      INSERT INTO push_subscription (id, user_id, endpoint, p256dh, auth, created_at)
+      VALUES ('late', NEW.user_id, 'https://push.example.com/late', 'k', 'a', 1);
+    END;
+    CREATE TRIGGER keep_late BEFORE DELETE ON push_subscription WHEN OLD.id = 'late'
+    BEGIN SELECT RAISE(ABORT, 'no'); END;
+  `);
+  const log = t.mock.method(console, 'error', () => {});
+
+  assert.equal((await change(context)).status, 200);
+  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /second disconnect/.test(String(message))));
+});

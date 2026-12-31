@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enablePush, usePushUpdates } from '#/features/settings/push-api';
 import { useSignOut } from '#/features/settings/sign-out';
-import { fail, resetApi, respond } from '#/test/fake-api';
+import { calls, fail, resetApi, respond } from '#/test/fake-api';
 
 // Two people share one browser: the browser holds one push subscription, the server remembers
 // which account owns each endpoint and refuses an endpoint another account owns (409).
@@ -70,6 +70,8 @@ function fakeServer() {
   });
   /** The endpoints the server would push to for `user`. */
   return {
+    /** What a new password does on the server. */
+    dropAll: () => owners.clear(),
     endpointsOf: (user: string) => [...owners].filter(([, owner]) => owner === user).map(([endpoint]) => endpoint),
   };
 }
@@ -135,7 +137,7 @@ describe('one browser, two accounts, push notifications', () => {
     await enablePush();
 
     session.user = 'grace';
-    renderHook(() => usePushUpdates('grace'), { wrapper });
+    renderHook(() => usePushUpdates('grace', 'session-grace'), { wrapper });
 
     await waitFor(() => expect(server.endpointsOf('grace')).toEqual([browser.current?.endpoint]));
   });
@@ -150,5 +152,69 @@ describe('one browser, two accounts, push notifications', () => {
     await signOutWithTheButton();
 
     expect(session.signOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a new password and the pushes of this browser', () => {
+  const openShell = (initialSession: string) =>
+    renderHook(({ sessionId }) => usePushUpdates('ada', sessionId), {
+      wrapper,
+      initialProps: { sessionId: initialSession },
+    });
+  const saves = () => calls.filter(({ path }) => path.endsWith('push-subscriptions.$put')).length;
+  /** Long enough for a save that should not happen to have happened. */
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  beforeEach(() => {
+    resetApi();
+    localStorage.clear();
+    session.user = 'ada';
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('subscribes the device in use again as soon as its session changes, once', async () => {
+    const browser = fakeBrowser();
+    const server = fakeServer();
+    const shell = openShell('before');
+    await waitFor(() => expect(saves()).toBe(1));
+    await settle();
+
+    server.dropAll();
+    shell.rerender({ sessionId: 'after' });
+
+    await waitFor(() => expect(server.endpointsOf('ada')).toEqual([browser.current?.endpoint]));
+    await settle();
+    expect(saves()).toBe(2);
+  });
+
+  it('recovers the pushes of a device that signs in again, and sends nothing while the session is the same', async () => {
+    const browser = fakeBrowser();
+    const server = fakeServer();
+    const first = openShell('before');
+    await waitFor(() => expect(saves()).toBe(1));
+    await settle();
+    first.unmount();
+
+    openShell('before').unmount();
+    const reload = openShell('before');
+    await settle();
+    expect(saves()).toBe(1);
+    reload.unmount();
+
+    server.dropAll();
+    openShell('signed-in-again');
+    await waitFor(() => expect(server.endpointsOf('ada')).toEqual([browser.current?.endpoint]));
+  });
+
+  it('does not subscribe a device whose browser has not granted the permission', async () => {
+    const browser = fakeBrowser();
+    vi.stubGlobal('Notification', { permission: 'default' });
+    fakeServer();
+    const shell = openShell('before');
+    shell.rerender({ sessionId: 'after' });
+    await settle();
+
+    expect(saves()).toBe(0);
+    expect(browser.current).toBeNull();
   });
 });
