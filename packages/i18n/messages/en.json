@@ -64,6 +64,7 @@
   "error_document_not_found": "That document doesn't exist.",
   "error_document_type_not_allowed": "Upload a PDF or an image.",
   "error_document_too_large": "That file is larger than 10 MB.",
+  "error_guest_document_limit": "A guest can keep up to 5 files, 10 MB in all. Create an account to upload more.",
   "error_pocket_parent_required": "A pocket needs the product it sets money aside from.",
   "error_pocket_type_required": "Only a product of type 'pocket' can have a parent product.",
   "error_pocket_parent_invalid": "That product can't be the parent of a pocket: it must be a product of the same bank account.",

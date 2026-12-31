@@ -32,6 +32,7 @@ export default {
       runScheduled(createDb(env.DB), undefined, {
         bankSecret: secrets.BANK_CREDENTIALS_KEY,
         push: pushConfigFrom(secrets),
+        documents: env.DOCUMENTS,
       }),
     );
   },

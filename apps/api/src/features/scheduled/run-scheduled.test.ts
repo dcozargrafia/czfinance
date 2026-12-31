@@ -227,8 +227,9 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
       // Seven: the guest cleanup is one db.batch() call, which D1 counts as one query whatever the
       // number of tables it deletes, so the cohorts no longer shrink with guestOwnedTables.
       assert.equal(checked.length, 7);
-      // Each check scans the due tables and the cards in one db.batch(): two statements, one query.
-      assert.equal(reads.length, 1 + 2 * checked.length);
+      // The cleanup batch reads the guests' file keys, and the job its cohort. Each check scans the due
+      // tables and the cards in one db.batch(): two statements, one query.
+      assert.equal(reads.length, 2 + 2 * checked.length);
       assert.equal(batches.mock.callCount(), 1 + checked.length, 'the cleanup and one batch per user');
       assert.equal(new Set(checked).size, checked.length);
       for (const id of checked) seen.add(id);

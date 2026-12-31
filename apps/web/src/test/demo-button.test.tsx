@@ -70,6 +70,14 @@ describe('the demo button', () => {
     expect(asked).not.toContain(SEED);
   });
 
+  it('says in the words of the app that there were too many tries', async () => {
+    serve({ [SIGN_IN]: [json({ message: 'Too many requests. Please try again later.' }, 429)] });
+    show();
+    press();
+    expect(await errorShown()).toBe('Demasiados intentos. Inténtalo de nuevo más tarde.');
+    expect(button().disabled).toBe(false);
+  });
+
   it('is released when the demo data gets no answer, and the second try enters', async () => {
     // The test's own clock: `AbortSignal.timeout` does not follow fake timers.
     const limits: { ms: number; expire: () => void }[] = [];

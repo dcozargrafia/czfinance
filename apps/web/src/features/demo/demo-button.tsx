@@ -15,6 +15,8 @@ async function signInAsGuest() {
   const { error } = await authClient.signIn.anonymous().catch((cause: unknown) => {
     throw networkError(cause);
   });
+  // Better Auth words this refusal itself, in English and with no code.
+  if (error?.status === 429) throw new Error(m.error_rate_limited());
   if (error && error.code !== ALREADY_GUEST) throw new Error(error.message ?? m.error_generic());
 }
 

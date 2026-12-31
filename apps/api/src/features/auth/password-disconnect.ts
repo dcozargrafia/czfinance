@@ -7,7 +7,6 @@ type EndpointContext = NonNullable<Parameters<NonNullable<AccountUpdateHooks['be
 
 export const CHANGE_PASSWORD_PATH = '/change-password';
 export const RESET_PASSWORD_PATH = '/reset-password';
-const ADMIN_SET_PASSWORD_PATH = '/admin/set-user-password';
 
 /** The key Better Auth stores a reset link under, until the reset consumes it. */
 const resetLinkKey = (token: string) => `reset-password:${token}`;
@@ -24,8 +23,7 @@ async function disconnectAgents({ context }: EndpointContext, userId: string) {
 }
 
 /**
- * Better Auth closes them too in two of the routes, but on a reset only once the password is saved,
- * and `/admin/set-user-password` leaves them open.
+ * Better Auth closes them too, but on a reset only once the password is saved.
  */
 async function closeOtherSessions({ context, path }: EndpointContext, userId: string) {
   // A reset has no device in use: whoever opens the link proves the email, not the session.
@@ -34,7 +32,6 @@ async function closeOtherSessions({ context, path }: EndpointContext, userId: st
     model: 'session',
     where: [
       { field: 'userId', value: userId },
-      // An admin who sets their own password keeps the device in use, as in Settings.
       { field: 'token', operator: 'ne', value: tokenInUse },
     ],
   });
@@ -59,7 +56,6 @@ export function createPasswordDisconnect(dropPushDevices: DropPushDevices) {
   const ownerOf = (ctx: EndpointContext | null): string | null => {
     let ownerId: unknown = null;
     if (ctx?.path === CHANGE_PASSWORD_PATH) ownerId = ctx.context.session?.user.id;
-    if (ctx?.path === ADMIN_SET_PASSWORD_PATH) ownerId = ctx.body?.userId;
     if (ctx?.path === RESET_PASSWORD_PATH) ownerId = resetOwnerId;
     return typeof ownerId === 'string' && ownerId !== '' ? ownerId : null;
   };

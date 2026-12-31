@@ -64,6 +64,7 @@
   "error_document_not_found": "Ese documento no existe.",
   "error_document_type_not_allowed": "Sube un PDF o una imagen.",
   "error_document_too_large": "Ese archivo pesa más de 10 MB.",
+  "error_guest_document_limit": "Como invitado puedes guardar hasta 5 archivos, 10 MB en total. Crea una cuenta para subir más.",
   "error_pocket_parent_required": "Un bolsillo necesita el producto donde separas el dinero.",
   "error_pocket_type_required": "Solo un producto de tipo 'bolsillo' puede tener un producto padre.",
   "error_pocket_parent_invalid": "Ese producto no puede ser el padre de un bolsillo: debe ser un producto de la misma cuenta bancaria.",
