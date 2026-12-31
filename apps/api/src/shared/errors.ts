@@ -64,6 +64,8 @@ export const ERROR_CODES = [
   'transfer_match_twice',
   'recurring_transfer_already_confirmed',
   'balance_changed',
+  'adjustment_not_found',
+  'adjustment_not_opening',
   'budget_not_found',
   'push_not_configured',
   'push_subscription_owned',

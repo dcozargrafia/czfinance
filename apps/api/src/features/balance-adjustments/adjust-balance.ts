@@ -58,7 +58,7 @@ export async function adjustBalance(
   // balance compared and the one returned stop here, like the screen's, so a movement dated later is
   // in neither; and the adjustment is dated here by default, so the returned balance includes it.
   const readAt = new Date();
-  const ledger = await getLedger(db, userId);
+  const ledger: Ledger = await getLedger(db, userId);
   const balanceAt = (at: Date, from: Ledger = ledger) =>
     currentBalanceOf(computeBalancesAt({ ...from, at }), source.ref, currency);
   const now = balanceAt(readAt);
