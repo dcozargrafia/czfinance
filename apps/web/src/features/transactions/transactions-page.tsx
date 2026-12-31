@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ListChecks, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -30,7 +30,7 @@ import { TransactionRow } from './transaction-row';
 import { NO_SPENT_MONTH } from './transactions-search';
 import { TransactionsSelection } from './transactions-selection';
 import { useTransactionPages, type NewTransaction, type Transaction } from './transactions-api';
-import { useSelectionMode, type SelectionMode } from './use-selection-mode';
+import { useSelectionMode } from './use-selection-mode';
 
 type TypeFilter = NewTransaction['type'] | 'all';
 type Filters = { source: string; categoryId: string; from: string; to: string };
@@ -130,15 +130,15 @@ function FiltersSheet(props: FilterProps) {
 }
 
 /** Starts picking rows. While that lasts it keeps its place, unseen: the way out is in the bar of the actions. */
-function SelectButton({ mode }: { mode: SelectionMode }) {
+function SelectButton({ ref, active, onStart }: { ref: Ref<HTMLButtonElement>; active: boolean; onStart: () => void }) {
   return (
     <Button
-      ref={mode.entryRef}
+      ref={ref}
       variant="outline"
       size="sm"
       // Beside "Go to a month" and "See the newest" a phone has room for the icon only.
-      className={cn(touchClass, 'max-sm:w-9 max-sm:after:-inset-x-1', mode.active && 'invisible')}
-      onClick={() => mode.start()}
+      className={cn(touchClass, 'max-sm:w-9 max-sm:after:-inset-x-1', active && 'invisible')}
+      onClick={onStart}
     >
       <ListChecks aria-hidden />
       <span className="max-sm:sr-only">{m.transactions_select()}</span>
@@ -379,7 +379,11 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         from={filters.from}
         to={filters.to}
         onGo={goTo}
-        action={transactions.data?.length ? <SelectButton mode={mode} /> : undefined}
+        action={
+          transactions.data?.length ? (
+            <SelectButton ref={mode.entryRef} active={mode.active} onStart={() => mode.start()} />
+          ) : undefined
+        }
       />
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
