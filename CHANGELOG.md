@@ -8,6 +8,42 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
+### Added
+
+- **A wrong opening balance can be corrected** (PR #285, #252) — **Daniel Cózar** (`@dcozargrafia`):
+  - The page of an account, cash wallet or credit card lists its balance adjustments, with the difference each one makes.
+  - The opening balance has a Correct button. Before saving, the dialog says what today's balance will be. The past follows; with a later adjustment, today's balance stays.
+- **Go to a month in Movements** (PR #290, #283) — **Daniel Cózar** (`@dcozargrafia`):
+  - A button above the list opens the months since the first movement. Choosing one shows that month and what came before it, with the search and the other filters still on, and "See more" goes on from there.
+  - The row says that newer movements are left out, and "See the newest" brings them back.
+
+### Changed
+
+- **The inbox shows 25 movements at a time** (PR #286, #282) — **Daniel Cózar** (`@dcozargrafia`):
+  - "See more" brings the next 25 and keeps ticks, titles and categories. An account cut short says how many of its movements show, and the accounts still to come are named with theirs.
+  - Select all ticks only the movements on screen, and Accept and Dismiss never take one that is not. The suggested transfers still read the whole inbox.
+- **Movements opens with no checkboxes** (PR #293, #288) — **Daniel Cózar** (`@dcozargrafia`):
+  - Select, above the list or in the detail of a movement, starts picking rows. A tap on a row then ticks it, and the bar says what to do until one is.
+  - Cancel, Escape or applying an action goes back to the list, at the place it was. Changing a filter clears the ticks and goes on picking.
+  - A screen reader reads the title, the bank, the category and the account of a movement apart, not run together.
+- **An account is called "Account" everywhere** (PR #292, PR #295, #291) — **Daniel Cózar** (`@dcozargrafia`):
+  - The movement form and its detail, the recurring form, the import page, the Movements filter and the landing page said "Source" ("Fuente") for what the rest of the app calls an account ("Cuenta"). The filter's empty option is now "All accounts" ("Todas las cuentas").
+  - An account field with nothing chosen says "Pick an account" ("Elige una cuenta") instead of "None" ("Ninguno"). In the movement form and the import page, the text below it says what fits there: an account, a card or cash.
+  - The landing screenshots were retaken, because the one of Movements showed the old word.
+
+### Fixed
+
+- **A long text from the bank is kept whole** (PR #289, #271) — **Daniel Cózar** (`@dcozargrafia`):
+  - The inbox shows the part that does not fit in the title under it, and the movement's details say all of it, up to 2,000 characters. Before, the sync dropped what came after 120.
+  - Movements already synced stay as they are: only new ones have their whole text.
+- **Back between two lists of Movements returns to the place after a reload** (PR #290, #283) — **Daniel Cózar** (`@dcozargrafia`):
+  - It stopped halfway when the list it returned to had to be read again.
+- **A reload after "See more" keeps the place** (PR #287, #284) — **Daniel Cózar** (`@dcozargrafia`):
+  - Movements and Transfers read again as many rows as were loaded, up to 2,000, and return to where the page was left. Before, they came back with the first 100 rows, at the end of them.
+  - Reloading again while the list still loads no longer loses the place either.
+
 ## [0.19.1] - 2026-12-31
 
 ### Changed
@@ -334,157 +370,16 @@ What is not released yet lives as one fragment per pull request in [changelog/un
   - The accounts page moved to `balances/`, the new pocket page to `transfers/`, and the balance queries to `accounts/`. No screen or URL changes.
   - `boundaries.test.ts` has no allowed cycles left, and it now fails on an import that goes back along a documented exception.
 
-## [0.12.1] - 2026-12-26
-
-### Changed
-
-- **Checkboxes follow the app's design** (PR #152, #134) — **Daniel Cózar** (`@dcozargrafia`): square and in the app's own colors in both themes, instead of the system's look, and easier to tap on a phone.
-- **"Cantidad" instead of "Monto" in Spanish** (PR #154, #153) — **Daniel Cózar** (`@dcozargrafia`): the amount label and every sentence that said "monto" or "importe" now use the same word. English does not change.
-
-### Fixed
-
-- **No more empty parentheses in a new transfer** (PR #154, #153) — **Daniel Cózar** (`@dcozargrafia`): the amount label read "Amount ()" until a source was chosen. It now adds the currency only once there is one, as in "Amount (EUR)".
-- **The whole currency code in New account** (PR #157, #155) — **Daniel Cózar** (`@dcozargrafia`): the currency selector next to the opening balance cut the last letter of the code, so "USD" read "USI". It now takes the width its code needs, on a phone and on a desktop.
-- **Focus marks and the file field** (PR #160, #159) — **Daniel Cózar** (`@dcozargrafia`):
-  - The text of a file field ("Choose file") sits in the middle of the field, not at its top.
-  - A row of the desktop rail shows the same focus outline as every other control. The rows are a little further apart so it never touches the next one, and it is whole on the collapsed rail too.
-  - Moving through an open list or menu, the active row has a complete outline inside its edge. Before, the panel cut its sides, and searchable lists marked the row with a background that was hard to see in the dark theme.
-
-### Development
-
-- **The shared components are a workspace package, `@dqfinance/ui`** (PR #156, #132) — **Daniel Cózar** (`@dcozargrafia`):
-  - Any app of the workspace can import them (`@dqfinance/ui/button`) with their Tailwind mapping and base styles (`@dqfinance/ui/styles.css`). The app looks and behaves the same.
-  - An app gives the components their words through `UiStringsProvider`; the text stays in `packages/i18n`.
-  - The shell, the brand, the theme switch and the router states stay in `apps/web/src/shared/ui`; `docs/components.md` lists each with its reason. `shadcn add` now runs from `packages/ui`.
-- **A catalogue of the shared components** (PR #158, #133) — **Daniel Cózar** (`@dcozargrafia`):
-  - `pnpm catalogue` opens a Storybook with every component of `@dqfinance/ui`, its variants and its states, in both themes and both languages, without an account or the API. It is never deployed.
-  - A new component needs its stories: `pnpm test` fails when one is missing or does not render, and CI builds the catalogue.
-- **Shared `Checkbox` and `AmountField`** (PR #152, #134) — **Daniel Cózar** (`@dcozargrafia`): the five native checkboxes and the three copies of the large amount field now come from the shared components, and Sign out in the menu is a `Button`. Both have a row in `docs/components.md`.
-
-## [0.12.0] - 2026-12-25
-
-### Added
-
-- **A credit card's page shows its cycle and statement** (PR #146, #141) — **Daniel Cózar** (`@dcozargrafia`):
-  - The new Statement section says when the card last cut, when to pay, what is left to pay and what was charged since. The statement is recorded and corrected there; before, only Budgets could do it.
-  - When the statement of the last cut is not recorded, the section says the forecast does not count it yet, and keeps an unpaid earlier statement in sight.
-  - The new MCP tool `list_card_cycles` gives an assistant the same figures.
-- **Spending shows what is normal in each category** (PR #147, #142) — **Daniel Cózar** (`@dcozargrafia`):
-  - `/spending` is now one bar chart above one table per currency: the current month so far, the average of the complete months before it, and each of those months. A selector chooses 3, 6 or 12.
-  - Choosing a category shows it in the chart; choosing an amount opens its movements of that month. The choices stay in the link.
-  - A category with no spending this month no longer disappears. A month without spending counts as zero in the average, and the months before the first expense do not count.
-  - The new MCP tool `spending_history` gives an assistant the same figures.
-- **The overview says which spending needs a look** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`):
-  - "To watch" replaces the five biggest categories. A category with a limit appears when a fifth or less is left, or it is over; one without appears when it is more than 20% and at least 20 € above its average. In other currencies the 20 € is 1% of what you usually spend a month in that currency.
-  - Each category says why it is there and opens on `/spending`. With nothing to watch, it says so.
-  - The month's spending shows what you usually spend beside it, per currency: the average of up to 12 complete months.
-
-### Changed
-
-- **The monthly summary notification opens `/spending`** (PR #147, #142) — **Daniel Cózar** (`@dcozargrafia`): the page no longer moves month by month, and the month summed up is its last complete one.
-- **Spent and net on the overview count installments month by month** (PR #148, #143) — **Daniel Cózar** (`@dcozargrafia`): a purchase in installments weighs only each month's share, as on `/spending` and `/budgets`, in past months too. A note under the figures says so in the months that have installments.
-
-### Removed
-
-- **Safe to spend and the monthly target** (PR #146, #141) — **Daniel Cózar** (`@dcozargrafia`):
-  - Budgets no longer opens with "What you can spend today": it holds only the limits per category.
-  - The monthly target is gone from the settings and from the full export, and the saved one is deleted from the database.
-  - The MCP tool `safe_to_spend` is gone. For the cards it listed, use `list_card_cycles`.
-  - The forecast gives the same numbers as before.
-
-### Fixed
-
-- **The "Spread over" hint says what installments do** (PR #150, #149) — **Daniel Cózar** (`@dcozargrafia`): the movement form no longer says that only the budget sees the purchase in parts. The movement keeps its date and amount, and your monthly spending counts only each month's share.
-
-## [0.11.0] - 2026-12-24
-
-### Added
-
-- **Readable titles for bank and imported movements** (PR #136, #131) — **Daniel Cózar** (`@dcozargrafia`):
-  - In the review inbox and the CSV import preview, each row's title can be changed before accepting, and the movement is booked with it.
-  - When a movement comes from a merchant the user already renamed, both screens propose that title; with nothing learned, the bank's text stays.
-  - The bank's text is kept beside the title, so the duplicate check, the category suggestions and the subscription suggestions give the same results whether a title was changed or not.
-  - The `import_transactions` MCP tool takes an optional `statementTitle` per row, the statement's own text when `title` is a name given to it.
-- **Start over without deleting the account** (PR #138, #135) — **Daniel Cózar** (`@dcozargrafia`):
-  - Settings → Data and account has "Start over": it deletes the ledger, the settings, the webhooks and the uploaded files, revokes the bank consents, and goes back to onboarding.
-  - The sign-in, the role, the authorized MCP clients, the bank provider credentials and the devices that get notifications stay, so the only administrator can do it too.
-  - It asks for the password and the email, like deleting the account, and both share one limit of failed attempts.
-
-### Removed
-
-- **Contacts** (PR #139, #130; PR #144, #140) — **Daniel Cózar** (`@dcozargrafia`):
-  - The Contacts screen, its menu entry and every contact picker are gone: recording, importing or reviewing a movement never asks who it was with. A movement says it through its title and the bank's text.
-  - A movement recorded by hand without a title now shows its category where it showed the contact.
-  - The MCP tools `list_contacts`, `get_contact`, `create_contact`, `update_contact` and `delete_contact` are gone. The other tools ignore a contact sent to them: `list_transactions` and `summarize_transactions` filtered by one now answer with every movement.
-  - The movements CSV no longer has the `counterparty` column. The full export no longer has contacts either.
-  - The contacts already saved are deleted from the database. Movements, recurring expenses and expected incomes stay, without their contact. The link between a bill confirmed before this release and its recurring expense is lost.
-
-## [0.10.1] - 2026-12-23
-
-### Fixed
-
-- **No trace of the previous account after switching accounts** (PR #127, #125) — **Daniel Cózar** (`@dcozargrafia`):
-  - Signing out and then in with another account in the same tab no longer shows the first account's balances, movements or settings for a moment. Signing out empties what the app had loaded, and a session that ended another way (it expired, or changed in another tab) is caught before the next screen opens.
-- **A browser stops receiving the previous account's notifications** (PR #128, #126) — **Daniel Cózar** (`@dcozargrafia`):
-  - Signing out turns off that browser's notifications for the account, so the next person on the device sees none of its bills, reminders or monthly summary. Whoever signs in next can turn notifications on there instead of being told the browser belongs to another account, also when the previous session expired without signing out.
-
-## [0.10.0] - 2026-12-21
-
-### Added
-
-- **Monthly summary push** (PR #121, #60) — **Daniel Cózar** (`@dcozargrafia`):
-  - On day 1 of each month, on the user's own clock, one push sums up the month before: what it spent, the change against the month before and the category that rose the most (or the largest when none rose). Tapping it opens `/spending` on that month. A month with no spending sends nothing.
-  - It goes to every signed-up user with notifications on, once per month; the daily run makes room for it only on the first days of a month.
-
-### Changed
-
-- **Charts animate again, and stay still under reduced motion** (PR #120, #62) — **Daniel Cózar** (`@dcozargrafia`):
-  - The balance, forecast and contact charts draw their lines in when they appear and move to their new shape when the range or the comparison changes, with the motion tokens' reveal timing.
-  - With `prefers-reduced-motion` on, they paint their final state at once, and dashed lines keep their dash.
-
-### Security
-
-- **Dependencies past their security advisories** (PR #123, #122) — **Daniel Cózar** (`@dcozargrafia`):
-  - The server runs on Hono 4.13.27 and Seroval 1.6.12, past their advisories on route middleware, form validation, CSRF and page serialization. None of the Hono middleware bypasses was reachable in this app: every protected route kept asking for a session.
-  - Better Auth moves to 1.7.31, with 21 releases of fixes to sessions and OAuth tokens, among them a refresh token granted without `offline_access` that kept working after the user's session ended.
-  - MCP clients may need to authorize again once after the update: access tokens issued before it lack a claim Better Auth now requires.
-
-### Development
-
-- **A summary line per cron job** (PR #119, #108) — **Daniel Cózar** (`@dcozargrafia`):
-  - Each job of the daily run logs one `scheduled.job_summary` line to Workers Logs: the users it handled against its cohort cap, what it processed (guests and rows deleted, bills, transfers, webhook calls, pushes, bank accounts, pages, movements), whether it failed or is off, and how long it took.
-  - Counts and durations only: no amount, name, endpoint or id. The summary is built from what the jobs already return, so the run spends no extra D1 query.
-- **`pnpm format:check` ignores what git ignores** (PR #118, #112) — **Daniel Cózar** (`@dcozargrafia`):
-  - `pnpm format` and `pnpm format:check` now run Prettier on the files git would commit, so local tool state hidden by a nested or global git ignore (`.atl/`, `.claude/settings.local.json`) no longer fails the check on one machine while CI passes.
-- **Vite 8.3.8 and a route guard test** (PR #123, #122) — **Daniel Cózar** (`@dcozargrafia`):
-  - Vite moves past the advisory that let a dev server exposed on the network run remote code.
-  - A test sends every protected API route, with an encoded line break in each part of its path, without a session, and fails if any answers past its guard.
-  - The MCP route no longer passes a key loader through `jwksUrl`: Better Auth now reads the signing keys in-process by default.
-
-## [0.9.0] - 2026-12-20
-
-### Added
-
-- **Pending count on the Movements tab** (PR #116, #61) — **Daniel Cózar** (`@dcozargrafia`):
-  - On mobile, the Movements tab carries how many bank movements wait in the inbox, so the daily review shows without opening the menu.
-
-### Changed
-
-- **Grouped navigation** (PR #116, #61) — **Daniel Cózar** (`@dcozargrafia`):
-  - The desktop rail and the menu group their destinations under *Money* and *Plan*, with Contacts, Admin and Settings at the bottom. Collapsed to icons, a dot on To review says something waits.
-  - Import leaves the navigation: it stays as the button on Movements.
-
-### Fixed
-
-- **"Sync now" tells what it brought, and what the bank has not confirmed yet** (PR #114, #113) — **Daniel Cózar** (`@dcozargrafia`):
-  - The toast counts only the movements new to the inbox, not every one the bank sent again.
-  - A booked movement the bank sends without an id yet (Santander does this for the current day's movements until it assigns them one, usually by the next day) is not stored, and the toast now says it arrives in a later sync.
-  - A sync that found no live consent shows an error instead of "nothing new".
-
 ## Older releases
 
 Earlier releases are kept verbatim under [changelog/archive/](./changelog/archive/):
 
+- [0.12.1](./changelog/archive/0.12.1.md) — 2026-12-26
+- [0.12.0](./changelog/archive/0.12.0.md) — 2026-12-25
+- [0.11.0](./changelog/archive/0.11.0.md) — 2026-12-24
+- [0.10.1](./changelog/archive/0.10.1.md) — 2026-12-23
+- [0.10.0](./changelog/archive/0.10.0.md) — 2026-12-21
+- [0.9.0](./changelog/archive/0.9.0.md) — 2026-12-20
 - [0.8.2](./changelog/archive/0.8.2.md) — 2026-12-19
 - [0.8.1](./changelog/archive/0.8.1.md) — 2026-12-19
 - [0.8.0](./changelog/archive/0.8.0.md) — 2026-12-19
