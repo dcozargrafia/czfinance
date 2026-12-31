@@ -5,6 +5,7 @@ import { requireSession } from '../auth/require-session';
 import { httpPushEffects } from '../push/send-push';
 import { createTransaction, recordTransactionInput } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
+import { firstTransactionDay } from './first-transaction-day';
 import { importTransactions, importTransactionsInput } from './import-transactions';
 import {
   listTransactions,
@@ -25,6 +26,7 @@ export const transactionsRoutes = new Hono<AppEnv>()
   .get('/page', queryParams(listTransactionsPageInput), async (c) =>
     c.json(await listTransactionsPage(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
+  .get('/first-day', async (c) => c.json(await firstTransactionDay(c.var.db, c.var.userId)))
   .get('/summary', queryParams(summarizeTransactionsInput), async (c) =>
     c.json(await summarizeTransactions(c.var.db, c.var.userId, c.var.locale, c.req.valid('query'))),
   )
