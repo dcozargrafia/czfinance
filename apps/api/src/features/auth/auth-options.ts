@@ -1,12 +1,13 @@
 import * as m from '@dqfinance/i18n/messages';
 import type { BetterAuthOptions } from 'better-auth';
 import { admin, anonymous } from 'better-auth/plugins';
-import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
 export const SIGN_UP_PATH = '/sign-up/email';
+export const GUEST_SIGN_IN_PATH = '/sign-in/anonymous';
 
 /** Moves a guest's ledger to the account the guest becomes when it signs up. */
 export type OnGuestLink = (fromUserId: string, toUserId: string) => Promise<void>;
@@ -48,6 +49,8 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
         '/get-session': false,
         '/sign-in/email': { window: 300, max: 10 },
         '/request-password-reset': { window: 3600, max: 5 },
+        // Each one is a new guest with a ledger of its own.
+        [GUEST_SIGN_IN_PATH]: { window: 3600, max: 20 },
         // A code short enough to guess in a few thousand tries stays out of reach.
         [SIGN_UP_PATH]: { window: 3600, max: 10 },
       },
@@ -57,8 +60,15 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     // The OAuth provider issues tokens through /oauth2/token; the session JWT endpoint is not needed.
-    disabledPaths: ['/token'],
+    // A guest is deleted when it signs up, or by the daily run, which removes its files too.
+    disabledPaths: ['/token', '/delete-anonymous-user'],
   }) satisfies BetterAuthOptions;
+
+/**
+ * What a super_admin may do through Better Auth's admin routes: what the console at `/admin` offers and
+ * nothing else. A permission added here opens its routes on every instance (`admin-role.test.ts` lists them).
+ */
+const superAdminRole = defaultAc.newRole({ user: ['list', 'set-role', 'ban'] });
 
 /** The role and the guest flag: the plugins that put fields on the user a session returns. */
 export const userPlugins = (onGuestLink?: OnGuestLink) =>
@@ -67,7 +77,7 @@ export const userPlugins = (onGuestLink?: OnGuestLink) =>
       defaultRole: 'user',
       adminRoles: ['super_admin'],
       roles: {
-        super_admin: adminAc,
+        super_admin: superAdminRole,
         user: userAc,
       },
     }),

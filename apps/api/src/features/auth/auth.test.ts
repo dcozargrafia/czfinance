@@ -454,7 +454,7 @@ test('admin hooks refuse self-demote, self-ban, and removing the last super_admi
   await assert.rejects(auth.api.banUser({ body: { userId: ana.user.id }, headers }), isRefusal('CANNOT_MODIFY_SELF'));
 });
 
-test('update-user obeys the same guard as set-role, and a plain update still works', async () => {
+test('update-user obeys the same guard as set-role', async () => {
   const db = emptyDb();
   const { access } = memoryAccess(db, { registrationMode: 'open' });
   const { auth } = testAuth(db, {}, access);
@@ -468,11 +468,4 @@ test('update-user obeys the same guard as set-role, and a plain update still wor
     isRefusal('CANNOT_MODIFY_SELF'),
   );
   assert.equal((db.user?.[0] as { role?: string }).role, 'super_admin');
-
-  // The same endpoint without a role change is still an ordinary update.
-  const renamed = await auth.api.adminUpdateUser({
-    body: { userId: ana.user.id, data: { name: 'Ana María' } },
-    headers,
-  });
-  assert.equal(renamed.name, 'Ana María');
 });

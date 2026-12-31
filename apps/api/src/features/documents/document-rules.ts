@@ -1,6 +1,9 @@
 /** Upload rules: PDF and common images, up to 10 MB. */
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
+/** What a guest may keep, all its files together: enough to try the feature. An account has no such limit. */
+export const GUEST_DOCUMENT_LIMIT = { files: 5, bytes: 10 * 1024 * 1024 };
+
 export const DOCUMENT_CONTENT_TYPES = [
   'application/pdf',
   'image/jpeg',

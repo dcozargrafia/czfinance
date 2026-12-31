@@ -13,8 +13,8 @@ test('uploadDocument cleans up R2 object best-effort when D1 insert fails', asyn
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
 
-  // Drop the document table so the D1 insert throws after bucket.put succeeds.
-  sqlite.exec(`drop table document`);
+  // The D1 insert throws after bucket.put succeeds.
+  sqlite.exec(`create trigger refuse before insert on document begin select raise(abort, 'no'); end`);
 
   const stored = new Set<string>();
   const deleted: string[] = [];

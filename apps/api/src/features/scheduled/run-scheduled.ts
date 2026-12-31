@@ -2,11 +2,15 @@ import { and, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-or
 import type { Db } from '../../db';
 import { log } from '../../shared/log';
 import { session, user } from '../auth/auth.schema';
+import { notBanned } from '../auth/not-banned';
 import { expiringConsentCohort, remindExpiringConsents } from '../bank-sync/remind-expiring-consents';
 import { bankSyncSecret } from '../bank-sync/save-credentials';
 import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts';
 import { inSummaryWindow } from '../spending/monthly-summary';
 import { monthlySummaryCohort, sendMonthlySummary } from '../spending/send-monthly-summary';
+import { deleteStoredFiles } from '../documents/delete-stored-files';
+import type { DocumentBucket } from '../documents/document-bucket';
+import { document } from '../documents/document.schema';
 import type { PushConfig } from '../push/push-config';
 import type { PushOutcome } from '../push/send-push';
 import { pushSubscription } from '../push/push-subscription.schema';
@@ -71,18 +75,24 @@ export function cohortSizes(summaryDay: boolean) {
  * consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
  * movements reach the review inbox without the user doing anything. In the first week of a month it
  * last sends each user with a push device the summary of the month before (#60). A guest, a bill check, a reminder or
- * a bank account that fails is logged, and the rest still run. Without the instance secret bank sync is
+ * a bank account that fails is logged, and the rest still run. A banned user is in none of the cohorts, and
+ * what it is owed stays unmarked, so it goes out once the ban ends. Without the instance secret bank sync is
  * off (S2), and without the push keys no reminder leaves the Worker; so a user who never configured a
  * bank sees no behavior change (S1).
  */
 export async function runScheduled(
   db: Db,
   now = new Date(),
-  options: { bankSecret?: string; push?: PushConfig | null } = {},
+  options: { bankSecret?: string; push?: PushConfig | null; documents?: DocumentBucket<string | string[]> } = {},
 ) {
   try {
-    await job('guest_cleanup', { guests: 0, rows: 0 }, async (summary) => {
-      Object.assign(summary, await deleteAbandonedGuests(db, now));
+    await job('guest_cleanup', { guests: 0, rows: 0, files: 0, filesLeft: 0 }, async (summary) => {
+      const { fileKeys, ...deleted } = await deleteAbandonedGuests(db, now);
+      Object.assign(summary, deleted, { files: fileKeys.length });
+      if (fileKeys.length === 0) return;
+      summary.filesLeft = options.documents ? await deleteStoredFiles(options.documents, fileKeys) : fileKeys.length;
+      if (summary.filesLeft > 0)
+        log.error('scheduled.guest_files_left', { job: 'guest_cleanup', count: summary.filesLeft });
     });
   } catch (error) {
     log.error('scheduled.guest_delete_failed', { job: 'guest_cleanup', error });
@@ -93,7 +103,7 @@ export async function runScheduled(
   const sizes = cohortSizes(summaryDay);
 
   await job('due_bills', { cap: sizes.reminders, users: 0, failedUsers: 0, ...dueCounts() }, async (summary) => {
-    const candidates = await reminderCohort(db, day, sizes.reminders, options.push);
+    const candidates = await reminderCohort(db, { day, size: sizes.reminders, now }, options.push);
     summary.users = candidates.length;
     for (const { userId, ...settings } of candidates) {
       try {
@@ -232,7 +242,11 @@ function addPush(summary: ReturnType<typeof pushCounts>, push: PushOutcome) {
  * Today's bill reminders: the users who asked for one and can be reached by an active hook or, when
  * push is configured, a push device, rotated daily so a cohort smaller than the list reaches everyone.
  */
-function reminderCohort(db: Db, day: number, size: number, push: PushConfig | null | undefined) {
+function reminderCohort(
+  db: Db,
+  { day, size, now }: { day: number; size: number; now: Date },
+  push: PushConfig | null | undefined,
+) {
   const count = sql`count(*) over ()`;
   const position = sql`row_number() over (order by ${userSettings.userId}) - 1`;
   const webhookCohort = inArray(
@@ -256,7 +270,12 @@ function reminderCohort(db: Db, day: number, size: number, push: PushConfig | nu
       .from(userSettings)
       .innerJoin(user, eq(user.id, userSettings.userId))
       .where(
-        and(gt(userSettings.reminderLeadDays, 0), or(eq(user.isAnonymous, false), isNull(user.isAnonymous)), reachable),
+        and(
+          gt(userSettings.reminderLeadDays, 0),
+          or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
+          notBanned(now),
+          reachable,
+        ),
       )
       // Advance the window daily rather than permanently skipping users beyond the first batch.
       .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)
@@ -270,8 +289,10 @@ function reminderCohort(db: Db, day: number, size: number, push: PushConfig | nu
  * when it is past its retention and no session of it was renewed within it; a guest still using the app keeps
  * its ledger. The cascade from the user row alone fails: a `restrict` foreign key rejects deleting a row
  * that a child still references, and the cascade does not order the children first. `deleteOwnedRows`
- * removes the guest-owned tables in reverse, then the auth rows, then the user rows. It returns how many
- * guests and rows went, read from the batch's own answer.
+ * removes the guest-owned tables in reverse, then the auth rows, then the user rows. The batch first reads
+ * the keys of the files those guests stored: it is the same transaction, so they are the files of the rows
+ * it deletes, and a file goes only once its row is gone. It returns the keys, and how many guests and rows
+ * went, read from the batch's own answer.
  */
 async function deleteAbandonedGuests(db: Db, now: Date) {
   const cutoff = guestCutoff(now);
@@ -290,8 +311,15 @@ async function deleteAbandonedGuests(db: Db, now: Date) {
         ),
       ),
     );
-  const results = await db.batch(deleteOwnedRows(db, abandoned));
+  const [files, ...results] = await db.batch([
+    db.select({ key: document.r2Key }).from(document).where(inArray(document.userId, abandoned)),
+    ...deleteOwnedRows(db, abandoned),
+  ]);
   // The last statement deletes the user rows: its changes are the guests, the sum is every row.
   const changes = results.map((result) => (result as { meta: { changes: number } }).meta.changes);
-  return { guests: changes.at(-1) ?? 0, rows: changes.reduce((total, rows) => total + rows, 0) };
+  return {
+    guests: changes.at(-1) ?? 0,
+    rows: changes.reduce((total, rows) => total + rows, 0),
+    fileKeys: files.map(({ key }) => key),
+  };
 }

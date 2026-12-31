@@ -3,6 +3,8 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
 import { log } from '../../shared/log';
+import { user } from '../auth/auth.schema';
+import { notBanned } from '../auth/not-banned';
 import { bankAccountLink } from './bank-account-link.schema';
 import { bankConnection } from './bank-connection.schema';
 import { bankCredential } from './bank-credential.schema';
@@ -235,23 +237,30 @@ export async function bankSyncCohort(db: Db, { day, size, now }: { day: number; 
   return db
     .select({ userId: bankCredential.userId })
     .from(bankCredential)
+    .innerJoin(user, eq(user.id, bankCredential.userId))
     .where(
-      exists(
-        db
-          .select({ id: bankAccountLink.id })
-          .from(bankAccountLink)
-          .innerJoin(
-            bankConnection,
-            and(eq(bankConnection.id, bankAccountLink.connectionId), eq(bankConnection.userId, bankAccountLink.userId)),
-          )
-          .where(
-            and(
-              eq(bankAccountLink.userId, bankCredential.userId),
-              isNotNull(bankAccountLink.productId),
-              eq(bankConnection.status, 'active'),
-              or(isNull(bankConnection.validUntil), gt(bankConnection.validUntil, now)),
+      and(
+        notBanned(now),
+        exists(
+          db
+            .select({ id: bankAccountLink.id })
+            .from(bankAccountLink)
+            .innerJoin(
+              bankConnection,
+              and(
+                eq(bankConnection.id, bankAccountLink.connectionId),
+                eq(bankConnection.userId, bankAccountLink.userId),
+              ),
+            )
+            .where(
+              and(
+                eq(bankAccountLink.userId, bankCredential.userId),
+                isNotNull(bankAccountLink.productId),
+                eq(bankConnection.status, 'active'),
+                or(isNull(bankConnection.validUntil), gt(bankConnection.validUntil, now)),
+              ),
             ),
-          ),
+        ),
       ),
     )
     .orderBy(sql`((${position}) - ${day * size} % ${count} + ${count}) % ${count}`)

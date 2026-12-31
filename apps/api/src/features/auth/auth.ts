@@ -7,7 +7,7 @@ import { resolveLocale } from '../../shared/locale.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
-import { sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
+import { GUEST_SIGN_IN_PATH, sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
 import {
@@ -55,7 +55,6 @@ const RESET_PASSWORD_PAGE = '/reset-password';
 const AUTHORIZE_PATH = '/oauth2/authorize';
 
 const SIGN_IN_PATH = '/sign-in/email';
-const ANONYMOUS_SIGN_IN_PATH = '/sign-in/anonymous';
 const ADMIN_MUTATION_PATHS = new Set([
   '/admin/set-role',
   '/admin/ban-user',
@@ -121,7 +120,7 @@ function createHooks(
       }
     }
 
-    if (ctx.path === ANONYMOUS_SIGN_IN_PATH && access) {
+    if (ctx.path === GUEST_SIGN_IN_PATH && access) {
       const policy = await access.getInstancePolicy();
       if (!policy.demoEnabled) {
         const locale = resolveLocale(ctx.request?.headers.get('accept-language'));

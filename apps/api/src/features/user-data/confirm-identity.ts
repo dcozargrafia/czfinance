@@ -1,8 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError } from '../../shared/errors';
 import { account, rateLimit, user } from '../auth/auth.schema';
+import { countAttempt } from '../auth/count-attempt';
 
 /** What the user types before an action that cannot be undone: their password and their own email. */
 export const confirmIdentityInput = z.object({
@@ -12,8 +13,7 @@ export const confirmIdentityInput = z.object({
 
 export type ConfirmIdentityInput = z.infer<typeof confirmIdentityInput>;
 
-const IDENTITY_MAX_ATTEMPTS = 5;
-const IDENTITY_WINDOW_MS = 60 * 60 * 1000;
+const IDENTITY_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
 
 /**
  * The `rate_limit` key for a user's failed password checks. Deleting the account and starting over
@@ -47,27 +47,9 @@ export async function confirmIdentity(
     throw new AppError('email_confirmation_mismatch', 400);
   }
 
-  // Count the attempt before verifying, in one statement: concurrent requests serialize on the
-  // row, so no burst can evaluate more than the hourly cap, and the upsert cannot race an insert.
+  // Counted before verifying, so no burst can evaluate more passwords than the hourly cap.
   const key = identityRateLimitKey(userId);
-  const now = Date.now();
-  const windowStart = now - IDENTITY_WINDOW_MS;
-  const attempt = await db
-    .insert(rateLimit)
-    .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: now })
-    .onConflictDoUpdate({
-      target: rateLimit.key,
-      set: {
-        count: sql<number>`case when ${rateLimit.lastRequest} <= ${windowStart} then 1 else ${rateLimit.count} + 1 end`,
-        lastRequest: now,
-      },
-      // Nobody new counts once the window holds the cap: a refused attempt leaves the row alone,
-      // so hammering the endpoint never extends the lockout.
-      setWhere: sql`${rateLimit.lastRequest} <= ${windowStart} or ${rateLimit.count} < ${IDENTITY_MAX_ATTEMPTS}`,
-    })
-    .returning({ count: rateLimit.count })
-    .get();
-  if (!attempt) throw new AppError('rate_limited', 429);
+  if (!(await countAttempt(db, key, IDENTITY_LIMIT))) throw new AppError('rate_limited', 429);
 
   const credential = await db
     .select({ password: account.password })
