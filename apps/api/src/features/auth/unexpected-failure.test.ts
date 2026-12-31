@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { test } from 'node:test';
 import { createTestApp } from '../../test/app.ts';
+import { logged } from '../../test/logged.ts';
 import '../../test/ts-imports.ts';
 
 const { createInvite } = await import('../admin/invites.ts');
@@ -14,18 +15,6 @@ const post = (body: object) => ({
   headers: { 'content-type': 'application/json', origin: ORIGIN },
   body: JSON.stringify(body),
 });
-
-/** Runs something and returns what it answered with every line written to the console meanwhile. */
-async function logged<T>(run: () => T | Promise<T>) {
-  const mocks = (['log', 'warn', 'error'] as const).map((level) => mock.method(console, level, () => {}));
-  try {
-    const result = await run();
-    const calls = mocks.flatMap(({ mock: { calls } }) => calls.map((call) => call.arguments as unknown[]));
-    return { result, lines: calls.map((args) => args.map(String).join(' ')) };
-  } finally {
-    for (const { mock: method } of mocks) method.restore();
-  }
-}
 
 const signIn = (app: ReturnType<typeof createTestApp>, email: string) =>
   app.request('/api/auth/sign-in/email', post({ email, password: PASSWORD }));
