@@ -72,6 +72,7 @@ export const ERROR_CODES = [
   'document_not_found',
   'document_type_not_allowed',
   'document_too_large',
+  'guest_document_limit',
   'pocket_parent_required',
   'pocket_type_required',
   'pocket_parent_invalid',

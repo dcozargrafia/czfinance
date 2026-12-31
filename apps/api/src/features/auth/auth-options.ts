@@ -7,6 +7,7 @@ import { resolveLocale } from '../../shared/locale.ts';
 const DAY_SECONDS = 24 * 60 * 60;
 
 export const SIGN_UP_PATH = '/sign-up/email';
+export const GUEST_SIGN_IN_PATH = '/sign-in/anonymous';
 
 /** Moves a guest's ledger to the account the guest becomes when it signs up. */
 export type OnGuestLink = (fromUserId: string, toUserId: string) => Promise<void>;
@@ -48,6 +49,8 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
         '/get-session': false,
         '/sign-in/email': { window: 300, max: 10 },
         '/request-password-reset': { window: 3600, max: 5 },
+        // Each one is a new guest with a ledger of its own.
+        [GUEST_SIGN_IN_PATH]: { window: 3600, max: 20 },
         // A code short enough to guess in a few thousand tries stays out of reach.
         [SIGN_UP_PATH]: { window: 3600, max: 10 },
       },
@@ -57,7 +60,8 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     // The OAuth provider issues tokens through /oauth2/token; the session JWT endpoint is not needed.
-    disabledPaths: ['/token'],
+    // A guest is deleted when it signs up, or by the daily run, which removes its files too.
+    disabledPaths: ['/token', '/delete-anonymous-user'],
   }) satisfies BetterAuthOptions;
 
 /**

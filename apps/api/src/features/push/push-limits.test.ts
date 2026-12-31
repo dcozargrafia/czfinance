@@ -35,7 +35,7 @@ test('a redirect is a failed push: it is not followed, and the device stays', as
 
   assert.deepEqual((await deliver(1)).outcome, { sent: 0, failed: 1, gone: 0 });
   assert.equal(fetch.mock.callCount(), 1);
-  assert.equal(fetch.mock.calls[0]!.arguments[1].redirect, 'manual');
+  assert.equal(fetch.mock.calls[0]!.arguments[1]!.redirect, 'manual');
   assert.equal(devices(), 1);
 });
 

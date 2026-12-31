@@ -8,6 +8,9 @@ import { bankSyncSecret } from '../bank-sync/save-credentials';
 import { bankSyncCohort, syncBankAccounts } from '../bank-sync/sync-bank-accounts';
 import { inSummaryWindow } from '../spending/monthly-summary';
 import { monthlySummaryCohort, sendMonthlySummary } from '../spending/send-monthly-summary';
+import { deleteStoredFiles } from '../documents/delete-stored-files';
+import type { DocumentBucket } from '../documents/document-bucket';
+import { document } from '../documents/document.schema';
 import type { PushConfig } from '../push/push-config';
 import type { PushOutcome } from '../push/send-push';
 import { pushSubscription } from '../push/push-subscription.schema';
@@ -80,11 +83,16 @@ export function cohortSizes(summaryDay: boolean) {
 export async function runScheduled(
   db: Db,
   now = new Date(),
-  options: { bankSecret?: string; push?: PushConfig | null } = {},
+  options: { bankSecret?: string; push?: PushConfig | null; documents?: DocumentBucket<string | string[]> } = {},
 ) {
   try {
-    await job('guest_cleanup', { guests: 0, rows: 0 }, async (summary) => {
-      Object.assign(summary, await deleteAbandonedGuests(db, now));
+    await job('guest_cleanup', { guests: 0, rows: 0, files: 0, filesLeft: 0 }, async (summary) => {
+      const { fileKeys, ...deleted } = await deleteAbandonedGuests(db, now);
+      Object.assign(summary, deleted, { files: fileKeys.length });
+      if (fileKeys.length === 0) return;
+      summary.filesLeft = options.documents ? await deleteStoredFiles(options.documents, fileKeys) : fileKeys.length;
+      if (summary.filesLeft > 0)
+        log.error('scheduled.guest_files_left', { job: 'guest_cleanup', count: summary.filesLeft });
     });
   } catch (error) {
     log.error('scheduled.guest_delete_failed', { job: 'guest_cleanup', error });
@@ -281,8 +289,10 @@ function reminderCohort(
  * when it is past its retention and no session of it was renewed within it; a guest still using the app keeps
  * its ledger. The cascade from the user row alone fails: a `restrict` foreign key rejects deleting a row
  * that a child still references, and the cascade does not order the children first. `deleteOwnedRows`
- * removes the guest-owned tables in reverse, then the auth rows, then the user rows. It returns how many
- * guests and rows went, read from the batch's own answer.
+ * removes the guest-owned tables in reverse, then the auth rows, then the user rows. The batch first reads
+ * the keys of the files those guests stored: it is the same transaction, so they are the files of the rows
+ * it deletes, and a file goes only once its row is gone. It returns the keys, and how many guests and rows
+ * went, read from the batch's own answer.
  */
 async function deleteAbandonedGuests(db: Db, now: Date) {
   const cutoff = guestCutoff(now);
@@ -301,8 +311,15 @@ async function deleteAbandonedGuests(db: Db, now: Date) {
         ),
       ),
     );
-  const results = await db.batch(deleteOwnedRows(db, abandoned));
+  const [files, ...results] = await db.batch([
+    db.select({ key: document.r2Key }).from(document).where(inArray(document.userId, abandoned)),
+    ...deleteOwnedRows(db, abandoned),
+  ]);
   // The last statement deletes the user rows: its changes are the guests, the sum is every row.
   const changes = results.map((result) => (result as { meta: { changes: number } }).meta.changes);
-  return { guests: changes.at(-1) ?? 0, rows: changes.reduce((total, rows) => total + rows, 0) };
+  return {
+    guests: changes.at(-1) ?? 0,
+    rows: changes.reduce((total, rows) => total + rows, 0),
+    fileKeys: files.map(({ key }) => key),
+  };
 }

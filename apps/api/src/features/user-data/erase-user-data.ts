@@ -4,17 +4,9 @@ import type { Db } from '../../db';
 import { log } from '../../shared/log';
 import { bankConnection } from '../bank-sync/bank-connection.schema';
 import { revokeStoredSession } from '../bank-sync/revoke-session';
+import { deleteStoredFiles } from '../documents/delete-stored-files';
 import type { DocumentBucket } from '../documents/document-bucket';
 import { document } from '../documents/document.schema';
-
-/** R2 deletes at most 1000 keys per call. */
-const R2_DELETE_CHUNK = 1000;
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
 
 export type EraseDeps = {
   documents: DocumentBucket<string | string[]>;
@@ -55,11 +47,6 @@ export async function eraseUserData(
 
   await db.batch(statements);
 
-  for (const keys of chunk(r2Keys, R2_DELETE_CHUNK)) {
-    try {
-      await deps.documents.delete(keys);
-    } catch (error) {
-      log.error('user_data.documents_delete_failed', { count: keys.length, error });
-    }
-  }
+  const left = await deleteStoredFiles(deps.documents, r2Keys);
+  if (left > 0) log.error('user_data.documents_delete_failed', { count: left });
 }
