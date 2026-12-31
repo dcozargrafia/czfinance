@@ -144,6 +144,7 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 No tool covers these writes; every other one is reachable through the tools above:
 
 - **Setup and the account:** onboarding and the demo data, changing settings, push notifications on a device, starting over or deleting the account, and the instance's administration.
+- **Correcting an opening balance** (#252): the screen announces today's balance first; `list_balance_adjustments` says which adjustment is the opening.
 - **Closing:** closing, reopening or deleting an account, cash wallet or card; `list_accounts` says which are closed.
 - **Files:** uploading and downloading them.
 - **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).

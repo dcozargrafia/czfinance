@@ -55,18 +55,13 @@ export function isOpening(
 }
 
 /**
- * The same ledger with the past worked back from each opening balance. Replayed as it is, a balance
- * starts from 0 and steps to the opening on its date, so movements imported later but dated before it
- * show a past the account never had. Here the balance starts from what the opening had to add: the
- * observed balance minus everything dated before it.
- *
- * The observation stays on its date and adds nothing there, so from it on every balance is the same
- * as without this (design D2). With an older observation recorded later, the past works back from
- * that one: it is the earliest balance known.
+ * The opening of every balance that has one: the adjustment its past works back from. It is the earliest
+ * dated one, which may not be the marked one: an older observation recorded later is the earliest balance
+ * known. The one rule for it, so the history, the list and the correction can never disagree.
  */
-export function workBackOpenings(ledger: Ledger): Ledger {
+export function openingAdjustments<A extends Adjustment>(ledger: Ledger & { adjustments: A[] }): Set<A> {
   const { balanceOf } = ledgerKeys(ledger);
-  const earliest = new Map<string, Adjustment>();
+  const earliest = new Map<string, A>();
   const opened = new Set<string>();
   for (const adjustment of ledger.adjustments) {
     const key = balanceOf(adjustment, adjustment.currency);
@@ -74,7 +69,20 @@ export function workBackOpenings(ledger: Ledger): Ledger {
     const known = earliest.get(key);
     if (!known || adjustment.adjustedAt < known.adjustedAt) earliest.set(key, adjustment);
   }
-  const anchors = new Set([...earliest].filter(([key]) => opened.has(key)).map(([, adjustment]) => adjustment));
+  return new Set([...earliest].filter(([key]) => opened.has(key)).map(([, adjustment]) => adjustment));
+}
+
+/**
+ * The same ledger with the past worked back from each opening balance. Replayed as it is, a balance
+ * starts from 0 and steps to the opening on its date, so movements imported later but dated before it
+ * show a past the account never had. Here the balance starts from what the opening had to add: the
+ * observed balance minus everything dated before it.
+ *
+ * The observation stays on its date and adds nothing there, so from it on every balance is the same
+ * as without this (design D2).
+ */
+export function workBackOpenings(ledger: Ledger): Ledger {
+  const anchors: Set<Adjustment> = openingAdjustments(ledger);
   if (anchors.size === 0) return ledger;
 
   const { effects } = walk(ledger);
