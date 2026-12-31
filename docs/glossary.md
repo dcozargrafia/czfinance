@@ -5,7 +5,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | Term | Meaning |
 | --- | --- |
 | **Bank** (Banco) | A financial institution the user has accounts with. |
-| **Bank account** (Cuenta bancaria) | The user's contract with a bank. Groups products. |
+| **Bank account** (Cuenta bancaria) | The user's contract with a bank. Groups products. It holds no money itself, so it is not a **source**. |
 | **Product** (Producto) | A savings, checking, payroll, or investment product inside a bank account. Holds money in one currency. A **source**. |
 | **Bank connection** (Conexión bancaria) | A bank the user authorized through their own Enable Banking application, with the consent's expiry and the accounts it shares. A **bank account link** is one of those accounts, mapped to a **product** or left unmapped (then it is never fetched). The link's identity is the bank's `identification_hash`, so a reconnect keeps the mapping. |
 | **Review inbox** (Por revisar) | The staged bank movements (`bank_sync_row`) waiting for the user: nothing is in the ledger until they are accepted. Accepting books them as **transactions**; dismissing leaves them out for good. Deleting an accepted movement, or the transfer it was converted into, sends its charge back here. A **suggested pair** is the two halves of one transfer between the user's own accounts — an expense and an income of the same amount and currency, on two different accounts, booked within a day of each other — offered so accepting it writes one **transfer** instead of an income and an expense (D3). |
@@ -15,7 +15,7 @@ Domain terms used in code, docs, and reviews. Code uses the English term; the Sp
 | **Yield payout** (Pago del rendimiento) | How often a product's interest is paid: daily or monthly. The rate is the same either way. |
 | **Cash wallet** (Efectivo) | Physical money the user holds, in one currency. A **source**. |
 | **Card** (Tarjeta) | A debit card (spends from its product) or a credit card (has its own debt). A **source**. Carries a brand, an interest rate with its period (MV = monthly, EA = annual), and a presentation color. |
-| **Source** (Fuente) | Where money moves from or to: a product, a cash wallet, or a card. Stored as three nullable foreign keys with exactly one set. |
+| **Source** (Cuenta) | Where money moves from or to: a product, a cash wallet, or a card. Stored as three nullable foreign keys with exactly one set. The app shows it as "Account" / "Cuenta"; "source" stays in the code, the API, the MCP tools and the database, where "account" would be confused with a **bank account**. |
 | **Closed source** (Cerrada) | An account, cash wallet or card the user no longer uses. It keeps its history and its place in past figures, takes no new movements, and can be reopened (D17). |
 | **Balance** (Saldo) | Money in a product or cash wallet. Always computed from movements. |
 | **Debt** (Deuda) | What is owed on a credit card, per currency. Always computed. |
