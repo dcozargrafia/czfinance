@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatDate, formatDay, isoToDay } from '#/shared/dates';
 import { currentLocale, m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
@@ -38,16 +38,20 @@ import { useDeleteTransaction, type Transaction } from './transactions-api';
 /**
  * One movement in full, opened from its row. Edit swaps the details for the prefilled form in the
  * same sheet; delete asks first. The fee and FX entries of a transfer only show their details.
+ * `onSelect`, in a list where rows can be picked, starts picking from this one.
  */
 export function TransactionDetailDialog({
   transaction,
   trigger,
+  onSelect,
 }: {
   transaction: Transaction;
   trigger: React.ReactNode;
+  onSelect?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const isSelecting = useRef(false);
   const title = transaction.title || transaction.category.name;
 
   return (
@@ -59,7 +63,16 @@ export function TransactionDetailDialog({
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+      <DialogContent
+        className="max-h-[92dvh] overflow-y-auto"
+        // Only once the sheet has gone: it would take the focus back to its trigger, which goes with the mode.
+        onCloseAutoFocus={(event) => {
+          if (!isSelecting.current) return;
+          isSelecting.current = false;
+          event.preventDefault();
+          onSelect?.();
+        }}
+      >
         <DialogHeader>
           {/* A bank text with no spaces breaks too, instead of widening the sheet. */}
           <DialogTitle className="wrap-anywhere">{editing ? m.transactions_edit() : title}</DialogTitle>
@@ -72,6 +85,13 @@ export function TransactionDetailDialog({
             transaction={transaction}
             onEdit={() => setEditing(true)}
             onDeleted={() => setOpen(false)}
+            onSelect={
+              onSelect &&
+              (() => {
+                isSelecting.current = true;
+                setOpen(false);
+              })
+            }
           />
         )}
       </DialogContent>
@@ -83,10 +103,12 @@ function TransactionDetails({
   transaction,
   onEdit,
   onDeleted,
+  onSelect,
 }: {
   transaction: Transaction;
   onEdit: () => void;
   onDeleted: () => void;
+  onSelect?: () => void;
 }) {
   const { sources } = useSources();
   const closed = findSource(sources, sourceKey(transaction.source))?.closed ?? false;
@@ -95,6 +117,11 @@ function TransactionDetails({
     [m.label_source(), sourceLabel(transaction.source)],
     [m.label_category(), transaction.category.name],
   ];
+  const select = onSelect && (
+    <Button variant="ghost" onClick={onSelect}>
+      {m.transactions_select()}
+    </Button>
+  );
   const foreign = transaction.primaryAmount !== null && transaction.primaryCurrency !== null;
   if (transaction.installmentMonths) {
     details.push([m.transaction_installments_label(), installmentText(transaction, transaction.installmentMonths)]);
@@ -143,9 +170,13 @@ function TransactionDetails({
         <p className="text-sm text-muted-foreground">{m.transactions_closed_source()}</p>
       )}
       {transaction.transferId ? (
-        <p className="text-sm text-muted-foreground">{m.transactions_from_transfer()}</p>
+        <>
+          <p className="text-sm text-muted-foreground">{m.transactions_from_transfer()}</p>
+          {select && <div className="flex justify-end">{select}</div>}
+        </>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
+          {select}
           {!closed && <DeleteTransactionButton transaction={transaction} onDeleted={onDeleted} />}
           {!closed && convertible(transaction) && (
             <ConvertToTransferDialog
