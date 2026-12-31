@@ -17,8 +17,8 @@ export function useReturnScroll(
   restartRef: RefObject<() => void>,
 ) {
   const router = useRouter();
-  // The saved position is read as this renders, so each new page has to render it.
-  useLocation({ select: ({ pathname }) => pathname });
+  // The saved position is read as this renders, so each new place has to render it.
+  useLocation();
   // None for a page opened for the first time: the router takes it to its top.
   const saved = useElementScrollRestoration({ id: PAGE_AREA_ID })?.scrollY;
   const savedRef = useRef(saved);
@@ -53,14 +53,20 @@ export function useReturnScroll(
     };
 
     arrive();
-    // A change of search params on the same page is a filter, which leaves the page where it is.
-    const unsubscribe = router.subscribe('onRendered', ({ pathChanged }) => pathChanged && arrive());
+    // Back can lead to another list of the same page. Any other change of search params on it is a filter,
+    // which leaves the page where it is, or a new place, which the router takes to its top.
+    let isReturn = false;
+    const unsubscribeHistory = router.history.subscribe(({ action }) => {
+      isReturn = action.type !== 'PUSH' && action.type !== 'REPLACE';
+    });
+    const unsubscribe = router.subscribe('onRendered', ({ pathChanged }) => (pathChanged || isReturn) && arrive());
     const observer = new ResizeObserver(approach);
     observer.observe(content);
     window.addEventListener('scroll', hideStep, true);
     for (const type of TAKE_OVER) window.addEventListener(type, takeOver, { passive: true, capture: true });
     return () => {
       unsubscribe();
+      unsubscribeHistory();
       observer.disconnect();
       window.removeEventListener('scroll', hideStep, true);
       for (const type of TAKE_OVER) window.removeEventListener(type, takeOver, { capture: true });
