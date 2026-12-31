@@ -9,8 +9,10 @@ import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
-vi.mock('#/features/transfers/edit-transfer-dialog', () => ({ EditTransferDialog: () => null }));
-vi.mock('#/features/transfers/new-transfer-dialog', () => ({ NewTransferDialog: () => null }));
+vi.mock('#/features/transfers/new-transfer-dialog', () => ({
+  NewTransferDialog: () => null,
+  TransferForm: () => null,
+}));
 
 const TRANSFER: Transfer = {
   id: 'transfer',
@@ -47,6 +49,7 @@ async function askToDelete(bankCharges: Transfer['bankCharges']) {
       </AppUiStrings>
     </QueryClientProvider>,
   );
+  fireEvent.click(await screen.findByRole('button', { name: /Openbank.*Santander/ }));
   fireEvent.click(await screen.findByRole('button', { name: m.action_delete() }));
   return { invalidate, question: screen.getByRole('alertdialog').textContent };
 }
