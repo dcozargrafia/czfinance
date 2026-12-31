@@ -711,7 +711,7 @@
   "adjustment_difference": "Difference {amount}",
   "opening_correct": "Correct",
   "opening_correct_title": "Correct the opening balance",
-  "opening_correct_description": "The balances before that day are worked out again. Your movements and your other adjustments stay as they are.",
+  "opening_correct_description": "The history of this balance is worked out again. Your movements and your other adjustments stay as they are.",
   "opening_balance_on": "Real balance on {date}",
   "opening_debt_on": "Real debt on {date}",
   "opening_today_stays": "Today's balance stays at {amount}. Only past balances change.",

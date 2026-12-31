@@ -729,7 +729,7 @@
   "adjustment_difference": "Diferencia {amount}",
   "opening_correct": "Corregir",
   "opening_correct_title": "Corregir el saldo inicial",
-  "opening_correct_description": "Los saldos anteriores a ese día se calculan de nuevo. Tus movimientos y los demás ajustes no cambian.",
+  "opening_correct_description": "El historial de este saldo se calcula de nuevo. Tus movimientos y los demás ajustes no cambian.",
   "opening_balance_on": "Saldo real el {date}",
   "opening_debt_on": "Deuda real el {date}",
   "opening_today_stays": "El saldo de hoy sigue en {amount}. Solo cambian los saldos anteriores.",

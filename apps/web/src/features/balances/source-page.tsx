@@ -26,6 +26,7 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Skeleton } from '@dqfinance/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
+import { useSourceAdjustments } from './adjustments-api';
 import { BalanceAdjustments } from './balance-adjustments';
 import { BalanceChart } from './balance-chart';
 import { useBalances } from '#/features/accounts/balances-api';
@@ -49,6 +50,7 @@ export function SourcePage({ type, id }: SourceRef) {
   const accounts = useAccounts();
   const [months, setMonths] = useState<'6' | '12'>('6');
   const recent = useTransactions({ limit: 20, sourceType: type, sourceId: id });
+  const adjustments = useSourceAdjustments({ type, id });
 
   // A debit card is not in the balances view, so its page waits for the accounts tree to find it.
   if (isLoading(balances) || (type === 'card' && isLoading(accounts))) {
@@ -316,7 +318,7 @@ export function SourcePage({ type, id }: SourceRef) {
       </Section>
 
       {/* A debit card has no balance of its own: the corrections are on its product's page. */}
-      {!spendsFrom && <BalanceAdjustments source={ref} closed={closedAt !== null} />}
+      {!spendsFrom && <BalanceAdjustments adjustments={adjustments} closed={closedAt !== null} />}
 
       <SourceDocuments source={ref} />
     </Sections>

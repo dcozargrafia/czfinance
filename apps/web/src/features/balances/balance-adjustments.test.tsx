@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@dqfinance/i18n/runtime';
 import { m } from '#/shared/i18n';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
+import { useSourceAdjustments } from './adjustments-api';
 import { BalanceAdjustments } from './balance-adjustments';
 import { announcement } from './opening-announcement';
 
@@ -35,11 +36,15 @@ const today = (balance: number) => ({
 const PREVIEW = 'balance-adjustments.:id.correction.$get';
 const PATCH = 'balance-adjustments.:id.$patch';
 
+function List({ closed }: { closed: boolean }) {
+  return <BalanceAdjustments adjustments={useSourceAdjustments(source)} closed={closed} />;
+}
+
 function renderList(closed = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <BalanceAdjustments source={source} closed={closed} />
+      <List closed={closed} />
     </QueryClientProvider>,
   );
 }
