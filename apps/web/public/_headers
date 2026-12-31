@@ -1,0 +1,7 @@
+# The static files are served without the Worker, so they take their headers from here.
+# Keep in step with src/shared/security-headers.ts; its test compares them.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin
+  Strict-Transport-Security: max-age=31536000

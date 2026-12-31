@@ -67,7 +67,7 @@ The rule: every query on user data filters by `userId`, which comes only from th
 
 ## The Worker and the browser (WEB)
 
-- **WEB-1. Which security headers does each kind of answer send?** Pages, API, downloads, and the sign-in and consent pages above all: framing, content type, referrer, CSP, HSTS, and caching of answers with personal data. Check the real answers with `pnpm dev`, because headers can come from the code or from the platform. The ones Cloudflare adds in production cannot be seen from here: say so.
+- **WEB-1. Which security headers does each kind of answer send?** Pages, API, downloads, and the sign-in and consent pages above all: framing, content type, referrer, CSP, HSTS, and caching of answers with personal data. Check the real answers of the built app, because headers can come from the code or from the platform and `pnpm dev` sends no CSP. Start at: `docs/architecture.md#security-headers`. The ones Cloudflare adds in production cannot be seen from here: say so.
 - **WEB-2. Can another site act for a signed-in user?** The `SameSite` of the cookie, routes that change state by `GET` or accept a form or a plain-text body, CORS, and Better Auth's trusted origins. The app builds its own origin from the request: what an unexpected `Host` can change.
 - **WEB-3. What does the web app run on the server on its own?** TanStack Start answers everything that is not `/api/*`, `/.well-known/*` or `/mcp`, outside Hono's guards. A server function (`createServerFn`) is a public endpoint whatever page calls it, so one that reads user data or a secret needs its own session check. Look also at what a loader puts in the HTML, and for server code or secrets in the client bundle. Start at: `apps/web/src/server.ts`, a search for `createServerFn`.
 
@@ -83,7 +83,7 @@ The rule: every query on user data filters by `userId`, which comes only from th
 - **ERR-2. When something fails, does it fail closed?** A `catch` that lets the request go on, a missing secret or binding, a guard whose read fails, half-finished revocations and deletions.
 - **ERR-3. If work is cut off halfway, is what remains still right?** Several writes outside one `db.batch`, or D1 together with R2, the bank or an email. Look at what a retry does.
 - **LOG-1. Do the logs keep out secrets and personal data?** Tokens, keys, emails, amounts, bank texts, and error objects that carry them. Start at: `shared/log.ts`, every `console.*`.
-- **LOG-2. Would the maintainer find out about an attack?** Which security events leave a trace (failed sign-ins, role changes, refused tokens, new credentials) and whether anything warns about them. An absence is a gap to report as Low, not an exploit.
+- **LOG-2. Would the maintainer find out about an attack?** Which security events leave a trace (failed sign-ins, role changes, refused tokens, new credentials) and whether anything warns about them. Start at: `features/auth/auth-events.ts`. An absence is a gap to report as Low, not an exploit.
 
 ## Configuration and inventory (CONF)
 
