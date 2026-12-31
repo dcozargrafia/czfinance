@@ -65,6 +65,7 @@ The rule: every query on user data filters by `userId`, which comes only from th
 
 - **WEB-1. Which security headers does each kind of answer send?** Pages, API, downloads, and the sign-in and consent pages above all: framing, content type, referrer, CSP, HSTS, and caching of answers with personal data. Check the real answers with `pnpm dev`, because headers can come from the code or from the platform. The ones Cloudflare adds in production cannot be seen from here: say so.
 - **WEB-2. Can another site act for a signed-in user?** The `SameSite` of the cookie, routes that change state by `GET` or accept a form or a plain-text body, CORS, and Better Auth's trusted origins. The app builds its own origin from the request: what an unexpected `Host` can change.
+- **WEB-3. What does the web app run on the server on its own?** TanStack Start answers everything that is not `/api/*`, `/.well-known/*` or `/mcp`, outside Hono's guards. A server function (`createServerFn`) is a public endpoint whatever page calls it, so one that reads user data or a secret needs its own session check. Look also at what a loader puts in the HTML, and for server code or secrets in the client bundle. Start at: `apps/web/src/server.ts`, a search for `createServerFn`.
 
 ## Limits (LIMIT)
 
