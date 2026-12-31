@@ -10,7 +10,12 @@ import type { WaitUntil } from '../push/send-push.ts';
 import { sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
-import { CHANGE_PASSWORD_PATH, createPasswordDisconnect, RESET_PASSWORD_PATH } from './password-disconnect.ts';
+import {
+  CHANGE_PASSWORD_PATH,
+  createPasswordDisconnect,
+  RESET_PASSWORD_PATH,
+  type DropPushDevices,
+} from './password-disconnect.ts';
 
 // /mcp requires all of them, so per-feature scopes would add nothing yet; split them when tools check scopes individually.
 export const MCP_SCOPES = ['finance:read', 'finance:write'] as const;
@@ -285,9 +290,11 @@ export function createAuth(
   access?: AuthAccessControl,
   /** This request's `waitUntil`. Without one (tests, Node) the reset email is sent before the answer. */
   waitUntil?: WaitUntil,
+  /** Run when a password is replaced. Without one (tests, the CLI) the pushes stay as they are. */
+  dropPushDevices: DropPushDevices = async () => {},
 ) {
   const sender = emailSenderFrom(env);
-  const { readResetOwner, databaseHooks } = createPasswordDisconnect();
+  const { readResetOwner, databaseHooks } = createPasswordDisconnect(dropPushDevices);
   const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), readResetOwner, access);
   const shared = sharedAuthOptions(env.BETTER_AUTH_SECRET, origin, database);
   return betterAuth({

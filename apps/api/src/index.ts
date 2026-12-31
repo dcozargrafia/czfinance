@@ -21,6 +21,7 @@ import { guestDataHandoff } from './features/demo/move-guest-data.ts';
 import { documentsRoutes } from './features/documents/documents.routes';
 import { mcpRoutes } from './features/mcp/mcp.routes';
 import { onboardingRoutes } from './features/onboarding/onboarding.routes';
+import { dropPushDevices } from './features/push/drop-push-devices';
 import { pushRoutes } from './features/push/push.routes';
 import { getWaitUntil } from './features/push/send-push';
 import { recurringExpensesRoutes } from './features/recurring-expenses/recurring-expenses.routes';
@@ -54,7 +55,14 @@ const withAuth = createMiddleware<AuthServerEnv>(async (c, next) => {
   const { db } = c.var;
   c.set(
     'auth',
-    createAuth(c.env, ...authBase(c.req.url, db), guestDataHandoff(db), createDbAuthAccess(db, c.env), getWaitUntil(c)),
+    createAuth(
+      c.env,
+      ...authBase(c.req.url, db),
+      guestDataHandoff(db),
+      createDbAuthAccess(db, c.env),
+      getWaitUntil(c),
+      (userId) => dropPushDevices(db, userId),
+    ),
   );
   await next();
 });

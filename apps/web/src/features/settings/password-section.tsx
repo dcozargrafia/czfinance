@@ -9,7 +9,7 @@ import { Input } from '@dqfinance/ui/input';
 import { Section } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
 
-/** Better Auth asks for the current password; the server signs out the other devices and disconnects the agents. */
+/** Better Auth asks for the current password; the server signs out the other devices, stops their pushes and disconnects the agents. */
 export function PasswordSection() {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);

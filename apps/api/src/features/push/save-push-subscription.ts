@@ -28,7 +28,7 @@ export const savePushSubscriptionInput = z.object({
  * Past `PUSH_DEVICE_LIMIT` the oldest subscriptions go, in the same batch as the save: an old one
  * is most likely a browser no longer used. A removed browser that is still used does not notice:
  * the shell skips the save while its stored fingerprint matches, so it gets pushes again only once
- * the user turns notifications off and on there. The endpoint being saved always stays, even when
+ * the user signs in again or turns notifications off and on there. The endpoint being saved always stays, even when
  * it is an old row re-subscribing.
  */
 export async function savePushSubscription(db: Db, userId: string, input: z.infer<typeof savePushSubscriptionInput>) {

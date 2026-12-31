@@ -119,12 +119,16 @@ export async function pushServerConfigured(): Promise<boolean> {
 /**
  * Signed-in shell: refresh the stored subscription the browser already allowed, and refresh the
  * finance queries when a push reaches this tab. Permission is asked for on the settings page only.
+ *
+ * A new password deletes every subscription the server holds, and leaves this device, or one that
+ * signs in again, with a new session. So the session is part of what is remembered as sent: a new
+ * one sends the subscription again.
  */
-export function usePushUpdates(userId: string | undefined) {
+export function usePushUpdates(userId: string | undefined, sessionId: string | undefined) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!userId || !pushSupported()) return;
+    if (!userId || !sessionId || !pushSupported()) return;
     let active = true;
 
     const onMessage = (event: MessageEvent) => {
@@ -136,7 +140,7 @@ export function usePushUpdates(userId: string | undefined) {
 
     // Store a fingerprint, not the endpoint or Web Push auth secret.
     async function fingerprintOf(json: ReturnType<typeof subscriptionPayload>) {
-      const input = new TextEncoder().encode(JSON.stringify([userId, json]));
+      const input = new TextEncoder().encode(JSON.stringify([userId, sessionId, json]));
       const digest = await crypto.subtle.digest('SHA-256', input);
       return toBase64Url(new Uint8Array(digest));
     }
@@ -163,5 +167,5 @@ export function usePushUpdates(userId: string | undefined) {
       active = false;
       navigator.serviceWorker.removeEventListener('message', onMessage);
     };
-  }, [userId, queryClient]);
+  }, [userId, sessionId, queryClient]);
 }
