@@ -66,6 +66,9 @@ export function schedulePush(waitUntil: WaitUntil | undefined, ...args: Paramete
 
 const PUSH_BATCH_SIZE = 5;
 
+/** How long one delivery may keep starting messages. A call already out ends by its own time limit. */
+export const PUSH_TIME_LIMIT_MS = 20_000;
+
 /** What one delivery did, counted per device and kind: the daily run's summary reads it (#108). */
 export type PushOutcome = {
   /** The deliveries the push service accepted. */
@@ -76,30 +79,43 @@ export type PushOutcome = {
   gone: number;
 };
 
+/** `deliverPushes` for a caller that needs only the counts. */
+export async function deliverPush(...args: Parameters<typeof deliverPushes>): Promise<PushOutcome> {
+  return (await deliverPushes(...args)).outcome;
+}
+
 /**
  * Delivers one notification, or one notification per kind, to the subscriptions a caller already
  * read, five at a time. It never throws: the write already landed, so a failed push is logged and
  * the remaining subscriptions are still tried. It returns what each delivery did, as counts only.
+ *
+ * The messages go out in order until `PUSH_TIME_LIMIT_MS`, and `attempted` says how many of them did:
+ * the rest never left. A device that gives no answer is left out of the messages after that one.
  */
-export async function deliverPush(
+export async function deliverPushes(
   db: Db,
   userId: string,
   subscriptions: (typeof pushSubscription.$inferSelect)[],
   locale: Locale,
   config: PushConfig,
   kind: PushContent | PushContent[],
-): Promise<PushOutcome> {
+): Promise<{ outcome: PushOutcome; attempted: number }> {
+  const deadline = Date.now() + PUSH_TIME_LIMIT_MS;
   const kinds = Array.isArray(kind) ? kind : [kind];
   const outcome: PushOutcome = { sent: 0, failed: 0, gone: 0 };
   // Collected across every kind and deleted together: the daily run budgets one delete per user,
   // however many kinds it sends and however many devices answered gone.
   const gone = new Set<string>();
+  const silent = new Set<string>();
+  let attempted = 0;
   for (const current of kinds) {
+    const live = subscriptions.filter((row) => !gone.has(row.id) && !silent.has(row.id));
+    if (live.length === 0 || Date.now() >= deadline) break;
+    attempted += 1;
     const message: PushMessage = {
       data: pushCopy(current, locale),
       options: { ttl: 60, urgency: 'normal' },
     };
-    const live = subscriptions.filter((row) => !gone.has(row.id));
     const deliver = async (row: (typeof subscriptions)[number]) => {
       try {
         // Recheck stored endpoints before fetching them.
@@ -113,7 +129,12 @@ export async function deliverPush(
           { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
           config,
         );
-        const response = await fetch(row.endpoint, { ...payload, signal: AbortSignal.timeout(5_000) });
+        // A redirect counts as a failure, as in deliver-webhook.ts.
+        const response = await fetch(row.endpoint, {
+          ...payload,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(5_000),
+        });
         if (expiredPushStatus(response.status)) {
           outcome.gone += 1;
           gone.add(row.id);
@@ -125,6 +146,7 @@ export async function deliverPush(
         }
       } catch (error) {
         outcome.failed += 1;
+        silent.add(row.id);
         log.error('push.delivery_error', { userId, subscriptionId: row.id, error });
       }
     };
@@ -132,13 +154,14 @@ export async function deliverPush(
       await Promise.all(live.slice(i, i + PUSH_BATCH_SIZE).map(deliver));
     }
   }
-  if (gone.size === 0) return outcome;
+  if (attempted < kinds.length) log.info('push.messages_left', { userId, left: kinds.length - attempted });
+  if (gone.size === 0) return { outcome, attempted };
   try {
     await db.delete(pushSubscription).where(inArray(pushSubscription.id, [...gone]));
   } catch (error) {
     log.error('push.expired_delete_failed', { userId, error });
   }
-  return outcome;
+  return { outcome, attempted };
 }
 
 /**
