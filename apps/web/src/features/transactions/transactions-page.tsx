@@ -24,6 +24,7 @@ import { toggleVariants } from '@dqfinance/ui/toggle-variants';
 import { CategoryFilter } from './category-filter';
 import { monthAndYear } from './installment-plan';
 import { missingCategoryLabel } from './missing-category-label';
+import { MonthJump } from './month-jump';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
@@ -167,6 +168,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       resetScroll: false,
     });
 
+  // Another period is another place, not a filter of this one: it starts at its top, and Back returns here.
+  const goTo = (period: Partial<Filters>) =>
+    void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...period, ...NO_SPENT_MONTH }) });
+
   const { spentMonth, spentCurrency } = search;
   // The dates are another period, so choosing one leaves the spent month.
   const changeFilters = (patch: Partial<Filters>) =>
@@ -222,7 +227,8 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       ...NO_SPENT_MONTH,
     });
 
-  // On mobile the sheet hides the values, so each active filter shows as a chip that clears it.
+  // On mobile the sheet hides the values, so each active filter shows as a chip that clears it. The end
+  // date has no chip: the row above the list says it, and takes it away, on every width.
   // The spent month has no field, so its chip shows on a wide screen too.
   const chips = [
     spentMonth &&
@@ -240,7 +246,6 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       clear: { categoryId: '' },
     },
     filters.from && { label: `${m.label_date_from()} ${formatDay(filters.from)}`, clear: { from: '' } },
-    filters.to && { label: `${m.label_date_to()} ${formatDay(filters.to)}`, clear: { to: '' } },
     q && { label: `${m.transactions_search()} ${q}`, clear: { q: '' } },
   ]
     .filter((chip) => !!chip)
@@ -284,7 +289,10 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         {notice}
       </PageHeader>
 
-      <section aria-label={m.transactions_filters()} className="grid gap-3 pb-8 lg:grid-cols-12 lg:items-end lg:gap-4">
+      <section
+        aria-label={m.transactions_filters()}
+        className="grid gap-3 pb-3 lg:grid-cols-12 lg:items-end lg:gap-4 lg:pb-4"
+      >
         <div className="lg:col-span-8">
           <Field>
             <FieldLabel htmlFor="transactions-search">{m.transactions_search()}</FieldLabel>
@@ -323,7 +331,9 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           </ToggleGroup>
         </div>
 
-        <div className={cn('flex flex-wrap items-center gap-2 lg:col-span-12', !spentMonth && 'lg:hidden')}>
+        <div
+          className={cn('flex flex-wrap items-center gap-2 empty:hidden lg:col-span-12', !spentMonth && 'lg:hidden')}
+        >
           {chips.map((chip) => (
             <button
               key={chip.label}
@@ -345,6 +355,8 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           <FilterFields idPrefix="filter" {...filterProps} />
         </div>
       </section>
+
+      <MonthJump from={filters.from} to={filters.to} onGo={goTo} />
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
         {/* An empty list says nothing yet about the filter that comes after it. */}
@@ -380,7 +392,12 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
                 </ul>
               </section>
             ))}
-            <ListMore query={transactions} shown={transactions.data.length} />
+            <ListMore
+              // Mounted again with the rows of another list, so its count is not announced as if it had grown.
+              key={`${view}${transactions.isPlaceholderData}`}
+              query={transactions}
+              shown={transactions.data.length}
+            />
           </div>
         )}
       </section>

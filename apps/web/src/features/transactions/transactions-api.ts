@@ -49,6 +49,14 @@ export function useTransactionPages(filters: Omit<TransactionFilters, 'cursor'>)
   });
 }
 
+/** The day of the oldest movement, whatever the filters: null when there is none. */
+export function useFirstTransactionDay() {
+  return useQuery({
+    queryKey: [queryKeys.transactions, 'first-day'],
+    queryFn: async () => (await unwrap(api.api.transactions['first-day'].$get())).day,
+  });
+}
+
 export type SummaryFilters = InferRequestType<typeof api.api.transactions.summary.$get>['query'];
 
 /** Income and expense totals per currency, summed by the API (no page limit). */

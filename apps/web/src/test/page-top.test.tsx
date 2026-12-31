@@ -155,6 +155,25 @@ describe('where a page starts (#270)', () => {
     expect(area().scrollTop).toBe(700);
   });
 
+  it('goes back to another list of the same page after a reload (#283)', async () => {
+    const router = await openAt('/transactions');
+    scrollTo(700);
+    await act(() => router.navigate({ to: '/transactions', search: { to: '2025-11-30' } }));
+    await waitFor(() => expect(area().scrollTop).toBe(0));
+    window.dispatchEvent(new Event('pagehide'));
+    cleanup();
+    grown = [];
+    const reloaded = getRouter();
+    render(<RouterProvider router={reloaded} />);
+    await screen.findByRole('searchbox');
+
+    furthest = 100;
+    act(() => reloaded.history.back());
+    await waitFor(() => expect(reloaded.state.resolvedLocation?.search).toEqual({}));
+    growTo(2000);
+    expect(area().scrollTop).toBe(700);
+  });
+
   it('stays still when a filter of Movements changes', async () => {
     const router = await openAt('/transactions');
     scrollTo(300);
