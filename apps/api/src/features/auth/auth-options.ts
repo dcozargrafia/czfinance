@@ -1,7 +1,7 @@
 import * as m from '@dqfinance/i18n/messages';
 import type { BetterAuthOptions } from 'better-auth';
 import { admin, anonymous } from 'better-auth/plugins';
-import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -60,6 +60,12 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
     disabledPaths: ['/token'],
   }) satisfies BetterAuthOptions;
 
+/**
+ * What a super_admin may do through Better Auth's admin routes: what the console at `/admin` offers and
+ * nothing else. A permission added here opens its routes on every instance (`admin-role.test.ts` lists them).
+ */
+const superAdminRole = defaultAc.newRole({ user: ['list', 'set-role', 'ban'] });
+
 /** The role and the guest flag: the plugins that put fields on the user a session returns. */
 export const userPlugins = (onGuestLink?: OnGuestLink) =>
   [
@@ -67,7 +73,7 @@ export const userPlugins = (onGuestLink?: OnGuestLink) =>
       defaultRole: 'user',
       adminRoles: ['super_admin'],
       roles: {
-        super_admin: adminAc,
+        super_admin: superAdminRole,
         user: userAc,
       },
     }),

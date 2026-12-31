@@ -46,23 +46,10 @@ async function reset({ postJson }: AgentSetup, t: TestContext) {
   return postJson('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }, '');
 }
 
-async function signUpAdmin({ app }: AgentSetup) {
-  const admin = await app.signUp('admin@example.com');
-  app.sqlite.prepare(`UPDATE user SET role = 'super_admin' WHERE id = ?`).run(admin.userId);
-  return admin;
-}
-
-async function setByAdmin(context: AgentSetup) {
-  const admin = await signUpAdmin(context);
-  const body = { userId: context.userId, newPassword: NEW_PASSWORD };
-  return context.postJson('/api/auth/admin/set-user-password', body, admin.cookie);
-}
-
 const WAYS: Record<string, { run: (context: AgentSetup, t: TestContext) => Promise<Response>; keepsDevice: boolean }> =
   {
     'a password change': { run: (context) => change(context), keepsDevice: true },
     'a password reset': { run: reset, keepsDevice: false },
-    'a password set by an admin': { run: setByAdmin, keepsDevice: false },
   };
 
 /** Every token in the database that belongs to the user, and the consents. */
@@ -135,11 +122,6 @@ test('a refused password disconnects nobody', async () => {
 
   assert.equal((await change(context, 'not-the-password')).status, 400);
   assert.equal((await postJson('/api/auth/reset-password', { token: 'made-up', ...passwords }, '')).status, 400);
-  // The first account of an instance is its admin; the second one is nobody.
-  const stranger = await app.signUp('luis@example.com');
-  const byStranger = { userId: context.userId, newPassword: NEW_PASSWORD };
-  const refused = await postJson('/api/auth/admin/set-user-password', byStranger, stranger.cookie);
-  assert.equal(refused.status, 403);
 
   assert.equal(await isSignedIn(context, cookie), true);
   assert.equal((await listTools(app, tokens.access_token)).status, 200);
@@ -209,20 +191,6 @@ test('an update of the account without a password disconnects nobody, and one wi
 
   await assert.rejects(internalAdapter.updateAccount(String(account.id), { password: 'hash' }), /no known owner/);
   assert.equal(app.sqlite.prepare('SELECT password FROM account').get()!.password, account.password);
-});
-
-test('an admin who sets their own password keeps the device in use', async () => {
-  const context = await setup();
-  const admin = await signUpAdmin(context);
-  const credentials = { email: 'admin@example.com', password: OLD_PASSWORD };
-  const otherDevice = cookieOf(await context.postJson('/api/auth/sign-in/email', credentials, ''));
-  const body = { userId: admin.userId, newPassword: NEW_PASSWORD };
-
-  assert.equal((await context.postJson('/api/auth/admin/set-user-password', body, admin.cookie)).status, 200);
-
-  assert.equal(await isSignedIn(context, admin.cookie), true);
-  assert.equal(await isSignedIn(context, otherDevice), false);
-  assert.equal(await isSignedIn(context, context.cookie), true);
 });
 
 test('granting an agent more scopes keeps the tokens it had', async () => {
