@@ -70,10 +70,10 @@ describe('an inbox with more than 25 waiting (#282)', () => {
     groups: [account('openbank', 'Openbank', '1332', first), account('caixabank', 'CaixaBank', '5766', second)],
   });
   const LONG = inboxOf(many('a', 30), many('b', 4));
-  const tick = (title: string) =>
-    screen.queryByRole('checkbox', { name: m.inbox_select_row({ title }) }) as HTMLInputElement | null;
-  const seeMore = () => screen.queryByRole('button', { name: m.action_see_more() });
-  const button = (name: string) => screen.findByRole('button', { name });
+  // By label and text, not by role: a role query reads every row, and slows these to seconds on a busy machine.
+  const tick = (title: string) => screen.queryByLabelText(m.inbox_select_row({ title })) as HTMLInputElement | null;
+  const seeMore = () => screen.queryByText(m.action_see_more());
+  const button = (name: string) => screen.findByText(name);
   const sent = (path: string) => (call(path)!.args[0] as { json: { rowIds: string[] } }).json.rowIds;
   const refresh = async (client: QueryClient, inbox: unknown) => {
     respond('bank-sync.inbox.$get', inbox);
@@ -99,9 +99,7 @@ describe('an inbox with more than 25 waiting (#282)', () => {
 
   it('ticks only the rows on screen, and keeps ticks and titles after "See more"', async () => {
     renderPage(LONG);
-    fireEvent.click(
-      await screen.findByRole('checkbox', { name: m.inbox_select_shown({ account: 'Openbank •••• 1332' }) }),
-    );
+    fireEvent.click(await screen.findByLabelText(m.inbox_select_shown({ account: 'Openbank •••• 1332' })));
     expect(await button(m.inbox_accept({ count: 25 }))).toBeTruthy();
     const title = () => screen.getByLabelText(m.title_row({ title: 'a1' })) as HTMLTextAreaElement;
     fireEvent.change(title(), { target: { value: 'Alquiler' } });
@@ -116,9 +114,7 @@ describe('an inbox with more than 25 waiting (#282)', () => {
 
   it('brings the next rows once the ones on screen are dismissed', async () => {
     renderPage(LONG);
-    fireEvent.click(
-      await screen.findByRole('checkbox', { name: m.inbox_select_shown({ account: 'Openbank •••• 1332' }) }),
-    );
+    fireEvent.click(await screen.findByLabelText(m.inbox_select_shown({ account: 'Openbank •••• 1332' })));
     respond('inbox.dismiss.$post', { dismissed: 25 });
     respond('bank-sync.inbox.$get', inboxOf(many('a', 30).slice(25), many('b', 4)));
     fireEvent.click(await button(m.inbox_dismiss({ count: 25 })));
