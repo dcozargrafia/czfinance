@@ -352,7 +352,9 @@ describe('bank connections', () => {
     renderSection('connected');
 
     await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledWith(m.bank_connections_connected()));
-    expect(router.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/accounts', replace: true }));
+    expect(router.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '/accounts', replace: true, resetScroll: false }),
+    );
   });
 
   it('reports a failed authorization as an error toast (D8)', async () => {
