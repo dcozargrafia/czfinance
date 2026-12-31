@@ -271,7 +271,7 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
   const listRef = useRef<HTMLElement>(null);
   const mode = useSelectionMode(listRef);
-  const { selection } = mode;
+  const { active, selection, entryRef, start } = mode;
   // Another filter or search is another list: a tick left on a row out of sight would act unseen.
   // The mode stays: choosing a filter is how the rows to pick are found.
   const view = JSON.stringify(listed);
@@ -381,7 +381,7 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         onGo={goTo}
         action={
           transactions.data?.length ? (
-            <SelectButton ref={mode.entryRef} active={mode.active} onStart={() => mode.start()} />
+            <SelectButton ref={entryRef} active={active} onStart={() => start()} />
           ) : undefined
         }
       />
