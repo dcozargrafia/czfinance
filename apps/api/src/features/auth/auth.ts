@@ -4,6 +4,7 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
 import { resolveLocale } from '../../shared/locale.ts';
+import { log } from '../../shared/log.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
@@ -274,7 +275,7 @@ async function sendResetEmail(sender: EmailSender, to: string, message: Omit<Ema
   try {
     await sender.send({ to, ...message });
   } catch (error) {
-    console.error('password reset email failed', error);
+    log.error('auth.reset_email_failed', { error });
   }
 }
 

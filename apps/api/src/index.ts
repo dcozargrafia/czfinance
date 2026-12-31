@@ -36,6 +36,7 @@ import { webhooksRoutes } from './features/webhooks/webhooks.routes';
 import { userDataRoutes } from './features/user-data/user-data.routes';
 import { onError } from './shared/http';
 import { resolveLocale } from './shared/locale';
+import { log, safePath } from './shared/log';
 
 // Public routes that need no Better Auth bootstrap; DB is wired only when bound so env-less tests work.
 const publicRoutes = new Hono<AppEnv>()
@@ -69,7 +70,18 @@ const withAuth = createMiddleware<AuthServerEnv>(async (c, next) => {
 
 // Sign-in, OAuth 2.1 endpoints, JWKS and the RFC 8414 / RFC 9728 discovery documents, plus the MCP server.
 const authServerRoutes = new Hono<AuthServerEnv>()
-  .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], withAuth, (c) => c.var.auth.handler(c.req.raw))
+  .on(['GET', 'POST'], ['/api/auth/*', '/.well-known/*'], withAuth, async (c) => {
+    const response = await c.var.auth.handler(c.req.raw);
+    // Better Auth answers these itself, so `onError` never sees them.
+    if (response.status >= 500) {
+      log.error('auth.failed_response', {
+        requestId: c.var.requestId,
+        path: safePath(c.req.path),
+        status: response.status,
+      });
+    }
+    return response;
+  })
   .use('/mcp', withAuth)
   .route('/mcp', mcpRoutes);
 

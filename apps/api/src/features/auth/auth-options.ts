@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from 'better-auth';
 import { admin, anonymous } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
+import { log, safeMessage } from '../../shared/log.ts';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -11,6 +12,17 @@ export const GUEST_SIGN_IN_PATH = '/sign-in/anonymous';
 
 /** Moves a guest's ledger to the account the guest becomes when it signs up. */
 export type OnGuestLink = (fromUserId: string, toUserId: string) => Promise<void>;
+
+/**
+ * Better Auth's own messages, as lines of our log. Of what comes with a message only an error is kept:
+ * the rest can be the values of a query.
+ */
+const libraryLogger = {
+  log: (level, message, ...details) => {
+    const write = level === 'error' ? log.error : log.info;
+    write('auth.library', { message: safeMessage(message), error: details.find((detail) => detail instanceof Error) });
+  },
+} satisfies BetterAuthOptions['logger'];
 
 /**
  * What the full instance (`auth.ts`) and the session one (`session-auth.ts`) must agree on: both read
@@ -55,6 +67,10 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
         [SIGN_UP_PATH]: { window: 3600, max: 10 },
       },
     },
+    logger: libraryLogger,
+    // An unexpected failure leaves Better Auth, so `onError` (`shared/http.ts`) logs and answers it like
+    // any other. A refusal is still answered by Better Auth.
+    onAPIError: { throw: true },
     advanced: {
       // Cloudflare sets the real client IP here; without it every visitor shares one bucket.
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },

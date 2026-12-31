@@ -3,6 +3,7 @@ import { mock, test } from 'node:test';
 import type { ToolExecutionContext } from '@tanstack/ai';
 import { toolDefinition } from '@tanstack/ai';
 import { createMCPServer, ToolInputRequiredError } from '@tanstack/ai-mcp/server';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { z } from 'zod';
 import '../../test/ts-imports.ts';
 import type { Locale } from '../../shared/locale.ts';
@@ -100,6 +101,32 @@ test('toolHandler keeps unexpected errors opaque without leaking internal detail
       assert.equal(result.content[0].text.includes('SECRET_DB_TOKEN'), false);
     }
     assert.equal(errorLog.mock.callCount(), 2);
+  } finally {
+    errorLog.mock.restore();
+  }
+});
+
+test('a tool that fails is logged by its name, without the values of its query', async () => {
+  const errorLog = mock.method(console, 'error', () => {});
+  try {
+    const failing = {
+      name: 'create_transaction',
+      execute: () => {
+        throw new DrizzleQueryError(
+          'insert into "movement" values (?)',
+          ['Rent for Ana'],
+          new Error('D1_ERROR: locked'),
+        );
+      },
+    };
+    const [tool] = wrapMcpTools([failing]);
+    await (tool!.execute as (args: unknown, ctx: unknown) => Promise<unknown>)({}, makeCtx('en'));
+    const line = String(errorLog.mock.calls[0]?.arguments[0]);
+    const entry = JSON.parse(line);
+    assert.equal(entry.event, 'mcp.tool_failed');
+    assert.equal(entry.tool, 'create_transaction');
+    assert.equal(entry.error.cause.message, 'D1_ERROR: locked');
+    assert.equal(line.includes('Rent for Ana'), false);
   } finally {
     errorLog.mock.restore();
   }

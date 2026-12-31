@@ -67,7 +67,8 @@ test('a send that fails in the background is logged and the answer stays the sam
   const { app } = await appWithEmail(t, () => new Promise<Response>((_, reject) => (fail = reject)));
   const logged = t.mock.method(console, 'error', () => {});
   const { tasks, executionCtx } = recordingContext();
-  const failures = () => logged.mock.calls.filter((call) => call.arguments[0] === 'password reset email failed');
+  const failures = () =>
+    logged.mock.calls.filter((call) => String(call.arguments[0]).includes('auth.reset_email_failed'));
 
   const response = await requestReset(app, REGISTERED, executionCtx);
   assert.equal(response.status, 200);

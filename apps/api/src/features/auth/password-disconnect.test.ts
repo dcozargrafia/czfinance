@@ -174,7 +174,7 @@ test('a failure after the password is saved is logged, and the user is told it w
 
   assert.equal((await change(context)).status, 200);
 
-  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /second disconnect/.test(String(message))));
+  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /auth\.second_disconnect_failed/.test(String(message))));
   assert.equal((await signIn(context, NEW_PASSWORD)).status, 200);
 });
 
@@ -329,5 +329,5 @@ test('pushes that cannot be stopped after the password is saved are logged, and 
   const log = t.mock.method(console, 'error', () => {});
 
   assert.equal((await change(context)).status, 200);
-  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /second disconnect/.test(String(message))));
+  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /auth\.second_disconnect_failed/.test(String(message))));
 });
