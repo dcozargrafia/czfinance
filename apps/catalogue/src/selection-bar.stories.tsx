@@ -7,6 +7,27 @@ import { Specimen, Specimens } from './shared/specimen';
 
 const meta = preview.meta({ component: SelectionBar });
 
+/** A list with a mode for picking rows: the bar is there from the start, and its one way out is Cancel. */
+function EmptyBar() {
+  return (
+    <SelectionBar
+      open
+      label={m.selection_label()}
+      count={m.transactions_selecting()}
+      clearLabel={m.action_cancel()}
+      onClear={() => {}}
+      className="w-full"
+    >
+      <Button variant="outline" className="max-lg:px-3" disabled>
+        {m.selection_more()}
+      </Button>
+      <Button variant="outline" className="max-lg:flex-1 max-lg:px-3" disabled>
+        {m.label_category()}
+      </Button>
+    </SelectionBar>
+  );
+}
+
 function Bar({ count, ...props }: { count: number } & Partial<Omit<ComponentProps<typeof SelectionBar>, 'count'>>) {
   return (
     <SelectionBar
@@ -34,6 +55,9 @@ export const States = meta.story({
     <Specimens>
       <Specimen wide name="open">
         <Bar count={1} />
+      </Specimen>
+      <Specimen wide name="nothing ticked yet">
+        <EmptyBar />
       </Specimen>
       <Specimen wide name="with a note">
         <Bar count={12} note={m.bill_summary_pays({ count: 2 })} />

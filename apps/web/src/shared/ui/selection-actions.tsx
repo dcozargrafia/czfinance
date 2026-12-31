@@ -50,6 +50,7 @@ export function SelectionActions({
   selection,
   count,
   listRef,
+  mode,
   note,
   error,
   children,
@@ -58,13 +59,18 @@ export function SelectionActions({
   count: number;
   /** Takes the focus when the actions go and so did the row they were for. */
   listRef: RefObject<HTMLElement | null>;
+  /**
+   * For a list where picking rows is a mode: the bar stays while it is on, says `hint` with nothing
+   * ticked, and its one button leaves the mode. Without it, the bar comes and goes with the ticks.
+   */
+  mode?: { active: boolean; hint: string; ended?: string; onCancel: () => void };
   note?: string;
   error?: string;
   children: ReactNode;
 }) {
   const context = useContext(SlotContext);
   const { barRef, tickRef } = selection;
-  const open = count > 0;
+  const open = mode ? mode.active : count > 0;
   const hasNote = Boolean(note);
   // React sends no blur for a button it removes, so this still says where the focus was.
   const focusInside = useRef(false);
@@ -83,9 +89,10 @@ export function SelectionActions({
       ref={barRef}
       open={open}
       label={m.selection_label()}
-      count={m.selection_count({ count })}
-      clearLabel={m.selection_clear()}
-      onClear={selection.clear}
+      count={mode && count === 0 ? mode.hint : m.selection_count({ count })}
+      closed={mode?.ended}
+      clearLabel={mode ? m.action_cancel() : m.selection_clear()}
+      onClear={mode ? mode.onCancel : selection.clear}
       note={note}
       error={error}
       onFocus={() => {
@@ -108,9 +115,23 @@ export function SelectionActions({
 }
 
 /**
- * The checkbox of a row, or of a "select all". The one used last is followed by a button that only
- * shows with the focus and jumps to the actions: with the keyboard they come after the whole list.
+ * After the checkbox used last: a button that only shows with the focus and jumps to the actions. With
+ * the keyboard they come after the whole list. Its parent is `relative`.
  */
+export function SelectionSkip({ tickKey, selection }: { tickKey: string; selection: RowSelection }) {
+  if (selection.lastUsed !== tickKey || selection.ids.length === 0) return null;
+  return (
+    <button
+      type="button"
+      className="sr-only text-sm text-ink focus:not-sr-only focus:absolute focus:top-6 focus:left-0 focus:z-10 focus:border focus:border-line-strong focus:bg-raised focus:px-3 focus:py-2 focus:whitespace-nowrap"
+      onClick={() => selection.barRef.current?.focus()}
+    >
+      {m.selection_skip()}
+    </button>
+  );
+}
+
+/** The checkbox of a row, or of a "select all", with its way to the actions. */
 export function SelectionTick({
   tickKey,
   selection,
@@ -122,30 +143,21 @@ export function SelectionTick({
   onChange: () => void;
   'aria-label': string;
 }) {
-  const isLast = selection.lastUsed === tickKey;
   return (
     <span className="relative flex">
-      <Checkbox ref={isLast ? selection.tickRef : undefined} {...props} />
-      {isLast && selection.ids.length > 0 && (
-        <button
-          type="button"
-          className="sr-only text-sm text-ink focus:not-sr-only focus:absolute focus:top-6 focus:left-0 focus:z-10 focus:border focus:border-line-strong focus:bg-raised focus:px-3 focus:py-2 focus:whitespace-nowrap"
-          onClick={() => selection.barRef.current?.focus()}
-        >
-          {m.selection_skip()}
-        </button>
-      )}
+      <Checkbox ref={selection.lastUsed === tickKey ? selection.tickRef : undefined} {...props} />
+      <SelectionSkip tickKey={tickKey} selection={selection} />
     </span>
   );
 }
 
 /** The actions that do not fit in the bar, in a sheet with room to say why one is off. */
-export function SelectionMore({ children }: { children: ReactNode }) {
+export function SelectionMore({ disabled, children }: { disabled?: boolean; children: ReactNode }) {
   return (
     <DialogPanel
       title={m.selection_more_title()}
       trigger={
-        <Button variant="outline" className="max-lg:px-3">
+        <Button variant="outline" className="max-lg:px-3" disabled={disabled}>
           {m.selection_more()}
         </Button>
       }

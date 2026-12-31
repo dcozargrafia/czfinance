@@ -285,9 +285,10 @@ describe('marking a movement as not counting', () => {
     respond('transactions.exclusion.$post', { updated: 3 });
     wrap(<TransactionsPage />);
 
+    fireEvent.click(await screen.findByRole('button', { name: m.transactions_select() }));
     for (const title of ['Compra 1', 'Compra 2', 'Compra 3']) {
       const checkbox = (await screen.findByRole('checkbox', {
-        name: m.transactions_merge_select({ title }),
+        name: new RegExp(`^${title}`),
       })) as HTMLInputElement;
       fireEvent.click(checkbox);
     }
@@ -315,12 +316,13 @@ describe('marking a movement as not counting', () => {
     respond('transactions.exclusion.$post', { updated: 1 });
     wrap(<TransactionsPage />);
 
+    fireEvent.click(await screen.findByRole('button', { name: m.transactions_select() }));
     fireEvent.click(
       (await screen.findByRole('checkbox', {
-        name: m.transactions_merge_select({ title: 'Compra 1' }),
+        name: /^Compra 1/,
       })) as HTMLInputElement,
     );
-    fireEvent.click(screen.getByRole('checkbox', { name: m.transactions_merge_select({ title: 'Compra 2' }) }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Compra 2/ }));
     expect(screen.getByRole('button', { name: m.transactions_excluded_action() })).toBeTruthy();
     // Both apply to a mixed selection, so the second waits in the sheet.
     fireEvent.click(screen.getByRole('button', { name: m.selection_more() }));

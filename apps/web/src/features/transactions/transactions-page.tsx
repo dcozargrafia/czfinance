@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { ListChecks, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useSources, type SourceOption } from '#/features/accounts/sources';
 import { SourceSelect } from '#/features/accounts/source-select';
 import { useCategories, type Category } from '#/features/categories/categories-api';
 import { formatDay, isoToDay } from '#/shared/dates';
-import { useRowSelection } from '#/shared/hooks/use-row-selection';
 import { currentLocale, m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
@@ -24,13 +23,14 @@ import { toggleVariants } from '@dqfinance/ui/toggle-variants';
 import { CategoryFilter } from './category-filter';
 import { monthAndYear } from './installment-plan';
 import { missingCategoryLabel } from './missing-category-label';
-import { MonthJump } from './month-jump';
+import { MonthJump, touchClass } from './month-jump';
 import { NewTransactionDialog } from './new-transaction-dialog';
 import { parseSourceParam } from './source-param';
 import { TransactionRow } from './transaction-row';
 import { NO_SPENT_MONTH } from './transactions-search';
 import { TransactionsSelection } from './transactions-selection';
 import { useTransactionPages, type NewTransaction, type Transaction } from './transactions-api';
+import { useSelectionMode, type SelectionMode } from './use-selection-mode';
 
 type TypeFilter = NewTransaction['type'] | 'all';
 type Filters = { source: string; categoryId: string; from: string; to: string };
@@ -126,6 +126,23 @@ function FiltersSheet(props: FilterProps) {
         </div>
       )}
     </DialogPanel>
+  );
+}
+
+/** Starts picking rows. While that lasts it keeps its place, unseen: the way out is in the bar of the actions. */
+function SelectButton({ mode }: { mode: SelectionMode }) {
+  return (
+    <Button
+      ref={mode.entryRef}
+      variant="outline"
+      size="sm"
+      // Beside "Go to a month" and "See the newest" a phone has room for the icon only.
+      className={cn(touchClass, 'max-sm:w-9 max-sm:after:-inset-x-1', mode.active && 'invisible')}
+      onClick={() => mode.start()}
+    >
+      <ListChecks aria-hidden />
+      <span className="max-sm:sr-only">{m.transactions_select()}</span>
+    </Button>
   );
 }
 
@@ -252,9 +269,11 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
     .map((chip) => ({ hasField: true, ...chip }));
 
   // Two ticked rows become one transfer (S1d); any number can be marked as not counting (S6).
-  const selection = useRowSelection();
   const listRef = useRef<HTMLElement>(null);
+  const mode = useSelectionMode(listRef);
+  const { selection } = mode;
   // Another filter or search is another list: a tick left on a row out of sight would act unseen.
+  // The mode stays: choosing a filter is how the rows to pick are found.
   const view = JSON.stringify(listed);
   const [tickedView, setTickedView] = useState(view);
   if (view !== tickedView) {
@@ -356,7 +375,12 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
         </div>
       </section>
 
-      <MonthJump from={filters.from} to={filters.to} onGo={goTo} />
+      <MonthJump
+        from={filters.from}
+        to={filters.to}
+        onGo={goTo}
+        action={transactions.data?.length ? <SelectButton mode={mode} /> : undefined}
+      />
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
         {/* An empty list says nothing yet about the filter that comes after it. */}
@@ -386,7 +410,7 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
                       showDate={false}
                       // A source filter makes the source the same on every row.
                       showSource={!source}
-                      selection={selection}
+                      mode={mode}
                     />
                   ))}
                 </ul>
@@ -401,7 +425,7 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
           </div>
         )}
       </section>
-      <TransactionsSelection selection={selection} picked={picked} listRef={listRef} />
+      <TransactionsSelection mode={mode} picked={picked} listRef={listRef} />
     </>
   );
 }
