@@ -1,3 +1,4 @@
+import { authClient } from '#/features/auth/auth-client';
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
 import { isLoading } from '#/shared/load-state';
@@ -19,6 +20,7 @@ import { useSettings, useUpdateSettings } from './settings-api';
 import { WebhooksBlock } from './webhooks-block';
 
 export function SettingsPage() {
+  const { data: session } = authClient.useSession();
   const settings = useSettings();
   const update = useUpdateSettings();
   const categories = useCategories();
@@ -46,7 +48,7 @@ export function SettingsPage() {
 
       <CategoriesSection categories={categories} />
 
-      <PushSection />
+      {session && <PushSection userId={session.user.id} />}
 
       <PasswordSection />
 
