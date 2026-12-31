@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useElementScrollRestoration, useLocation, useRouter } from '@tanstack/react-router';
 import { PAGE_AREA_ID } from '#/shared/scroll-page';
 
-/** What says the reader is moving the page, or using it, themselves. */
-const TAKE_OVER = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+/** What says the reader is moving the page, or using it, themselves. A screen reader may only send the click. */
+const TAKE_OVER = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'click'] as const;
 
 /**
  * Takes a page someone returns to (Back, a reload) down to where they left it. The router does it once,
@@ -46,16 +46,23 @@ export function useReturnScroll(
     const takeOver = () => {
       target = undefined;
     };
+    // The router saves the position of whatever it sees scroll. A page still on its way is not where the
+    // reader left it, and another reload would return there. It listens on the document: the window comes first.
+    const hideStep = (event: Event) => {
+      if (target !== undefined && event.target === area) event.stopPropagation();
+    };
 
     arrive();
     // A change of search params on the same page is a filter, which leaves the page where it is.
     const unsubscribe = router.subscribe('onRendered', ({ pathChanged }) => pathChanged && arrive());
     const observer = new ResizeObserver(approach);
     observer.observe(content);
+    window.addEventListener('scroll', hideStep, true);
     for (const type of TAKE_OVER) window.addEventListener(type, takeOver, { passive: true, capture: true });
     return () => {
       unsubscribe();
       observer.disconnect();
+      window.removeEventListener('scroll', hideStep, true);
       for (const type of TAKE_OVER) window.removeEventListener(type, takeOver, { capture: true });
     };
   }, [router, areaRef, contentRef, restartRef]);

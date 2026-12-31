@@ -6,6 +6,7 @@ import { setLocale } from '@dqfinance/i18n/runtime';
 import { Route } from '#/routes/_app/transactions';
 import { m } from '#/shared/i18n';
 import { fail, resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('@dqfinance/ui/dialog-panel', () => ({
@@ -17,6 +18,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useSearch: () => ({}),
   useNavigate: () => vi.fn(),
+  useRouter: () => idleRouter,
 }));
 
 const COUNT = 'bank-sync.inbox.count.$get';
