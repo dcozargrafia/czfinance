@@ -36,3 +36,13 @@ export const seedCardUser = (sqlite: DatabaseSync) => {
     USER_ID,
   );
 };
+
+/** An agent the user authorized: `/mcp` refuses a token with no consent behind it. */
+export const seedAgent = (sqlite: DatabaseSync, clientId = 'test-client', consentedAt = 1) => {
+  sqlite.prepare(`INSERT INTO oauth_client (id, client_id, redirect_uris) VALUES (?, ?, '[]')`).run(clientId, clientId);
+  sqlite
+    .prepare(
+      `INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at) VALUES (?, ?, ?, '[]', ?, ?)`,
+    )
+    .run(`consent-${clientId}`, clientId, USER_ID, consentedAt, consentedAt);
+};

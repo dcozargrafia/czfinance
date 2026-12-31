@@ -3,7 +3,7 @@ import { useSearch } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@dqfinance/ui/card';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@dqfinance/ui/field';
 import { Input } from '@dqfinance/ui/input';
 import { Separator } from '@dqfinance/ui/separator';
 import { Spinner } from '@dqfinance/ui/spinner';
@@ -81,6 +81,7 @@ export function ResetPasswordForm() {
                     onChange={(event) => setPassword(event.target.value)}
                     required
                   />
+                  <FieldDescription>{m.auth_reset_password_note()}</FieldDescription>
                 </Field>
                 <Field data-invalid={Boolean(repeatError)}>
                   <FieldLabel htmlFor="confirmPassword">{m.label_repeat_password()}</FieldLabel>
