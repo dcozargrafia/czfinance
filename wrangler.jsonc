@@ -30,6 +30,8 @@
   "send_email": [{ "name": "EMAIL" }],
   "observability": {
     "enabled": true,
+    // The logs of each request keep its path and not its query, which can carry an invite or a code.
+    "redact_query_string": true,
   },
   // Daily at 13:17 UTC: deletes abandoned guests and checks bill reminders (apps/web/src/server.ts `scheduled`).
   "triggers": { "crons": ["17 13 * * *"] },
