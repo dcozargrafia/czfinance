@@ -1,9 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { settledIncomesToast } from '#/features/expected-incomes/expected-incomes-api';
 import { api, unwrap } from '#/shared/api';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
+import { INBOX_STEP } from './inbox-shown';
 
 export type Inbox = InferResponseType<(typeof api.api)['bank-sync']['inbox']['$get'], 200>;
 export type InboxGroup = Inbox['groups'][number];
@@ -30,6 +31,19 @@ export const inboxQuery = queryOptions({
 
 export function useInbox() {
   return useQuery(inboxQuery);
+}
+
+const shownKey = [inboxKey, 'inbox-shown'];
+
+/**
+ * How many rows the page shows. It lives in the query cache, next to the rows and for as long, so Back
+ * finds the page as long as it was left: that is how Movements keeps its pages.
+ */
+export function useInboxLimit() {
+  const queryClient = useQueryClient();
+  const { data: limit = INBOX_STEP } = useQuery<number>({ queryKey: shownKey, queryFn: skipToken });
+  const showMore = () => queryClient.setQueryData<number>(shownKey, (current = INBOX_STEP) => current + INBOX_STEP);
+  return { limit, showMore };
 }
 
 /** How many rows wait: the number the navigation shows on every page. */
