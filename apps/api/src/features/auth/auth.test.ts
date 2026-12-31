@@ -17,6 +17,7 @@ function emptyDb(): MemoryDB {
     verification: [],
     oauthApplication: [],
     oauthAccessToken: [],
+    oauthRefreshToken: [],
     oauthConsent: [],
     oauthResource: [],
     rateLimit: [],

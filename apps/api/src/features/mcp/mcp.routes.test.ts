@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import type { AuthServerEnv } from '../../app-env.ts';
 import { openTestDb } from '../../test/fake-d1.ts';
-import { seedCardUser, USER_ID } from '../../test/seed.ts';
+import { seedAgent, seedCardUser, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
 const { createDb } = await import('../../db.ts');
@@ -33,6 +33,7 @@ function bearer(sub: string) {
     aud: `${origin}/mcp`,
     azp: 'test-client',
     scope: 'finance:read finance:write',
+    iat: Math.floor(Date.now() / 1_000),
     exp: Math.floor(Date.now() / 1_000) + 60,
   });
   const input = `${header}.${claims}`;
@@ -66,6 +67,7 @@ test('MCP denies valid tokens for guests and missing users without an execution 
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
   seedCardUser(sqlite);
+  seedAgent(sqlite);
   const app = setup(d1);
 
   const allowed = await app.request(request(USER_ID, 'tools/list'), {}, {});
@@ -88,6 +90,7 @@ test('MCP create_transaction responds before its scheduled push finishes', { tim
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
   seedCardUser(sqlite);
+  seedAgent(sqlite);
   let release!: () => void;
   const holdPush = new Promise<void>((resolve) => {
     release = resolve;
@@ -144,6 +147,7 @@ test('MCP: an agent follows nextCursor to the end of each list, and the last pag
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
   seedCardUser(sqlite);
+  seedAgent(sqlite);
   for (let index = 0; index < 5; index += 1) {
     sqlite.exec(`
       INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, product_id, category_id, title, occurred_at, created_at)
@@ -182,6 +186,7 @@ test('MCP announces the version of the release', async (t) => {
   const { sqlite, d1 } = openTestDb();
   t.after(() => sqlite.close());
   seedCardUser(sqlite);
+  seedAgent(sqlite);
 
   const response = await setup(d1).request(
     request(USER_ID, 'initialize', {
