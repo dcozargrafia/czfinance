@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { compoundTerms } from './compound-terms.ts';
 
 const migrations = fileURLToPath(new URL('../../migrations/', import.meta.url).href);
 
@@ -31,6 +32,8 @@ const WRITE = /^\s*(insert|update|delete|replace)\b/i;
 const execute = (sqlite: DatabaseSync, { sql, params }: Statement, arrays = false): Outcome => {
   // D1 rejects a query that binds more than 100 parameters; node:sqlite would accept it.
   if (params.length > 100) throw new Error('D1_ERROR: too many SQL variables');
+  // Nor does it accept more than 5 terms in one compound SELECT, where node:sqlite takes 500.
+  if (compoundTerms(sql) > 5) throw new Error('D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR');
   const statement = sqlite.prepare(sql);
   let results: unknown[] = [];
   let changes = 0;

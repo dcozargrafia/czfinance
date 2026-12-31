@@ -7,6 +7,7 @@ import { m } from '#/shared/i18n';
 import { resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
+vi.mock('#/features/auth/auth-client', () => ({ authClient: { useSession: () => ({ data: null }) } }));
 // Only the page's foot is under test: the sections have their own tests and their own data.
 vi.mock('#/features/settings/sections/preferences-section', () => ({ PreferencesSection: () => null }));
 vi.mock('#/features/settings/sections/currencies-section', () => ({ CurrenciesSection: () => null }));

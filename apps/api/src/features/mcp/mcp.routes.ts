@@ -24,7 +24,7 @@ import { spendingTools } from '../spending/spending.tools';
 import { transactionTools } from '../transactions/transactions.tools';
 import { webhookTools } from '../webhooks/webhooks.tools';
 import { transferTools } from '../transfers/transfers.tools';
-import { getMcpLocale } from './mcp-access';
+import { getMcpAccess } from './mcp-access';
 import { wrapMcpTools } from './tool-handler';
 
 // Each feature contributes its tools here.
@@ -49,21 +49,43 @@ export const mcpTools = [
 
 const mcpServer = createMCPServer({ name: 'czfinance', version: packageJson.version, tools: wrapMcpTools(mcpTools) });
 
+/**
+ * The 401 Better Auth gives an expired token, which its handler cannot raise from in here: with the
+ * challenge the client starts the authorization again, instead of showing a plain error.
+ */
+const disconnected = (origin: string) =>
+  Response.json(
+    { error: 'invalid_token' },
+    {
+      status: 401,
+      headers: {
+        'WWW-Authenticate': `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${MCP_SCOPES.join(' ')}"`,
+        'Access-Control-Expose-Headers': 'WWW-Authenticate',
+      },
+    },
+  );
+
 export const mcpRoutes = new Hono<AuthServerEnv>().all('/', (c) =>
   requireMcpAuth(
     c.var.auth,
     async (request, claims) => {
-      if (!claims.sub) return Response.json({ error: 'invalid_token' }, { status: 401 });
-      // Null for an account that may not reach the tools: a guest, a banned user or one that is gone.
-      const locale = await getMcpLocale(c.var.db, claims.sub);
-      if (locale === null) {
+      const access = await getMcpAccess(c.var.db, claims);
+      if (access.status === 'disconnected') return disconnected(new URL(c.req.url).origin);
+      if (access.status === 'denied') {
         return Response.json({ error: 'forbidden', error_description: m.mcp_account_denied() }, { status: 403 });
       }
       // Pass only the bindings tools need, not the env that holds auth secrets.
       const push = pushConfigFrom(c.env);
       const waitUntil = getWaitUntil(c);
       return mcpServer.handle(request, {
-        context: { db: c.var.db, userId: claims.sub, locale, push, waitUntil, documents: c.env.DOCUMENTS },
+        context: {
+          db: c.var.db,
+          userId: access.userId,
+          locale: access.locale,
+          push,
+          waitUntil,
+          documents: c.env.DOCUMENTS,
+        },
       });
     },
     {

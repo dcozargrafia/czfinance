@@ -17,12 +17,15 @@ type Touched = {
 
 const listed = (values: string[]) => sql`(select value from json_each(${JSON.stringify(values)}))`;
 
-/** Every key a row's source columns can give: `product:<id>`, `cash_wallet:<id>` or `card:<id>`. */
-const keysOf = (from: SQL, columns: [type: SourceRef['type'], column: SQL][]) =>
-  sql.join(
-    columns.map(([type, column]) => sql`select ${sql.raw(`'${type}:'`)} || ${column} ${from}`),
-    sql` union all `,
-  );
+/**
+ * Every key a row's source columns can give: `product:<id>`, `cash_wallet:<id>` or `card:<id>`, and null
+ * for an empty column. One term however many columns, because D1 takes at most 5 in a compound SELECT and
+ * the guard may name sources, movements and transfers at once.
+ */
+const keysOf = (columns: [type: SourceRef['type'], column: SQL][], table: SQL, where: SQL) => {
+  const keys = columns.map(([type, column]) => sql`${sql.raw(`'${type}:'`)} || ${column}`);
+  return sql`select source.value from ${table}, json_each(json_array(${sql.join(keys, sql`, `)})) as source where ${where}`;
+};
 
 /**
  * A statement that fails its whole batch with `source_closed` when a write touches a closed account,
@@ -39,23 +42,28 @@ export function openSourcesGuard(db: Db, userId: string, { sources, transactionI
   if (transactionIds?.length)
     touched.push(
       keysOf(
-        sql`from ${transaction} where ${transaction.userId} = ${userId} and ${transaction.id} in ${listed(transactionIds)}`,
         [
           ['product', sql`${transaction.productId}`],
           ['cash_wallet', sql`${transaction.cashWalletId}`],
           ['card', sql`${transaction.cardId}`],
         ],
+        sql`${transaction}`,
+        sql`${transaction.userId} = ${userId} and ${transaction.id} in ${listed(transactionIds)}`,
       ),
     );
   if (transferIds?.length)
     touched.push(
-      keysOf(sql`from ${transfer} where ${transfer.userId} = ${userId} and ${transfer.id} in ${listed(transferIds)}`, [
-        ['product', sql`${transfer.fromProductId}`],
-        ['cash_wallet', sql`${transfer.fromCashWalletId}`],
-        ['product', sql`${transfer.toProductId}`],
-        ['cash_wallet', sql`${transfer.toCashWalletId}`],
-        ['card', sql`${transfer.toCardId}`],
-      ]),
+      keysOf(
+        [
+          ['product', sql`${transfer.fromProductId}`],
+          ['cash_wallet', sql`${transfer.fromCashWalletId}`],
+          ['product', sql`${transfer.toProductId}`],
+          ['cash_wallet', sql`${transfer.toCashWalletId}`],
+          ['card', sql`${transfer.toCardId}`],
+        ],
+        sql`${transfer}`,
+        sql`${transfer.userId} = ${userId} and ${transfer.id} in ${listed(transferIds)}`,
+      ),
     );
   const closed = sql`
     select 'product:' || ${product.id} from ${product} where ${product.userId} = ${userId} and ${product.closedAt} is not null

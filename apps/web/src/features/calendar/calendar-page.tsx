@@ -67,7 +67,12 @@ export function CalendarPage() {
   });
 
   const go = (patch: { month?: number; day?: string }) =>
-    void navigate({ to: '/calendar', search: (previous) => ({ ...previous, ...patch }), replace: true });
+    void navigate({
+      to: '/calendar',
+      search: (previous) => ({ ...previous, ...patch }),
+      replace: true,
+      resetScroll: false,
+    });
 
   // The forecast starts today, so this month always has it. Another one shows it only when it reaches
   // that month: under any other it would read as the forecast of a month it does not cover (#249).

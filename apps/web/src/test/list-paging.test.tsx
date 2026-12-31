@@ -20,7 +20,9 @@ vi.mock('#/features/transactions/transaction-detail-dialog', () => ({
   TransactionDetailDialog: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
 }));
 vi.mock('#/features/accounts/source-select', () => ({ SourceSelect: () => null }));
-vi.mock('#/features/transfers/edit-transfer-dialog', () => ({ EditTransferDialog: () => null }));
+vi.mock('#/features/transfers/transfer-detail-dialog', () => ({
+  TransferDetailDialog: ({ trigger }: { trigger: ReactNode }) => <>{trigger}</>,
+}));
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({ NewTransferDialog: () => null }));
 
 const router = vi.hoisted(() => ({ search: {} as Record<string, string | undefined>, navigate: vi.fn() }));

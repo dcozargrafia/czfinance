@@ -32,6 +32,8 @@ export function useTransactionPages(filters: Omit<TransactionFilters, 'cursor'>)
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor,
     select: (data) => data.pages.flatMap((page) => page.items),
+    // A filter keeps the list on screen until the new one comes: a short page would lose its position.
+    placeholderData: (previous) => previous,
   });
 }
 

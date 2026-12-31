@@ -26,7 +26,7 @@ function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <PushSection />
+      <PushSection userId="ada" />
     </QueryClientProvider>,
   );
 }

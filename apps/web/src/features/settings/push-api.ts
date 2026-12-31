@@ -6,6 +6,30 @@ import { invalidateFor } from '#/shared/invalidation';
 
 const SYNCED_SUBSCRIPTION_KEY = 'dqfinance:push-synced';
 
+/** Per account: what one person turns off says nothing about the next one on this browser. */
+const turnedOffKey = (userId: string) => `dqfinance:push-off:${userId}`;
+
+/**
+ * Whether the user turned notifications off in Settings on this browser. The browser's permission
+ * stays granted, and a sign-out drops the subscription too, so neither tells it (#277).
+ */
+function isTurnedOff(userId: string): boolean {
+  try {
+    return localStorage.getItem(turnedOffKey(userId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberTurnedOff(userId: string, off: boolean) {
+  try {
+    if (off) localStorage.setItem(turnedOffKey(userId), '1');
+    else localStorage.removeItem(turnedOffKey(userId));
+  } catch {
+    // Storage can be blocked; it must not prevent turning them on or off.
+  }
+}
+
 /** Standard base64 (what `atob` reads) to the base64url the server and Web Push speak. */
 function toBase64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
@@ -66,13 +90,20 @@ async function saveSubscription(subscription: PushSubscription) {
   return renewed;
 }
 
-/** Registers the worker, subscribes with the server's VAPID key, and stores the subscription. */
-export async function enablePush() {
+/** Turned on in Settings: registers the worker, subscribes with the server's VAPID key, and stores the subscription. */
+export async function enablePush(userId: string) {
+  rememberTurnedOff(userId, false);
   await saveSubscription(await subscribe());
 }
 
-/** Turns push off in this browser and forgets the endpoint server-wide. */
-export async function disablePush() {
+/** Turned off in Settings: it stays off on this browser until the user turns it on again. */
+export async function disablePush(userId: string) {
+  rememberTurnedOff(userId, true);
+  await dropSubscription();
+}
+
+/** Unsubscribes this browser and forgets the endpoint server-wide. */
+async function dropSubscription() {
   const subscription = await currentSubscription();
   if (!subscription) return;
   const { endpoint } = subscription;
@@ -92,7 +123,7 @@ export async function disablePush() {
  */
 export async function dropPushOnSignOut() {
   if (!pushSupported()) return;
-  await disablePush().catch(() => {});
+  await dropSubscription().catch(() => {});
 }
 
 function currentSubscription() {
@@ -101,7 +132,8 @@ function currentSubscription() {
 
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-export const hasPushSubscription = async () => Boolean(await currentSubscription());
+export const hasPushSubscription = async (userId: string) =>
+  !isTurnedOff(userId) && Boolean(await currentSubscription());
 
 /**
  * Whether the Worker has its VAPID keys. A 503 push_not_configured means it does not; any other
@@ -119,12 +151,16 @@ export async function pushServerConfigured(): Promise<boolean> {
 /**
  * Signed-in shell: refresh the stored subscription the browser already allowed, and refresh the
  * finance queries when a push reaches this tab. Permission is asked for on the settings page only.
+ *
+ * A new password deletes every subscription the server holds, and leaves this device, or one that
+ * signs in again, with a new session. So the session is part of what is remembered as sent: a new
+ * one sends the subscription again.
  */
-export function usePushUpdates(userId: string | undefined) {
+export function usePushUpdates(userId: string | undefined, sessionId: string | undefined) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!userId || !pushSupported()) return;
+    if (!userId || !sessionId || !pushSupported()) return;
     let active = true;
 
     const onMessage = (event: MessageEvent) => {
@@ -136,14 +172,19 @@ export function usePushUpdates(userId: string | undefined) {
 
     // Store a fingerprint, not the endpoint or Web Push auth secret.
     async function fingerprintOf(json: ReturnType<typeof subscriptionPayload>) {
-      const input = new TextEncoder().encode(JSON.stringify([userId, json]));
+      const input = new TextEncoder().encode(JSON.stringify([userId, sessionId, json]));
       const digest = await crypto.subtle.digest('SHA-256', input);
       return toBase64Url(new Uint8Array(digest));
     }
 
-    async function sync() {
+    async function sync(owner: string) {
       const current = await currentSubscription();
       if (!active) return;
+      if (isTurnedOff(owner)) {
+        // Not this account's: another one left it when its session expired. Its row goes at the next push (410).
+        await current?.unsubscribe();
+        return;
+      }
       const subscription = current ?? (await subscribe());
       const fingerprint = await fingerprintOf(subscriptionPayload(subscription));
       try {
@@ -157,11 +198,11 @@ export function usePushUpdates(userId: string | undefined) {
     }
 
     // Only successful saves are remembered; the next page load retries a failure.
-    if (Notification.permission === 'granted') void sync().catch(() => {});
+    if (Notification.permission === 'granted') void sync(userId).catch(() => {});
 
     return () => {
       active = false;
       navigator.serviceWorker.removeEventListener('message', onMessage);
     };
-  }, [userId, queryClient]);
+  }, [userId, sessionId, queryClient]);
 }

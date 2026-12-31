@@ -8,6 +8,42 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-31
+
+### Changed
+
+- **Shorter rows in Transfers that say which accounts they join** (PR #274, #254) — **Daniel Cózar** (`@dcozargrafia`):
+  - Between two accounts of the same bank, the row leads with the accounts ("Checking → Savings") instead of the bank twice.
+  - Tapping a row opens the transfer in full, with Edit, Delete and Undo. Mark received stays in the row.
+  - On a phone a usual row is 76 px tall instead of 201, as tall as one of Movements.
+
+### Fixed
+
+- **A page opened from a link starts at its top** (PR #273, #270) — **Daniel Cózar** (`@dcozargrafia`):
+  - Before, it opened at the height of the page you came from, with its title and filters out of sight.
+  - Going back, or reloading, returns to where you were, also when the data takes a while.
+  - Changing a filter of Movements keeps the page still: the list before stays, dimmed, until the new one comes.
+  - On a phone, tapping a day of the calendar brings its detail into view again.
+- **Transfers can be edited and conversions undone again** (PR #278, #276) — **Daniel Cózar** (`@dcozargrafia`):
+  - Changing the amount or the accounts of a transfer, or undoing one converted from movements, failed with an error and changed nothing since v0.18.0. Both work again, in the app and for your AI agents, and a closed account still refuses them.
+- **Notifications you turn off stay off** (PR #280, #277) — **Daniel Cózar** (`@dcozargrafia`):
+  - Turning notifications off in Settings now lasts on that browser: they no longer come back when you reload, sign in again or change the password. Turning them on again is up to you, in Settings.
+  - If you had turned them off before this version, turn them off once more.
+
+### Security
+
+- **A new password also disconnects your AI agents** (PR #275, #259) — **Daniel Cózar** (`@dcozargrafia`):
+  - Changing the password in Settings or resetting it from the email signs out every other device, as before, and now disconnects every agent you authorized, at once. Both screens say so before you do it.
+  - To use an agent again, authorize it again. Nothing changes for the agents already connected until you set a new password.
+- **A new password also stops the notifications of your other devices** (PR #279) — **Daniel Cózar** (`@dcozargrafia`):
+  - Changing the password in Settings or resetting it from the email now stops the push notifications of every other device, along with its session. The device you are using keeps them.
+  - A device where you sign in again gets its notifications back by itself.
+
+### Development
+
+- **The test database refuses what D1 refuses in a compound `SELECT`** (PR #278, #276) — **Daniel Cózar** (`@dcozargrafia`):
+  - D1 takes at most 5 terms joined by `UNION`, `INTERSECT` or `EXCEPT`, and `node:sqlite` 500, so a query over the limit passed every test. `test/fake-d1.ts` now fails it.
+
 ## [0.19.0] - 2026-12-30
 
 ### Added

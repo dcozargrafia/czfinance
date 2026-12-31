@@ -90,3 +90,11 @@ test('run answers with the D1 shape and meta.changes', async () => {
   const none = await d1.prepare(`UPDATE category SET name = 'Nothing' WHERE id = 'missing'`).bind().run();
   assert.equal(none.meta.changes, 0);
 });
+
+test('a query with more compound terms than D1 accepts is refused, alone or in a batch', async () => {
+  const { d1 } = openTestDb();
+  const select = (terms: number) => d1.prepare(Array(terms).fill('SELECT 1 AS n').join(' UNION ALL ')).bind();
+  assert.equal((await select(5).all()).results.length, 5);
+  await assert.rejects(select(6).all(), /too many terms in compound SELECT/);
+  await assert.rejects(d1.batch([select(1), select(6)]), /too many terms in compound SELECT/);
+});

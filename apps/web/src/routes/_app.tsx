@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createFileRoute } from '@tanstack/react-router';
 import { Plus, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type { Locale } from '#/shared/i18n';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
 import { useSignOut } from '#/features/settings/sign-out';
@@ -22,7 +22,7 @@ import { Logo } from '#/shared/ui/logo';
 import { Button } from '@dqfinance/ui/button';
 import { AppSidebar } from '#/shared/ui/app-sidebar';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@dqfinance/ui/sidebar';
-import { useSteadyScroll } from '#/shared/hooks/use-steady-scroll';
+import { PageScroll } from '#/shared/ui/page-scroll';
 import { SelectionSlot, SelectionSlotProvider } from '#/shared/ui/selection-actions';
 import { ThemeToggle, useResolvedTheme } from '#/shared/ui/theme-switch';
 import { Toaster } from '@dqfinance/ui/sonner';
@@ -52,7 +52,7 @@ function AppLayout() {
   // The pending review count belongs in the navigation everywhere, so the shell asks for it once.
   const inbox = useInboxCount(Boolean(session));
   const inboxCount = inbox.data?.pending ?? 0;
-  usePushUpdates(session?.user.id);
+  usePushUpdates(session?.user.id, session?.session.id);
   // A guest is a user with no email the person owns: it explores the app, it cannot connect an agent.
   const isGuest = Boolean(session?.user.isAnonymous);
 
@@ -195,17 +195,6 @@ function AppLayout() {
 /** Its own component, so a theme change re-renders the toaster and not the whole shell. */
 function ThemedToaster() {
   return <Toaster theme={useResolvedTheme()} />;
-}
-
-/** The part of the shell that scrolls. */
-function PageScroll({ children }: { children: ReactNode }) {
-  const { areaRef, spacerRef } = useSteadyScroll<HTMLDivElement, HTMLDivElement>();
-  return (
-    <div ref={areaRef} data-page-scroll className="relative min-h-0 flex-1 overflow-y-auto">
-      {children}
-      <div ref={spacerRef} aria-hidden />
-    </div>
-  );
 }
 
 /** Full-screen menu with every destination as a large numbered link, at every size. */

@@ -2,14 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { TransfersPage } from '#/features/transfers/transfers-page';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-// Radix dialogs need a browser; the flows under test are the calls each button makes, so the alert
-// renders inline and the new-transfer sheet only shows its trigger.
+// The flows under test are the calls each button makes, so the alert renders inline and the new-transfer sheet only shows its trigger.
 vi.mock('@dqfinance/ui/alert-dialog', () => ({
   AlertDialog: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   AlertDialogTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -25,8 +25,8 @@ vi.mock('@dqfinance/ui/alert-dialog', () => ({
     </button>
   ),
 }));
-vi.mock('#/features/transfers/edit-transfer-dialog', () => ({ EditTransferDialog: () => null }));
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({
+  TransferForm: () => null,
   NewTransferDialog: ({ trigger }: { trigger: React.ReactNode }) => <>{trigger}</>,
 }));
 
@@ -51,16 +51,21 @@ const transfer = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function renderPage(data: unknown[]) {
+/** Lists one transfer and opens its detail, where the actions are. */
+async function openTransfer(data: unknown) {
   respond('accounts.$get', { banks: [], cashWallets: [] });
   respond('balances.$get', { accounts: [], creditCards: [], inTransit: [] });
-  respond('transfers.page.$get', { items: data, nextCursor: null });
+  respond('transfers.page.$get', { items: [data], nextCursor: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <TransfersPage />
+      <AppUiStrings>
+        <TransfersPage />
+      </AppUiStrings>
     </QueryClientProvider>,
   );
+  fireEvent.click(await screen.findByRole('button', { name: /Origen.*Destino/ }));
+  await screen.findByRole('dialog');
 }
 
 const call = (path: string) => calls.find((entry) => entry.path.endsWith(path));
@@ -73,7 +78,7 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('undoes a converted transfer through the conversion route, with its own toast', async () => {
-    renderPage([transfer({ id: 'converted-1', converted: true })]);
+    await openTransfer(transfer({ id: 'converted-1', converted: true }));
 
     respond('undo-conversion.$post', { id: 'converted-1', restored: 1, alreadyRecorded: 0, fallbackCategories: [] });
     fireEvent.click(await screen.findByRole('button', { name: m.transfers_undo() }));
@@ -85,7 +90,7 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('names the category a movement went to when its own was deleted', async () => {
-    renderPage([transfer({ id: 'converted-1', converted: true })]);
+    await openTransfer(transfer({ id: 'converted-1', converted: true }));
 
     respond('undo-conversion.$post', {
       id: 'converted-1',
@@ -103,7 +108,7 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('says why a movement recorded again since does not come back (#191)', async () => {
-    renderPage([transfer({ id: 'converted-1', converted: true })]);
+    await openTransfer(transfer({ id: 'converted-1', converted: true }));
 
     respond('undo-conversion.$post', {
       id: 'converted-1',
@@ -121,7 +126,7 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('undoes a transfer that came from the inbox through the inbox route, and offers no Delete (S5)', async () => {
-    renderPage([transfer({ id: 'inbox-1', fromInbox: true })]);
+    await openTransfer(transfer({ id: 'inbox-1', fromInbox: true }));
 
     // Delete would leave the rows accepted, unlinked and booked nowhere, so it is not offered.
     expect(screen.queryByRole('button', { name: m.action_delete() })).toBeNull();
@@ -136,7 +141,7 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('asks before undoing a pair with one of its banks disconnected (#220)', async () => {
-    renderPage([transfer({ id: 'inbox-1', fromInbox: true, bankCharges: { inbox: 1, lost: 1 } })]);
+    await openTransfer(transfer({ id: 'inbox-1', fromInbox: true, bankCharges: { inbox: 1, lost: 1 } }));
     respond('bank-sync.inbox.transfer.:id.undo.$post', { id: 'inbox-1', restored: 1 });
 
     // The alert mock renders the trigger and the confirmation inline, in that order.
@@ -149,9 +154,9 @@ describe('undoing a transfer by the origin it came from', () => {
   });
 
   it('offers neither undo nor delete for a transfer nothing can put back', async () => {
-    renderPage([transfer({})]);
+    await openTransfer(transfer({}));
 
-    // The page renders; nothing on it can put a hand-recorded transfer back. The alert mock renders
+    // The detail opens; nothing on it can put a hand-recorded transfer back. The alert mock renders
     // the Delete trigger and its confirmation as two buttons, so the count is all of them.
     expect((await screen.findAllByRole('button', { name: m.action_delete() })).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: m.transfers_undo() })).toBeNull();

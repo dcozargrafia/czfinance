@@ -160,7 +160,12 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
   const category = categories?.find((option) => option.id === filters.categoryId);
 
   const setFilters = (patch: Partial<typeof search>) =>
-    void navigate({ to: '/transactions', search: (previous) => ({ ...previous, ...patch }), replace: true });
+    void navigate({
+      to: '/transactions',
+      search: (previous) => ({ ...previous, ...patch }),
+      replace: true,
+      resetScroll: false,
+    });
 
   const { spentMonth, spentCurrency } = search;
   // The dates are another period, so choosing one leaves the spent month.
@@ -342,14 +347,20 @@ export function TransactionsPage({ notice }: { notice?: ReactNode }) {
       </section>
 
       <section ref={listRef} tabIndex={-1} aria-label={m.transactions_title()}>
-        {isLoading(transactions) ? (
+        {/* An empty list says nothing yet about the filter that comes after it. */}
+        {isLoading(transactions) || (transactions.isPlaceholderData && !transactions.data?.length) ? (
           <ListSkeleton rows={6} />
         ) : transactions.data === undefined ? (
           <LoadError queries={[transactions]} />
         ) : transactions.data.length === 0 ? (
           <NoTransactions searched={Boolean(q)} onClearFilters={isFiltered ? clearFilters : undefined} />
         ) : (
-          <div className="grid gap-8">
+          <div
+            // The rows of the filter before: still there so the page keeps its place, but not to act on.
+            inert={transactions.isPlaceholderData}
+            aria-busy={transactions.isPlaceholderData}
+            className={cn('grid gap-8 transition-opacity', transactions.isPlaceholderData && 'opacity-50')}
+          >
             {groupByDay(transactions.data).map(([day, dayTransactions]) => (
               <section key={day} aria-labelledby={`day-${day}`}>
                 <h2 id={`day-${day}`} className="label-mono pb-3 text-muted-foreground">

@@ -10,6 +10,12 @@ import type { WaitUntil } from '../push/send-push.ts';
 import { sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
+import {
+  CHANGE_PASSWORD_PATH,
+  createPasswordDisconnect,
+  RESET_PASSWORD_PATH,
+  type DropPushDevices,
+} from './password-disconnect.ts';
 
 // /mcp requires all of them, so per-feature scopes would add nothing yet; split them when tools check scopes individually.
 export const MCP_SCOPES = ['finance:read', 'finance:write'] as const;
@@ -43,7 +49,7 @@ export type AuthAccessControl = {
 };
 
 /** The page the reset link lands on; the web reads the token from its query. */
-const RESET_PASSWORD_PATH = '/reset-password';
+const RESET_PASSWORD_PAGE = '/reset-password';
 
 /** The OAuth endpoint that hands an access token to an agent. A guest never gets one. */
 const AUTHORIZE_PATH = '/oauth2/authorize';
@@ -61,8 +67,8 @@ const ADMIN_MUTATION_PATHS = new Set([
 /** The field each route repeats: sign-up repeats the password, the others the new one. */
 const CONFIRMED_PASSWORD_FIELD = {
   '/sign-up/email': 'password',
-  '/change-password': 'newPassword',
-  '/reset-password': 'newPassword',
+  [CHANGE_PASSWORD_PATH]: 'newPassword',
+  [RESET_PASSWORD_PATH]: 'newPassword',
 } as const;
 
 /** Better Auth error codes, so a client can tell the cases apart. */
@@ -91,6 +97,7 @@ type PendingSignUp = {
  * - sign-up enforces registrationMode (open / invite_only / closed) unless needsSetup is true;
  * - admin user mutations refuse self-demote/self-ban and removing the last super_admin;
  * - the repeated password is checked here, so a client that skips the field still fails;
+ * - a password change always closes the other sessions, whatever the client asks for;
  * - a reset request without a target gets the page the link must land on.
  * Better Auth's own body schemas drop `confirmPassword` and `inviteCode` afterwards, and neither is stored.
  */
@@ -98,6 +105,7 @@ function createHooks(
   origin: string,
   envInviteCode: string | null,
   superAdminEmail: string | null,
+  readResetOwner: ReturnType<typeof createPasswordDisconnect>['readResetOwner'],
   access?: AuthAccessControl,
 ) {
   let pendingSignUp: PendingSignUp | null = null;
@@ -150,7 +158,7 @@ function createHooks(
 
     if (ctx.path === '/request-password-reset') {
       if (ctx.body?.redirectTo) return;
-      return { context: { body: { ...ctx.body, redirectTo: `${origin}${RESET_PASSWORD_PATH}` } } };
+      return { context: { body: { ...ctx.body, redirectTo: `${origin}${RESET_PASSWORD_PAGE}` } } };
     }
 
     if (ctx.path === SIGN_UP_PATH) {
@@ -210,6 +218,9 @@ function createHooks(
         });
       }
     }
+
+    if (ctx.path === RESET_PASSWORD_PATH) await readResetOwner(ctx);
+    if (ctx.path === CHANGE_PASSWORD_PATH) return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
 
     if (!reservedInviteId) return;
     // Reserve last, so a refusal above never spends a use. The guarded update is what caps N uses at
@@ -279,9 +290,12 @@ export function createAuth(
   access?: AuthAccessControl,
   /** This request's `waitUntil`. Without one (tests, Node) the reset email is sent before the answer. */
   waitUntil?: WaitUntil,
+  /** Run when a password is replaced. Without one (tests, the CLI) the pushes stay as they are. */
+  dropPushDevices: DropPushDevices = async () => {},
 ) {
   const sender = emailSenderFrom(env);
-  const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), access);
+  const { readResetOwner, databaseHooks } = createPasswordDisconnect(dropPushDevices);
+  const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), readResetOwner, access);
   const shared = sharedAuthOptions(env.BETTER_AUTH_SECRET, origin, database);
   return betterAuth({
     ...shared,
@@ -301,6 +315,7 @@ export function createAuth(
       }),
     },
     hooks,
+    databaseHooks,
     plugins: [
       jwt(),
       ...userPlugins(onGuestLink),
