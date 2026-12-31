@@ -185,6 +185,43 @@ Those times are no promise for production: the database was almost empty and had
 traffic. **Not rehearsed:** rolling back the Worker, and the order of the two commands
 while the app is writing.
 
+## An exploitable flaw
+
+It gets no issue, because issues are public (the rule is in [AGENTS.md](../AGENTS.md), under How work flows). Its record is a **draft security advisory** of this repository, which only the maintainer and the collaborators can see.
+
+**The flaws still open**, for a session that starts from nothing:
+
+```bash
+gh api --paginate 'repos/dcozargrafia/czfinance/security-advisories?per_page=100' \
+  --jq '.[] | select(.state == "draft" or .state == "triage") | [.ghsa_id, .state, .severity, .summary] | @tsv'
+```
+
+`triage` is a report sent by someone from outside, through GitHub's private reporting: the maintainer accepts it or closes it.
+
+1. **Record it** once the maintainer has seen the finding and said yes. Write the JSON in a temporary folder outside the repository, and delete it afterwards. The description says where the flaw is, how it is exploited, the proof and the fix proposed.
+
+   ```json
+   {
+     "summary": "<what an attacker gets, in one line>",
+     "description": "<Markdown>",
+     "severity": "<critical | high | medium | low>",
+     "vulnerabilities": [{ "package": { "ecosystem": "other", "name": "czfinance" } }]
+   }
+   ```
+
+   ```bash
+   gh api -X POST repos/dcozargrafia/czfinance/security-advisories --input <file> --jq '.ghsa_id, .state'
+   ```
+
+2. **Fix it** on a branch with a neutral name. Nothing public carries the `GHSA-…` id: not the branch, the commits, the pull request or the changelog. GitHub's *temporary private fork* is not used, because no CI runs in it.
+3. **Close it** once the fix is deployed, so the list holds only what is open:
+
+   ```bash
+   gh api -X PATCH repos/dcozargrafia/czfinance/security-advisories/<ghsa_id> -f state=closed --jq .state
+   ```
+
+> **Closing is not publishing.** `state=published`, or *Publish advisory* on the web, shows the flaw to everyone. Only the maintainer does that, and never before the fix is deployed.
+
 ## Who merges
 
 An agent pushes branches and opens pull requests; the maintainer merges them
