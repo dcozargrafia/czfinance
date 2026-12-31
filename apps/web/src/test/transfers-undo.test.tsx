@@ -6,8 +6,10 @@ import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { TransfersPage } from '#/features/transfers/transfers-page';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
+vi.mock('@tanstack/react-router', () => ({ useRouter: () => idleRouter }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The flows under test are the calls each button makes, so the alert renders inline and the new-transfer sheet only shows its trigger.
 vi.mock('@dqfinance/ui/alert-dialog', () => ({

@@ -7,6 +7,7 @@ import type { Category } from '#/features/categories/categories-api';
 import { TransactionsPage } from '#/features/transactions/transactions-page';
 import { m } from '#/shared/i18n';
 import { calls, resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('@dqfinance/ui/dialog-panel', () => ({
@@ -19,6 +20,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useSearch: () => router.search,
   useNavigate: () => router.navigate,
+  useRouter: () => idleRouter,
 }));
 
 const category = (id: string, name: string, kind: Category['kind'], systemKey: Category['systemKey'] = null) =>

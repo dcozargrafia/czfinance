@@ -7,8 +7,10 @@ import { m } from '#/shared/i18n';
 import { queryKeys } from '#/shared/query-keys';
 import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
+vi.mock('@tanstack/react-router', () => ({ useRouter: () => idleRouter }));
 vi.mock('#/features/transfers/new-transfer-dialog', () => ({
   NewTransferDialog: () => null,
   TransferForm: () => null,

@@ -11,6 +11,7 @@ import { m } from '#/shared/i18n';
 import { invalidateFor } from '#/shared/invalidation';
 import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { calls, resetApi, respond } from '#/test/fake-api';
+import { idleRouter } from '#/test/idle-router';
 
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -25,6 +26,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useSearch: () => router.search,
   useNavigate: () => router.navigate,
+  useRouter: () => idleRouter,
 }));
 
 const sofa: Transaction = {

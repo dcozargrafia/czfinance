@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { api, unwrap } from '#/shared/api';
+import { useReturnPages } from '#/shared/hooks/use-return-pages';
 import { invalidateFor } from '#/shared/invalidation';
 import { queryKeys } from '#/shared/query-keys';
 
@@ -11,13 +12,14 @@ export type TransferFilters = InferRequestType<typeof api.api.transfers.$get>['q
 
 /** The whole list, a page at a time. A write refreshes every loaded page in order, each from the new end of the one before. */
 export function useTransferPages(filters: Omit<TransferFilters, 'cursor'>) {
-  return useInfiniteQuery({
+  const pages = infiniteQueryOptions({
     queryKey: [queryKeys.transfers, 'pages', filters],
     queryFn: async ({ pageParam }) => unwrap(api.api.transfers.page.$get({ query: { ...filters, cursor: pageParam } })),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor,
-    select: (data) => data.pages.flatMap((page) => page.items),
   });
+  useReturnPages(pages);
+  return useInfiniteQuery({ ...pages, select: (data) => data.pages.flatMap((page) => page.items) });
 }
 
 function useInvalidateTransfers() {
