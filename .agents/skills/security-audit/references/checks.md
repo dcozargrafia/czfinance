@@ -21,11 +21,12 @@ The rule: every query on user data filters by `userId`, which comes only from th
 - **AUTH-2. Does losing access take effect everywhere?** Sign-out, a new password, a reset, a ban and a deleted account, each against the other sessions, the agents, the push subscriptions and work already queued. The intended rules are in `docs/mcp.md`. Start at: `features/auth/password-disconnect.ts`.
 - **AUTH-3. Are credentials protected from guessing, and accounts from being discovered?** Rate limits by path and by IP, the paths that check a password outside Better Auth, and answers or timings that tell whether an email has an account. Start at: `features/auth/auth-options.ts`, `features/user-data/confirm-identity.ts`. Better Auth's limits do not cover the REST routes.
 - **AUTH-4. Are cookies, tokens and links well made?** Cookie flags, session length, single use and expiry of reset links, random values from `crypto`, comparisons in constant time, and the origin a link is built from.
+- **AUTH-5. Are passwords strong enough and stored slowly?** The hash and its cost, the minimum length, common or leaked passwords, and what more protects an administrator's account.
 
 ## Administration and guests (ADMIN, GUEST)
 
 - **ADMIN-1. Can a normal user become `super_admin`, or do what one does?** `/api/admin/*` and Better Auth's own `/api/auth/admin/*`, the first sign-up of an instance, and `SUPER_ADMIN_EMAIL`: who can own that address when emails are not verified. Start at: `features/auth/auth.ts` (hooks), `features/admin/auth-access.ts`.
-- **ADMIN-2. How far does an administrator reach?** They manage users, not ledgers: look for a way to another user's money data, impersonation included, and for a way to leave the instance with no administrator.
+- **ADMIN-2. How far does an administrator reach?** They manage users, not ledgers: look for a way to another user's money data, and for a way to leave the instance with no administrator.
 - **ADMIN-3. Do the registration rules hold?** `closed` and `invite_only` against every way of creating a user, invite use counts under concurrent sign-ups, expiry, revocation, the email an invite is tied to, and invite tokens stored only as a hash.
 - **GUEST-1. Is a guest kept out of what the app sends outside?** Webhooks, bank credentials, agents and anything new that calls out or costs money, by REST and by MCP. Also the hand-over when a guest signs up: its ledger moves to that account only. Start at: the `*-guest-rule.ts` files, `features/demo/move-guest-data.ts`.
 
@@ -44,8 +45,9 @@ The rule: every query on user data filters by `userId`, which comes only from th
 
 ## Calls the app makes (OUT)
 
-- **OUT-1. Can a user make the Worker call an address it should not?** Every `fetch` whose URL comes from a user or a provider: checked by `publicUrl` on save and on send, redirects refused, and nothing of the answer given back beyond its status. Host tricks: other ways to write an IP, IPv6, names that resolve to a private address. Start at: `shared/public-url.ts`, `webhooks/deliver-webhook.ts`, `push/send-push.ts`, `email/`.
+- **OUT-1. Can a user make the Worker call an address it should not?** Every `fetch` whose URL comes from a user or a provider: checked by `publicUrl` on save and on send, redirects refused, nothing of the answer given back beyond its status, and a limit on how much of it is read. Host tricks: other ways to write an IP, IPv6, names that resolve to a private address. Start at: `shared/public-url.ts`, `webhooks/deliver-webhook.ts`, `push/send-push.ts`, `email/`.
 - **OUT-2. Can the receiver trust a webhook, and is its secret safe?** The signature covers the time and the exact body; the secret is not shown again, exported or logged. Start at: `webhooks/webhook-signature.ts`.
+- **OUT-3. Is everything that leaves encrypted, with no way back to plain text?** Email above all, where the connection can start in the clear. Start at: `email/smtp-client.ts`, `email/smtp-sockets.ts`.
 
 ## Files, export and deletion (FILE, DATA)
 
@@ -77,18 +79,20 @@ The rule: every query on user data filters by `userId`, which comes only from th
 
 - **ERR-1. Do errors keep the inside in?** Stacks, SQL, provider texts and IDs of others in an answer, by REST, MCP and the web's server rendering. Start at: `shared/http.ts`, `features/mcp/tool-handler.ts`.
 - **ERR-2. When something fails, does it fail closed?** A `catch` that lets the request go on, a missing secret or binding, a guard whose read fails, half-finished revocations and deletions.
+- **ERR-3. If work is cut off halfway, is what remains still right?** Several writes outside one `db.batch`, or D1 together with R2, the bank or an email. Look at what a retry does.
 - **LOG-1. Do the logs keep out secrets and personal data?** Tokens, keys, emails, amounts, bank texts, and error objects that carry them. Start at: `shared/log.ts`, every `console.*`.
 - **LOG-2. Would the maintainer find out about an attack?** Which security events leave a trace (failed sign-ins, role changes, refused tokens, new credentials) and whether anything warns about them. An absence is a gap to report as Low, not an exploit.
 
 ## Configuration and inventory (CONF)
 
-- **CONF-1. Are secrets only where they belong?** The tracked files and the git history, `wrangler.jsonc`, the client bundle after `pnpm build`, examples and tests. Defaults: what the app does when a secret is absent or weak.
+- **CONF-1. Are secrets only where they belong?** The tracked files and the git history (`git log --all -p -G'<pattern>'`, with patterns such as `BEGIN .*PRIVATE KEY`), `wrangler.jsonc`, the client bundle after `pnpm build`, examples and tests. Defaults: what the app does when a secret is absent or weak.
 - **CONF-2. Is anything exposed that nobody needs?** Development routes, source maps, Better Auth endpoints the app does not use, and the `workers.dev` address beside the domain, where each hostname is its own OAuth issuer.
 - **CONF-3. Do the docs say what exists?** Routes and tools against `docs/mcp.md` and `docs/features.md`: a surface nobody wrote down is one nobody reviews.
 
 ## Dependencies and CI (DEP, CI)
 
-- **DEP-1. Does a known vulnerability reach the app?** `pnpm audit --prod`, then for each advisory: is the package in the Worker or the client bundle, and does this app call the affected part? Report the ones that reach it, and give the count of the rest with the reason. Plain `pnpm audit` for what runs on the machine of whoever develops and in CI.
+- **DEP-1. Does a known vulnerability reach the app?** `pnpm audit --prod`, then for each advisory: is the package in the Worker or the client bundle, and does this app call the affected part? The `.map` files under `apps/web/dist` after `pnpm build` name what was bundled. `--prod` counts optional peers that never ship, so its totals say little. Report the ones that reach it, and give the count of the rest with the reason. Plain `pnpm audit` for what runs on the machine of whoever develops and in CI.
 - **DEP-2. Can a dependency run code or change without being noticed?** The lockfile is frozen in CI, install scripts are limited to `allowBuilds`, and `minimumReleaseAgeExclude`, `overrides` and any dependency from git or a URL have a reason. In a change: is each new package the one meant, is it needed, and does the lockfile match the manifest?
+- **DEP-3. Would anyone hear about a new vulnerability between two audits?** And is any dependency abandoned or out of support?
 - **CI-1. Can a pull request from outside reach a secret or a deploy?** Triggers, `permissions`, conditions, actions pinned to a tag or a commit, and `${{ }}` with text from outside inside a `run`. Start at: `.github/workflows/`.
 - **CI-2. Is what reaches production what was reviewed?** Who can push to `main`, what the deploy does before and after, and what an agent working in this repository can run: `.claude/`, the skills and the hooks in `scripts/install-hooks.mjs`.
