@@ -505,7 +505,7 @@
   "transactions_spent_month": "Spent in {month} · {currency}",
   "transactions_spent_month_hint": "Each movement shows what it counts in that month's spending. A purchase in installments shows only the month's share, even if it was made earlier.",
   "transactions_month_share": "Month {number} of {months} · {amount} purchase",
-  "transactions_pick_source": "Choose where the money moved",
+  "transactions_pick_source": "An account, a card or cash.",
   "source_select_empty": "Pick an account",
   "transactions_no_sources": "Add an account, card, or cash wallet first.",
   "transactions_foreign_hint": "This card charges in another currency. Enter what it was worth in {currency} on the purchase day.",
