@@ -23,7 +23,7 @@ export function SourceSelect({
   onChange,
   className,
   disabled,
-  emptyLabel = m.label_none(),
+  emptyLabel = m.source_select_empty(),
 }: {
   id: string;
   label: string;
@@ -34,7 +34,7 @@ export function SourceSelect({
   onChange: (key: string) => void;
   className?: string;
   disabled?: boolean;
-  /** What the empty choice says: "None" in a form, "All accounts" in a filter. */
+  /** What the empty choice says: "Pick an account" in a form, "All accounts" in a filter. */
   emptyLabel?: string;
 }) {
   const groups = useMemo(() => {
@@ -55,7 +55,7 @@ export function SourceSelect({
           <SelectValue placeholder={emptyLabel} />
         </SelectTrigger>
         <SelectContent>
-          {/* A filter clears back to "None"; `required` still blocks an empty form submit. */}
+          {/* A filter clears back to its empty choice; `required` still blocks an empty form submit. */}
           <SelectItem value="">{emptyLabel}</SelectItem>
           {groups.map(([group, groupOptions]) => (
             <SelectGroup key={group}>
