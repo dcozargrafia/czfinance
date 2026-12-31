@@ -34,7 +34,7 @@ export function SourceSelect({
   onChange: (key: string) => void;
   className?: string;
   disabled?: boolean;
-  /** What the empty choice says: "None" in a form, "All sources" in a filter. */
+  /** What the empty choice says: "None" in a form, "All accounts" in a filter. */
   emptyLabel?: string;
 }) {
   const groups = useMemo(() => {
