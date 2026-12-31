@@ -1,7 +1,9 @@
 import { and, eq, getTableName, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
+import { AppError } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
+import { countAttempt } from '../auth/count-attempt';
 import { shiftDay } from '../calendar/calendar-days';
 import type { PushConfig } from '../push/push-config';
 import type { PushContent, PushKind } from '../push/push-copy';
@@ -71,6 +73,9 @@ type DueRow = {
 };
 
 const DAY_MS = 86_400_000;
+
+/** How many checks a user may ask for in an hour, counting only the ones with something to send. */
+const CHECK_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
 
 /** What a hook receives for one due bill or recurring transfer. */
 function dueNotice(row: DueRow, now: Date): Omit<Notice, 'announced'> {
@@ -263,6 +268,10 @@ export async function checkDueBills(db: Db, userId: string, cronSettings?: CronD
         : [],
     ),
   ];
+  // The web asks for a check each time it opens, so one that calls nobody is not counted.
+  if (!cronSettings && hooks.length > 0 && notices.length > 0) {
+    if (!(await countAttempt(db, `webhook-check:${userId}`, CHECK_LIMIT))) throw new AppError('rate_limited', 429);
+  }
   const { delivered, failures } = await announceNotices(hooks, notices, Math.floor(now.getTime() / DAY_MS));
 
   const pushKinds: PushKind[] = [];
