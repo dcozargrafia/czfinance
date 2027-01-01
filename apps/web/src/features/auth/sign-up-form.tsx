@@ -9,6 +9,7 @@ import { Separator } from '@dqfinance/ui/separator';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient, isOAuthFlow, isOAuthSearch } from './auth-client';
 import { useAuthConfig } from './auth-config-api';
+import { authErrorMessage } from './auth-error';
 import { AuthLink } from './auth-link';
 import { LocaleSwitch } from './locale-switch';
 import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule';
@@ -60,7 +61,7 @@ export function SignUpForm() {
       if (result.error.code === 'REGISTRATION_CLOSED' || result.error.code === 'SIGNUP_INVITE_CODE_INVALID') {
         void refetchConfig();
       }
-      return setError(result.error.message ?? m.error_generic());
+      return setError(authErrorMessage(result.error));
     }
     // During an OAuth flow the auth client redirects back to the agent on its own.
     if (isOAuthFlow()) return;
