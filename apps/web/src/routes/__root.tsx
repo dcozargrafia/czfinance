@@ -1,7 +1,7 @@
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import type { QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
-import { HeadContent, Scripts, createRootRouteWithContext } from '@tanstack/react-router';
+import { HeadContent, Scripts, createRootRouteWithContext, useRouter } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { useEffect } from 'react';
 import { currentLocale, m } from '#/shared/i18n';
@@ -57,12 +57,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const nonce = useRouter().options.ssr?.nonce;
   // The theme script in <head> sets data-theme before hydration, so the server HTML never carries it.
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Before any paint: a reader who chose a theme never sees the other one flash. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Before any paint: a reader who chose a theme never sees the other one flash. The browser hides a
+            nonce from the page's own code, so hydration would see it empty. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

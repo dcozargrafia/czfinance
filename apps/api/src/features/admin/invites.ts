@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError } from '../../shared/http.ts';
 import type { Locale } from '../../shared/locale.ts';
+import { log } from '../../shared/log.ts';
 import { emailSenderFrom, type EmailEnv, type EmailSender } from '../email/email-sender.ts';
 import { inviteMessage } from '../email/invite-message.ts';
 import { invite } from './admin.schema.ts';
@@ -106,7 +107,7 @@ export async function createInvite(
       emailStatus = 'sent';
     } catch (error) {
       // Keep the invite and return the link so the admin can still copy it manually.
-      console.error('invite email failed', error);
+      log.error('admin.invite_email_failed', { inviteId: id, error });
       emailStatus = 'failed';
     }
   }

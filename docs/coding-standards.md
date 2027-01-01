@@ -29,6 +29,25 @@ Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http
 
 In the web, a read (GET) ends with an error after 15 s with no answer; a write has no limit, because one cut in the browser may have been saved, and repeating it would record it twice (`shared/api.ts`). A download opts out with `withoutTimeLimit`, and a preview that reads through a POST opts in with `asRead()`. The one write with that limit is the demo data (`features/demo/demo-api.ts`), which the API writes only once, however often it is asked. A failed read is repeated once by itself, except one that was refused (4xx other than 429) or that waited its 15 s (`shared/read-defaults.ts`). No screen shows the browser's own message: a call through `authClient`, which can throw it, turns it into `networkError()`. Next to a retry button, a failure with no message of its own reads `error_load` (`shared/load-failure.ts`); in a form or an action it reads `error_generic`.
 
+## Logs
+
+The API writes only through `log` (`apps/api/src/shared/log.ts`), one JSON line per event: `log.error('bank_sync.link_failed', { linkId, error })`. The Workers runtime keeps them for seven days.
+
+- **Pass the error itself, as `error`,** never its `message`. The logger keeps the name, the SQL with its `?`, the causes and the stack, and leaves out the values: whatever it does not recognise is cut short.
+- **The other fields are ids, counts, codes and states.** Never an email, a password, a token, an amount or a text that a user or a bank wrote. A path goes through `safePath`.
+- **An unexpected failure is logged once, where it is answered:** `onError` for REST and Better Auth, `toolHandler` for MCP, `runScheduled` for the cron. Log it elsewhere only when the code goes on without failing.
+- Better Auth's own messages arrive as `auth.library` (`features/auth/auth-options.ts`).
+
+**The access log** is part of these lines: who could not get in, and who changed what somebody may do. `features/auth/auth-events.ts` holds every event, and a new check of a password or a new limit on access writes its own through it.
+
+| Event | Fields, besides `requestId` |
+| --- | --- |
+| `auth.sign_in_failed` | `reason` (Better Auth's code), `userId`, or `null` when the email has no account |
+| `auth.password_check_failed` | `userId`, `action`: `change_password`, `delete_account` or `start_over` |
+| `auth.limit_reached` | `path`, and `userId` when the limit is the user's |
+| `auth.role_changed` | `actorId`, `targetId`, `role`; `actorId` is `null` when the instance makes its first super_admin |
+| `auth.user_banned`, `auth.user_unbanned` | `actorId`, `targetId`, and `expiresInSeconds` for a ban (`null` for no end) |
+
 ## Internationalization
 
 The decisions (explicit server locale, locale per request, the `{ code, message }` error shape, English tool descriptions) are in [design D13](./domain.md#internationalization-d13). In code:

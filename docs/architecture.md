@@ -168,6 +168,21 @@ Every user runs in its own try/catch, so one dead bank or push endpoint costs no
 
 External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; three caps bound what one user adds to it: `WEBHOOK_LIMIT` hooks (`webhooks/webhooks.ts`), `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
 
+## Security headers
+
+`apps/web/src/shared/security-headers.ts` holds the headers of every answer: `nosniff`, no framing, `Referrer-Policy: strict-origin` and HSTS for this host alone. They leave from two places, because Cloudflare serves the static files without running the Worker:
+
+- **`src/server.ts`** adds them to the pages, the API, `/mcp` and the discovery documents.
+- **`public/_headers`** adds them to the static files. A test compares the two.
+
+**Pages also carry a content security policy, as `Content-Security-Policy-Report-Only`:** the browser writes what the policy would refuse in its console, and blocks nothing. To enforce it, rename that header to `Content-Security-Policy` once the console stays clean in production.
+
+- **Scripts run by nonce,** a random value per page. `server.ts` creates it, passes it to TanStack Start as request context, and the router (`ssr.nonce` in `router.tsx`) puts it on every script it writes. An inline script written by hand, such as the theme one in `__root.tsx`, takes it from `useRouter().options.ssr?.nonce`.
+- **Nothing may compile code from text.** Zod does by default, so `shared/zod-config.ts` turns that off, and `router.tsx` imports it first.
+- **Inline styles are allowed:** the components position with `style`, and the toasts and dialogs add a `<style>`.
+- **The dev server sends no policy,** because Vite writes inline scripts of its own. Check a change with `pnpm build` and `wrangler dev -c dist/server/wrangler.json` from `apps/web`.
+- A new outside host (an image, a script, a request from the browser) needs its place in the policy.
+
 ## Turborepo
 
 - Keep `"ui": "stream"` in `turbo.json`: under the TUI on Windows (ConPTY), `wrangler dev` starts but its worker answers no request.

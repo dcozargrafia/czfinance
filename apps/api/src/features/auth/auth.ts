@@ -4,9 +4,11 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { jwt } from 'better-auth/plugins';
 import { resolveLocale } from '../../shared/locale.ts';
+import { log } from '../../shared/log.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
+import { logAuthEvent, logFirstSuperAdmin, SIGN_IN_PATH } from './auth-events.ts';
 import { GUEST_SIGN_IN_PATH, sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
@@ -54,7 +56,6 @@ const RESET_PASSWORD_PAGE = '/reset-password';
 /** The OAuth endpoint that hands an access token to an agent. A guest never gets one. */
 const AUTHORIZE_PATH = '/oauth2/authorize';
 
-const SIGN_IN_PATH = '/sign-in/email';
 const ADMIN_MUTATION_PATHS = new Set([
   '/admin/set-role',
   '/admin/ban-user',
@@ -235,7 +236,12 @@ function createHooks(
   });
 
   const after = createAuthMiddleware(async (ctx) => {
+    await logAuthEvent(ctx);
     if (!access) return;
+
+    const promote = async (userId: string) => {
+      if (await access.promoteIfFirstSuperAdmin(userId)) logFirstSuperAdmin(ctx, userId);
+    };
 
     if (ctx.path === SIGN_UP_PATH) {
       const pending = pendingSignUp;
@@ -249,11 +255,11 @@ function createHooks(
       }
 
       if (pending?.bootstrap) {
-        await access.promoteIfFirstSuperAdmin(createdUser.id);
+        await promote(createdUser.id);
       }
 
       if (superAdminEmail && createdUser.email.toLowerCase() === superAdminEmail) {
-        await access.promoteIfFirstSuperAdmin(createdUser.id);
+        await promote(createdUser.id);
       }
       return;
     }
@@ -261,7 +267,7 @@ function createHooks(
     if (ctx.path === SIGN_IN_PATH && superAdminEmail) {
       const signedInUser = ctx.context.newSession?.user;
       if (signedInUser && signedInUser.email.toLowerCase() === superAdminEmail) {
-        await access.promoteIfFirstSuperAdmin(signedInUser.id);
+        await promote(signedInUser.id);
       }
     }
   });
@@ -274,7 +280,7 @@ async function sendResetEmail(sender: EmailSender, to: string, message: Omit<Ema
   try {
     await sender.send({ to, ...message });
   } catch (error) {
-    console.error('password reset email failed', error);
+    log.error('auth.reset_email_failed', { error });
   }
 }
 

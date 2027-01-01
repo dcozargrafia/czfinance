@@ -80,10 +80,10 @@ export function cohortSizes(summaryDay: boolean) {
  * off (S2), and without the push keys no reminder leaves the Worker; so a user who never configured a
  * bank sees no behavior change (S1).
  */
-export async function runScheduled(
+async function runJobs(
   db: Db,
-  now = new Date(),
-  options: { bankSecret?: string; push?: PushConfig | null; documents?: DocumentBucket<string | string[]> } = {},
+  now: Date,
+  options: { bankSecret?: string; push?: PushConfig | null; documents?: DocumentBucket<string | string[]> },
 ) {
   try {
     await job('guest_cleanup', { guests: 0, rows: 0, files: 0, filesLeft: 0 }, async (summary) => {
@@ -199,6 +199,19 @@ export async function runScheduled(
       }
     }
   });
+}
+
+/**
+ * The daily run, logged when a job stops it. What it throws is generic, because the platform writes an
+ * uncaught error as it is, and it still throws so that the run counts as failed.
+ */
+export async function runScheduled(db: Db, now = new Date(), options: Parameters<typeof runJobs>[2] = {}) {
+  try {
+    await runJobs(db, now, options);
+  } catch (error) {
+    log.error('scheduled.run_failed', { error });
+    throw new Error('the scheduled run failed');
+  }
 }
 
 /** A job's summary holds counts and flags only: no id, name, amount or endpoint ever enters it. */

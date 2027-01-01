@@ -1,4 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth';
+import { log } from '../../shared/log.ts';
 
 type AccountUpdateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions['databaseHooks']>['account']>['update']
@@ -88,7 +89,9 @@ export function createPasswordDisconnect(dropPushDevices: DropPushDevices) {
       const results = await Promise.allSettled([disconnectAgents(ctx, ownerId), dropPushDevices(ownerId)]);
       for (const result of results) {
         // The password is saved and all of it went before: failing now would say it was not.
-        if (result.status === 'rejected') console.error('second disconnect failed', result.reason);
+        if (result.status === 'rejected') {
+          log.error('auth.second_disconnect_failed', { userId: ownerId, error: result.reason });
+        }
       }
     },
   };

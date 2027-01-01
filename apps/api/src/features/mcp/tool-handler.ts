@@ -2,6 +2,7 @@ import type { ToolExecutionContext } from '@tanstack/ai';
 import { ToolInputRequiredError } from '@tanstack/ai-mcp/server';
 import { asAppError, errorMessage, type ErrorCode } from '../../shared/errors';
 import type { Locale } from '../../shared/locale';
+import { log } from '../../shared/log';
 import type { McpContext } from '../../shared/mcp-context';
 
 export type McpErrorPayload = {
@@ -31,6 +32,8 @@ function toMcpErrorResult(payload: McpErrorPayload): McpErrorResult {
  */
 export function toolHandler<TInput, TOutput>(
   execute: (args: TInput, ctx: ToolExecutionContext<McpContext>) => Promise<TOutput> | TOutput,
+  /** The tool's name, so a failure in the logs says which one it was. */
+  tool?: string,
 ): (args: TInput, ctx: ToolExecutionContext<McpContext>) => Promise<TOutput | McpErrorResult> {
   return async (args, ctx) => {
     try {
@@ -48,7 +51,7 @@ export function toolHandler<TInput, TOutput>(
         };
         return toMcpErrorResult(payload);
       }
-      console.error(err);
+      log.error('mcp.tool_failed', { tool, userId: ctx?.context?.userId, error: err });
       return toMcpErrorResult({
         code: 'internal',
         message: errorMessage('internal', locale),
@@ -59,6 +62,7 @@ export function toolHandler<TInput, TOutput>(
 }
 
 type ExecutableTool = {
+  name?: string;
   execute?: (args: never, ctx: ToolExecutionContext<McpContext>) => unknown;
 };
 
@@ -69,7 +73,7 @@ export function wrapMcpTools<T extends readonly ExecutableTool[]>(tools: T): T {
     if (!execute) return tool;
     return {
       ...tool,
-      execute: toolHandler((args: never, ctx) => execute(args, ctx)),
+      execute: toolHandler((args: never, ctx) => execute(args, ctx), tool.name),
     };
   }) as unknown as T;
 }

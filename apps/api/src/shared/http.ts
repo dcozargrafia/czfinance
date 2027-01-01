@@ -4,7 +4,7 @@ import { validator } from 'hono/validator';
 import { z } from 'zod';
 import { AppError, asAppError, ERROR_CODES, errorMessage, found, type ErrorCode } from './errors.ts';
 import type { Locale } from './locale.ts';
-import { log } from './log.ts';
+import { log, safePath } from './log.ts';
 
 export { AppError, ERROR_CODES, errorMessage, found, type ErrorCode };
 
@@ -24,7 +24,7 @@ export function onError<E extends Env & { Variables: { locale: Locale; requestId
   log.error('http.unhandled_error', {
     requestId: c.get('requestId'),
     method: c.req.method,
-    path: c.req.path,
+    path: safePath(c.req.path),
     error: err,
   });
   return c.json({ code: 'internal' as const, message: errorMessage('internal', locale) }, 500);

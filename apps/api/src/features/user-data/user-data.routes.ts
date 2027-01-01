@@ -32,6 +32,8 @@ function expireSessionCookies(c: Context<AppEnv>, authCookies: AuthContext['auth
 
 const eraseDeps = (c: Context<AppEnv>, authContext: AuthContext) => ({
   verifyPassword: authContext.password.verify,
+  requestId: c.var.requestId,
+  path: c.req.path,
   documents: c.env.DOCUMENTS,
   bankSecret: c.env.BANK_CREDENTIALS_KEY,
 });

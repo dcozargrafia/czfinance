@@ -13,6 +13,9 @@ import { MAX_RETURN_PAGES } from '#/shared/loaded-pages';
 import { ListMore } from '#/shared/ui/list-more';
 import { calls, fail, resetApi, respond } from '#/test/fake-api';
 
+// Only the server runtime has a request to read it from.
+vi.mock('#/shared/page-nonce', () => ({ pageNonce: () => undefined }));
+
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 
 // The app's own router and queries over two bare lists: which pages are asked for is what is under test.

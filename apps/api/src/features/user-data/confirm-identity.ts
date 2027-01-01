@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../../db';
 import { AppError } from '../../shared/errors';
 import { account, rateLimit, user } from '../auth/auth.schema';
+import { logLimitReached, logPasswordCheckFailed, type PasswordCheckAction } from '../auth/auth-events';
 import { countAttempt } from '../auth/count-attempt';
 
 /** What the user types before an action that cannot be undone: their password and their own email. */
@@ -22,7 +23,12 @@ const IDENTITY_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
  */
 const identityRateLimitKey = (userId: string) => `delete-account:${userId}`;
 
-export type PasswordVerifier = (data: { password: string; hash: string }) => Promise<boolean>;
+/** How to check the password, and what the access log says about the request that asks for it. */
+export type IdentityCheck = {
+  verifyPassword: (data: { password: string; hash: string }) => Promise<boolean>;
+  requestId: string;
+  path: string;
+};
 
 /**
  * Refuses a guest, a wrong email, too many attempts and a wrong password, in that order, and
@@ -33,7 +39,8 @@ export async function confirmIdentity(
   db: Db,
   userId: string,
   input: ConfirmIdentityInput,
-  verifyPassword: PasswordVerifier,
+  action: PasswordCheckAction,
+  { verifyPassword, requestId, path }: IdentityCheck,
 ) {
   const owner = await db
     .select({ email: user.email, role: user.role, isAnonymous: user.isAnonymous })
@@ -49,7 +56,10 @@ export async function confirmIdentity(
 
   // Counted before verifying, so no burst can evaluate more passwords than the hourly cap.
   const key = identityRateLimitKey(userId);
-  if (!(await countAttempt(db, key, IDENTITY_LIMIT))) throw new AppError('rate_limited', 429);
+  if (!(await countAttempt(db, key, IDENTITY_LIMIT))) {
+    logLimitReached({ requestId, path, userId });
+    throw new AppError('rate_limited', 429);
+  }
 
   const credential = await db
     .select({ password: account.password })
@@ -59,7 +69,10 @@ export async function confirmIdentity(
   const passwordOk = credential?.password
     ? await verifyPassword({ password: input.password, hash: credential.password })
     : false;
-  if (!passwordOk) throw new AppError('wrong_password', 403);
+  if (!passwordOk) {
+    logPasswordCheckFailed({ requestId, userId, action });
+    throw new AppError('wrong_password', 403);
+  }
 
   await db.delete(rateLimit).where(eq(rateLimit.key, key));
   return { role: owner.role };
