@@ -5,6 +5,7 @@ import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient } from '#/features/auth/auth-client';
+import { authErrorMessage } from '#/features/auth/auth-error';
 import { useSeedDemo } from './demo-api';
 
 /** Better Auth's answer to someone who is a guest already. An ordinary account never gets it. */
@@ -15,9 +16,7 @@ async function signInAsGuest() {
   const { error } = await authClient.signIn.anonymous().catch((cause: unknown) => {
     throw networkError(cause);
   });
-  // Better Auth words this refusal itself, in English and with no code.
-  if (error?.status === 429) throw new Error(m.error_rate_limited());
-  if (error && error.code !== ALREADY_GUEST) throw new Error(error.message ?? m.error_generic());
+  if (error && error.code !== ALREADY_GUEST) throw new Error(authErrorMessage(error));
 }
 
 /**
