@@ -39,7 +39,7 @@ test('a guest that signs up leaves its ledger and its files to the account, and 
   const movements = count('transaction', guest.userId);
   assert.ok(Number(movements) > 0);
 
-  const password = 'password123';
+  const password = 'password1234';
   const body = { email: 'ana@example.com', name: 'Ana', password, confirmPassword: password };
   const response = await post(app, '/sign-up/email', body, guest.cookie);
   assert.equal(response.status, 200);

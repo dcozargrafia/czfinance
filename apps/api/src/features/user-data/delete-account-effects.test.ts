@@ -16,8 +16,8 @@ test('a failing statement in the delete batch rolls the whole delete back (S5)',
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
@@ -39,8 +39,8 @@ test('a failing statement in the delete batch rolls the whole delete back (S5)',
 test('each stored bank session is revoked before the delete, once, with a best-effort failure (S7)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
@@ -65,7 +65,7 @@ test('each stored bank session is revoked before the delete, once, with a best-e
 test('a provider failure during revoke is logged and the account is still deleted (S7)', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await sealBankCredential(app.sqlite, a.userId, BANK_KEY);
@@ -93,8 +93,8 @@ test('the caller’s R2 keys are deleted in one call after the batch (S7)', asyn
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
@@ -126,7 +126,7 @@ test('an R2 failure is logged without keys and the answer is still 200 (S7)', as
     },
   };
   const app = createTestApp({ DOCUMENTS: failingBucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
 

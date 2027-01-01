@@ -8,7 +8,7 @@ const { createInvite } = await import('../admin/invites.ts');
 const { createAuth } = await import('./auth.ts');
 
 const ORIGIN = 'https://app.test';
-const PASSWORD = 'password123';
+const PASSWORD = 'password1234';
 
 const post = (body: object) => ({
   method: 'POST',

@@ -117,7 +117,7 @@ test('a pending row of a merchant the user renamed is proposed that title; a new
 
 test('another user’s renames never suggest a title (ownership)', async () => {
   const { request, cookie, sqlite, userId, signUp } = await user();
-  const bea = await signUp('bea@example.com', 'password123', 'Bea');
+  const bea = await signUp('bea@example.com', 'password1234', 'Bea');
   seedSettings(sqlite, bea.userId);
   seedProduct(sqlite, bea.userId, 'product-bea', 'EUR');
   sqlite

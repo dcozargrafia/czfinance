@@ -165,7 +165,7 @@ test('signing in opens a session of thirty days, row and cookie', async () => {
   const app = createTestApp();
   await app.signUp();
   app.sqlite.exec('DELETE FROM session');
-  const credentials = { email: 'ana@example.com', password: 'password123' };
+  const credentials = { email: 'ana@example.com', password: 'password1234' };
   assertFullLength(app, await signInRequest(app, 'sign-in/email', credentials));
 });
 
@@ -176,7 +176,7 @@ test('a guest that signs up gets the thirty days of any account', async () => {
     .getSetCookie()
     .map((line) => line.split(';')[0])
     .join('; ');
-  const account = { email: 'ana@example.com', password: 'password123', confirmPassword: 'password123', name: 'Ana' };
+  const account = { email: 'ana@example.com', password: 'password1234', confirmPassword: 'password1234', name: 'Ana' };
   const response = await signInRequest(app, 'sign-up/email', account, cookie);
   assert.equal(response.status, 200);
   const users = app.sqlite.prepare('SELECT is_anonymous FROM user').all();

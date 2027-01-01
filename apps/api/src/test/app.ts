@@ -36,7 +36,7 @@ export function createTestApp(envOverrides: Partial<AppEnv['Bindings']> = {}) {
     app.request(new Request(`https://app.test${path}`, init), undefined, env, executionCtx);
 
   /** Signs up a real user through Better Auth and returns the session Cookie header + userId. */
-  async function signUp(email = 'ana@example.com', password = 'password123', name = 'Ana') {
+  async function signUp(email = 'ana@example.com', password = 'password1234', name = 'Ana') {
     const res = await request('/api/auth/sign-up/email', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'https://app.test' },

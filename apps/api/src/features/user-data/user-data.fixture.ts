@@ -216,7 +216,7 @@ export function recordingBucket() {
 
 export const deleteRequest = (
   cookie: string | undefined,
-  body: { password: string; confirmation: string } = { password: 'password123', confirmation: 'ana@example.com' },
+  body: { password: string; confirmation: string } = { password: 'password1234', confirmation: 'ana@example.com' },
 ) => ({
   method: 'POST',
   headers: {
