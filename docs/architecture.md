@@ -93,6 +93,16 @@ Only `/api/auth/get-session` renews a session: it lasts 30 days without use (`au
 
 The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`). The length of a session does not reach an agent: an access token lasts an hour, and the refresh token of `offline_access` has its own 30 days, counted from its last use. Only a new password ends that one too ([mcp.md](./mcp.md#a-new-password)).
 
+### Passwords and sign-in limits
+
+- **A new password** (sign-up, change, reset) has at least 12 characters and is not in Have I Been Pwned's list of leaked ones. One already in use keeps working whatever its length, so a field that asks for the current password carries no minimum. The length is in `auth/confirm-password.ts` for the API and in `auth/password-rule.ts` for the web.
+- **The leak check** (`auth/leaked-password.ts`) sends the first 5 characters of the SHA-1 of the password and looks for the rest in the answer. With no answer in 2 seconds the password is accepted, so neither that service nor working offline stops anyone; the failure is logged. It runs in the `before` hook of `auth.ts`, before an invite is reserved or a reset link is consumed, so a refused password costs neither.
+- **Two limits on sign-in.** Per address, Better Auth's limiter: 10 attempts in 5 minutes. Per account, `auth/sign-in-limit.ts`: 20 failed attempts, counted before the password is checked. Over it every sign-in on that account is refused, the right password included, with the same answer whether the account exists or not. Sessions already open are not touched.
+- **The window of the account limit** moves with each attempt counted: failures add up until an hour passes with none. The wait is an hour from the 20th one, and a refused attempt does not extend it.
+- **The way out** is to wait or to reset the password by email: a sign-in that works and a completed reset clear the counter. An instance with no email sender has only the wait.
+- **What counts:** every attempt with an email, whatever Better Auth answers, until a session clears them. A request refused for its origin does not: Better Auth checks the origin of a sign-in inside the endpoint, after the hooks, so the limit runs that same check first.
+- **The counter** is a row of `rate_limit` whose key is an HMAC of the email with `BETTER_AUTH_SECRET`, so the table holds no address. Changing the secret starts every count again.
+
 ## Vertical slices
 
 Folders are named after the business (`transactions/`, `balances/`), never after framework roles (`controllers/`, `services/`). A feature folder owns everything about its feature; only its registration lines live in the composition roots ([Adding a feature](./coding-standards.md#adding-a-feature)).
