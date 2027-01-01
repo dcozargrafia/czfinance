@@ -5,7 +5,7 @@ import { Logo, LogoMark } from '#/shared/ui/logo';
 import { Section, Sections } from '@dqfinance/ui/page';
 
 /** The date this instance's legal pages were last reviewed. Bumped by the operator when they change. */
-export const LEGAL_LAST_UPDATED = '2026-12-11';
+export const LEGAL_LAST_UPDATED = '2027-01-01';
 
 /** One block of a legal page: a numbered section with one or more paragraphs. */
 export type LegalSection = {

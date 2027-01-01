@@ -8,6 +8,33 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.20.2] - 2027-01-01
+
+### Security
+
+- **Security headers on every answer** (PR #303) — **Daniel Cózar** (`@dcozargrafia`):
+  - Pages, the API, `/mcp` and the static files say that the app is never framed, that a file is only what its type says, that this host is always HTTPS, and that a link to another site carries the app's address without its path.
+  - Pages carry a content security policy that only reports: the browser writes in its console what it would refuse, and blocks nothing. `docs/architecture.md` says how it works and how to enforce it.
+- **An access log in the Worker's logs** (PR #303) — **Daniel Cózar** (`@dcozargrafia`):
+  - Failed sign-ins, failed password checks, limits reached, role changes and bans are events, kept for seven days. They name a user by id, never by email.
+  - A failure is logged with its reason and without the values it was handling, and the logs of each request keep its path and not its query.
+- **Rules for new passwords** (PR #304) — **Daniel Cózar** (`@dcozargrafia`):
+  - A new password, on sign-up, change or reset, has at least 12 characters and does not appear in known data leaks. A password already in use keeps working, whatever its length.
+  - The check asks Have I Been Pwned with the first 5 characters of the password's hash, and the privacy page says so. If the service does not answer, the password is accepted.
+- **A sign-in limit per account** (PR #304) — **Daniel Cózar** (`@dcozargrafia`):
+  - After 20 failed attempts an account's sign-in waits an hour. Resetting the password by email gets in sooner, so setting up email is recommended. Sessions already open are not affected.
+  - The limit per IP is announced in the app's language.
+
+### Development
+
+- **`security-audit` skill** (PR #296, #294) — **Daniel Cózar** (`@dcozargrafia`):
+  - Audits the whole app, a pull request or a branch with checks written for this code, mapped to the OWASP Top 10 (2025) and the API Security Top 10 (2023). It separates what was reproduced locally from what is only suspected, and says what was not covered.
+  - The OWASP editions live in their own file. Each audit says when a newer one is out, and `/security-audit update` prepares the change.
+  - `AGENTS.md` says how an exploitable flaw is reported and fixed without publishing it.
+- **A private record for exploitable flaws** (PR #301, #300) — **Daniel Cózar** (`@dcozargrafia`):
+  - With the maintainer's OK, a flaw is recorded in a draft security advisory of the repository, which is private. `docs/git-and-deploy.md` has the commands to list, record and close them, and `security-audit` uses it.
+- **Two more checks in `security-audit`** (PR #303) — **Daniel Cózar** (`@dcozargrafia`): what a role may do through Better Auth's own routes, and how many calls out one request can cause.
+
 ## [0.20.1] - 2026-12-31
 
 ### Changed
