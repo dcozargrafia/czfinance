@@ -91,3 +91,18 @@ test('without an execution context the send finishes before the answer', async (
   assert.equal(response.status, 200);
   assert.equal(delivered, true);
 });
+
+test('the email comes in the language of the request', async (t) => {
+  const { app, send } = await appWithEmail(t, async () => new Response('{}'));
+  const subjectIn = async (language: string) => {
+    await app.request('/api/auth/request-password-reset', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://app.test', 'accept-language': language },
+      body: JSON.stringify({ email: REGISTERED }),
+    });
+    const [, init] = send.mock.calls.at(-1)!.arguments as unknown as [string, RequestInit];
+    return (JSON.parse(String(init.body)) as { subject: string }).subject;
+  };
+  assert.equal(await subjectIn('es'), 'Restablece tu contraseña');
+  assert.equal(await subjectIn('en'), 'Reset your password');
+});

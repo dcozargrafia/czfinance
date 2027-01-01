@@ -6,10 +6,12 @@ type Answer = (init?: RequestInit) => Response | Promise<Response>;
 
 let routes: Record<string, Answer[]> = {};
 let asked: string[] = [];
+let languages: (string | null)[] = [];
 
 globalThis.fetch = async (input, init) => {
   const { pathname } = new URL(input instanceof Request ? input.url : input, 'http://localhost:3000');
   asked.push(pathname);
+  languages.push(new Headers(init?.headers).get('accept-language'));
   const answers = routes[pathname] ?? [json(null)];
   const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
   return answer(init);
@@ -19,9 +21,13 @@ globalThis.fetch = async (input, init) => {
 export function serve(answers: Record<string, Answer[]>) {
   routes = answers;
   asked = [];
+  languages = [];
   // The paths asked for, in order: the caller's view of what went out.
   return asked;
 }
+
+/** The language each call of the last `serve` asked for, in order. */
+export const languagesAsked = () => languages;
 
 export const json =
   (body: unknown, status = 200): Answer =>

@@ -137,7 +137,7 @@ Quiet and useful. `--ease-out-expo`, with the package's `--duration-quick` and `
 - `ScrollStatement`: "How it works" is one `type-title` paragraph whose words go from 16 % to full `ink` as it scrolls past, instead of numbered columns.
 - `ConnectSteps`: the three steps to connect an assistant as a timeline a `signal` node walks down; each step shows what happens there (the address typing in, the real consent permissions ticking, the connection) instead of a paragraph.
 - `FeatureGrid`: the features as a ruled grid (lines between cells, never boxes), each with a small looping drawing in `ink`, `soft` and one `signal` touch, a title and one line. The drawings loop with `alternate` and end built, so reduced motion leaves them whole.
-- `Reveal` lifts each block the first time it scrolls into view; the screens follow the scroll (`ScreensShowcase`: the tabs and the screenshot pin to the viewport inside a taller track, the scroll through it picks the tab, and the tab's top line fills in `signal` with it); a 1px `signal` line under the top bar follows the scroll where scroll timelines exist.
+- `Reveal` lifts each block the first time it scrolls into view; the screens follow the scroll (`ScreensShowcase`: the tabs and the screenshot pin to the viewport inside a taller track, the scroll through it picks the tab, and the tab's top line fills in `signal` with it); a 1px `ink` line under the top bar follows the scroll where scroll timelines exist.
 
 No dependency: CSS keyframes in `styles.css`, `IntersectionObserver` and one canvas.
 
