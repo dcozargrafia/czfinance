@@ -68,7 +68,7 @@ export function LandingPage() {
             )}
           </div>
         </div>
-        <span aria-hidden className="scroll-progress absolute inset-x-0 -bottom-px h-px bg-signal" />
+        <span aria-hidden className="scroll-progress absolute inset-x-0 -bottom-px h-px bg-ink" />
       </header>
 
       <Sections>
