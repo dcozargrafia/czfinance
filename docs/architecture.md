@@ -93,6 +93,16 @@ Only `/api/auth/get-session` renews a session: it lasts 30 days without use (`au
 
 The session instance refuses an expired session and expires its cookies, but leaves its row. The OAuth provider revokes the agent tokens bound to a session in a hook on that delete, which only the full instance has; deleting the row without it clears their `session_id`, and an opaque access token stays valid until it expires. While the row is there, the provider sees the session expired and refuses them (`agent-tokens.test.ts`). The length of a session does not reach an agent: an access token lasts an hour, and the refresh token of `offline_access` has its own 30 days, counted from its last use. Only a new password ends that one too ([mcp.md](./mcp.md#a-new-password)).
 
+### Passwords and sign-in limits
+
+- **A new password** (sign-up, change, reset) has at least 12 characters and is not in Have I Been Pwned's list of leaked ones. One already in use keeps working whatever its length, so a field that asks for the current password carries no minimum. The length is in `auth/confirm-password.ts` for the API and in `auth/password-rule.ts` for the web.
+- **The leak check** (`auth/leaked-password.ts`) sends the first 5 characters of the SHA-1 of the password and looks for the rest in the answer. With no answer in 2 seconds the password is accepted, so neither that service nor working offline stops anyone; the failure is logged. It runs in the `before` hook of `auth.ts`, before an invite is reserved or a reset link is consumed, so a refused password costs neither.
+- **Two limits on sign-in.** Per address, Better Auth's limiter: 10 attempts in 5 minutes. Per account, `auth/sign-in-limit.ts`: 20 failed attempts, counted before the password is checked. Over it every sign-in on that account is refused, the right password included, with the same answer whether the account exists or not. Sessions already open are not touched.
+- **The window of the account limit** moves with each attempt counted: failures add up until an hour passes with none. The wait is an hour from the 20th one, and a refused attempt does not extend it.
+- **The way out** is to wait or to reset the password by email: a sign-in that works and a completed reset clear the counter. An instance with no email sender has only the wait.
+- **What counts:** every attempt with an email, whatever Better Auth answers, until a session clears them. A request refused for its origin does not: Better Auth checks the origin of a sign-in inside the endpoint, after the hooks, so the limit runs that same check first.
+- **The counter** is a row of `rate_limit` whose key is an HMAC of the email with `BETTER_AUTH_SECRET`, so the table holds no address. Changing the secret starts every count again.
+
 ## Vertical slices
 
 Folders are named after the business (`transactions/`, `balances/`), never after framework roles (`controllers/`, `services/`). A feature folder owns everything about its feature; only its registration lines live in the composition roots ([Adding a feature](./coding-standards.md#adding-a-feature)).
@@ -167,6 +177,21 @@ Every user runs in its own try/catch, so one dead bank or push endpoint costs no
 **The time:** Cloudflare gives a cron run 15 minutes, and the users of a job run one after another. So one check of the due bills starts webhook calls for 20 seconds and makes 100 at most (`webhooks/announce-notices.ts`), then starts pushes for 20 seconds more (`deliverPushes` in `push/send-push.ts`). A call already out ends by its own 5 seconds. A hook that fails, or a device that gives no answer, is left out for the rest of that check. What did not go out is not stamped, so the next check sends it; a bill is stamped only when every hook received it, so a hook that did may get it again with the same `X-DQFinance-Delivery`.
 
 External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; three caps bound what one user adds to it: `WEBHOOK_LIMIT` hooks (`webhooks/webhooks.ts`), `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
+
+## Security headers
+
+`apps/web/src/shared/security-headers.ts` holds the headers of every answer: `nosniff`, no framing, `Referrer-Policy: strict-origin` and HSTS for this host alone. They leave from two places, because Cloudflare serves the static files without running the Worker:
+
+- **`src/server.ts`** adds them to the pages, the API, `/mcp` and the discovery documents.
+- **`public/_headers`** adds them to the static files. A test compares the two.
+
+**Pages also carry a content security policy, as `Content-Security-Policy-Report-Only`:** the browser writes what the policy would refuse in its console, and blocks nothing. To enforce it, rename that header to `Content-Security-Policy` once the console stays clean in production.
+
+- **Scripts run by nonce,** a random value per page. `server.ts` creates it, passes it to TanStack Start as request context, and the router (`ssr.nonce` in `router.tsx`) puts it on every script it writes. An inline script written by hand, such as the theme one in `__root.tsx`, takes it from `useRouter().options.ssr?.nonce`.
+- **Nothing may compile code from text.** Zod does by default, so `shared/zod-config.ts` turns that off, and `router.tsx` imports it first.
+- **Inline styles are allowed:** the components position with `style`, and the toasts and dialogs add a `<style>`.
+- **The dev server sends no policy,** because Vite writes inline scripts of its own. Check a change with `pnpm build` and `wrangler dev -c dist/server/wrangler.json` from `apps/web`.
+- A new outside host (an image, a script, a request from the browser) needs its place in the policy.
 
 ## Turborepo
 

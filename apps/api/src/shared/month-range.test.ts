@@ -34,7 +34,9 @@ test('log.error emits structured JSON with normalized Error fields', () => {
     assert.equal(parsed.event, 'http.unhandled_error');
     assert.equal(parsed.requestId, 'req-123');
     assert.equal(parsed.path, '/api/test');
-    assert.deepEqual(parsed.error, { name: 'Error', message: 'boom' });
+    const { stack, ...error } = parsed.error as { stack: string[] };
+    assert.deepEqual(error, { name: 'Error', message: 'boom' });
+    assert.ok(stack.length > 0);
     assert.equal(typeof parsed.timestamp, 'string');
   } finally {
     spy.mock.restore();

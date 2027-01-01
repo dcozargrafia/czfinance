@@ -43,8 +43,8 @@ async function guestSession(app: App) {
 test('POST /api/user-data/delete removes every row the caller owns and nobody else’s (S5)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
@@ -58,7 +58,7 @@ test('POST /api/user-data/delete removes every row the caller owns and nobody el
   const res = await app.request(
     '/api/user-data/delete',
     deleteRequest(a.cookie, {
-      password: 'password123',
+      password: 'password1234',
       confirmation: '  ANA@Example.COM ',
     }),
   );
@@ -84,8 +84,8 @@ test('POST /api/user-data/delete removes every row the caller owns and nobody el
 test('a real password-reset token is stored with value = user id and is deleted with the account (S5)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, a.userId);
 
   const { createAuth } = await import('../auth/auth.ts');
@@ -144,7 +144,7 @@ test('a guest is refused with 403 and nothing changes (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  await app.signUp('ana@example.com', 'password123', 'Ana');
+  await app.signUp('ana@example.com', 'password1234', 'Ana');
   const guest = await guestSession(app);
   await seedUserEverywhere(app.sqlite, app.db, guest.userId, 'g');
   await sealBankCredential(app.sqlite, guest.userId, BANK_KEY);
@@ -169,7 +169,7 @@ test('a confirmation that does not match the email is refused with 400 and count
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await sealBankCredential(app.sqlite, a.userId, BANK_KEY);
   const before = ownedCounts(app.sqlite, a.userId);
@@ -177,7 +177,7 @@ test('a confirmation that does not match the email is refused with 400 and count
   try {
     const res = await app.request(
       '/api/user-data/delete',
-      deleteRequest(a.cookie, { password: 'password123', confirmation: 'otra@example.com' }),
+      deleteRequest(a.cookie, { password: 'password1234', confirmation: 'otra@example.com' }),
     );
     assert.equal(res.status, 400);
     assert.equal(((await res.json()) as { code: string }).code, 'email_confirmation_mismatch');
@@ -198,7 +198,7 @@ test('a wrong password is refused with 403, counts one attempt, and changes no o
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await sealBankCredential(app.sqlite, a.userId, BANK_KEY);
   const before = ownedCounts(app.sqlite, a.userId);
@@ -223,7 +223,7 @@ test('the last super_admin cannot delete itself, and the refusal leaves everythi
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   assert.equal(
     (app.sqlite.prepare('SELECT role FROM user WHERE id = ?').get(a.userId) as { role: string }).role,
     'super_admin',
@@ -249,8 +249,8 @@ test('the last super_admin cannot delete itself, and the refusal leaves everythi
 test('a super_admin with another active super_admin can delete itself (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   app.sqlite.prepare(`UPDATE user SET role = 'super_admin' WHERE id = ?`).run(b.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
@@ -269,8 +269,8 @@ test('a super_admin with another active super_admin can delete itself (S6)', asy
 test('a banned super_admin does not count as active for the last-super_admin rule (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   app.sqlite.prepare(`UPDATE user SET role = 'super_admin', banned = 1 WHERE id = ?`).run(b.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   const before = ownedCounts(app.sqlite, a.userId);
@@ -285,7 +285,7 @@ test('five failed passwords are allowed, the sixth attempt in an hour is refused
   t.mock.method(console, 'error', () => {});
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await sealBankCredential(app.sqlite, a.userId, BANK_KEY);
   const before = ownedCounts(app.sqlite, a.userId);
@@ -316,7 +316,7 @@ test('five failed passwords are allowed, the sixth attempt in an hour is refused
 test('the attempt window resets after an hour (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   demote(app.sqlite, a.userId);
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   app.sqlite
@@ -332,7 +332,7 @@ test('the attempt window resets after an hour (S6)', async (t) => {
 test('concurrent wrong-password attempts cannot exceed five per hour, and none answers 500 (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   demote(app.sqlite, a.userId);
   app.sqlite
     .prepare('INSERT INTO rate_limit (id, key, count, last_request) VALUES (?, ?, 4, ?)')
@@ -354,7 +354,7 @@ test('concurrent wrong-password attempts cannot exceed five per hour, and none a
   assert.equal(rateLimitRow(app.sqlite, a.userId)?.count, 5);
 
   // With no counter row yet, a burst must not race two inserts into a 500.
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   demote(app.sqlite, b.userId);
   const burst = await Promise.all(
     Array.from({ length: 8 }, () =>
@@ -370,8 +370,8 @@ test('concurrent wrong-password attempts cannot exceed five per hour, and none a
 test('two super_admins deleting at once leave one active super_admin (S6)', async (t) => {
   t.mock.method(console, 'error', () => {});
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   for (const id of [a.userId, b.userId]) {
     app.sqlite.prepare(`UPDATE user SET role = 'super_admin' WHERE id = ?`).run(id);
   }
@@ -387,11 +387,11 @@ test('two super_admins deleting at once leave one active super_admin (S6)', asyn
     const [resA, resB] = await Promise.all([
       app.request(
         '/api/user-data/delete',
-        deleteRequest(a.cookie, { password: 'password123', confirmation: 'ana@example.com' }),
+        deleteRequest(a.cookie, { password: 'password1234', confirmation: 'ana@example.com' }),
       ),
       app.request(
         '/api/user-data/delete',
-        deleteRequest(b.cookie, { password: 'password123', confirmation: 'beto@example.com' }),
+        deleteRequest(b.cookie, { password: 'password1234', confirmation: 'beto@example.com' }),
       ),
     ]);
     assert.equal(resB.status, 200);

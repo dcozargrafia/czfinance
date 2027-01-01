@@ -96,7 +96,7 @@ test('a row that names its category, and a real import, get no proposal', async 
 
 test('another user’s history proposes nothing (ownership)', async () => {
   const { request, cookie, sqlite, signUp } = await user();
-  const bea = await signUp('bea@example.com', 'password123', 'Bea');
+  const bea = await signUp('bea@example.com', 'password1234', 'Bea');
   seedCategory(sqlite, bea.userId, 'bea-food');
   seedByHand(sqlite, bea.userId, 'Mercadona', 'bea-food');
   assert.equal((await importRows(request, cookie, [aRow()], true))[0]!.suggestedCategoryId, null);

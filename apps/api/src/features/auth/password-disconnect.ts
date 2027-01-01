@@ -1,4 +1,5 @@
 import type { BetterAuthOptions } from 'better-auth';
+import { log } from '../../shared/log.ts';
 
 type AccountUpdateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions['databaseHooks']>['account']>['update']
@@ -60,14 +61,15 @@ export function createPasswordDisconnect(dropPushDevices: DropPushDevices) {
     return typeof ownerId === 'string' && ownerId !== '' ? ownerId : null;
   };
 
-  /** Call it before a reset runs. */
-  async function readResetOwner(ctx: EndpointContext) {
+  /** Call it before a reset runs. Says whether the link has an owner. */
+  async function readResetOwner(ctx: EndpointContext): Promise<boolean> {
     const token: unknown = ctx.body?.token || ctx.query?.token;
     const link =
       typeof token === 'string' && token !== ''
         ? await ctx.context.internalAdapter.findVerificationValue(resetLinkKey(token))
         : null;
     resetOwnerId = link?.value ?? null;
+    return resetOwnerId !== null;
   }
 
   const update: AccountUpdateHooks = {
@@ -88,7 +90,9 @@ export function createPasswordDisconnect(dropPushDevices: DropPushDevices) {
       const results = await Promise.allSettled([disconnectAgents(ctx, ownerId), dropPushDevices(ownerId)]);
       for (const result of results) {
         // The password is saved and all of it went before: failing now would say it was not.
-        if (result.status === 'rejected') console.error('second disconnect failed', result.reason);
+        if (result.status === 'rejected') {
+          log.error('auth.second_disconnect_failed', { userId: ownerId, error: result.reason });
+        }
       }
     },
   };

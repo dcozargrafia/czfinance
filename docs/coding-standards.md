@@ -21,6 +21,8 @@ Prettier formats the code: [`.prettierrc.json`](../.prettierrc.json) holds the s
 
 New non-trivial logic (money, FX, dates, ownership, branching) ships with a `node:test` file beside it (`*.test.ts`, run by `pnpm test`). Keep pure rules in their own files, apart from the database work, so they test without D1.
 
+The API's tests never reach the network: `src/test/no-network.ts` replaces `fetch`, answers the leaked-password check with no match and fails any other call. A test that needs an answer mocks `fetch` itself.
+
 UI flows that write through the API (a multi-mutation form, a preview then commit, an inline error) get a component smoke test (`*.test.tsx`, run by `pnpm test` too). It renders with Testing Library against `src/test/fake-api.ts`, which stands in for `shared/api.ts` and records each call, so no Worker is needed. Mock a heavy child (`DialogPanel`, a combobox) when only the flow's logic is under test.
 
 ## Errors
@@ -28,6 +30,25 @@ UI flows that write through the API (a multi-mutation form, a preview then commi
 Use cases throw `AppError(code, status)`; `onError` in `apps/api/src/shared/http.ts` renders every error response. A new code needs a message key in both catalogs and an entry in `ERROR_CODES` (`shared/errors.ts`).
 
 In the web, a read (GET) ends with an error after 15 s with no answer; a write has no limit, because one cut in the browser may have been saved, and repeating it would record it twice (`shared/api.ts`). A download opts out with `withoutTimeLimit`, and a preview that reads through a POST opts in with `asRead()`. The one write with that limit is the demo data (`features/demo/demo-api.ts`), which the API writes only once, however often it is asked. A failed read is repeated once by itself, except one that was refused (4xx other than 429) or that waited its 15 s (`shared/read-defaults.ts`). No screen shows the browser's own message: a call through `authClient`, which can throw it, turns it into `networkError()`. Next to a retry button, a failure with no message of its own reads `error_load` (`shared/load-failure.ts`); in a form or an action it reads `error_generic`.
+
+## Logs
+
+The API writes only through `log` (`apps/api/src/shared/log.ts`), one JSON line per event: `log.error('bank_sync.link_failed', { linkId, error })`. The Workers runtime keeps them for seven days.
+
+- **Pass the error itself, as `error`,** never its `message`. The logger keeps the name, the SQL with its `?`, the causes and the stack, and leaves out the values: whatever it does not recognise is cut short.
+- **The other fields are ids, counts, codes and states.** Never an email, a password, a token, an amount or a text that a user or a bank wrote. A path goes through `safePath`.
+- **An unexpected failure is logged once, where it is answered:** `onError` for REST and Better Auth, `toolHandler` for MCP, `runScheduled` for the cron. Log it elsewhere only when the code goes on without failing.
+- Better Auth's own messages arrive as `auth.library` (`features/auth/auth-options.ts`).
+
+**The access log** is part of these lines: who could not get in, and who changed what somebody may do. `features/auth/auth-events.ts` holds every event, and a new check of a password or a new limit on access writes its own through it.
+
+| Event | Fields, besides `requestId` |
+| --- | --- |
+| `auth.sign_in_failed` | `reason` (Better Auth's code), `userId`, or `null` when the email has no account |
+| `auth.password_check_failed` | `userId`, `action`: `change_password`, `delete_account` or `start_over` |
+| `auth.limit_reached` | `path`, and `userId` when the limit is the user's: `null` on a sign-in whose email has no account |
+| `auth.role_changed` | `actorId`, `targetId`, `role`; `actorId` is `null` when the instance makes its first super_admin |
+| `auth.user_banned`, `auth.user_unbanned` | `actorId`, `targetId`, and `expiresInSeconds` for a ban (`null` for no end) |
 
 ## Internationalization
 

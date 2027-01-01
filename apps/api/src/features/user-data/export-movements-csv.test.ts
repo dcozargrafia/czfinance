@@ -45,7 +45,7 @@ function parseCsv(text: string): string[][] {
 
 test('GET /api/user-data/export/movements.csv exports the caller’s movements with resolved names (S3)', async () => {
   const { sqlite, request, signUp } = createTestApp();
-  const { userId, cookie } = await signUp('ana@example.com', 'password123', 'Ana');
+  const { userId, cookie } = await signUp('ana@example.com', 'password1234', 'Ana');
 
   const at = (iso: string) => Date.parse(iso);
   sqlite
@@ -124,7 +124,7 @@ test('GET /api/user-data/export/movements.csv exports the caller’s movements w
     .run(userId, at('2026-03-14T18:00:00Z'));
 
   // Another user's movement must not appear.
-  const other = await signUp('beto@example.com', 'password123', 'Beto');
+  const other = await signUp('beto@example.com', 'password1234', 'Beto');
   sqlite
     .prepare(
       `INSERT INTO category (id, user_id, name, kind, created_at) VALUES ('cat-other', ?, 'Theirs', 'expense', 1)`,

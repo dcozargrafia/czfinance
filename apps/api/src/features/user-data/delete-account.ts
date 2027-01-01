@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../../db';
 import { AppError } from '../../shared/errors';
 import { user } from '../auth/auth.schema';
-import { confirmIdentity, type ConfirmIdentityInput, type PasswordVerifier } from './confirm-identity';
+import { confirmIdentity, type ConfirmIdentityInput, type IdentityCheck } from './confirm-identity';
 import { deleteOwnedRows } from './delete-owned-rows';
 import { eraseUserData, type EraseDeps } from './erase-user-data';
 
@@ -30,9 +30,9 @@ export async function deleteAccount(
   db: Db,
   userId: string,
   input: ConfirmIdentityInput,
-  deps: EraseDeps & { verifyPassword: PasswordVerifier },
+  deps: EraseDeps & IdentityCheck,
 ) {
-  const owner = await confirmIdentity(db, userId, input, deps.verifyPassword);
+  const owner = await confirmIdentity(db, userId, input, 'delete_account', deps);
   if (owner.role === 'super_admin') {
     const guard = await db.get<{ last: number }>(sql`select ${lastSuperAdminSql(userId)} as last`);
     if (guard?.last) throw new AppError('last_super_admin', 409);

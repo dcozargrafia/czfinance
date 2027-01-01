@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { authClient } from '#/features/auth/auth-client';
+import { authErrorMessage } from '#/features/auth/auth-error';
 import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from '#/features/auth/password-rule';
 import { m } from '#/shared/i18n';
 import { Button } from '@dqfinance/ui/button';
@@ -41,7 +42,7 @@ export function PasswordSection() {
       return setError(m.error_network());
     }
     setPending(false);
-    if (result.error) return setError(result.error.message ?? m.error_generic());
+    if (result.error) return setError(authErrorMessage(result.error));
     formElement.reset();
     setNewPassword('');
     setConfirmPassword('');

@@ -8,8 +8,8 @@ const { drizzleAdapter } = await import('better-auth/adapters/drizzle');
 const { schema } = await import('../../db.ts');
 
 const EMAIL = 'ana@example.com';
-const OLD_PASSWORD = 'password123';
-const NEW_PASSWORD = 'another-password456';
+const OLD_PASSWORD = 'password1234';
+const NEW_PASSWORD = 'another-password4567';
 const SCOPE = 'offline_access finance:read finance:write';
 
 const cookieOf = (response: Response) =>
@@ -174,7 +174,7 @@ test('a failure after the password is saved is logged, and the user is told it w
 
   assert.equal((await change(context)).status, 200);
 
-  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /second disconnect/.test(String(message))));
+  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /auth\.second_disconnect_failed/.test(String(message))));
   assert.equal((await signIn(context, NEW_PASSWORD)).status, 200);
 });
 
@@ -329,5 +329,5 @@ test('pushes that cannot be stopped after the password is saved are logged, and 
   const log = t.mock.method(console, 'error', () => {});
 
   assert.equal((await change(context)).status, 200);
-  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /second disconnect/.test(String(message))));
+  assert.ok(log.mock.calls.some(({ arguments: [message] }) => /auth\.second_disconnect_failed/.test(String(message))));
 });

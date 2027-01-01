@@ -8,6 +8,7 @@ import { Input } from '@dqfinance/ui/input';
 import { Separator } from '@dqfinance/ui/separator';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient } from './auth-client';
+import { authErrorMessage } from './auth-error';
 import { AuthLink } from './auth-link';
 import { LocaleSwitch } from './locale-switch';
 import { MIN_PASSWORD_LENGTH, passwordProblem, passwordProblemMessage } from './password-rule';
@@ -41,7 +42,7 @@ export function ResetPasswordForm() {
       return setError(m.error_network());
     }
     setPending(false);
-    if (result.error) return setError(result.error.message ?? m.error_generic());
+    if (result.error) return setError(authErrorMessage(result.error));
     setDone(true);
   }
 

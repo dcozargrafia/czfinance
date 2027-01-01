@@ -10,6 +10,9 @@ import { AppUiStrings } from '#/shared/ui/app-ui-strings';
 import { PageScroll } from '#/shared/ui/page-scroll';
 import { resetApi, respond } from '#/test/fake-api';
 
+// Only the server runtime has a request to read it from.
+vi.mock('#/shared/page-nonce', () => ({ pageNonce: () => undefined }));
+
 vi.mock('#/shared/api', () => import('#/test/fake-api'));
 vi.mock('#/features/spending/forecast-chart-graph', () => ({ default: () => null }));
 

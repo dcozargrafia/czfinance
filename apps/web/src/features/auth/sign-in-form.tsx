@@ -10,9 +10,9 @@ import { Separator } from '@dqfinance/ui/separator';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient, isOAuthFlow } from './auth-client';
 import { signUpOffered, useAuthConfig } from './auth-config-api';
+import { authErrorMessage } from './auth-error';
 import { AuthLink } from './auth-link';
 import { LocaleSwitch } from './locale-switch';
-import { MIN_PASSWORD_LENGTH } from './password-rule';
 
 export function SignInForm() {
   const navigate = useNavigate();
@@ -38,7 +38,7 @@ export function SignInForm() {
     }
     if (result.error) {
       setPending(false);
-      return setError(result.error.message ?? m.error_generic());
+      return setError(authErrorMessage(result.error));
     }
     // During an OAuth flow the auth client redirects back to the agent on its own.
     if (isOAuthFlow()) return;
@@ -66,14 +66,8 @@ export function SignInForm() {
             </Field>
             <Field>
               <FieldLabel htmlFor="password">{m.label_password()}</FieldLabel>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                minLength={MIN_PASSWORD_LENGTH}
-                autoComplete="current-password"
-                required
-              />
+              {/* No minimum: it is for new passwords, and a shorter one already in use must get in. */}
+              <Input id="password" name="password" type="password" autoComplete="current-password" required />
             </Field>
             <FieldError>{error}</FieldError>
             <Button type="submit" disabled={pending}>

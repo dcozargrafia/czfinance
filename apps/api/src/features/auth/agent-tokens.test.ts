@@ -81,6 +81,6 @@ test('/mcp follows the ban of the user, for the token it had and for a renewed o
   app.sqlite.prepare('UPDATE user SET ban_expires = ? WHERE id = ?').run(Date.now() - 1000, userId);
   assert.equal((await listTools(app, renewed.access_token)).status, 200);
   // The web agrees: the same expired ban lets the user sign in.
-  const signIn = await postJson('/api/auth/sign-in/email', { email: 'ana@example.com', password: 'password123' }, '');
+  const signIn = await postJson('/api/auth/sign-in/email', { email: 'ana@example.com', password: 'password1234' }, '');
   assert.equal(signIn.status, 200);
 });

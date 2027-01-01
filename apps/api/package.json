@@ -1,6 +1,6 @@
 {
   "name": "@dqfinance/api",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,7 +12,7 @@
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --import ./src/test/no-network.ts --test \"src/**/*.test.ts\"",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings -c ../../wrangler.jsonc worker-configuration.d.ts",
     "auth:schema": "pnpm dlx auth@latest generate --config src/features/auth/auth.cli.ts --output src/features/auth/auth.schema.ts --yes",
     "db:generate": "drizzle-kit generate"
