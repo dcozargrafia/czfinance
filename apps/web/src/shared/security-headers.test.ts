@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createNonce, SECURITY_HEADERS, withSecurityHeaders } from './security-headers.ts';
 
-const POLICY = 'Content-Security-Policy-Report-Only';
+const POLICY = 'Content-Security-Policy';
 const page = () => new Response('<p>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 test('an answer keeps its status, body and cookies, and gets every header', async () => {
