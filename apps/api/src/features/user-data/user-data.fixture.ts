@@ -42,11 +42,7 @@ export async function seedUserEverywhere(sqlite: DatabaseSync, db: Db, userId: s
     userId,
     cardId,
   );
-  run(
-    `INSERT INTO card_payment_notice (user_id, card_id, due_on, by_webhook, by_push) VALUES (?, ?, '2026-03-25', 1, 0)`,
-    userId,
-    cardId,
-  );
+  run(`INSERT INTO card_payment_notice (user_id, card_id, due_on) VALUES (?, ?, '2026-03-25')`, userId, cardId);
   run(
     `INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id,
       frequency, starts_on, next_due_on, active, created_at)
@@ -87,13 +83,6 @@ export async function seedUserEverywhere(sqlite: DatabaseSync, db: Db, userId: s
      VALUES (?, ?, 'Salary', 3000000, 'COP', 'monthly', '2026-04-01', 1, 1000)`,
     `income-${tag}`,
     userId,
-  );
-  run(
-    `INSERT INTO webhook (id, user_id, url, secret, active, created_at)
-     VALUES (?, ?, 'https://hooks.example.test/due', ?, 1, 1000)`,
-    `hook-${tag}`,
-    userId,
-    `SECRET-WEBHOOK-${tag}`,
   );
   run(
     `INSERT INTO subscription_dismissal (id, user_id, key, created_at)

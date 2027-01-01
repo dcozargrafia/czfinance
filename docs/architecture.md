@@ -48,7 +48,6 @@ flowchart TB
   subgraph EXT["External, optional"]
     EB["Enable Banking<br/>each user's own app"]
     PS["Web push services"]
-    WH["User webhooks"]
     MAIL["Resend / SMTP"]
   end
 ```
@@ -120,7 +119,7 @@ A feature imports only from features earlier in this order:
 ```
 admin → categories → settings → accounts → onboarding → documents → expected-incomes
            → transactions → recurring-expenses → recurring-transfers → balances → balance-adjustments → transfers → calendar
-           → card-statements → spending → webhooks → budgets → bank-sync → closing → demo → user-data → landing → legal → scheduled → mcp
+           → card-statements → spending → due-reminders → budgets → bank-sync → closing → demo → user-data → landing → legal → scheduled → mcp
 ```
 
 `auth/` is a foundation in both apps (the API's `email/` and `push/` too), outside the order: any feature may import them. `mcp/` is a leaf adapter at the end of the API order — no other feature may import from `features/mcp/` (`McpContext` lives in `shared/mcp-context.ts`). `settings/` sits at the front because most features read it; importing it is still following the order. `landing/` is the web's signed-out leaf: it composes `auth/` and `demo/`, and no feature imports it.
@@ -161,7 +160,7 @@ Anything two features need that is not a domain noun moves to `shared/`, and `sh
 A daily cron (`triggers` in `wrangler.jsonc`, 13:17 UTC) runs `runScheduled` in `apps/api/src/features/scheduled/run-scheduled.ts`. It does five jobs, in order:
 
 1. **Guest cleanup.** Deletes the guests created more than seven days ago whose sessions were all last renewed before that too, and every row they own. It reads the renewal (`session.updated_at`), not the expiry, because a session stays alive for 30 days after its last use. The batch that deletes the rows also reads the keys of their files, and the files are deleted from R2 after it, each call tried twice. A file R2 still refuses is left there and only counted (`filesLeft`, `scheduled.guest_files_left`): its row is gone, so no later run finds it. The only other way a guest is deleted is signing up, once its ledger and its files belong to the account: it has no route to delete itself (`disabledPaths` in `auth-options.ts`). An address may open 20 guests an hour.
-2. **Bill reminders.** Announces the bills, recurring transfers and credit card payments due to each user who set a reminder and can be reached: an active webhook, or a push device when the VAPID keys are set. The web shell runs the same check on load, webhooks only, five times an hour at most counting only the ones with something to send (`auth/count-attempt.ts`). How a due date is announced once per channel is in `webhooks/check-due-bills.ts`, and what one check may spend is under **The time** below; the cards are read in the same batch as the bills, so they cost no query.
+2. **Bill reminders.** Announces the bills, recurring transfers and credit card payments due to each user who set a reminder and has a push device. Off without the VAPID keys. How a due date is announced once is in `due-reminders/send-due-reminders.ts`, and how long one user may take is under **The time** below; the cards are read in the same batch as the bills, so they cost no query.
 3. **Consent reminders.** One push to each user whose bank consent ends inside its last week.
 4. **Bank sync.** Brings new movements into the review inbox. Off without `BANK_CREDENTIALS_KEY`.
 5. **Monthly summary.** One push per user with a push device, from day 1 to day 7 of the user's own month, on the month before: what it spent and against the month before, and the category that rose the most (or spent the most). A month that spent nothing sends nothing. `user_settings.monthly_summary_for` claims the month before the push goes out, so it is sent once. Off without the VAPID keys, and on the days no timezone is inside its first week. D1 knows no timezone, so the cohort read takes every user still owed a summary and the clock check runs in `send-monthly-summary.ts`, before the cap.
@@ -174,9 +173,9 @@ Every user runs in its own try/catch, so one dead bank or push endpoint costs no
 
 **The limit:** D1 allows 50 queries per invocation, and a `db.batch()` counts as one. So jobs 2–4 each take a daily rotating cohort sized to fit: today 7 bill reminders, 2 consent reminders and 4 bank syncs per run. The monthly summary takes 3 users a run (7 queries) only on the days it can be due, about eight a month, and those days the bill and consent reminders shrink to 6 and 1 (`cohortSizes` in `run-scheduled.ts`). Its cohort needs no rotation: a claimed user leaves it, so the week reaches about twenty users on Free. The cost of each job per user is at the top of `run-scheduled.ts`; a new job, or a query added to one, changes those sizes. These sizes fit the Workers Free plan, so the app still runs there; Workers Paid allows 1,000 queries per invocation.
 
-**The time:** Cloudflare gives a cron run 15 minutes, and the users of a job run one after another. So one check of the due bills starts webhook calls for 20 seconds and makes 100 at most (`webhooks/announce-notices.ts`), then starts pushes for 20 seconds more (`deliverPushes` in `push/send-push.ts`). A call already out ends by its own 5 seconds. A hook that fails, or a device that gives no answer, is left out for the rest of that check. What did not go out is not stamped, so the next check sends it; a bill is stamped only when every hook received it, so a hook that did may get it again with the same `X-DQFinance-Delivery`.
+**The time:** Cloudflare gives a cron run 15 minutes, and the users of a job run one after another. So one delivery starts pushes for 20 seconds (`deliverPushes` in `push/send-push.ts`). A call already out ends by its own 5 seconds. A device that gives no answer is left out for the rest of that delivery. A reminder that did not go out is not stamped, so the next run sends it.
 
-External fetches (banks, webhooks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; three caps bound what one user adds to it: `WEBHOOK_LIMIT` hooks (`webhooks/webhooks.ts`), `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
+External fetches (banks, pushes) count against the Workers subrequest limit instead: 50 per invocation on Free, 10,000 on Paid, where the instance runs. Nothing counts them in the run; two caps bound what one user adds to it: `PUSH_DEVICE_LIMIT` push devices (`push/save-push-subscription.ts`, the oldest go past it) and `MAX_PAGES` pages per bank account (`bank-sync/sync-link.ts`). On Free the cap can be reached: a call past it throws, and a push sent that way is stamped as sent ([#76](https://github.com/dcozargrafia/czfinance/issues/76)).
 
 ## Security headers
 
@@ -185,7 +184,7 @@ External fetches (banks, webhooks, pushes) count against the Workers subrequest 
 - **`src/server.ts`** adds them to the pages, the API, `/mcp` and the discovery documents.
 - **`public/_headers`** adds them to the static files. A test compares the two.
 
-**Pages also carry a content security policy, as `Content-Security-Policy-Report-Only`:** the browser writes what the policy would refuse in its console, and blocks nothing. To enforce it, rename that header to `Content-Security-Policy` once the console stays clean in production.
+**Pages also carry a content security policy, and the browser enforces it:** what the policy does not allow is blocked, and the console says what it was. To try a stricter rule, or to let everything through while a fault is fixed, rename the header to `Content-Security-Policy-Report-Only`: it then writes in the console and blocks nothing.
 
 - **Scripts run by nonce,** a random value per page. `server.ts` creates it, passes it to TanStack Start as request context, and the router (`ssr.nonce` in `router.tsx`) puts it on every script it writes. An inline script written by hand, such as the theme one in `__root.tsx`, takes it from `useRouter().options.ssr?.nonce`.
 - **Nothing may compile code from text.** Zod does by default, so `shared/zod-config.ts` turns that off, and `router.tsx` imports it first.

@@ -22,7 +22,6 @@ import { expectedIncomeTools } from '../expected-incomes/expected-incomes.tools'
 import { settingTools } from '../settings/settings.tools';
 import { spendingTools } from '../spending/spending.tools';
 import { transactionTools } from '../transactions/transactions.tools';
-import { webhookTools } from '../webhooks/webhooks.tools';
 import { transferTools } from '../transfers/transfers.tools';
 import { getMcpAccess } from './mcp-access';
 import { wrapMcpTools } from './tool-handler';
@@ -43,7 +42,6 @@ export const mcpTools = [
   ...cardStatementTools,
   ...expectedIncomeTools,
   ...spendingTools,
-  ...webhookTools,
   ...budgetTools,
 ];
 

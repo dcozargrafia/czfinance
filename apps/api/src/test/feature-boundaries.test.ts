@@ -25,7 +25,7 @@ const FEATURE_ORDER = [
   'calendar',
   'card-statements',
   'spending',
-  'webhooks',
+  'due-reminders',
   'budgets',
   'bank-sync',
   'closing',

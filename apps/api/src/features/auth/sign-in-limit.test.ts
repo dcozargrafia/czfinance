@@ -87,6 +87,18 @@ test('the answer is the same with and without an account, before and over the li
   assert.deepEqual(refused, await answer(NOBODY));
 });
 
+test('a banned account is told so only with the right password', async () => {
+  const { ana, app, signIn } = await setup();
+  app.sqlite.prepare('UPDATE user SET banned = 1 WHERE id = ?').run(ana.userId);
+  const answer = async (email: string, password: string) => {
+    const { result } = await logged(() => signIn(email, password));
+    return { status: result.status, body: await result.json(), headers: [...result.headers.keys()] };
+  };
+  assert.deepEqual(await answer(EMAIL, WRONG), await answer(NOBODY, WRONG));
+  const right = await answer(EMAIL, PASSWORD);
+  assert.deepEqual([right.status, (right.body as Refusal).code], [403, 'BANNED_USER']);
+});
+
 test('the refusal says how to get in, in the language of the request', async () => {
   const messages = async (env: Parameters<typeof createTestApp>[0]) => {
     const { fail, signIn } = await setup(env);

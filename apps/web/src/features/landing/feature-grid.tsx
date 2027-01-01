@@ -96,7 +96,7 @@ function RecurringArt() {
     <div className="grid w-40 grid-cols-6 gap-1.5">
       {Array.from({ length: 12 }, (_, index) =>
         index === 9 ? (
-          <span key={index} className="aspect-square animate-pulse border border-signal bg-signal/40" />
+          <span key={index} className="aspect-square animate-pulse border border-signal" />
         ) : (
           <span
             key={index}

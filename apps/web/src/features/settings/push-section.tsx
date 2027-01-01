@@ -102,7 +102,7 @@ export function PushSection({ userId }: { userId: string }) {
   );
 }
 
-/** How early the app warns before a bill falls due, by push and by webhook. Zero turns both off. */
+/** How early the app warns before a bill falls due. Zero turns the warning off. */
 function LeadDaysField() {
   const settings = useSettings();
   const update = useUpdateSettings();

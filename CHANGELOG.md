@@ -8,6 +8,27 @@ What is not released yet lives as one fragment per pull request in [changelog/un
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-01
+
+### Removed
+
+- **Webhooks** (PR #311, #299) — **Daniel Cózar** (`@dcozargrafia`):
+  - The app no longer calls a URL of yours when a recurring expense, a recurring transfer or a card payment falls due. Push notifications give the same warnings, once each, on every device where they are turned on.
+  - The Webhooks section of Settings, the `/api/webhooks` routes and the three MCP tools `list_webhooks`, `create_webhook` and `delete_webhook` are gone, and so are the webhooks already saved.
+
+### Fixed
+
+- **Sign-in messages and the reset email come in the language of the app** (PR #308, #306) — **Daniel Cózar** (`@dcozargrafia`): the errors on sign-in, sign-up, password reset, "Change password", the demo, the agent's permission and `/admin`, the reset email, and the name of a demo guest followed the browser's language, and some always came in English.
+- **The scroll line of the landing page is no longer filled with the signal colour** (PR #310, #309) — **Daniel Cózar** (`@dcozargrafia`): the line under the top bar now fills in the colour of the text, because the signal colour marks a place and is never a fill.
+- **Three drawings of the landing page are no longer filled with the signal colour** (PR #314, #312) — **Daniel Cózar** (`@dcozargrafia`): the signal colour marks a place and is never a fill.
+  - The line of the active screen tab fills in the colour of the text as you scroll, and a small fixed square beside its number marks the tab.
+  - The line between the steps to connect an assistant fills in the colour of the text, and a little faster.
+  - The due month in the recurring drawing keeps its outline and loses its background.
+
+### Security
+
+- **The content security policy is enforced** (PR #307) — **Daniel Cózar** (`@dcozargrafia`): the browser runs only the scripts that CZFinance's own server wrote, and blocks anything else the policy does not allow. Until now it only wrote a notice in its console.
+
 ## [0.20.2] - 2027-01-01
 
 ### Security

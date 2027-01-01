@@ -30,7 +30,6 @@ const { listExpectedIncomes } = await import('../features/expected-incomes/list-
 const { deleteExpectedIncome } = await import('../features/expected-incomes/delete-expected-income.ts');
 const { arriveExpectedIncome, listArrivalCandidates, reopenExpectedIncome, skipExpectedIncome } =
   await import('../features/expected-incomes/answer-expected-income.ts');
-const { listWebhooks, deleteWebhook } = await import('../features/webhooks/webhooks.ts');
 const { listBudgets } = await import('../features/budgets/list-budgets.ts');
 const { deleteBudget } = await import('../features/budgets/delete-budget.ts');
 const { listDocuments } = await import('../features/documents/list-documents.ts');
@@ -59,8 +58,6 @@ function seedTwoUsers() {
     values ('rtr-a', '${USER_A}', 'Cash', 1000, 'COP', 'product-1', 'wallet-a', 'monthly', '2026-01-01', '2026-02-01', 1, 1);
     insert into expected_income (id, user_id, name, amount_cents, currency, frequency, next_on, active, created_at)
     values ('inc-a', '${USER_A}', 'Payroll', 200000, 'COP', 'monthly', '2026-02-01', 1, 1);
-    insert into webhook (id, user_id, url, secret, active, created_at)
-    values ('wh-a', '${USER_A}', 'https://example.com/hook', 'secret-a', 1, 1);
     insert into budget (id, user_id, category_id, amount_cents, currency, created_at)
     values ('bud-a', '${USER_A}', 'category-1', 30000, 'COP', 1);
     insert into document (id, user_id, product_id, name, content_type, size_bytes, r2_key, created_at)
@@ -88,7 +85,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
   assert.deepEqual(await listTransfers(db, USER_B, {}), []);
   assert.deepEqual(await listRecurringExpenses(db, USER_B, 'en', {}), []);
   assert.deepEqual(await listExpectedIncomes(db, USER_B), []);
-  assert.deepEqual(await listWebhooks(db, USER_B), []);
   assert.deepEqual(await listBudgets(db, USER_B), []);
   assert.deepEqual(await listDocuments(db, USER_B, {}), []);
 
@@ -200,10 +196,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     code: 'expected_income_not_found',
     status: 404,
   });
-  await assert.rejects(deleteWebhook(db, USER_B, 'wh-a'), {
-    code: 'webhook_not_found',
-    status: 404,
-  });
   await assert.rejects(deleteBudget(db, USER_B, 'bud-a'), {
     code: 'budget_not_found',
     status: 404,
@@ -224,7 +216,6 @@ test('cross-tenant isolation: user B cannot list, mutate, or delete user A resou
     ['recurring_expense', 'rec-a'],
     ['recurring_transfer', 'rtr-a'],
     ['expected_income', 'inc-a'],
-    ['webhook', 'wh-a'],
     ['budget', 'bud-a'],
     ['document', 'doc-a'],
   ] as const;

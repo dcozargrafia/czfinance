@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { todayIn } from '../../shared/dates.ts';
 import { openTestDb } from '../../test/fake-d1.ts';
+import { seedPushSubscription, vapidConfig } from '../../test/push-provider.ts';
 import { TIMEZONE } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
@@ -11,7 +12,7 @@ const { guestOwnedTables } = await import('../demo/move-guest-data.ts');
 
 const NOW = Date.parse('2026-11-29T13:17:00Z');
 
-/** Twelve users with a due bill and an active hook, so the bill reminder cohort is always full. */
+/** Twelve users with a due bill and a push device, so the bill reminder cohort is always full. */
 function seedDueBills(sqlite: ReturnType<typeof openTestDb>['sqlite']) {
   const due = shiftDay(todayIn('UTC', new Date(NOW)), 1);
   for (let index = 0; index < 12; index += 1) {
@@ -30,11 +31,7 @@ function seedDueBills(sqlite: ReturnType<typeof openTestDb>['sqlite']) {
       id,
       TIMEZONE,
     );
-    run(
-      `INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES (?, ?, 'https://receiver.example.com', 'secret', 1, 1)`,
-      `hook-${id}`,
-      id,
-    );
+    seedPushSubscription(sqlite, id, `https://push.example.com/${id}`);
     run(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`, `bank-${id}`, id);
     run(
       `INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Checking', 1)`,
@@ -75,19 +72,20 @@ test('a table added to guestOwnedTables does not shrink the daily cohorts', asyn
   const { sqlite, d1 } = openTestDb();
   seedDueBills(sqlite);
   const db = createDb(d1);
+  const push = vapidConfig();
   const original = globalThis.fetch;
   let delivered = 0;
   globalThis.fetch = (async () => {
     delivered += 1;
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 201 });
   }) as typeof fetch;
   try {
     const { runScheduled } = await import('./run-scheduled.ts');
-    await runScheduled(db, new Date(NOW));
+    await runScheduled(db, new Date(NOW), { push });
     const baseline = delivered;
     assert.ok(baseline > 0, 'the bill cohort delivered reminders');
 
-    sqlite.prepare(`UPDATE recurring_expense SET notified_on = NULL`).run();
+    sqlite.prepare(`UPDATE recurring_expense SET push_notified_on = NULL`).run();
     delivered = 0;
     // Duplicate tables in the array grow the cleanup batch without changing what it deletes; the
     // cohorts must stay the same size however many tables join guestOwnedTables.
@@ -96,7 +94,7 @@ test('a table added to guestOwnedTables does not shrink the daily cohorts', asyn
     try {
       const fresh = new URL('./run-scheduled.ts?extra-tables', import.meta.url).href;
       const { runScheduled: withExtraTables } = (await import(fresh)) as { runScheduled: typeof runScheduled };
-      await withExtraTables(db, new Date(NOW));
+      await withExtraTables(db, new Date(NOW), { push });
       assert.equal(delivered, baseline, 'the cohort kept its size with more guest tables');
     } finally {
       guestOwnedTables.splice(-added);

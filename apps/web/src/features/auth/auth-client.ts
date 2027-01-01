@@ -2,6 +2,7 @@ import { oauthProviderClient } from '@better-auth/oauth-provider/client';
 import { createAuthClient } from 'better-auth/react';
 import { adminClient, anonymousClient } from 'better-auth/client/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
+import { currentLocale } from '#/shared/i18n';
 
 // oauthProviderClient forwards the signed OAuth query on sign-in/consent so an agent's
 // authorization flow resumes automatically after the user signs in. No baseURL: the API shares this origin.
@@ -10,7 +11,11 @@ import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 // its roles mirror the server's admin() plugin in apps/api/src/features/auth/auth.ts.
 export const authClient = createAuthClient({
   // Fail visibly instead of leaving the form waiting forever when the API is down or stuck.
-  fetchOptions: { timeout: 15_000 },
+  fetchOptions: {
+    timeout: 15_000,
+    // On each request, not once: the API answers, and writes the reset email, in the language the app has now.
+    onRequest: ({ headers }) => headers.set('accept-language', currentLocale()),
+  },
   plugins: [oauthProviderClient(), anonymousClient(), adminClient({ roles: { super_admin: adminAc, user: userAc } })],
 });
 

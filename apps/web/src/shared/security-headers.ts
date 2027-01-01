@@ -26,12 +26,12 @@ export const contentSecurityPolicy = (nonce: string) =>
     "frame-ancestors 'none'",
   ].join('; ');
 
-/** A copy of the answer with the headers above; with a nonce, a page also gets the policy, which only reports. */
+/** A copy of the answer with the headers above; with a nonce, a page also gets the policy. */
 export function withSecurityHeaders(response: Response, nonce?: string): Response {
   const secured = new Response(response.body, response);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) secured.headers.set(name, value);
   if (nonce && response.headers.get('content-type')?.startsWith('text/html')) {
-    secured.headers.set('Content-Security-Policy-Report-Only', contentSecurityPolicy(nonce));
+    secured.headers.set('Content-Security-Policy', contentSecurityPolicy(nonce));
   }
   return secured;
 }

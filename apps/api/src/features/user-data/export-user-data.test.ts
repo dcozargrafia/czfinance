@@ -32,11 +32,7 @@ async function seedUserEverywhere(app: App, userId: string, tag: string) {
     userId,
     cardId,
   );
-  run(
-    `INSERT INTO card_payment_notice (user_id, card_id, due_on, by_webhook, by_push) VALUES (?, ?, '2026-03-25', 1, 0)`,
-    userId,
-    cardId,
-  );
+  run(`INSERT INTO card_payment_notice (user_id, card_id, due_on) VALUES (?, ?, '2026-03-25')`, userId, cardId);
   run(
     `INSERT INTO recurring_transfer (id, user_id, name, amount_cents, currency, from_product_id, to_product_id,
       frequency, starts_on, next_due_on, active, created_at)
@@ -77,13 +73,6 @@ async function seedUserEverywhere(app: App, userId: string, tag: string) {
      VALUES (?, ?, 'Salary', 3000000, 'COP', 'monthly', '2026-04-01', 1, 1000)`,
     `income-${tag}`,
     userId,
-  );
-  run(
-    `INSERT INTO webhook (id, user_id, url, secret, active, created_at)
-     VALUES (?, ?, 'https://hooks.example.test/due', ?, 1, 1000)`,
-    `hook-${tag}`,
-    userId,
-    `SECRET-WEBHOOK-${tag}`,
   );
   run(
     `INSERT INTO subscription_dismissal (id, user_id, key, created_at)
@@ -147,7 +136,6 @@ async function seedUserEverywhere(app: App, userId: string, tag: string) {
       `SECRET-ENDPOINT-${tag}`,
       `SECRET-P256DH-${tag}`,
       `SECRET-AUTH-${tag}`,
-      `SECRET-WEBHOOK-${tag}`,
       `SECRET-SESSION-${tag}`,
       `SECRET-STATE-${tag}`,
       `SECRET-VERIFICATION-${tag}`,
@@ -213,8 +201,6 @@ test('GET /api/user-data/export answers an attachment with every owned table for
   const credential = body.tables.bank_credential![0]!;
   assert.equal(credential.appId, 'app-a');
   assert.ok(!('keyCiphertext' in credential) && !('keyIv' in credential));
-  const hook = body.tables.webhook![0]!;
-  assert.ok(!('secret' in hook));
   const doc = body.tables.document![0]!;
   assert.ok(!('r2Key' in doc));
   const connection = body.tables.bank_connection![0]!;
@@ -259,7 +245,6 @@ test('export endpoints answer 401 without a session (S2)', async () => {
 // fails the test below, so a new column is either exported (round-trip) or excluded by a decision.
 const EXCLUDED_COLUMNS: Record<string, string[]> = {
   bank_credential: ['keyCiphertext', 'keyIv'],
-  webhook: ['secret'],
   document: ['r2Key'],
   bank_connection: ['sessionId', 'authState'],
 };

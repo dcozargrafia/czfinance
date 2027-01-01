@@ -8,7 +8,7 @@ import { createNonce, withSecurityHeaders } from './shared/security-headers';
 // Paths apps/api owns; everything else is the web app. Same origin, so the session cookie is first-party.
 const isApiPath = (path: string) => path.startsWith('/api/') || path.startsWith('/.well-known/') || path === '/mcp';
 
-// Vite's dev server writes inline scripts of its own, so the policy would only report those.
+// Vite's dev server writes inline scripts of its own, so the policy would block the page.
 const newPageNonce = () => (import.meta.env.DEV ? undefined : createNonce());
 
 /** A page of the web app. The router puts the nonce on every script it writes (`router.tsx`). */

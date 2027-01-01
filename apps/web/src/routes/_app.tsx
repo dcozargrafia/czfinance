@@ -11,7 +11,6 @@ import { usePushUpdates } from '#/features/settings/push-api';
 import { ApiError } from '#/shared/api';
 import { setUserTimeZone } from '#/shared/dates';
 import { useGuestSeed } from '#/features/demo/use-guest-seed';
-import { useDueBillAnnouncement } from '#/features/settings/use-due-bill-announcement';
 import { useInboxCount } from '#/features/bank-sync/inbox-api';
 import { NewOperationDialog } from '#/features/transfers/new-operation-dialog';
 import { currentLocale, m, switchLocale } from '#/shared/i18n';
@@ -63,8 +62,6 @@ function AppLayout() {
 
   // A guest with no ledger gets the demo, not the wizard.
   useGuestSeed(isGuest && !settings.isPending && !settings.isFetching && !settings.data);
-  // A guest cannot have webhooks, so there is nothing to announce.
-  useDueBillAnnouncement(Boolean(session) && !isGuest && (settings.data?.reminderLeadDays ?? 0) > 0);
 
   // Before the pages render: the days they default to and write are the user's, not the device's.
   setUserTimeZone(settings.data?.timezone);

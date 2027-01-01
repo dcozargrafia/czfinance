@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InferRequestType, InferResponseType } from 'hono/client';
 import { authClient } from '#/features/auth/auth-client';
+import { authErrorMessage } from '#/features/auth/auth-error';
 import { ApiError, api, networkError, unwrap } from '#/shared/api';
 import { m } from '#/shared/i18n';
 
@@ -74,13 +75,16 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: async (change: { userId: string; role?: 'super_admin' | 'user'; banned?: boolean }) => {
       const { userId, role, banned } = change;
-      const { error } =
+      const request =
         role !== undefined
-          ? await authClient.admin.setRole({ userId, role })
+          ? authClient.admin.setRole({ userId, role })
           : banned
-            ? await authClient.admin.banUser({ userId })
-            : await authClient.admin.unbanUser({ userId });
-      if (error) throw new Error(error.message);
+            ? authClient.admin.banUser({ userId })
+            : authClient.admin.unbanUser({ userId });
+      const { error } = await request.catch((cause: unknown) => {
+        throw networkError(cause);
+      });
+      if (error) throw new Error(authErrorMessage(error));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersQuery.queryKey }),
   });

@@ -10,8 +10,9 @@ const SCREENS = [
 
 /**
  * The real screens, driven by the scroll: the block pins to the viewport inside a taller track,
- * and the scroll through that track picks the tab. The chosen tab's top line fills in lilac with
- * the scroll inside its own stretch, then hands over to the next. A tab click scrolls to its stretch.
+ * and the scroll through that track picks the tab. The chosen tab's top line fills in ink with the
+ * scroll inside its own stretch, then hands over to the next, while a fixed signal square beside its
+ * number marks it. A tab click scrolls to its stretch.
  */
 export function ScreensShowcase() {
   const [active, setActive] = useState(0);
@@ -69,11 +70,17 @@ export function ScreensShowcase() {
                 {index === active && (
                   <span
                     aria-hidden
-                    className="absolute inset-x-0 -top-px h-px origin-left bg-signal"
+                    className="absolute inset-x-0 -top-px h-px origin-left bg-ink"
                     style={{ transform: 'scaleX(var(--fill, 0))' }}
                   />
                 )}
-                <span className={cn('label-mono', index === active ? 'text-signal' : 'text-faint')}>0{index + 1}</span>
+                <span className={cn('label-mono', index === active ? 'text-signal' : 'text-faint')}>
+                  0{index + 1}
+                  {/* After the number, not before it as in a section label, so the number never moves. */}
+                  {index === active && (
+                    <span aria-hidden className="ml-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+                  )}
+                </span>
                 <span
                   className={cn(
                     'type-heading-sm font-medium transition-[color,transform] duration-300 group-hover/tab:translate-x-1',

@@ -218,13 +218,13 @@ test('a statement row that paid the bill puts its date back, and can be imported
 
 test('a date that waits again is not announced twice', async () => {
   const s = await setup();
-  const stamps = 'select notified_on as hook, push_notified_on as push from recurring_expense';
-  s.sqlite.exec(`update recurring_expense set notified_on = '${DUE}', push_notified_on = '${DUE}'`);
+  const stamps = 'select push_notified_on as push from recurring_expense';
+  s.sqlite.exec(`update recurring_expense set push_notified_on = '${DUE}'`);
   await s.skip();
   await s.undoSkip();
   await s.remove(await s.confirm());
   assert.equal(s.dueOn(), DUE);
-  assert.deepEqual(s.row(stamps), { hook: DUE, push: DUE });
+  assert.deepEqual(s.row(stamps), { push: DUE });
 });
 
 test('a stopped bill keeps its date, and its last skip moves to the recurring transfer', async () => {

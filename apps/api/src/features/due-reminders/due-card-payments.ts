@@ -2,7 +2,6 @@ import { and, desc, eq, getTableName, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db';
 import { startOfDayIn } from '../../shared/day-range';
-import { fromCents } from '../../shared/money';
 import { card, product } from '../accounts/account.schema';
 import { shiftDay } from '../calendar/calendar-days';
 import { cardPayments } from '../card-statements/card-payments';
@@ -11,7 +10,7 @@ import { dueOnAfter, lastCutOn, remainingCents } from '../card-statements/statem
 import { transfer } from '../transfers/transfer.schema';
 import { cardPaymentNotice } from './card-payment-notice.schema';
 
-/** A card payment inside the lead time, and the channels that still owe its date. */
+/** A card payment inside the lead time whose date was not announced yet. */
 export type DueCardPayment = {
   cardId: string;
   name: string;
@@ -19,12 +18,7 @@ export type DueCardPayment = {
   dueOn: string;
   /** Null when the statement of the last cut is not recorded. */
   remainingCents: number | null;
-  webhookOpen: boolean;
-  pushOpen: boolean;
 };
-
-/** The channels that announced one payment date. */
-export type CardPaymentStamp = { cardId: string; dueOn: string; webhook: boolean; push: boolean };
 
 const statementHistory = alias(cardStatement, 'statement_history');
 
@@ -68,7 +62,7 @@ export const cardPaymentScan = (db: Db, userId: string, today: string) => {
           and ${transfer.receivedAt} >= unixepoch(${cardStatement.closedOn}) * 1000
       )`.as('payments'),
       notices: sql<string>`(
-        select json_group_array(json_array(${cardPaymentNotice.dueOn}, ${cardPaymentNotice.byWebhook}, ${cardPaymentNotice.byPush}))
+        select json_group_array(${cardPaymentNotice.dueOn})
         from ${cardPaymentNotice}
         where ${cardPaymentNotice.cardId} = ${card.id}
       )`.as('notices'),
@@ -81,7 +75,7 @@ export const cardPaymentScan = (db: Db, userId: string, today: string) => {
 
 type ScannedCard = Awaited<ReturnType<typeof cardPaymentScan>>[number];
 
-/** The payments that fall due up to `until`, overdue ones included, with the channels still owed. */
+/** The payments that fall due up to `until`, overdue ones included, except the dates already announced. */
 export function dueCardPayments(
   cards: ScannedCard[],
   { today, until, timeZone, now }: { today: string; until: string; timeZone: string; now: Date },
@@ -92,57 +86,39 @@ export function dueCardPayments(
     const paidCents = (JSON.parse(payments) as [receivedAt: number, cents: number][])
       .filter(([receivedAt]) => since !== null && receivedAt >= since && receivedAt <= now.getTime())
       .reduce((total, [, cents]) => total + cents, 0);
-    const announced = new Map(
-      (JSON.parse(notices) as [dueOn: string, byWebhook: number, byPush: number][]).map(
-        ([dueOn, byWebhook, byPush]) => [dueOn, { byWebhook, byPush }],
-      ),
-    );
+    const announced = JSON.parse(notices) as string[];
     return cardPayments({
       lastCutOn: cut,
       dueOn: cut && dueDay ? dueOnAfter(cut, dueDay) : null,
       statement: latest && { ...latest, remainingCents: remainingCents(latest.paymentCents, paidCents) },
       statementMissing: cut !== null && (latest === null || latest.closedOn < cut),
     })
-      .filter((payment) => payment.dueOn <= until)
+      .filter((payment) => payment.dueOn <= until && !announced.includes(payment.dueOn))
       .map((payment) => ({
         cardId: id,
         name,
         currency,
         dueOn: payment.dueOn,
         remainingCents: payment.remainingCents,
-        webhookOpen: !announced.get(payment.dueOn)?.byWebhook,
-        pushOpen: !announced.get(payment.dueOn)?.byPush,
       }));
   });
 }
-
-/** What a webhook receives about one payment. */
-export const cardPaymentPayload = ({ cardId, name, currency, dueOn, remainingCents: cents }: DueCardPayment) => ({
-  cardId,
-  name,
-  amount: cents === null ? null : fromCents(cents),
-  currency,
-  dueOn,
-  statementMissing: cents === null,
-});
 
 /**
  * The statement that writes the announced dates, for the batch that stamps the bills. It inserts
  * through `card`, so a card deleted while the calls ran drops its own stamp and not the whole batch.
  */
-export function stampCardPayments(db: Db, userId: string, stamps: CardPaymentStamp[]) {
+export function stampCardPayments(db: Db, userId: string, payments: { cardId: string; dueOn: string }[]) {
   const name = getTableName(cardPaymentNotice);
-  const values = stamps.map(({ cardId, dueOn, webhook, push }) => [cardId, dueOn, webhook ? 1 : 0, push ? 1 : 0]);
+  const values = payments.map(({ cardId, dueOn }) => [cardId, dueOn]);
   return db.$client
     .prepare(
-      `insert into "${name}" (user_id, card_id, due_on, by_webhook, by_push)
-       select card.user_id, card.id, sent.value ->> 1, sent.value ->> 2, sent.value ->> 3
+      `insert into "${name}" (user_id, card_id, due_on)
+       select card.user_id, card.id, sent.value ->> 1
        from json_each(?) as sent
        join card on card.id = (sent.value ->> 0) and card.user_id = ?
        where true
-       on conflict (card_id, due_on) do update set
-         by_webhook = max(by_webhook, excluded.by_webhook),
-         by_push = max(by_push, excluded.by_push)`,
+       on conflict (card_id, due_on) do nothing`,
     )
     .bind(JSON.stringify(values), userId);
 }

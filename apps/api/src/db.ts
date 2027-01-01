@@ -8,7 +8,7 @@ import * as bankConnectionSchema from './features/bank-sync/bank-connection.sche
 import * as bankAccountLinkSchema from './features/bank-sync/bank-account-link.schema';
 import * as bankSyncRowSchema from './features/bank-sync/bank-sync-row.schema';
 import * as budgetSchema from './features/budgets/budget.schema';
-import * as cardPaymentNoticeSchema from './features/webhooks/card-payment-notice.schema';
+import * as cardPaymentNoticeSchema from './features/due-reminders/card-payment-notice.schema';
 import * as cardStatementSchema from './features/card-statements/card-statement.schema';
 import * as categorySchema from './features/categories/category.schema';
 import * as documentsSchema from './features/documents/document.schema';
@@ -20,7 +20,6 @@ import * as recurringTransferSchema from './features/recurring-transfers/recurri
 import * as settingsSchema from './features/settings/settings.schema';
 import * as transactionSchema from './features/transactions/transaction.schema';
 import * as transferSchema from './features/transfers/transfer.schema';
-import * as webhookSchema from './features/webhooks/webhook.schema';
 
 // Composition root for the database: every feature's *.schema.ts is registered here.
 export const schema = {
@@ -44,7 +43,6 @@ export const schema = {
   ...pushSubscriptionSchema,
   ...documentsSchema,
   ...expectedIncomeSchema,
-  ...webhookSchema,
   ...budgetSchema,
 };
 

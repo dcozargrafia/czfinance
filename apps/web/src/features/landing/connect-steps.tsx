@@ -94,7 +94,7 @@ export function ConnectSteps() {
                 <span className="absolute top-4 bottom-0 w-px bg-line">
                   <span
                     className={cn(
-                      'absolute inset-0 origin-top bg-signal transition-transform duration-[1500ms] ease-[var(--ease-out-expo)]',
+                      'absolute inset-0 origin-top bg-ink transition-transform duration-[var(--duration-reveal)] ease-[var(--ease-out-expo)]',
                       index < shown - 1 ? 'scale-y-100' : 'scale-y-0',
                     )}
                   />

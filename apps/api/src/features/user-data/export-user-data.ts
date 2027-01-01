@@ -22,8 +22,7 @@ import { recurringTransfer } from '../recurring-transfers/recurring-transfer.sch
 import { userCurrency, userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
-import { cardPaymentNotice } from '../webhooks/card-payment-notice.schema.ts';
-import { webhook } from '../webhooks/webhook.schema.ts';
+import { cardPaymentNotice } from '../due-reminders/card-payment-notice.schema.ts';
 
 export const EXPORT_FORMAT = 'czfinance-export';
 export const EXPORT_VERSION = 1;
@@ -160,8 +159,6 @@ const projections: Record<string, Projection> = {
         userId: cardPaymentNotice.userId,
         cardId: cardPaymentNotice.cardId,
         dueOn: cardPaymentNotice.dueOn,
-        byWebhook: cardPaymentNotice.byWebhook,
-        byPush: cardPaymentNotice.byPush,
       })
       .from(cardPaymentNotice)
       .where(eq(cardPaymentNotice.userId, userId)),
@@ -210,7 +207,6 @@ const projections: Record<string, Projection> = {
         frequency: recurringExpense.frequency,
         startsOn: recurringExpense.startsOn,
         nextDueOn: recurringExpense.nextDueOn,
-        notifiedOn: recurringExpense.notifiedOn,
         pushNotifiedOn: recurringExpense.pushNotifiedOn,
         skippedOn: recurringExpense.skippedOn,
         active: recurringExpense.active,
@@ -233,7 +229,6 @@ const projections: Record<string, Projection> = {
         frequency: recurringTransfer.frequency,
         startsOn: recurringTransfer.startsOn,
         nextDueOn: recurringTransfer.nextDueOn,
-        notifiedOn: recurringTransfer.notifiedOn,
         pushNotifiedOn: recurringTransfer.pushNotifiedOn,
         skippedOn: recurringTransfer.skippedOn,
         active: recurringTransfer.active,
@@ -341,17 +336,6 @@ const projections: Record<string, Projection> = {
       })
       .from(subscriptionDismissal)
       .where(eq(subscriptionDismissal.userId, userId)),
-  webhook: (db, userId) =>
-    db
-      .select({
-        id: webhook.id,
-        userId: webhook.userId,
-        url: webhook.url,
-        active: webhook.active,
-        createdAt: webhook.createdAt,
-      })
-      .from(webhook)
-      .where(eq(webhook.userId, userId)),
   budget: (db, userId) =>
     db
       .select({

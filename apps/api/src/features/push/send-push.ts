@@ -129,7 +129,7 @@ export async function deliverPushes(
           { endpoint: row.endpoint, expirationTime: null, keys: { p256dh: row.p256dh, auth: row.auth } },
           config,
         );
-        // A redirect counts as a failure, as in deliver-webhook.ts.
+        // No redirect: the check above saw this URL only, so a followed hop would evade it.
         const response = await fetch(row.endpoint, {
           ...payload,
           redirect: 'manual',
