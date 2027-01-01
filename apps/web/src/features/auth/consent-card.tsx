@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { FieldError } from '@dqfinance/ui/field';
 import { Skeleton } from '@dqfinance/ui/skeleton';
 import { authClient } from './auth-client';
+import { authErrorMessage } from './auth-error';
 
 const scopeLabel = (scope: string) =>
   (
@@ -64,7 +65,7 @@ export function ConsentCard() {
     // On success Better Auth answers with a redirect back to the agent, which the client follows.
     try {
       const { error } = await authClient.oauth2.consent({ accept });
-      if (error) setError(error.message ?? m.error_generic());
+      if (error) setError(authErrorMessage(error));
     } catch {
       setError(m.error_network());
     }
