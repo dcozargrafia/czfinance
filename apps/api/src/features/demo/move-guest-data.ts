@@ -20,8 +20,7 @@ import { recurringTransfer } from '../recurring-transfers/recurring-transfer.sch
 import { userCurrency, userSettings } from '../settings/settings.schema.ts';
 import { transaction } from '../transactions/transaction.schema.ts';
 import { transfer } from '../transfers/transfer.schema.ts';
-import { cardPaymentNotice } from '../webhooks/card-payment-notice.schema.ts';
-import { webhook } from '../webhooks/webhook.schema.ts';
+import { cardPaymentNotice } from '../due-reminders/card-payment-notice.schema.ts';
 
 /**
  * Every table a guest owns. A table left out here loses its rows: the owner column cascades
@@ -48,7 +47,6 @@ export const guestOwnedTables = [
   bankCredential,
   pushSubscription,
   expectedIncome,
-  webhook,
   budget,
   bankConnection,
   bankAccountLink,

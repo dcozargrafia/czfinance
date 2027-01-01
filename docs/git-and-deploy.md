@@ -147,7 +147,7 @@ days on Workers Paid (7 on Free). Without the run's bookmark, use
 - Lost: everything written since, such as movements, new accounts, sessions and the permissions given to agents.
 - Back again: what was deleted or revoked since, such as closed sessions, revoked agent permissions, old passwords and **deleted user accounts**. Repeat those deletions and revocations.
 - **R2 does not go back.** A document uploaded since stays in the bucket with no row, invisible. A document deleted since has its row back but no file, and its download answers 404.
-- Emails, pushes and webhooks already sent stay sent, but the app forgets it: some reminders can go out twice.
+- Emails and pushes already sent stay sent, but the app forgets it: some reminders can go out twice.
 
 **The cron** (13:17 UTC) writes too: it deletes old guests, syncs banks and marks
 reminders as sent. Its writes between the two commands are erased like any other, so

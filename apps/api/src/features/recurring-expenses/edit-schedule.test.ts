@@ -12,7 +12,6 @@ const schedule = (over: Partial<StoredSchedule> = {}): StoredSchedule => ({
   frequency: 'monthly',
   active: true,
   skippedOn: null,
-  notifiedOn: null,
   pushNotifiedOn: null,
   ...over,
 });
@@ -44,11 +43,11 @@ test('the next date stays after the last one settled', () => {
 });
 
 test('an earlier date than the announced one is announced; the announced one is not repeated', () => {
-  const announced = schedule({ notifiedOn: '2026-02-28', pushNotifiedOn: '2026-02-28' });
+  const announced = schedule({ pushNotifiedOn: '2026-02-28' });
   const earlier = editedSchedule(announced, { nextDueOn: '2026-02-20' }, '2026-01-31');
-  assert.deepEqual([earlier.notifiedOn, earlier.pushNotifiedOn], ['2026-01-31', '2026-01-31']);
+  assert.equal(earlier.pushNotifiedOn, '2026-01-31');
   const same = editedSchedule(announced, { frequency: 'yearly' }, '2026-01-31');
-  assert.deepEqual([same.notifiedOn, same.pushNotifiedOn], ['2026-02-28', '2026-02-28']);
+  assert.equal(same.pushNotifiedOn, '2026-02-28');
 });
 
 test('a skip that can no longer be undone is forgotten, one that can stays', () => {

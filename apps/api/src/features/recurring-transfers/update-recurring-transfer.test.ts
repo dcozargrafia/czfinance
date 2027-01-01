@@ -77,12 +77,9 @@ test('another device skipped first: a new date is refused, a new price goes in',
 
 test('an earlier date is announced again', async () => {
   const s = await setup();
-  s.sqlite.exec(`update recurring_transfer set notified_on = '${DUE}', push_notified_on = '${DUE}'`);
+  s.sqlite.exec(`update recurring_transfer set push_notified_on = '${DUE}'`);
   await s.edit({ nextDueOn: '2026-11-08' });
-  assert.deepEqual(
-    Object.values(s.sqlite.prepare('select notified_on, push_notified_on from recurring_transfer').get()!),
-    [null, null],
-  );
+  assert.equal(s.sqlite.prepare('select push_notified_on as day from recurring_transfer').get()!.day, null);
 });
 
 test('the route patches by id', async () => {

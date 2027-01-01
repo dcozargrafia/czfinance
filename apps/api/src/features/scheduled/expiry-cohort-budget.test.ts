@@ -21,7 +21,7 @@ test('the consent reminder keeps a slot under a full bill cohort, and a dead end
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY });
   const now = Date.parse('2026-11-29T13:17:00Z');
   const due = shiftDay(todayIn('UTC', new Date(now)), 1);
-  // Ten users with a bill inside their lead time and a hook that receives it: the bill cohort full.
+  // Ten users with a bill inside their lead time and a dead device: the bill cohort full.
   for (let index = 0; index < 10; index += 1) {
     const id = `bill-${index}`;
     const run = (sql: string, ...params: (string | number)[]) => app.sqlite.prepare(sql).run(...params);
@@ -38,11 +38,7 @@ test('the consent reminder keeps a slot under a full bill cohort, and a dead end
       id,
       TIMEZONE,
     );
-    run(
-      `INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES (?, ?, 'https://receiver.example.com', 'secret', 1, 1)`,
-      `hook-${id}`,
-      id,
-    );
+    seedPushSubscription(app.sqlite, id, `https://push.example.com/${id}`);
     run(`INSERT INTO bank (id, user_id, name, created_at) VALUES (?, ?, 'Bank', 1)`, `bank-${id}`, id);
     run(
       `INSERT INTO bank_account (id, user_id, bank_id, name, created_at) VALUES (?, ?, ?, 'Checking', 1)`,
@@ -115,7 +111,12 @@ test('the consent reminder keeps a slot under a full bill cohort, and a dead end
 
     // A table added to guestOwnedTables once floored this cohort to zero, which turned the reminder
     // off instead of shrinking it; it keeps at least one slot whatever the budget arithmetic does.
-    assert.deepEqual(pushed, [pushEndpoint], 'the consent reminder kept its slot with the bill cohort full');
+    assert.equal(
+      pushed.filter((url) => url === pushEndpoint).length,
+      1,
+      'the consent reminder kept its slot with the bill cohort full',
+    );
+    assert.equal(pushed.length, 1 + 7, 'the bill cohort was full');
     const queries = statements - batched + batches;
     assert.ok(queries <= 50, `the run spent ${queries} queries`);
   } finally {

@@ -26,7 +26,6 @@ const PROTECTED_ROUTES: Array<[method: string, path: string]> = [
   ['GET', '/api/incomes'],
   ['GET', '/api/spending/forecast'],
   ['GET', '/api/card-statements/cycles'],
-  ['GET', '/api/webhooks'],
   ['GET', '/api/bank-sync/credentials'],
   ['GET', '/api/budgets'],
   ['GET', '/api/push-subscriptions/public-key'],

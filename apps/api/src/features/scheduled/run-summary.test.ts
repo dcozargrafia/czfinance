@@ -20,13 +20,11 @@ const { runScheduled } = await import('./run-scheduled.ts');
 
 const DAY_MS = 86_400_000;
 const NOW = Date.parse('2026-11-29T13:17:00Z');
-const HOOK_URL = 'https://receiver.example.com/hook';
 const BILL_NAME = 'Gym membership';
 const BILL_CENTS = 4_321_987;
 
 /**
- * One run where every job has work: an abandoned guest, a bill due to a user with a hook and a
- * device, a consent inside its last week, and a linked account whose fetch takes two pages. The
+ * One run where every job has work: an abandoned guest, a bill due to a user with a device, a consent inside its last week, and a linked account whose fetch takes two pages. The
  * summary is read from what that run logs (#108).
  */
 async function seedEveryJob() {
@@ -50,11 +48,6 @@ async function seedEveryJob() {
     `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', 1, 3)`,
     billUser,
     TIMEZONE,
-  );
-  run(
-    `INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES ('hook-1', ?, ?, 'secret', 1, 1)`,
-    billUser,
-    HOOK_URL,
   );
   run(`INSERT INTO bank (id, user_id, name, created_at) VALUES ('bank-1', ?, 'Bank', 1)`, billUser);
   run(
@@ -114,7 +107,6 @@ async function seedEveryJob() {
       'Berta',
       'Ana',
       String(BILL_CENTS),
-      HOOK_URL,
       billDevice,
       saverDevice,
       'uid-a',
@@ -203,14 +195,13 @@ test('a run logs one summary per job, with counts and durations only (#108)', as
     assert.equal(cleanup!.guests, 1);
     assert.ok((cleanup!.rows as number) >= 1);
     assert.deepEqual(bills, {
+      enabled: true,
       cap: 7,
       users: 1,
       failedUsers: 0,
       bills: 1,
       transfers: 0,
       cardPayments: 0,
-      webhookCalls: 1,
-      webhookFailures: 0,
       pushes: 1,
       pushFailures: 0,
       devicesGone: 0,
@@ -262,7 +253,7 @@ test('a job that is off still logs its line, so off reads apart from an empty co
   try {
     const { parsed } = await summariesOf(() => runScheduled(app.db, new Date(NOW)));
     const off = parsed.filter((entry) => entry.enabled === false).map((entry) => entry.job);
-    assert.deepEqual(off, ['expiry_reminder', 'bank_sync', 'monthly_summary']);
+    assert.deepEqual(off, ['due_bills', 'expiry_reminder', 'bank_sync', 'monthly_summary']);
   } finally {
     restore();
   }

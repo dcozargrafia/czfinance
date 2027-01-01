@@ -57,7 +57,7 @@ devices included**. An agent with long-lived access (`offline_access`) goes too.
   subscriptions go once more after it, for an agent that was renewing its token meanwhile or a device
   that was subscribing.
 - **What:** the user's other sessions, consents, refresh tokens, opaque access tokens and push
-  subscriptions are deleted. Webhooks stay: they are the user's automations, not devices.
+  subscriptions are deleted.
 - **Pushes on the device in use:** a subscription is not tied to a session, so all of them go, and the
   browser sends its own again when its session is a new one (`usePushUpdates` in the web's
   `settings/push-api.ts`). That covers the device in use after a change in Settings, and any device
@@ -134,7 +134,6 @@ A row's `bills` are the recurring expenses the charge may be. The agent asks the
 | `forecast`, `spending_by_category` | The projected balance of today and the next 30 days, with its lowest point and the card payments nobody can put an amount on yet (`uncountedCardPayments`); and what a month's expenses went to, per currency and category, beside the month before |
 | `spending_history` | Whether the user spends more than usual: each category's current month so far, its average over the complete months before it (up to 12), and those months one by one |
 | `list_card_cycles`, `record_card_statement` | Where each credit card stands in its cycle, with its latest statement and what is left to pay; and recording what a statement asks for after a cut (D16) |
-| `list_webhooks`, `create_webhook`, `delete_webhook` | The user's own automation: the public https URL the app calls when a bill or a card payment falls due, and the secret its signature uses |
 | `list_budgets`, `set_budget`, `delete_budget` | A monthly budget per category, with what it spent and what is left |
 
 ### Only in the web app
@@ -147,6 +146,6 @@ No tool covers these writes; every other one is reachable through the tools abov
 - **Files:** uploading and downloading them.
 - **Bank sync:** the credentials, connecting a bank, syncing it, and the whole bank inbox (accepting or dismissing its rows).
 - **Many movements at once:** changing their category or excluding them; `update_transaction` does either, one movement per call.
-- **Small answers to the screen:** dismissing a subscription suggestion and running the webhook check by hand.
+- **Small answers to the screen:** dismissing a subscription suggestion.
 
 Scopes: `finance:read`, `finance:write`.

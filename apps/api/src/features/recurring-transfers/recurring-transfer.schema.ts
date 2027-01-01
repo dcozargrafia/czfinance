@@ -29,10 +29,7 @@ export const recurringTransfer = sqliteTable(
     // Calendar dates (YYYY-MM-DD) in the user's timezone.
     startsOn: text('starts_on').notNull(),
     nextDueOn: text('next_due_on').notNull(),
-    // The due date that was already announced to the user's webhooks; null when it was not.
-    notifiedOn: text('notified_on'),
-    // The due date already pushed to the user's devices; null when it was not. Apart from the
-    // webhook stamp, so opening the app (which checks webhooks) never silences the cron's push.
+    // The due date already pushed to the user's devices; null when it was not.
     pushNotifiedOn: text('push_notified_on'),
     // The last due date the user skipped, kept so that skip can be undone while nothing was settled after it.
     skippedOn: text('skipped_on'),
