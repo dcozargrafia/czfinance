@@ -1,5 +1,5 @@
-/** Better Auth's own default is 8; the server keeps the number here so the rule is explicit. */
-export const MIN_PASSWORD_LENGTH = 8;
+/** For new passwords only: one already in use keeps working, whatever its length. The web has the same number. */
+export const MIN_PASSWORD_LENGTH = 12;
 
 /** What is wrong with the repeated password. */
 export type PasswordConfirmProblem = 'missing' | 'mismatch' | 'too_short';

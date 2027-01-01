@@ -58,6 +58,8 @@ function recordCalls() {
   const calls: string[] = [];
   mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
     const { hostname, pathname } = new URL(String(input));
+    // The sign-ups of the test ask about their password; that is no call of the run.
+    if (hostname === 'api.pwnedpasswords.com') return new Response('');
     calls.push(`${hostname.split('.')[0]} ${/(?:uid-)?(\w+)(?:\/transactions)?$/.exec(pathname)![1]}`);
     return hostname === 'api.enablebanking.com'
       ? transactionsPage([movementOf()])

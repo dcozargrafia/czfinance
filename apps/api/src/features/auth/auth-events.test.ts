@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createTestApp } from '../../test/app.ts';
 import { logged } from '../../test/logged.ts';
 
-const PASSWORD = 'password123';
+const PASSWORD = 'password1234';
 const WRONG = 'not-the-password';
 const EMAIL = 'ana@example.com';
 const RAY = 'ray-1';
@@ -79,7 +79,7 @@ test('an account that cannot be read leaves the answer of a failed sign-in as it
 test('a wrong password is an event wherever a signed-in user is asked for it', async () => {
   const { ana, send, eventsOf } = await setup();
   const identity = { password: WRONG, confirmation: EMAIL };
-  const change = { currentPassword: WRONG, newPassword: 'password456', confirmPassword: 'password456' };
+  const change = { currentPassword: WRONG, newPassword: 'password4567', confirmPassword: 'password4567' };
   const cases = [
     { path: '/api/auth/change-password', body: change, status: 400, action: 'change_password' },
     { path: '/api/user-data/delete', body: identity, status: 403, action: 'delete_account' },

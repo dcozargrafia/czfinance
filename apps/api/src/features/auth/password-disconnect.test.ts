@@ -8,8 +8,8 @@ const { drizzleAdapter } = await import('better-auth/adapters/drizzle');
 const { schema } = await import('../../db.ts');
 
 const EMAIL = 'ana@example.com';
-const OLD_PASSWORD = 'password123';
-const NEW_PASSWORD = 'another-password456';
+const OLD_PASSWORD = 'password1234';
+const NEW_PASSWORD = 'another-password4567';
 const SCOPE = 'offline_access finance:read finance:write';
 
 const cookieOf = (response: Response) =>

@@ -124,7 +124,7 @@ test('the suggestion follows the category the movement carries today, after a re
 
 test('another user’s history never suggests a category (ownership)', async () => {
   const { request, cookie, sqlite, signUp, userId } = await user();
-  const bea = await signUp('bea@example.com', 'password123', 'Bea');
+  const bea = await signUp('bea@example.com', 'password1234', 'Bea');
   seedProduct(sqlite, bea.userId, 'product-bea', 'EUR');
   seedConsent(sqlite, bea.userId, { id: 'connection-bea', aspspName: 'Openbank' }, [
     { hash: 'hash-bea', uid: 'link-bea', productId: 'product-bea' },
@@ -214,7 +214,7 @@ test('accepting books each row in the category chosen for it, and the rest in "O
 
 test('another user’s category is refused exactly like one that does not exist, and books nothing (ownership)', async () => {
   const { request, cookie, sqlite, userId, signUp } = await user();
-  const bea = await signUp('bea@example.com', 'password123', 'Bea');
+  const bea = await signUp('bea@example.com', 'password1234', 'Bea');
   seedCategory(sqlite, bea.userId, 'bea-groceries');
   const row = seedSyncRow(sqlite, userId, { linkId: 'link-main', externalId: 'ref-a' });
 
@@ -306,7 +306,7 @@ test('more distinct categories than one statement checks are all found, and each
 
 test('a category given for a row outside the request, not pending, or another user’s causes no side effect (ownership)', async () => {
   const { request, cookie, sqlite, userId, signUp } = await user();
-  const bea = await signUp('bea@example.com', 'password123', 'Bea');
+  const bea = await signUp('bea@example.com', 'password1234', 'Bea');
   seedProduct(sqlite, bea.userId, 'product-bea', 'EUR');
   seedConsent(sqlite, bea.userId, { id: 'connection-bea', aspspName: 'Openbank' }, [
     { hash: 'hash-bea', uid: 'link-bea', productId: 'product-bea' },

@@ -10,6 +10,7 @@ import { createAuth } from './features/auth/auth';
 import { logAuthResponse } from './features/auth/auth-events';
 import { authConfigRoutes } from './features/auth/auth-config.routes';
 import { createSessionAuth } from './features/auth/session-auth';
+import { createSignInLimit } from './features/auth/sign-in-limit';
 import { calendarRoutes } from './features/calendar/calendar.routes';
 import { balanceAdjustmentsRoutes } from './features/balance-adjustments/balance-adjustments.routes';
 import { balancesRoutes } from './features/balances/balances.routes';
@@ -63,6 +64,7 @@ const withAuth = createMiddleware<AuthServerEnv>(async (c, next) => {
       createDbAuthAccess(db, c.env),
       getWaitUntil(c),
       (userId) => dropPushDevices(db, userId),
+      createSignInLimit(db, c.env.BETTER_AUTH_SECRET),
     ),
   );
   await next();

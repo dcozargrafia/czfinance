@@ -7,6 +7,7 @@ import { Input } from '@dqfinance/ui/input';
 import { Separator } from '@dqfinance/ui/separator';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { authClient } from './auth-client';
+import { authErrorMessage } from './auth-error';
 import { AuthLink } from './auth-link';
 import { LocaleSwitch } from './locale-switch';
 
@@ -30,7 +31,7 @@ export function ForgotPasswordForm() {
     setPending(false);
     if (result.error?.code === 'RESET_PASSWORD_DISABLED') return setMessage(m.auth_forgot_password_disabled());
     // A failed request (rate limit, server error) is shown; only success is the same for every address.
-    if (result.error) return setError(result.error.message ?? m.error_generic());
+    if (result.error) return setError(authErrorMessage(result.error));
     setMessage(m.auth_forgot_password_sent());
   }
 

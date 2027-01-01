@@ -56,7 +56,7 @@ test('sign-in stays throttled: ten attempts in five minutes, and the eleventh is
     call(auth, '/sign-in/email', '198.51.100.7', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'ana@app.test', password: 'longenough1' }),
+      body: JSON.stringify({ email: 'ana@app.test', password: 'longenough12' }),
     });
 
   for (let i = 0; i < 10; i += 1) assert.equal((await attempt()).status, 401);

@@ -8,16 +8,18 @@ import { log } from '../../shared/log.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
-import { logAuthEvent, logFirstSuperAdmin, SIGN_IN_PATH } from './auth-events.ts';
+import { logAuthEvent, logFirstSuperAdmin, requestIdOf, SIGN_IN_PATH } from './auth-events.ts';
 import { GUEST_SIGN_IN_PATH, sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
+import { isLeakedPassword } from './leaked-password.ts';
 import {
   CHANGE_PASSWORD_PATH,
   createPasswordDisconnect,
   RESET_PASSWORD_PATH,
   type DropPushDevices,
 } from './password-disconnect.ts';
+import { enforceSignInLimit, type SignInLimit } from './sign-in-limit.ts';
 
 // /mcp requires all of them, so per-feature scopes would add nothing yet; split them when tools check scopes individually.
 export const MCP_SCOPES = ['finance:read', 'finance:write'] as const;
@@ -96,7 +98,9 @@ type PendingSignUp = {
  * - anonymous sign-in is blocked when demoEnabled is false;
  * - sign-up enforces registrationMode (open / invite_only / closed) unless needsSetup is true;
  * - admin user mutations refuse self-demote/self-ban and removing the last super_admin;
+ * - a sign-in is counted against its account, and refused over the limit;
  * - the repeated password is checked here, so a client that skips the field still fails;
+ * - a new password found in known leaks is refused, before it spends an invite or a reset link;
  * - a password change always closes the other sessions, whatever the client asks for;
  * - a reset request without a target gets the page the link must land on.
  * Better Auth's own body schemas drop `confirmPassword` and `inviteCode` afterwards, and neither is stored.
@@ -106,13 +110,17 @@ function createHooks(
   envInviteCode: string | null,
   superAdminEmail: string | null,
   readResetOwner: ReturnType<typeof createPasswordDisconnect>['readResetOwner'],
+  canResetPassword: boolean,
   access?: AuthAccessControl,
+  signInLimit?: SignInLimit,
 ) {
   let pendingSignUp: PendingSignUp | null = null;
 
   const before = createAuthMiddleware(async (ctx) => {
     // Held by this sign-up until every check in this hook has passed; see the consume before its end.
     let reservedInviteId: string | null = null;
+
+    if (ctx.path === SIGN_IN_PATH && signInLimit) await enforceSignInLimit(ctx, signInLimit, canResetPassword);
 
     if (ctx.path === AUTHORIZE_PATH) {
       const session = await getSessionFromCtx(ctx, { disableRefresh: true });
@@ -217,9 +225,19 @@ function createHooks(
           message,
         });
       }
+
+      // A dead link changes nothing, so Better Auth refuses it without asking about the password.
+      const canChange = ctx.path !== RESET_PASSWORD_PATH || (await readResetOwner(ctx));
+      const password: unknown = ctx.body?.[field];
+      if (canChange && typeof password === 'string' && (await isLeakedPassword(password, requestIdOf(ctx)))) {
+        const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
+        throw APIError.from('BAD_REQUEST', {
+          code: 'PASSWORD_COMPROMISED',
+          message: m.auth_password_leaked({}, { locale }),
+        });
+      }
     }
 
-    if (ctx.path === RESET_PASSWORD_PATH) await readResetOwner(ctx);
     if (ctx.path === CHANGE_PASSWORD_PATH) return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
 
     if (!reservedInviteId) return;
@@ -237,6 +255,8 @@ function createHooks(
 
   const after = createAuthMiddleware(async (ctx) => {
     await logAuthEvent(ctx);
+    const signedIn = ctx.path === SIGN_IN_PATH ? ctx.context.newSession?.user : undefined;
+    if (signedIn) await signInLimit?.clear(signedIn);
     if (!access) return;
 
     const promote = async (userId: string) => {
@@ -297,15 +317,27 @@ export function createAuth(
   waitUntil?: WaitUntil,
   /** Run when a password is replaced. Without one (tests, the CLI) the pushes stay as they are. */
   dropPushDevices: DropPushDevices = async () => {},
+  /** The failed sign-ins of each account. Without one (tests, the CLI) only the limit per IP applies. */
+  signInLimit?: SignInLimit,
 ) {
   const sender = emailSenderFrom(env);
   const { readResetOwner, databaseHooks } = createPasswordDisconnect(dropPushDevices);
-  const hooks = createHooks(origin, inviteCodeFrom(env), superAdminEmailFrom(env), readResetOwner, access);
+  const hooks = createHooks(
+    origin,
+    inviteCodeFrom(env),
+    superAdminEmailFrom(env),
+    readResetOwner,
+    sender !== null,
+    access,
+    signInLimit,
+  );
   const shared = sharedAuthOptions(env.BETTER_AUTH_SECRET, origin, database);
   return betterAuth({
     ...shared,
     emailAndPassword: {
       ...shared.emailAndPassword,
+      // Runs once the new password is saved.
+      onPasswordReset: async ({ user }) => signInLimit?.clear(user),
       // Without a sender there is no email, so password reset stays off.
       ...(sender && {
         sendResetPassword: async ({ user, url }, request) => {

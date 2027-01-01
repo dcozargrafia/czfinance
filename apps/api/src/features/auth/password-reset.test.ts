@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { createTestApp } from '../../test/app.ts';
 
 const EMAIL = 'ana@example.com';
-const OLD_PASSWORD = 'password123';
-const NEW_PASSWORD = 'another-password456';
+const OLD_PASSWORD = 'password1234';
+const NEW_PASSWORD = 'another-password4567';
 
 test('a password reset signs out every session of the user, and only the new password works', async (t) => {
   const app = createTestApp({ EMAIL_FROM: 'no-reply@app.test', RESEND_API_KEY: 'test-key' });

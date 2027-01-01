@@ -116,15 +116,15 @@ function memoryAccess(
   return { access, policy, consumed };
 }
 
-const credentials = { name: 'Ana', email: 'ana@app.test', password: 'longenough1' };
+const credentials = { name: 'Ana', email: 'ana@app.test', password: 'longenough12' };
 const signedUp = { ...credentials, confirmPassword: credentials.password };
 
 /** A sign-up that carries the invite code the request can be accepted with. */
 const invitedSignUp = (email: string, inviteCode: string) => ({
   name: email,
   email,
-  password: 'longenough1',
-  confirmPassword: 'longenough1',
+  password: 'longenough12',
+  confirmPassword: 'longenough12',
   inviteCode,
 });
 
@@ -154,7 +154,7 @@ test('sign-up without the repeated password is refused', async () => {
 test('sign-up with a different repeated password is refused', async () => {
   const { auth } = testAuth();
   await assert.rejects(
-    auth.api.signUpEmail({ body: { ...credentials, confirmPassword: 'longenough2' } as never }),
+    auth.api.signUpEmail({ body: { ...credentials, confirmPassword: 'longenough22' } as never }),
     isRefusal('PASSWORD_CONFIRMATION_MISMATCH'),
   );
 });
@@ -180,7 +180,7 @@ test('change-password without the repeated new password is refused', async () =>
   const headers = await sessionCookie(auth);
   await assert.rejects(
     auth.api.changePassword({
-      body: { currentPassword: credentials.password, newPassword: 'newlongenough1' } as never,
+      body: { currentPassword: credentials.password, newPassword: 'newlongenough12' } as never,
       headers,
     }),
     isRefusal('PASSWORD_CONFIRMATION_MISSING'),
@@ -189,7 +189,7 @@ test('change-password without the repeated new password is refused', async () =>
     auth.api.changePassword({
       body: {
         currentPassword: credentials.password,
-        newPassword: 'newlongenough1',
+        newPassword: 'newlongenough12',
         confirmPassword: 'otherlongenough',
       } as never,
       headers,
@@ -205,8 +205,8 @@ test('change-password with the repeated new password goes through', async () => 
   const result = await auth.api.changePassword({
     body: {
       currentPassword: credentials.password,
-      newPassword: 'newlongenough1',
-      confirmPassword: 'newlongenough1',
+      newPassword: 'newlongenough12',
+      confirmPassword: 'newlongenough12',
     } as never,
     headers,
   });
@@ -265,11 +265,11 @@ test('reset-password without the repeated new password is refused', async () => 
     const link = email.sent[0]!.text.match(/https:\/\/\S+/)?.[0];
     const token = new URL(link!).pathname.split('/').pop()!;
     await assert.rejects(
-      auth.api.resetPassword({ body: { newPassword: 'newlongenough1', token } as never }),
+      auth.api.resetPassword({ body: { newPassword: 'newlongenough12', token } as never }),
       isRefusal('PASSWORD_CONFIRMATION_MISSING'),
     );
     const result = await auth.api.resetPassword({
-      body: { newPassword: 'newlongenough1', confirmPassword: 'newlongenough1', token } as never,
+      body: { newPassword: 'newlongenough12', confirmPassword: 'newlongenough12', token } as never,
     });
     assert.equal(result.status, true);
   } finally {
@@ -288,7 +288,7 @@ test('first non-anonymous sign-up bootstraps super_admin even when registration 
 
   await assert.rejects(
     auth.api.signUpEmail({
-      body: { name: 'Bob', email: 'bob@app.test', password: 'longenough1', confirmPassword: 'longenough1' } as never,
+      body: { name: 'Bob', email: 'bob@app.test', password: 'longenough12', confirmPassword: 'longenough12' } as never,
     }),
     isForbidden('REGISTRATION_CLOSED'),
   );
@@ -306,7 +306,7 @@ test('invite_only accepts DB invites (consuming uses) and env SIGNUP_INVITE_CODE
   // Missing or wrong code is refused.
   await assert.rejects(
     auth.api.signUpEmail({
-      body: { name: 'Bob', email: 'bob@app.test', password: 'longenough1', confirmPassword: 'longenough1' } as never,
+      body: { name: 'Bob', email: 'bob@app.test', password: 'longenough12', confirmPassword: 'longenough12' } as never,
     }),
     isForbidden('SIGNUP_INVITE_CODE_INVALID'),
   );
@@ -315,8 +315,8 @@ test('invite_only accepts DB invites (consuming uses) and env SIGNUP_INVITE_CODE
       body: {
         name: 'Bob',
         email: 'bob@app.test',
-        password: 'longenough1',
-        confirmPassword: 'longenough1',
+        password: 'longenough12',
+        confirmPassword: 'longenough12',
         inviteCode: 'wrong-code',
       } as never,
     }),
@@ -328,8 +328,8 @@ test('invite_only accepts DB invites (consuming uses) and env SIGNUP_INVITE_CODE
     body: {
       name: 'Bob',
       email: 'bob@app.test',
-      password: 'longenough1',
-      confirmPassword: 'longenough1',
+      password: 'longenough12',
+      confirmPassword: 'longenough12',
       inviteCode: 'db-token-1',
     } as never,
   });
@@ -341,8 +341,8 @@ test('invite_only accepts DB invites (consuming uses) and env SIGNUP_INVITE_CODE
       body: {
         name: 'Cara',
         email: 'cara@app.test',
-        password: 'longenough1',
-        confirmPassword: 'longenough1',
+        password: 'longenough12',
+        confirmPassword: 'longenough12',
         inviteCode: 'db-token-1',
       } as never,
     }),
@@ -354,8 +354,8 @@ test('invite_only accepts DB invites (consuming uses) and env SIGNUP_INVITE_CODE
     body: {
       name: 'Cara',
       email: 'cara@app.test',
-      password: 'longenough1',
-      confirmPassword: 'longenough1',
+      password: 'longenough12',
+      confirmPassword: 'longenough12',
       inviteCode: 'env-secret',
     } as never,
   });

@@ -163,8 +163,8 @@ const count = (sqlite: DatabaseSync, table: string) =>
 
 test('GET /api/user-data/export answers an attachment with every owned table for the caller only (S1)', async () => {
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   const seededA = await seedUserEverywhere(app, a.userId, 'a');
   const seededB = await seedUserEverywhere(app, b.userId, 'b');
 
@@ -266,7 +266,7 @@ const EXCLUDED_COLUMNS: Record<string, string[]> = {
 
 test('every column of every owned table is exported unless it is a listed secret (S1, S2)', async () => {
   const app = createTestApp();
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
   await seedUserEverywhere(app, a.userId, 'a');
   const { getTableColumns, getTableName } = await import('drizzle-orm');
 

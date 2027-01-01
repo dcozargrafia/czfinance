@@ -21,6 +21,8 @@ Prettier formats the code: [`.prettierrc.json`](../.prettierrc.json) holds the s
 
 New non-trivial logic (money, FX, dates, ownership, branching) ships with a `node:test` file beside it (`*.test.ts`, run by `pnpm test`). Keep pure rules in their own files, apart from the database work, so they test without D1.
 
+The API's tests never reach the network: `src/test/no-network.ts` replaces `fetch`, answers the leaked-password check with no match and fails any other call. A test that needs an answer mocks `fetch` itself.
+
 UI flows that write through the API (a multi-mutation form, a preview then commit, an inline error) get a component smoke test (`*.test.tsx`, run by `pnpm test` too). It renders with Testing Library against `src/test/fake-api.ts`, which stands in for `shared/api.ts` and records each call, so no Worker is needed. Mock a heavy child (`DialogPanel`, a combobox) when only the flow's logic is under test.
 
 ## Errors
@@ -44,7 +46,7 @@ The API writes only through `log` (`apps/api/src/shared/log.ts`), one JSON line 
 | --- | --- |
 | `auth.sign_in_failed` | `reason` (Better Auth's code), `userId`, or `null` when the email has no account |
 | `auth.password_check_failed` | `userId`, `action`: `change_password`, `delete_account` or `start_over` |
-| `auth.limit_reached` | `path`, and `userId` when the limit is the user's |
+| `auth.limit_reached` | `path`, and `userId` when the limit is the user's: `null` on a sign-in whose email has no account |
 | `auth.role_changed` | `actorId`, `targetId`, `role`; `actorId` is `null` when the instance makes its first super_admin |
 | `auth.user_banned`, `auth.user_unbanned` | `actorId`, `targetId`, and `expiresInSeconds` for a ban (`null` for no end) |
 

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../db';
-import { rateLimit } from './auth.schema';
+import { rateLimit } from './auth.schema.ts';
 
 export type AttemptLimit = {
   max: number;
@@ -12,7 +12,8 @@ export type AttemptLimit = {
  * Counts one attempt under `key` in Better Auth's `rate_limit` table, and says whether it is allowed.
  * One statement: concurrent requests serialize on the row, so no burst can pass more than the cap, and
  * the upsert cannot race an insert. A refused attempt leaves the row alone, so asking again and again
- * never extends the wait.
+ * never extends the wait. A counted one does move the window: attempts add up until a whole window
+ * passes with none, and the wait runs from the last one counted.
  */
 export async function countAttempt(db: Db, key: string, { max, windowMs }: AttemptLimit): Promise<boolean> {
   const now = Date.now();

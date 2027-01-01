@@ -4,6 +4,7 @@ import { admin, anonymous } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { resolveLocale } from '../../shared/locale.ts';
 import { log, safeMessage } from '../../shared/log.ts';
+import { MIN_PASSWORD_LENGTH } from './confirm-password.ts';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -37,6 +38,8 @@ export const sharedAuthOptions = (secret: string, origin: string, database: Bett
     database,
     emailAndPassword: {
       enabled: true,
+      // Better Auth reads it only where a password is created or changed, never on sign-in.
+      minPasswordLength: MIN_PASSWORD_LENGTH,
       // Better Auth's default is one hour too; the number is here so the rule is visible.
       resetPasswordTokenExpiresIn: 3600,
       // Off by default. Someone who resets a password may be doing it because another person has it.

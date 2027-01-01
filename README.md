@@ -48,7 +48,7 @@ Inspect it with `npx @modelcontextprotocol/inspector`. Some writes, such as onbo
 
 This instance deploys from `main`: GitHub Actions runs `pnpm run build && pnpm run deploy` (migrations, then the Worker) once the checks pass. Setup, branch rules and rollback: [docs/git-and-deploy.md](./docs/git-and-deploy.md). There is no one-click deploy and running this somewhere else is not supported: that is what [upstream](https://github.com/diegoquinfa/dqfinance) is for, and its README carries those instructions.
 
-**Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works.
+**Email (optional):** only the password-reset email exists. Each deployment picks its provider with its own secrets (`wrangler secret put`, or `.dev.vars` locally). With none, the "forgot password" link is hidden and everything else works. Setting it up is recommended: 20 failed sign-ins pause an account's sign-in for an hour, and a password reset is the way in before that hour ends.
 
 | Provider | Secrets, plus `EMAIL_FROM` (for example `CZFinance <no-reply@example.com>`) |
 | --- | --- |

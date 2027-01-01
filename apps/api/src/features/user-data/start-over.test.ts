@@ -24,8 +24,8 @@ const errorCode = async (res: Response) => ((await res.json()) as { code: string
 async function setup() {
   const { bucket, deleteCalls } = recordingBucket();
   const app = createTestApp({ BANK_CREDENTIALS_KEY: BANK_KEY, DOCUMENTS: bucket as unknown as R2Bucket });
-  const a = await app.signUp('ana@example.com', 'password123', 'Ana');
-  const b = await app.signUp('beto@example.com', 'password123', 'Beto');
+  const a = await app.signUp('ana@example.com', 'password1234', 'Ana');
+  const b = await app.signUp('beto@example.com', 'password1234', 'Beto');
   await seedUserEverywhere(app.sqlite, app.db, a.userId, 'a');
   await seedUserEverywhere(app.sqlite, app.db, b.userId, 'b');
   await sealBankCredential(app.sqlite, a.userId, BANK_KEY);
@@ -128,7 +128,7 @@ test('a guest, a wrong email and a wrong password are refused and nothing change
 
     const email = await app.request(
       START_OVER,
-      deleteRequest(a.cookie, { password: 'password123', confirmation: 'otra@example.com' }),
+      deleteRequest(a.cookie, { password: 'password1234', confirmation: 'otra@example.com' }),
     );
     assert.equal(email.status, 400);
     assert.equal(await errorCode(email), 'email_confirmation_mismatch');

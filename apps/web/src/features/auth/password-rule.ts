@@ -1,7 +1,7 @@
 import * as m from '@dqfinance/i18n/messages';
 
-/** The same rule the server checks: at least 8 characters, and the password typed twice. */
-export const MIN_PASSWORD_LENGTH = 8;
+/** The same rule the server checks: at least 12 characters, and the password typed twice. */
+export const MIN_PASSWORD_LENGTH = 12;
 
 /** What is wrong with the pair of passwords. */
 export type PasswordProblem = 'missing' | 'mismatch' | 'too_short';
