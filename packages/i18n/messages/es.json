@@ -253,6 +253,8 @@
   "auth_password_confirm_missing": "Escribe tu contraseña otra vez para confirmarla.",
   "auth_password_confirm_mismatch": "Las dos contraseñas no coinciden.",
   "auth_password_too_short": "Usa al menos {min} caracteres.",
+  "auth_sign_in_limit": "Demasiados intentos fallidos con este correo. Espera una hora e inténtalo de nuevo.",
+  "auth_sign_in_limit_or_reset": "Demasiados intentos fallidos con este correo. Espera una hora o restablece tu contraseña.",
   "auth_forgot_password_title": "Restablece tu contraseña",
   "auth_forgot_password_submit": "Enviar el enlace",
   "auth_forgot_password_pending": "Enviando…",

@@ -18,22 +18,28 @@ type PasswordCheckEvent = { requestId?: string; userId?: string; action: Passwor
 
 export const logPasswordCheckFailed = (event: PasswordCheckEvent) => log.info('auth.password_check_failed', event);
 
-type LimitEvent = { requestId?: string; path: string; userId?: string };
+type LimitEvent = { requestId?: string; path: string; userId?: string | null };
 
 /** One line per refused request. */
 export const logLimitReached = ({ path, ...event }: LimitEvent) =>
   log.info('auth.limit_reached', { ...event, path: safePath(path) });
 
-/** What only the final answer tells: Better Auth's limiter refuses before any hook runs. */
+/** Only Better Auth's own limiter sends it. */
+const LIMITER_HEADER = 'X-Retry-After';
+
+/**
+ * What only the final answer tells: Better Auth's limiter refuses before any hook runs. A limit of ours
+ * answers 429 too, and has already written its line, with the user.
+ */
 export function logAuthResponse(response: Response, request: { requestId: string; path: string }) {
-  if (response.status === 429) logLimitReached(request);
+  if (response.status === 429 && response.headers.has(LIMITER_HEADER)) logLimitReached(request);
   // Better Auth answers these itself, so `onError` never sees them.
   if (response.status >= 500) {
     log.error('auth.failed_response', { ...request, path: safePath(request.path), status: response.status });
   }
 }
 
-const requestIdOf = (ctx: AuthHookContext) => ctx.request?.headers.get('cf-ray') ?? undefined;
+export const requestIdOf = (ctx: AuthHookContext) => ctx.request?.headers.get('cf-ray') ?? undefined;
 
 /** The first super_admin is made by the instance itself, so nobody is the actor. */
 export const logFirstSuperAdmin = (ctx: AuthHookContext, targetId: string) =>
@@ -50,6 +56,12 @@ async function findUserId(ctx: AuthHookContext): Promise<string | null> {
     log.error('auth.event_user_unread', { requestId: requestIdOf(ctx), error });
     return null;
   }
+}
+
+/** The account is read whether it exists or not, so both answers take the same time. */
+export async function logSignInLimitReached(ctx: AuthHookContext) {
+  const path = ctx.request ? new URL(ctx.request.url).pathname : ctx.path;
+  logLimitReached({ requestId: requestIdOf(ctx), path, userId: await findUserId(ctx) });
 }
 
 async function logRefusal(ctx: AuthHookContext, { statusCode, body }: APIError) {

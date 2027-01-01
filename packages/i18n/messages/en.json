@@ -244,6 +244,8 @@
   "auth_password_confirm_missing": "Type your password again to confirm it.",
   "auth_password_confirm_mismatch": "The two passwords don't match.",
   "auth_password_too_short": "Use at least {min} characters.",
+  "auth_sign_in_limit": "Too many failed attempts with this email. Wait an hour and try again.",
+  "auth_sign_in_limit_or_reset": "Too many failed attempts with this email. Wait an hour, or reset your password.",
   "auth_forgot_password_title": "Reset your password",
   "auth_forgot_password_submit": "Send the reset link",
   "auth_forgot_password_pending": "Sending…",
