@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTestApp } from '../../test/app.ts';
+import { vapidConfig } from '../../test/push-provider.ts';
 import '../../test/ts-imports.ts';
 
 const { runScheduled } = await import('./run-scheduled.ts');
@@ -11,7 +12,7 @@ test('a run that a job stops is logged with its query, and still fails with an e
   t.mock.method(console, 'log', () => {});
   const errors = t.mock.method(console, 'error', () => {});
 
-  await assert.rejects(runScheduled(app.db), (error: Error) => {
+  await assert.rejects(runScheduled(app.db, undefined, { push: vapidConfig() }), (error: Error) => {
     assert.equal(error.message, 'the scheduled run failed');
     assert.equal(error.cause, undefined);
     return true;

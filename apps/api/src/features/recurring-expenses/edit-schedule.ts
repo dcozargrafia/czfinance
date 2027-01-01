@@ -4,7 +4,6 @@ import { reopenedDueDate, type Schedule } from './next-due-date';
 /** What a recurring row stores about its dates, in either table. */
 export type StoredSchedule = Schedule & {
   skippedOn: string | null;
-  notifiedOn: string | null;
   pushNotifiedOn: string | null;
 };
 
@@ -38,7 +37,6 @@ export function editedSchedule(item: StoredSchedule, patch: SchedulePatch, lastS
   return {
     ...edited,
     skippedOn: keepsSkip ? item.skippedOn : null,
-    notifiedOn: stamp(item.notifiedOn),
     pushNotifiedOn: stamp(item.pushNotifiedOn),
   };
 }

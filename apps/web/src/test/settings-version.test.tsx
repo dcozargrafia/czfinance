@@ -14,7 +14,6 @@ vi.mock('#/features/settings/sections/currencies-section', () => ({ CurrenciesSe
 vi.mock('#/features/settings/sections/categories-section', () => ({ CategoriesSection: () => null }));
 vi.mock('#/features/settings/push-section', () => ({ PushSection: () => null }));
 vi.mock('#/features/settings/password-section', () => ({ PasswordSection: () => null }));
-vi.mock('#/features/settings/webhooks-block', () => ({ WebhooksBlock: () => null }));
 vi.mock('#/features/settings/bank-sync-section', () => ({ BankSyncSection: () => null }));
 vi.mock('#/features/settings/sections/session-section', () => ({ SessionSection: () => null }));
 vi.mock('#/features/settings/sections/account-data-section', () => ({ AccountDataSection: () => null }));

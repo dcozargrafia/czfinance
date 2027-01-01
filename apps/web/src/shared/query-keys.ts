@@ -20,7 +20,6 @@ export const queryKeys = {
   settings: 'settings',
   transactions: 'transactions',
   transfers: 'transfers',
-  webhooks: 'webhooks',
 } as const;
 
 export type QueryRoot = (typeof queryKeys)[keyof typeof queryKeys];

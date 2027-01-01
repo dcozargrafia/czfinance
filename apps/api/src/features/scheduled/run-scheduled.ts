@@ -11,24 +11,22 @@ import { monthlySummaryCohort, sendMonthlySummary } from '../spending/send-month
 import { deleteStoredFiles } from '../documents/delete-stored-files';
 import type { DocumentBucket } from '../documents/document-bucket';
 import { document } from '../documents/document.schema';
+import { sendDueReminders } from '../due-reminders/send-due-reminders';
 import type { PushConfig } from '../push/push-config';
 import type { PushOutcome } from '../push/send-push';
 import { pushSubscription } from '../push/push-subscription.schema';
 import { userSettings } from '../settings/settings.schema';
 import { deleteOwnedRows } from '../user-data/delete-owned-rows';
-import { checkDueBills } from '../webhooks/check-due-bills';
-import { webhook } from '../webhooks/webhook.schema';
 import { guestCutoff } from './guest-retention';
 
 /**
  * D1 allows 50 queries per invocation, and this run plans them in full: guest cleanup is one
  * `db.batch()` call, which D1 counts as one query against the per-invocation limit however many
  * statements it carries (https://developers.cloudflare.com/d1/platform/limits/#batch-limits), each
- * of the three daily jobs reads its cohort with one query, a due check costs up to four: one
- * `db.batch()` that scans both due tables and the credit cards, one `db.batch()` that reads the hooks and the push subscriptions, the dead-device
- * delete inside `deliverPush` (one statement however many endpoints answered gone), and one
- * `db.batch()` that writes both tables' `notified_on` and `push_notified_on` stamps and the card
- * payment notices. A bank sync
+ * of the three daily jobs reads its cohort with one query, a user's due reminders cost up to four: one
+ * `db.batch()` that scans both due tables and the credit cards, the subscription read, the dead-device
+ * delete inside `deliverPushes` (one statement however many endpoints answered gone), and one
+ * `db.batch()` that writes both tables' `push_notified_on` stamps and the card payment notices. A bank sync
  * costs three (one account read that carries the credential, one insert for every movement it
  * found, one update for every window it moves), and an expiry reminder three (the subscription
  * read, the `reminded_for` write, and one delete that removes every endpoint that answered gone,
@@ -45,8 +43,8 @@ import { guestCutoff } from './guest-retention';
 const QUERY_BUDGET = 50;
 const GUEST_CLEANUP_QUERIES = 1;
 const COHORT_READ_QUERIES = 3;
-// Four in the worst case: the due scan batch, one batch reading hooks and push subscriptions, the
-// dead-device delete in deliverPush, and one batch with every stamp.
+// Four in the worst case: the due scan batch, the subscription read, the dead-device delete in
+// deliverPushes, and one batch with every stamp.
 const BILL_QUERIES_PER_USER = 4;
 const BANK_QUERIES_PER_USER = 3;
 const EXPIRY_QUERIES_PER_USER = 3;
@@ -69,10 +67,9 @@ export function cohortSizes(summaryDay: boolean) {
 }
 
 /**
- * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then checks the
- * bills of each user who asked for a reminder and has an active hook or, when push is configured, a push
- * device, so a reminder does not wait for the user to open the app. It then reminds the users whose bank
- * consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
+ * The daily run (the cron in wrangler.jsonc). It deletes the guests past their retention, then pushes
+ * the due reminders of each user who asked for them and has a push device. It then reminds the users
+ * whose bank consent ends inside its last week, and syncs the bank accounts of the users whose turn it is, so new
  * movements reach the review inbox without the user doing anything. In the first week of a month it
  * last sends each user with a push device the summary of the month before (#60). A guest, a bill check, a reminder or
  * a bank account that fails is logged, and the rest still run. A banned user is in none of the cohorts, and
@@ -99,21 +96,22 @@ async function runJobs(
   }
 
   const day = Math.floor(now.getTime() / 86_400_000);
-  const summaryDay = Boolean(options.push) && inSummaryWindow(now);
+  const pushOn = Boolean(options.push);
+  const summaryDay = pushOn && inSummaryWindow(now);
   const sizes = cohortSizes(summaryDay);
 
-  await job('due_bills', { cap: sizes.reminders, users: 0, failedUsers: 0, ...dueCounts() }, async (summary) => {
-    const candidates = await reminderCohort(db, { day, size: sizes.reminders, now }, options.push);
+  const due = { enabled: pushOn, cap: sizes.reminders, users: 0, failedUsers: 0, ...dueCounts() };
+  await job('due_bills', due, async (summary) => {
+    if (!options.push) return;
+    const candidates = await reminderCohort(db, { day, size: sizes.reminders, now });
     summary.users = candidates.length;
     for (const { userId, ...settings } of candidates) {
       try {
-        const check = await checkDueBills(db, userId, { ...settings, push: options.push });
-        summary.bills += check.bills;
-        summary.transfers += check.transfers;
-        summary.cardPayments += check.cardPayments;
-        summary.webhookCalls += check.delivered + check.failures.length;
-        summary.webhookFailures += check.failures.length;
-        addPush(summary, check.push);
+        const reminders = await sendDueReminders(db, userId, { ...settings, push: options.push });
+        summary.bills += reminders.bills;
+        summary.transfers += reminders.transfers;
+        summary.cardPayments += reminders.cardPayments;
+        addPush(summary, reminders.push);
       } catch (error) {
         summary.failedUsers += 1;
         log.error('scheduled.bill_check_failed', { job: 'due_bills', userId, error });
@@ -121,7 +119,6 @@ async function runJobs(
     }
   });
 
-  const pushOn = Boolean(options.push);
   const expiry = { enabled: pushOn, cap: sizes.expiry, users: 0, failedUsers: 0, reminded: 0, ...pushCounts() };
   await job('expiry_reminder', expiry, async (summary) => {
     if (!options.push) return;
@@ -240,8 +237,6 @@ const dueCounts = () => ({
   bills: 0,
   transfers: 0,
   cardPayments: 0,
-  webhookCalls: 0,
-  webhookFailures: 0,
   ...pushCounts(),
 });
 
@@ -252,26 +247,12 @@ function addPush(summary: ReturnType<typeof pushCounts>, push: PushOutcome) {
 }
 
 /**
- * Today's bill reminders: the users who asked for one and can be reached by an active hook or, when
- * push is configured, a push device, rotated daily so a cohort smaller than the list reaches everyone.
+ * Today's bill reminders: the users who asked for one and have a push device, rotated daily so a
+ * cohort smaller than the list reaches everyone.
  */
-function reminderCohort(
-  db: Db,
-  { day, size, now }: { day: number; size: number; now: Date },
-  push: PushConfig | null | undefined,
-) {
+function reminderCohort(db: Db, { day, size, now }: { day: number; size: number; now: Date }) {
   const count = sql`count(*) over ()`;
   const position = sql`row_number() over (order by ${userSettings.userId}) - 1`;
-  const webhookCohort = inArray(
-    userSettings.userId,
-    db.select({ userId: webhook.userId }).from(webhook).where(eq(webhook.active, true)),
-  );
-  const reachable = push
-    ? or(
-        webhookCohort,
-        inArray(userSettings.userId, db.select({ userId: pushSubscription.userId }).from(pushSubscription)),
-      )
-    : webhookCohort;
   return (
     db
       .select({
@@ -287,7 +268,7 @@ function reminderCohort(
           gt(userSettings.reminderLeadDays, 0),
           or(eq(user.isAnonymous, false), isNull(user.isAnonymous)),
           notBanned(now),
-          reachable,
+          inArray(userSettings.userId, db.select({ userId: pushSubscription.userId }).from(pushSubscription)),
         ),
       )
       // Advance the window daily rather than permanently skipping users beyond the first batch.

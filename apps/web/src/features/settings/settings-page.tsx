@@ -17,7 +17,6 @@ import { SessionSection } from './sections/session-section';
 // file out of the client bundle.
 import { version } from '../../../package.json';
 import { useSettings, useUpdateSettings } from './settings-api';
-import { WebhooksBlock } from './webhooks-block';
 
 export function SettingsPage() {
   const { data: session } = authClient.useSession();
@@ -51,8 +50,6 @@ export function SettingsPage() {
       {session && <PushSection userId={session.user.id} />}
 
       <PasswordSection />
-
-      <WebhooksBlock />
 
       <BankSyncSection />
 

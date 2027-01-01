@@ -34,7 +34,6 @@ import { settingsRoutes } from './features/settings/settings.routes';
 import { spendingRoutes } from './features/spending/spending.routes';
 import { transactionsRoutes } from './features/transactions/transactions.routes';
 import { transfersRoutes } from './features/transfers/transfers.routes';
-import { webhooksRoutes } from './features/webhooks/webhooks.routes';
 import { userDataRoutes } from './features/user-data/user-data.routes';
 import { onError } from './shared/http';
 import { resolveLocale } from './shared/locale';
@@ -113,7 +112,6 @@ const bootstrappedRoutes = new Hono<AppEnv>()
   .route('/api/card-statements', cardStatementsRoutes)
   .route('/api/incomes', expectedIncomesRoutes)
   .route('/api/spending', spendingRoutes)
-  .route('/api/webhooks', webhooksRoutes)
   .route('/api/budgets', budgetsRoutes)
   .route('/api/push-subscriptions', pushRoutes)
   .route('/api/demo', demoRoutes)

@@ -24,7 +24,6 @@ const ORDER = [
   'calendar',
   'card-statements',
   'spending',
-  'webhooks',
   'budgets',
   'bank-sync',
   'closing',

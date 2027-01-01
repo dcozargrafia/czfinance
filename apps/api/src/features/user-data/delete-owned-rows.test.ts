@@ -65,11 +65,7 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     owner,
     id('card'),
   );
-  run(
-    `INSERT INTO card_payment_notice (user_id, card_id, due_on, by_webhook, by_push) VALUES (?, ?, '2026-03-25', 1, 0)`,
-    owner,
-    id('card'),
-  );
+  run(`INSERT INTO card_payment_notice (user_id, card_id, due_on) VALUES (?, ?, '2026-03-25')`, owner, id('card'));
   run(
     `INSERT INTO "transaction" (id, user_id, type, amount_cents, currency, category_id, product_id, occurred_at) VALUES (?, ?, 'expense', 100, 'COP', ?, ?, 1)`,
     id('tx'),
@@ -124,12 +120,6 @@ const seedOwner = (sqlite: ReturnType<typeof openTestDb>['sqlite'], owner: strin
     `INSERT INTO expected_income (id, user_id, name, amount_cents, currency, frequency, next_on) VALUES (?, ?, 'Salary', 100, 'COP', 'monthly', '2026-01-01')`,
     id('income'),
     owner,
-  );
-  run(
-    `INSERT INTO webhook (id, user_id, url, secret, created_at) VALUES (?, ?, ?, 'secret', 1)`,
-    id('hook'),
-    owner,
-    `https://hook.example/${owner}`,
   );
   run(
     `INSERT INTO subscription_dismissal (id, user_id, key, created_at) VALUES (?, ?, 'sub', 1)`,

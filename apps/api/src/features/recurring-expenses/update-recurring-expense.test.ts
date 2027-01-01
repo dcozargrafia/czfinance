@@ -154,13 +154,12 @@ test('another currency asks for the amount, and only a credit card takes one of 
 
 test('an earlier date is announced again and a new price is not', async () => {
   const s = await setup();
-  s.sqlite.exec(`update recurring_expense set notified_on = '${DUE}', push_notified_on = '${DUE}'`);
-  const stamps = () =>
-    Object.values(s.sqlite.prepare('select notified_on, push_notified_on from recurring_expense').get()!);
+  s.sqlite.exec(`update recurring_expense set push_notified_on = '${DUE}'`);
+  const stamp = () => s.sqlite.prepare('select push_notified_on as day from recurring_expense').get()!.day;
   await s.edit({ amount: 20 });
-  assert.deepEqual(stamps(), [DUE, DUE]);
+  assert.equal(stamp(), DUE);
   await s.edit({ nextDueOn: '2026-11-08' });
-  assert.deepEqual(stamps(), [null, null]);
+  assert.equal(stamp(), null);
 });
 
 test('the route patches by id and answers 404 to anyone else', async () => {

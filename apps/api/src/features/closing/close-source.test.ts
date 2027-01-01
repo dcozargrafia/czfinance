@@ -17,7 +17,7 @@ const { getClosingState } = await import('./get-closing-state.ts');
 const { getBalances, toBalancesView } = await import('../balances/get-balances.ts');
 const { getBalanceHistory } = await import('../balances/get-balance-history.ts');
 const { listCardCycles } = await import('../card-statements/list-card-cycles.ts');
-const { cardPaymentScan } = await import('../webhooks/due-card-payments.ts');
+const { cardPaymentScan } = await import('../due-reminders/due-card-payments.ts');
 
 type Ledger = ReturnType<typeof openLedger>;
 const TOMORROW = Date.now() + 86_400_000;

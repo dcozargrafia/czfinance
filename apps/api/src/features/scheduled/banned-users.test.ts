@@ -41,8 +41,6 @@ async function seedUser(app: App, name: string) {
   seedPushSubscription(app.sqlite, userId, `https://push.example.com/${name}`);
   app.sqlite.exec(`
     UPDATE user_settings SET reminder_lead_days = 3 WHERE user_id = '${userId}';
-    INSERT INTO webhook (id, user_id, url, secret, active, created_at)
-    VALUES ('hook-${name}', '${userId}', 'https://hook.example.com/${name}', 'shhh-secret-value', 1, 1);
     INSERT INTO category (id, user_id, name, kind, created_at) VALUES ('category-${name}', '${userId}', 'Food', 'expense', 1);
     INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, product_id, category_id, frequency, starts_on, next_due_on, active, created_at)
     VALUES ('bill-${name}', '${userId}', 'Gym', 100, 'EUR', '${product}', 'category-${name}', 'monthly', '2026-12-02', '2026-12-02', 1, 1);
@@ -73,8 +71,8 @@ const run = (app: App, now = NOW) => {
   return runScheduled(app.db, new Date(now), { bankSecret: BANK_KEY, push });
 };
 
-/** The hook, one push for the bill, one for the consent, one for the summary, and the bank. */
-const everything = (name: string) => [`api ${name}`, `hook ${name}`, `push ${name}`, `push ${name}`, `push ${name}`];
+/** One push for the bill, one for the consent, one for the summary, and the bank. */
+const everything = (name: string) => [`api ${name}`, `push ${name}`, `push ${name}`, `push ${name}`];
 
 async function setup() {
   mock.timers.enable({ apis: ['Date'], now: NOW - DAY_MS });

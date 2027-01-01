@@ -50,8 +50,6 @@ export const ERROR_CODES = [
   'expected_income_not_found',
   'expected_income_settled',
   'expected_income_not_undoable',
-  'webhook_not_found',
-  'webhook_limit',
   'guest_not_allowed',
   'recurring_already_confirmed',
   'recurring_skip_not_undoable',

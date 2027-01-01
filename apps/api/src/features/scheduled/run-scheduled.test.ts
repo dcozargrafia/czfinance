@@ -12,6 +12,7 @@ import {
 import { createTestApp } from '../../test/app.ts';
 import { todayIn } from '../../shared/dates.ts';
 import { openTestDb } from '../../test/fake-d1.ts';
+import { seedPushSubscription, vapidConfig } from '../../test/push-provider.ts';
 import { seedCardUser, TIMEZONE, USER_ID } from '../../test/seed.ts';
 import '../../test/ts-imports.ts';
 
@@ -133,16 +134,11 @@ test('every table that a user owns cascades from the user row', () => {
   }
 });
 
-test('the daily run checks the bills of a user who asked for a reminder and has an active hook', async () => {
+test('the daily run pushes the bills of a user who asked for a reminder and has a device', async () => {
   const { sqlite, d1 } = openTestDb();
   seedCardUser(sqlite);
-  const url = 'https://receiver.example.com/dqfinance';
+  const endpoint = seedPushSubscription(sqlite, USER_ID);
   const tomorrow = shiftDay(todayIn(TIMEZONE), 1);
-  sqlite
-    .prepare(
-      `INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES ('hook-1', ?, ?, 'shhh-secret', 1, 1)`,
-    )
-    .run(USER_ID, url);
   sqlite
     .prepare(
       `INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, card_id, category_id, frequency, starts_on, next_due_on, active, created_at) VALUES ('bill-1', ?, 'Gym', 5000000, 'COP', 'card-1', 'category-1', 'monthly', ?, ?, 1, 1)`,
@@ -150,27 +146,25 @@ test('the daily run checks the bills of a user who asked for a reminder and has 
     .run(USER_ID, tomorrow, tomorrow);
 
   const cases = [
-    { name: 'a reminder and an active hook', leadDays: 3, hookActive: 1, called: 1 },
-    { name: 'no reminder', leadDays: null, hookActive: 1, called: 0 },
-    { name: 'a reminder of zero days', leadDays: 0, hookActive: 1, called: 0 },
-    { name: 'no active hook', leadDays: 3, hookActive: 0, called: 0 },
+    { name: 'a reminder and a device', leadDays: 3, push: vapidConfig(), called: 1 },
+    { name: 'no reminder', leadDays: null, push: vapidConfig(), called: 0 },
+    { name: 'a reminder of zero days', leadDays: 0, push: vapidConfig(), called: 0 },
+    { name: 'no push keys', leadDays: 3, push: null, called: 0 },
   ];
   const calls: string[] = [];
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     calls.push(String(input));
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 201 });
   }) as typeof fetch;
   try {
-    for (const { name, leadDays, hookActive, called } of cases) {
+    for (const { name, leadDays, push, called } of cases) {
       sqlite.prepare(`UPDATE user_settings SET reminder_lead_days = ?`).run(leadDays);
-      sqlite.prepare(`UPDATE webhook SET active = ?`).run(hookActive);
       // A bill announced by an earlier case would not be announced again: each case starts unannounced.
-      sqlite.prepare(`UPDATE recurring_expense SET notified_on = NULL`).run();
+      sqlite.prepare(`UPDATE recurring_expense SET push_notified_on = NULL`).run();
       calls.length = 0;
-      await runScheduled(createDb(d1));
-      assert.equal(calls.length, called, name);
-      if (called) assert.deepEqual(calls, [url], name);
+      await runScheduled(createDb(d1), undefined, { push });
+      assert.deepEqual(calls, called ? [endpoint] : [], name);
     }
   } finally {
     globalThis.fetch = original;
@@ -179,7 +173,8 @@ test('the daily run checks the bills of a user who asked for a reminder and has 
 
 test('cron rotates a bounded cohort, excludes guests, and reads only bills for zero-due candidates', async () => {
   const { sqlite, d1 } = openTestDb();
-  const now = Date.parse('2026-11-29T13:17:00Z');
+  // The middle of a month, so no day of the run is a summary day.
+  const now = Date.parse('2026-11-15T13:17:00Z');
   mock.timers.enable({ apis: ['Date'], now });
   try {
     const users = Array.from({ length: 12 }, (_, i) => `user-${i}`);
@@ -194,11 +189,7 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
           `INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days) VALUES (?, 'CO', 'en', ?, 'COP', 1, 3)`,
         )
         .run(id, TIMEZONE);
-      sqlite
-        .prepare(
-          `INSERT INTO webhook (id, user_id, url, secret, active, created_at) VALUES (?, ?, 'https://receiver.example.com', 'secret', 1, 1)`,
-        )
-        .run(`hook-${id}`, id);
+      seedPushSubscription(sqlite, id, `https://push.example.com/${id}`);
     }
 
     const checked: string[] = [];
@@ -216,20 +207,21 @@ test('cron rotates a bounded cohort, excludes guests, and reads only bills for z
     });
     const batches = mock.method(d1, 'batch');
     const db = createDb(d1);
+    const push = vapidConfig();
     const seen = new Set<string>();
     for (const time of [now, now + DAY_MS, now + 2 * DAY_MS, now + 3 * DAY_MS]) {
       mock.timers.setTime(time);
       checked.length = 0;
       queries.mock.resetCalls();
       batches.mock.resetCalls();
-      await runScheduled(db);
+      await runScheduled(db, undefined, { push });
       const reads = queries.mock.calls.filter(({ arguments: [sql] }) => sql.startsWith('select'));
       // Seven: the guest cleanup is one db.batch() call, which D1 counts as one query whatever the
       // number of tables it deletes, so the cohorts no longer shrink with guestOwnedTables.
       assert.equal(checked.length, 7);
-      // The cleanup batch reads the guests' file keys, and the job its cohort. Each check scans the due
+      // The cleanup batch reads the guests' file keys, and the bills and the consents their cohorts. Each check scans the due
       // tables and the cards in one db.batch(): two statements, one query.
-      assert.equal(reads.length, 2 + 2 * checked.length);
+      assert.equal(reads.length, 3 + 2 * checked.length);
       assert.equal(batches.mock.callCount(), 1 + checked.length, 'the cleanup and one batch per user');
       assert.equal(new Set(checked).size, checked.length);
       for (const id of checked) seen.add(id);

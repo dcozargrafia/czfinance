@@ -104,12 +104,15 @@ const fakeD1 = (sqlite: DatabaseSync): D1Database => {
  * An empty in-memory database with every migration applied, plus the D1 shim drizzle runs on. D1
  * enforces foreign keys. node:sqlite already does by default; the pragma pins it, so a change of
  * that default cannot silently turn the restrict and cascade guards off in a test.
+ *
+ * `before` seeds the rows one migration finds, to test what that migration does to them.
  */
-export const openTestDb = () => {
+export const openTestDb = (before?: { migration: string; seed: (sqlite: DatabaseSync) => void }) => {
   const sqlite = new DatabaseSync(':memory:');
   for (const file of readdirSync(migrations)
     .filter((name) => name.endsWith('.sql'))
     .sort()) {
+    if (file === before?.migration) before.seed(sqlite);
     sqlite.exec(readFileSync(join(migrations, file), 'utf8'));
   }
   sqlite.exec('PRAGMA foreign_keys = ON');
