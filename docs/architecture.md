@@ -185,7 +185,7 @@ External fetches (banks, webhooks, pushes) count against the Workers subrequest 
 - **`src/server.ts`** adds them to the pages, the API, `/mcp` and the discovery documents.
 - **`public/_headers`** adds them to the static files. A test compares the two.
 
-**Pages also carry a content security policy, as `Content-Security-Policy-Report-Only`:** the browser writes what the policy would refuse in its console, and blocks nothing. To enforce it, rename that header to `Content-Security-Policy` once the console stays clean in production.
+**Pages also carry a content security policy, and the browser enforces it:** what the policy does not allow is blocked, and the console says what it was. To try a stricter rule, or to let everything through while a fault is fixed, rename the header to `Content-Security-Policy-Report-Only`: it then writes in the console and blocks nothing.
 
 - **Scripts run by nonce,** a random value per page. `server.ts` creates it, passes it to TanStack Start as request context, and the router (`ssr.nonce` in `router.tsx`) puts it on every script it writes. An inline script written by hand, such as the theme one in `__root.tsx`, takes it from `useRouter().options.ssr?.nonce`.
 - **Nothing may compile code from text.** Zod does by default, so `shared/zod-config.ts` turns that off, and `router.tsx` imports it first.
