@@ -29,14 +29,14 @@ The rule: every query on user data filters by `userId`, which comes only from th
 - **ADMIN-2. How far does an administrator reach?** They manage users, not ledgers: look for a way to another user's money data, and for a way to leave the instance with no administrator.
 - **ADMIN-3. Do the registration rules hold?** `closed` and `invite_only` against every way of creating a user, invite use counts under concurrent sign-ups, expiry, revocation, the email an invite is tied to, and invite tokens stored only as a hash.
 - **ADMIN-4. Does each role grant only what the web uses?** Each permission of a role opens routes of Better Auth's admin plugin, whether a screen calls them or not. List the permissions, the routes each one opens and the calls the web makes, and justify what is left over. A new version of the plugin can add routes under a permission already granted. Start at: `superAdminRole` in `features/auth/auth-options.ts`, `apps/web/src/features/admin/admin-api.ts`. Guarded by: `features/auth/admin-role.test.ts`.
-- **GUEST-1. Is a guest kept out of what the app sends outside?** Webhooks, bank credentials, agents and anything new that calls out or costs money, by REST and by MCP. Also the hand-over when a guest signs up: its ledger moves to that account only. Start at: the `*-guest-rule.ts` files, `features/demo/move-guest-data.ts`.
+- **GUEST-1. Is a guest kept out of what the app sends outside?** Bank credentials, agents and anything new that calls out or costs money, by REST and by MCP. Also the hand-over when a guest signs up: its ledger moves to that account only. Start at: the `*-guest-rule.ts` files, `features/demo/move-guest-data.ts`.
 
 ## Agents: OAuth and MCP (MCP)
 
 - **MCP-1. Can a token be got or used without the user's consent?** Client registration is open, so the client is hostile: redirect URIs, PKCE, the name and link the consent page shows, whether consent can be given by a click the user did not mean, scope upgrades, codes used twice. Start at: `features/auth/auth.ts` (`mcp({…})`), `apps/web/src/routes/consent.tsx`.
 - **MCP-2. Do the tools obey the same rules as the routes?** Every tool takes the user from `ctx.context.userId`, and goes through the use case that holds the ownership, guest and limit rules. Look for a rule that lives only in a `*.routes.ts` or in the web. Read-only hints must be true. Start at: `features/*/*.tools.ts`.
 - **MCP-3. Is the token checked in full, on each request?** Signature, issuer, audience, expiry, scopes, the consent, and the state of the account. Start at: `features/mcp/mcp.routes.ts`, `mcp-access.ts`.
-- **MCP-4. What can a text written by somebody else make an agent do?** A bank's movement text, a payee, a document name: strangers choose them, and an agent reads them beside tools that write, delete or create a webhook. Look at what a tool returns that a third party wrote, how it is told apart, and the worst a misled agent can do with the tools it has, sending data out included.
+- **MCP-4. What can a text written by somebody else make an agent do?** A bank's movement text, a payee, a document name: strangers choose them, and an agent reads them beside tools that write or delete. Look at what a tool returns that a third party wrote, how it is told apart, and the worst a misled agent can do with the tools it has, sending data out included.
 
 ## Bank connection (BANK)
 
@@ -46,10 +46,10 @@ The rule: every query on user data filters by `userId`, which comes only from th
 
 ## Calls the app makes (OUT)
 
-- **OUT-1. Can a user make the Worker call an address it should not?** Every `fetch` whose URL comes from a user or a provider: checked by `publicUrl` on save and on send, redirects refused, nothing of the answer given back beyond its status, and a limit on how much of it is read. Host tricks: other ways to write an IP, IPv6, names that resolve to a private address. Start at: `shared/public-url.ts`, `webhooks/deliver-webhook.ts`, `push/send-push.ts`, `email/`.
-- **OUT-2. Can the receiver trust a webhook, and is its secret safe?** The signature covers the time and the exact body; the secret is not shown again, exported or logged. Start at: `webhooks/webhook-signature.ts`.
+- **OUT-1. Can a user make the Worker call an address it should not?** Every `fetch` whose URL comes from a user or a provider: checked by `publicUrl` on save and on send, redirects refused, nothing of the answer given back beyond its status, and a limit on how much of it is read. Host tricks: other ways to write an IP, IPv6, names that resolve to a private address. Start at: `shared/public-url.ts`, `push/send-push.ts`, `email/`.
+- **OUT-2.** Retired with the webhooks (#299).
 - **OUT-3. Is everything that leaves encrypted, with no way back to plain text?** Email above all, where the connection can start in the clear. Start at: `email/smtp-client.ts`, `email/smtp-sockets.ts`.
-- **OUT-4. How many calls out can one request cause?** For each route, tool and job that reaches a webhook, a push service, an email provider or a bank, multiply what it loops over: rows, receivers, pages, retries. Look for the number that caps each factor, a time limit for each call and one for all of them, and how often the same user can ask again. Start at: `webhooks/check-due-bills.ts`, `webhooks/announce-notices.ts`, `push/send-push.ts`, `features/bank-sync/sync-link.ts`.
+- **OUT-4. How many calls out can one request cause?** For each route, tool and job that reaches a push service, an email provider or a bank, multiply what it loops over: rows, receivers, pages, retries. Look for the number that caps each factor, a time limit for each call and one for all of them, and how often the same user can ask again. Start at: `due-reminders/send-due-reminders.ts`, `push/send-push.ts`, `features/bank-sync/sync-link.ts`.
 
 ## Files, export and deletion (FILE, DATA)
 
