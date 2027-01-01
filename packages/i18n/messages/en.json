@@ -455,7 +455,7 @@
   "budgets_delete_hint": "The budget is removed. The movements stay.",
   "nav_spending": "Spending by category",
   "notifications_lead_days": "Warn me before a recurring expense or a card payment",
-  "notifications_lead_days_hint": "How many days before the due date. The warning is a notification, so turn them on in at least one device. Zero turns it off.",
+  "notifications_lead_days_hint": "How many days before the due date. The warning is a notification, so turn on notifications on at least one device. Zero turns it off.",
   "notifications_lead_days_days": "{days} days before",
   "notifications_lead_day": "{days} day before",
   "transaction_installments": "Spread over",
