@@ -1,5 +1,7 @@
 import type { AppEnv } from '../app-env.ts';
 import { openTestDb } from './fake-d1.ts';
+// Here too, for a test file run on its own.
+import './no-network.ts';
 import './ts-imports.ts';
 
 const { default: app } = await import('../index.ts');
