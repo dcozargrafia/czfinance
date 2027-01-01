@@ -9,6 +9,7 @@ const { todayIn } = await import('../../shared/dates.ts');
 const { runScheduled } = await import('../scheduled/run-scheduled.ts');
 
 const HOUR_MS = 60 * 60 * 1000;
+const RECEIVER = 'https://receiver.example.com/';
 
 afterEach(() => {
   mock.timers.reset();
@@ -26,7 +27,7 @@ async function setup(status: number) {
       INSERT INTO user_settings (user_id, country, locale, timezone, primary_currency, onboarded_at, reminder_lead_days)
       VALUES ('${userId}', 'CO', 'en', '${TIMEZONE}', 'COP', 1, 3);
       INSERT INTO webhook (id, user_id, url, secret, active, created_at)
-      VALUES ('hook-${userId}', '${userId}', 'https://receiver.example.com/${userId}', 'shhh-secret-value', 1, 1);
+      VALUES ('hook-${userId}', '${userId}', '${RECEIVER}${userId}', 'shhh-secret-value', 1, 1);
       INSERT INTO cash_wallet (id, user_id, name, currency, created_at) VALUES ('wallet-${userId}', '${userId}', 'Cash', 'COP', 1);
       INSERT INTO category (id, user_id, name, kind, created_at) VALUES ('category-${userId}', '${userId}', 'Food', 'expense', 1);
       INSERT INTO recurring_expense (id, user_id, name, amount_cents, currency, cash_wallet_id, category_id, frequency, starts_on, next_due_on, active, created_at)
@@ -36,8 +37,9 @@ async function setup(status: number) {
       app.request('/api/webhooks/check', { method: 'POST', headers: { cookie, origin: 'https://app.test' } });
   };
   const check = await addUser('ana@example.com');
-  const fetch = mock.method(globalThis, 'fetch', async () => new Response(null, { status }));
-  return { app, check, addUser, calls: () => fetch.mock.callCount() };
+  const fetch = mock.method(globalThis, 'fetch', async (_url: string | URL) => new Response(null, { status }));
+  const calls = () => fetch.mock.calls.filter(({ arguments: [url] }) => String(url).startsWith(RECEIVER)).length;
+  return { app, check, addUser, calls };
 }
 
 test('a user may ask for five checks an hour that call a hook, however many go at once', async () => {

@@ -8,10 +8,11 @@ import { log } from '../../shared/log.ts';
 import { emailSenderFrom, type EmailEnv, type EmailMessage, type EmailSender } from '../email/email-sender.ts';
 import { passwordResetMessage } from '../email/password-reset-message.ts';
 import type { WaitUntil } from '../push/send-push.ts';
-import { logAuthEvent, logFirstSuperAdmin, SIGN_IN_PATH } from './auth-events.ts';
+import { logAuthEvent, logFirstSuperAdmin, requestIdOf, SIGN_IN_PATH } from './auth-events.ts';
 import { GUEST_SIGN_IN_PATH, sharedAuthOptions, SIGN_UP_PATH, userPlugins, type OnGuestLink } from './auth-options.ts';
 import { confirmPasswordProblem, MIN_PASSWORD_LENGTH, type PasswordConfirmProblem } from './confirm-password.ts';
 import { acceptsInviteCode, inviteCodeFrom, superAdminEmailFrom, type AccessEnv } from './invite-code.ts';
+import { isLeakedPassword } from './leaked-password.ts';
 import {
   CHANGE_PASSWORD_PATH,
   createPasswordDisconnect,
@@ -99,6 +100,7 @@ type PendingSignUp = {
  * - admin user mutations refuse self-demote/self-ban and removing the last super_admin;
  * - a sign-in is counted against its account, and refused over the limit;
  * - the repeated password is checked here, so a client that skips the field still fails;
+ * - a new password found in known leaks is refused, before it spends an invite or a reset link;
  * - a password change always closes the other sessions, whatever the client asks for;
  * - a reset request without a target gets the page the link must land on.
  * Better Auth's own body schemas drop `confirmPassword` and `inviteCode` afterwards, and neither is stored.
@@ -223,9 +225,19 @@ function createHooks(
           message,
         });
       }
+
+      // A dead link changes nothing, so Better Auth refuses it without asking about the password.
+      const canChange = ctx.path !== RESET_PASSWORD_PATH || (await readResetOwner(ctx));
+      const password: unknown = ctx.body?.[field];
+      if (canChange && typeof password === 'string' && (await isLeakedPassword(password, requestIdOf(ctx)))) {
+        const locale = resolveLocale(ctx.request?.headers.get('accept-language'));
+        throw APIError.from('BAD_REQUEST', {
+          code: 'PASSWORD_COMPROMISED',
+          message: m.auth_password_leaked({}, { locale }),
+        });
+      }
     }
 
-    if (ctx.path === RESET_PASSWORD_PATH) await readResetOwner(ctx);
     if (ctx.path === CHANGE_PASSWORD_PATH) return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
 
     if (!reservedInviteId) return;

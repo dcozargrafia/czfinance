@@ -61,14 +61,15 @@ export function createPasswordDisconnect(dropPushDevices: DropPushDevices) {
     return typeof ownerId === 'string' && ownerId !== '' ? ownerId : null;
   };
 
-  /** Call it before a reset runs. */
-  async function readResetOwner(ctx: EndpointContext) {
+  /** Call it before a reset runs. Says whether the link has an owner. */
+  async function readResetOwner(ctx: EndpointContext): Promise<boolean> {
     const token: unknown = ctx.body?.token || ctx.query?.token;
     const link =
       typeof token === 'string' && token !== ''
         ? await ctx.context.internalAdapter.findVerificationValue(resetLinkKey(token))
         : null;
     resetOwnerId = link?.value ?? null;
+    return resetOwnerId !== null;
   }
 
   const update: AccountUpdateHooks = {
