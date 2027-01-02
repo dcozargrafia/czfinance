@@ -288,8 +288,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@cozardev/tokens':
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: 0.5.0
+        version: 0.5.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -721,8 +721,8 @@ packages:
     peerDependencies:
       solid-js: ^1.8
 
-  '@cozardev/tokens@0.1.1':
-    resolution: {integrity: sha512-/nKoNi4490uuHiExTIbhUQ/vZOfOjLyD26y0yDzZwzvgz6C9NmdkDx5T0kc85y5YHoNm9tUdf3bOWyS8xSXTgA==}
+  '@cozardev/tokens@0.5.0':
+    resolution: {integrity: sha512-lIf0qBZ/W1uxfrKWIcEWrq/mO/RrQgZUn4WCT09EHYZm/hHaygu4qs4gzgMch14dwo8mW8BYpIdfZtKc2xkpCg==}
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -6401,7 +6401,7 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       solid-js: 1.9.17
 
-  '@cozardev/tokens@0.1.1': {}
+  '@cozardev/tokens@0.5.0': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:

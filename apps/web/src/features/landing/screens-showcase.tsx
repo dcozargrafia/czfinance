@@ -78,7 +78,7 @@ export function ScreensShowcase() {
                   0{index + 1}
                   {/* After the number, not before it as in a section label, so the number never moves. */}
                   {index === active && (
-                    <span aria-hidden className="ml-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+                    <span aria-hidden className="ml-2 inline-block size-(--led-size) bg-signal align-[0.05em]" />
                   )}
                 </span>
                 <span

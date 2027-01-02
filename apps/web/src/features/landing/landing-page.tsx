@@ -78,7 +78,7 @@ export function LandingPage() {
             <div className="container-page relative grid min-h-[calc(100dvh-4rem)] content-center gap-12 py-16 md:py-24 lg:grid-cols-12 lg:items-center lg:gap-x-12">
               <div className="grid gap-8 lg:col-span-7">
                 <span className="label-mono animate-rise text-muted-foreground">
-                  <span aria-hidden className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+                  <span aria-hidden className="mr-2 inline-block size-(--led-size) bg-signal align-[0.05em]" />
                   {m.landing_hero_eyebrow()}
                 </span>
                 <h1 className="type-display font-medium">
