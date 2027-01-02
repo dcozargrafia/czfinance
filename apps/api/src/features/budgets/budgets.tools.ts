@@ -23,7 +23,8 @@ export const budgetTools = [
 
   toolDefinition({
     name: 'delete_budget',
-    description: 'Remove the budget of a category. The movements it counted stay.',
+    description: 'Remove the budget of a category. The movements it counted stay. Confirm with the user first.',
     inputSchema: z.object({ id: z.string().min(1) }),
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteBudget(ctx.context.db, ctx.context.userId, input.id)),
 ] as const;

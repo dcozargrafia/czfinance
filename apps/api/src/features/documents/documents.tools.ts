@@ -20,6 +20,7 @@ export const documentTools = [
     name: 'delete_document',
     description: 'Delete an attached file for good. Confirm with the user first.',
     inputSchema: z.object({ id: z.string().min(1) }),
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) =>
     deleteDocument(ctx.context.documents, ctx.context.db, ctx.context.userId, input.id),
   ),

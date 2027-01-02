@@ -68,14 +68,17 @@ export const recurringTransferTools = [
 
   toolDefinition({
     name: 'delete_recurring_transfer',
-    description: 'Stop a recurring transfer. The transfers it already produced stay in the history.',
+    description:
+      'Stop a recurring transfer. The transfers it already produced stay in the history. Confirm with the user first.',
     inputSchema: z.object({ id: z.string().min(1) }),
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteRecurringTransfer(ctx.context.db, ctx.context.userId, input.id)),
 
   toolDefinition({
     name: 'convert_recurring_expense',
     description:
-      "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. The recurring expense stops. `history` decides what its past movements become: 'keep' leaves them as expenses and unlinks them, 'convert' rewrites each one into the transfer it should have been, all of them or none, and every one stays undoable. Ask the user before converting; `preview: true` first answers how many movements that would rewrite and their total, writing nothing.",
+      "Turn a whole recurring expense into a recurring transfer between two of the user's own accounts, keeping its schedule. The recurring expense stops. `history` decides what its past movements become: 'keep' leaves them as expenses and unlinks them, 'convert' rewrites each one into the transfer it should have been, all of them or none, and every one stays undoable. Confirm with the user first. `preview: true` answers how many movements that would rewrite and their total, writing nothing.",
     inputSchema: convertRecurringExpenseInput,
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => convertRecurringExpense(ctx.context.db, ctx.context.userId, input)),
 ] as const;

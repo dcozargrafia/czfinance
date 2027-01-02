@@ -44,8 +44,10 @@ export const recurringExpenseTools = [
 
   toolDefinition({
     name: 'delete_recurring',
-    description: 'Stop tracking a recurring expense. Expenses already confirmed from it stay in the history.',
+    description:
+      'Stop tracking a recurring expense. Expenses already confirmed from it stay in the history. Confirm with the user first.',
     inputSchema: z.object({ id: z.string().min(1) }),
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteRecurringExpense(ctx.context.db, ctx.context.userId, input.id)),
 
   toolDefinition({
