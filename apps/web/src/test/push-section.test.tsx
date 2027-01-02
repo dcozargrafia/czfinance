@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#/shared/i18n';
 import { ApiError } from '#/shared/api';
@@ -8,6 +8,7 @@ import { PushSection } from '#/features/settings/push-section';
 const pushApi = vi.hoisted(() => ({
   pushSupported: vi.fn(),
   hasPushSubscription: vi.fn(),
+  onPushSubscribed: vi.fn(),
   pushServerConfigured: vi.fn(),
   enablePush: vi.fn(),
   disablePush: vi.fn(),
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn() });
   pushApi.pushSupported.mockReturnValue(true);
   pushApi.hasPushSubscription.mockResolvedValue(false);
+  pushApi.onPushSubscribed.mockReturnValue(() => {});
   pushApi.pushServerConfigured.mockResolvedValue(true);
   pushApi.enablePush.mockResolvedValue(undefined);
   pushApi.disablePush.mockResolvedValue(undefined);
@@ -75,5 +77,18 @@ describe('PushSection states', () => {
     const button = await screen.findByRole('button', { name: m.push_enable() });
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByText(m.push_server_hint())).toBeTruthy());
+  });
+
+  it('offers to turn them off once the shell subscribes the browser after the section looked (#255)', async () => {
+    let tell = () => {};
+    pushApi.onPushSubscribed.mockImplementation((listener: () => void) => {
+      tell = listener;
+      return () => {};
+    });
+    renderSection();
+    await screen.findByRole('button', { name: m.push_enable() });
+    pushApi.hasPushSubscription.mockResolvedValue(true);
+    act(() => tell());
+    expect(await screen.findByRole('button', { name: m.push_disable() })).toBeTruthy();
   });
 });

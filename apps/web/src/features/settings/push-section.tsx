@@ -5,7 +5,14 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@dqfinance/ui/f
 import { Input } from '@dqfinance/ui/input';
 import { Section } from '@dqfinance/ui/page';
 import { ApiError } from '#/shared/api';
-import { disablePush, enablePush, hasPushSubscription, pushServerConfigured, pushSupported } from './push-api';
+import {
+  disablePush,
+  enablePush,
+  hasPushSubscription,
+  onPushSubscribed,
+  pushServerConfigured,
+  pushSupported,
+} from './push-api';
 import { isBrave, isServerNotConfigured, isStandalone, pushUiState, type PushUiState } from './push-state';
 import { useSettings, useUpdateSettings } from './settings-api';
 
@@ -15,6 +22,9 @@ export function PushSection({ userId }: { userId: string }) {
   const [brave, setBrave] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  // Each look at the browser replaces the one before, so an older answer never lands last.
+  const [look, setLook] = useState(0);
+  useEffect(() => onPushSubscribed(() => setLook((count) => count + 1)), []);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +56,7 @@ export function PushSection({ userId }: { userId: string }) {
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, look]);
 
   async function toggle() {
     setPending(true);
