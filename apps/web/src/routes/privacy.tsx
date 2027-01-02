@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LegalPage } from '#/features/legal/legal-page';
 import { m } from '#/shared/i18n';
+import { pageTitle } from '#/shared/page-title';
 
 /** The public privacy page: what is stored, who receives what, and how to delete it. */
 export function PrivacyPage() {
@@ -21,5 +22,6 @@ export function PrivacyPage() {
 }
 
 export const Route = createFileRoute('/privacy')({
+  head: pageTitle(m.privacy_title),
   component: PrivacyPage,
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { FocusLayout } from '#/shared/ui/focus-layout';
 import { SignInForm } from '#/features/auth/sign-in-form';
 import { m } from '#/shared/i18n';
+import { pageTitle } from '#/shared/page-title';
 
 // The router reads a numeric query value as a number; validation wants raw text.
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined);
@@ -33,5 +34,6 @@ export function SignInPage() {
 export const Route = createFileRoute('/sign-in')({
   validateSearch: (search) => signInSearch.parse({ deleted: text(search.deleted) }),
   ssr: false,
+  head: pageTitle(m.auth_sign_in_page_title),
   component: SignInPage,
 });

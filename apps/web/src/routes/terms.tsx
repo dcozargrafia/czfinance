@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LegalPage } from '#/features/legal/legal-page';
 import { m } from '#/shared/i18n';
+import { pageTitle } from '#/shared/page-title';
 
 /** The public terms page: what the software is, with no warranty, and who the user deals with. */
 export function TermsPage() {
@@ -21,5 +22,6 @@ export function TermsPage() {
 }
 
 export const Route = createFileRoute('/terms')({
+  head: pageTitle(m.terms_title),
   component: TermsPage,
 });
