@@ -134,12 +134,14 @@ Quiet and useful. `--ease-out-expo`, with the package's `--duration-quick` and `
 
 - `LedgerField`: a canvas of square `ink` dots behind the hero and the closing call to action, breathing with a slow wave, lit around the cursor, crossed now and then by a `signal` pulse along a row or column. It pauses off screen and in a hidden tab; with reduced motion it draws one still frame.
 - The hero's words rise out of their own line (`animate-word`), and the rest of it follows (`animate-rise`).
-- `LiveLedger`: movements arrive and the total eases to its new sum, so the hero shows that a balance is computed.
-- `AgentChat`: a scripted conversation in an assistant's own app (Grok, Claude, ChatGPT, Gemini, switchable), with the real tool names; a `signal` dot crosses the MCP line while a tool runs. It always says it is the assistant's app, never a CZFinance chatbot.
+- `LiveLedger`: movements arrive and the total eases to its new sum, so the hero shows that a balance is computed. "Live" carries a full state dot.
+- `AgentChat`: a scripted conversation in an assistant's own app (Grok, Claude, ChatGPT, Gemini, switchable), with the real tool names; a `signal` dot crosses the MCP line while a tool runs. "Connected" carries a full state dot, and so does a tool while it runs; once done it is only text, in the same place. It always says it is the assistant's app, never a CZFinance chatbot.
 - `ScrollStatement`: "How it works" is one `type-title` paragraph whose words go from 16 % to full `ink` as it scrolls past, instead of numbered columns.
-- `ConnectSteps`: the three steps to connect an assistant as a timeline that plays: the node of each step it reaches turns `signal` and the line down to it fills in `ink`, in `--duration-reveal`; each step shows what happens there (the address typing in, the real consent permissions ticking, the connection) instead of a paragraph.
+- `ConnectSteps`: the three steps to connect an assistant as a timeline that plays: the node of each step it reaches turns `signal` and the line down to it fills in `ink`, in `--duration-reveal`; each step shows what happens there (the address typing in, the real consent permissions ticking, the connection) instead of a paragraph. The last one says it is not connected yet, with a hollow state dot, until its turn comes; then the dot is full and the text says connected.
 - `FeatureGrid`: the features as a ruled grid (lines between cells, never boxes), each with a small looping drawing in `ink`, `soft` and one `signal` touch (a mark or an outline, never a filled area: the due month is an empty square with a `signal` border), a title and one line. The drawings loop with `alternate` and end built, so reduced motion leaves them whole.
 - `Reveal` lifts each block the first time it scrolls into view; the screens follow the scroll (`ScreensShowcase`: the tabs and the screenshot pin to the viewport inside a taller track, the scroll through it picks the tab, and the active tab's top line fills in `ink` with it, while its number and a fixed square of `--led-size` after it, both in `signal`, mark the tab); a 1px `ink` line under the top bar follows the scroll where scroll timelines exist.
+
+The mark of a state is the one thing that does not perform here: it is the package's `StatusDot`, as in the rest of the app, with no pulse and no transition. What holds it may still rise into place.
 
 No dependency: CSS keyframes in `styles.css`, `IntersectionObserver` and one canvas.
 
