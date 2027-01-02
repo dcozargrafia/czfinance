@@ -71,7 +71,9 @@ describe('the card payments that wait (#177)', () => {
 
   it('asks for the statement when it is missing, with the dates already set', () => {
     show({ closedOn: '2026-11-30', dueOn: '2026-12-28', remaining: null });
-    expect(screen.getByText(`${formatDay('2026-12-28')} / ${m.card_payment_missing()}`)).toBeTruthy();
+    expect(screen.getByText(formatDay('2026-12-28'), { exact: false })).toBeTruthy();
+    const status = screen.getByText(m.card_payment_missing()).closest<HTMLElement>('[data-slot="status"]');
+    expect(status?.dataset.kind).toBe('warning');
     fireEvent.click(screen.getByRole('button', { name: m.statement_record() }));
     expect((screen.getByLabelText(m.statement_closed_on()) as HTMLInputElement).value).toBe('2026-11-30');
     expect((screen.getByLabelText(m.statement_due_on()) as HTMLInputElement).value).toBe('2026-12-28');

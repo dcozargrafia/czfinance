@@ -6,6 +6,7 @@ import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Section, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { CardStatementDialog } from './card-statement-dialog';
 import { useCardCycles, type CardCycle } from './card-statements-api';
 
@@ -38,6 +39,7 @@ function MissingStatement({ cycle, hasDates }: { cycle: CardCycle; hasDates: boo
   const previous = cycle.statement;
   return (
     <>
+      {hasDates && <Status kind="warning">{m.card_payment_missing()}</Status>}
       <p className="max-w-prose text-soft">{hasDates ? m.statement_missing() : m.statement_no_days()}</p>
       {previous && previous.remaining > 0 && (
         <p className="max-w-prose text-soft tabular-nums">

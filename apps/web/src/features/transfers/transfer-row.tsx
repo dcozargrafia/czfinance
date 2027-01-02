@@ -2,8 +2,8 @@ import { useRef } from 'react';
 import { formatDate } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
-import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
+import { Status } from '@dqfinance/ui/status';
 import { RouteArrow, RouteTitle } from './route-title';
 import { TransferDetailDialog } from './transfer-detail-dialog';
 import { transferRoute } from './transfer-side';
@@ -53,7 +53,11 @@ export function TransferRow({ transfer, closed }: { transfer: Transfer; closed: 
                   : 'label-mono col-span-2 break-words text-muted-foreground'
               }
             >
-              {!transfer.receivedAt && <Badge className="mr-2">{m.label_in_transit()}</Badge>}
+              {!transfer.receivedAt && (
+                <Status kind="on" className="mr-2">
+                  {m.label_in_transit()}
+                </Status>
+              )}
               <time dateTime={transfer.sentAt} className="whitespace-nowrap">
                 {formatDate(transfer.sentAt)}
               </time>

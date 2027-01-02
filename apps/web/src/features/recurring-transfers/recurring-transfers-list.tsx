@@ -23,6 +23,7 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { RecurringTransferForm } from './new-recurring-transfer-form';
 import {
   useDeleteRecurringTransfer,
@@ -73,7 +74,7 @@ export function RecurringTransfersList({ transfers }: { transfers: ReturnType<ty
                   <Badge variant="secondary">
                     {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ?? item.frequency}
                   </Badge>
-                  {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
+                  {!item.active && <Status kind="off">{m.label_inactive()}</Status>}
                 </>
               }
               amount={formatMoney(item.amount, item.currency)}
