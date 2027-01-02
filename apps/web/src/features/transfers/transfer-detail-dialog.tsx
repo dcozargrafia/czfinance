@@ -13,7 +13,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@dqfinance/ui/alert-dialog';
-import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
 import {
   Dialog,
@@ -24,6 +23,7 @@ import {
   DialogTrigger,
 } from '@dqfinance/ui/dialog';
 import { FieldError } from '@dqfinance/ui/field';
+import { Status } from '@dqfinance/ui/status';
 import { toast } from 'sonner';
 import { TransferForm } from './new-transfer-dialog';
 import { transferActions } from './transfer-actions';
@@ -230,7 +230,7 @@ function TransferDetails({
             {formatMoney(transfer.receivedAmount, transfer.receivedCurrency)}
           </span>
         )}
-        {!transfer.receivedAt && <Badge className="mt-1">{m.label_in_transit()}</Badge>}
+        {!transfer.receivedAt && <Status kind="on">{m.label_in_transit()}</Status>}
       </p>
       <dl className="divide-y divide-line border-y border-line">
         {details.map(([label, value]) => (

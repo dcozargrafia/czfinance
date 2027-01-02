@@ -11,6 +11,7 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { EditRecurringDialog } from './edit-recurring-dialog';
 import { useRecurringExpenses } from './recurring-expenses-api';
 import { RecurringExpenseForm } from './new-recurring-form';
@@ -76,7 +77,7 @@ export function SourceCosts({
                 <Badge variant="secondary">
                   {frequencies.find((frequency) => frequency.value === cost.frequency)?.label() ?? cost.frequency}
                 </Badge>
-                {!cost.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
+                {!cost.active && <Status kind="off">{m.label_inactive()}</Status>}
               </p>
               <div className="-mr-3 ml-auto flex items-center gap-1">
                 <span className="font-medium text-ink tabular-nums">{formatMoney(cost.amount, cost.currency)}</span>

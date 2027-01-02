@@ -11,6 +11,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
 import { Separator } from '@dqfinance/ui/separator';
+import { Status } from '@dqfinance/ui/status';
 import { useBalances } from '#/features/accounts/balances-api';
 import { AddCashWalletDialog, TypeBadge } from '#/features/accounts/add-dialogs';
 import { useBankConnections } from '#/features/accounts/bank-connections-api';
@@ -205,11 +206,11 @@ export function AccountsPage() {
                                 <TypeBadge>{typeLabel(product.type)}</TypeBadge>
                                 <TypeBadge>{product.currency}</TypeBadge>
                                 {linkState.has(product.id) && (
-                                  <TypeBadge>
+                                  <Status kind={linkState.get(product.id) === 'synced' ? 'on' : 'pending'}>
                                     {linkState.get(product.id) === 'synced'
                                       ? m.bank_connections_account_synced()
                                       : m.bank_connections_first_sync_pending()}
-                                  </TypeBadge>
+                                  </Status>
                                 )}
                                 {last4}
                               </>

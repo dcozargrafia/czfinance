@@ -23,6 +23,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/
 import { Input } from '@dqfinance/ui/input';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Section, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { useBankCredentials } from '../settings/bank-sync-api';
 import { useSettings } from '../settings/settings-api';
 import { listProducts, useAccounts } from './accounts-api';
@@ -38,12 +39,13 @@ import {
   type BankConnectionRow,
 } from './bank-connections-api';
 
-const statusLabels: Record<BankConnectionRow['status'], () => string> = {
-  active: m.bank_connections_status_active,
-  pending: m.bank_connections_status_pending,
-  expired: m.bank_connections_status_expired,
-  failed: m.bank_connections_status_failed,
-};
+/** A consent that ran out worked and only has to be renewed; one that never finished failed. */
+const statuses = {
+  active: { kind: 'on', label: m.bank_connections_status_active },
+  pending: { kind: 'pending', label: m.bank_connections_status_pending },
+  expired: { kind: 'warning', label: m.bank_connections_status_expired },
+  failed: { kind: 'error', label: m.bank_connections_status_failed },
+} as const satisfies Record<BankConnectionRow['status'], unknown>;
 
 /** One product the account may be mapped to: its name and currency, checked when it is the current one. */
 function ProductChoice({
@@ -232,13 +234,14 @@ function ConnectionBlock({ connection }: { connection: BankConnectionRow }) {
   const accounts = useAccounts();
   const start = useStartConnection();
   const products = listProducts(accounts.data);
+  const status = statuses[connection.status];
 
   return (
     <div className="grid gap-3 border-t border-line py-6 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <h3 className="min-w-0 type-heading-sm font-medium break-words text-ink">{connection.aspspName}</h3>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="label-mono text-muted-foreground">{statusLabels[connection.status]()}</span>
+          <Status kind={status.kind}>{status.label()}</Status>
           {/* A consent that ran out has no date left to announce. */}
           {connection.status === 'active' && connection.validUntil && (
             <span className="label-mono text-muted-foreground">
@@ -247,9 +250,7 @@ function ConnectionBlock({ connection }: { connection: BankConnectionRow }) {
           )}
         </div>
       </div>
-      {connection.status === 'failed' && (
-        <p className="text-sm text-muted-foreground">{m.bank_connections_did_not_finish()}</p>
-      )}
+      {connection.status === 'failed' && <p className="text-sm text-ink">{m.bank_connections_did_not_finish()}</p>}
       {connection.links.length > 0 ? (
         <ul className={rowsClass}>
           {connection.links.map((link) => (

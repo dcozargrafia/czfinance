@@ -12,12 +12,12 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { LoadError } from '#/shared/ui/load-error';
 import { undoToast } from '#/shared/undo-toast';
-import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { FieldError } from '@dqfinance/ui/field';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 
 /** The incomes whose date came and nobody said what happened to them (#247). */
 export const pendingIncomes = (incomes: ExpectedIncome[]) =>
@@ -58,7 +58,7 @@ function PendingIncome({ income }: { income: ExpectedIncome }) {
       <div className="grid gap-1">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink sm:type-heading-sm">
           {name}
-          {late && <Badge variant="outline">{m.incomes_late()}</Badge>}
+          {late && <Status kind="warning">{m.incomes_late()}</Status>}
         </p>
         <p className="label-mono text-muted-foreground">
           {late ? m.incomes_expected_on({ date: day }) : `${m.incomes_arrives()} ${day}`} /{' '}

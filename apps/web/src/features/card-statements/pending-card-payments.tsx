@@ -4,6 +4,7 @@ import { m } from '#/shared/i18n';
 import { formatMoney } from '#/shared/money';
 import { Button } from '@dqfinance/ui/button';
 import { rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { CardStatementDialog } from './card-statement-dialog';
 import type { CardCycle } from './card-statements-api';
 
@@ -25,7 +26,11 @@ export function PendingCardPayments({ items }: { items: PendingPayment[] }) {
             <p className="text-ink sm:type-heading-sm">{m.card_payment_pending({ card: cycle.name })}</p>
             <p className="label-mono text-muted-foreground">
               {formatDay(payment.dueOn)} /{' '}
-              {payment.remaining === null ? m.card_payment_missing() : formatMoney(payment.remaining, cycle.currency)}
+              {payment.remaining === null ? (
+                <Status kind="warning">{m.card_payment_missing()}</Status>
+              ) : (
+                formatMoney(payment.remaining, cycle.currency)
+              )}
             </p>
           </div>
           <div>

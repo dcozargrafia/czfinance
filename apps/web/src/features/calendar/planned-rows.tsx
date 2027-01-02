@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { formatDay } from '#/shared/dates';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
-import { Badge } from '@dqfinance/ui/badge';
+import { Status } from '@dqfinance/ui/status';
 import type { Calendar } from './calendar-api';
 
 export type CardPayment = Calendar['cardPayments'][number];
@@ -11,21 +11,21 @@ export type ExpectedIncome = Calendar['incomes'][number];
 /** One thing a day is expected to bring: its name, its amount when known, and a line of detail. */
 function PlannedRow({
   name,
-  badge,
+  status,
   amount,
   detail,
 }: {
   name: React.ReactNode;
-  badge: string;
+  status: React.ReactNode;
   amount: React.ReactNode;
   detail?: string;
 }) {
   return (
     <li className="grid gap-1 py-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-ink">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ink">
         <span className="truncate">{name}</span>
-        <Badge variant="outline">{badge}</Badge>
-        <span className="ml-auto shrink-0 font-medium text-muted-foreground tabular-nums">{amount}</span>
+        {status}
+        {amount && <span className="ml-auto shrink-0 font-medium text-muted-foreground tabular-nums">{amount}</span>}
       </div>
       {detail && <span className="label-mono truncate text-muted-foreground">{detail}</span>}
     </li>
@@ -42,7 +42,13 @@ export function CardPaymentRow({ payment }: { payment: CardPayment }) {
           {m.card_payment_pending({ card: name })}
         </Link>
       }
-      badge={remaining === null ? m.card_payment_missing() : m.calendar_due()}
+      status={
+        remaining === null ? (
+          <Status kind="warning">{m.card_payment_missing()}</Status>
+        ) : (
+          <Status kind="pending">{m.calendar_due()}</Status>
+        )
+      }
       amount={remaining !== null && formatMoney(remaining, currency)}
       detail={`${m.statement_due_on()} ${formatDay(dueOn)}`}
     />
@@ -53,7 +59,13 @@ export function ExpectedIncomeRow({ income }: { income: ExpectedIncome }) {
   return (
     <PlannedRow
       name={income.name}
-      badge={income.late ? m.incomes_late() : m.calendar_expected_badge()}
+      status={
+        income.late ? (
+          <Status kind="warning">{m.incomes_late()}</Status>
+        ) : (
+          <Status kind="pending">{m.calendar_expected_badge()}</Status>
+        )
+      }
       amount={formatSignedAmount('income', income.amount, income.currency)}
       detail={income.late ? m.incomes_expected_on({ date: formatDay(income.expectedOn) }) : undefined}
     />

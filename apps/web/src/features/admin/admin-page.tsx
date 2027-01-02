@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from '@tanstack/react-router';
+import { TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPER_ADMIN, authClient } from '#/features/auth/auth-client';
 import { formatDate } from '#/shared/dates';
@@ -26,6 +27,7 @@ import { Input } from '@dqfinance/ui/input';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { PageHeader, Section, rowsClass } from '@dqfinance/ui/page';
 import { Spinner } from '@dqfinance/ui/spinner';
+import { Status } from '@dqfinance/ui/status';
 import { Toggle } from '@dqfinance/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import {
@@ -119,7 +121,8 @@ function NewInviteForm({ close, emailConfigured }: { close: () => void; emailCon
           <p className="text-sm text-ink">{m.admin_invite_email_sent({ email: created.invite.invitedEmail })}</p>
         )}
         {emailStatus === 'failed' && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="flex gap-2 border border-warning bg-card p-3 text-sm text-warning">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             {m.admin_invite_email_failed()}
           </p>
         )}
@@ -238,7 +241,7 @@ function InviteRow({ invite }: { invite: Invite }) {
       <div className="grid gap-1">
         <p className="flex flex-wrap items-center gap-2 text-ink">
           {invite.label || m.admin_invite_untitled()}
-          <Badge variant="outline">{STATUS_LABEL[invite.status]()}</Badge>
+          <Status kind={invite.status === 'active' ? 'on' : 'off'}>{STATUS_LABEL[invite.status]()}</Status>
         </p>
         <p className="label-mono text-muted-foreground">
           {invite.invitedEmail && `${m.admin_invite_for({ email: invite.invitedEmail })} · `}
@@ -335,7 +338,7 @@ function UsersSection({ selfId }: { selfId: string }) {
                     {user.name}
                     {user.id === selfId && <Badge variant="outline">{m.admin_you()}</Badge>}
                     {isAdmin && <Badge variant="outline">{m.admin_role_admin()}</Badge>}
-                    {user.banned && <Badge variant="destructive">{m.admin_banned()}</Badge>}
+                    {user.banned && <Status kind="off">{m.admin_banned()}</Status>}
                   </p>
                   <p className="label-mono break-all text-muted-foreground">{user.email}</p>
                 </div>

@@ -23,6 +23,7 @@ import { Input } from '@dqfinance/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@dqfinance/ui/select';
 import { Spinner } from '@dqfinance/ui/spinner';
 import { DialogPanel } from '@dqfinance/ui/dialog-panel';
+import { Status } from '@dqfinance/ui/status';
 import { toast } from 'sonner';
 import {
   useCreateExpectedIncome,
@@ -158,7 +159,7 @@ export function IncomeRow({ income, answer }: { income: ExpectedIncome; answer?:
       badges={
         <>
           <Badge variant="secondary">{frequencyLabel(income.frequency)}</Badge>
-          {late && <Badge variant="outline">{m.incomes_late()}</Badge>}
+          {late && <Status kind="warning">{m.incomes_late()}</Status>}
         </>
       }
       amount={formatMoney(income.amount, income.currency)}

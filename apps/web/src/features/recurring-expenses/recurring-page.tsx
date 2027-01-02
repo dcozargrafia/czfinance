@@ -35,6 +35,7 @@ import { DialogPanel } from '@dqfinance/ui/dialog-panel';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@dqfinance/ui/empty';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { EditRecurringDialog } from './edit-recurring-dialog';
 import { RecurringExpenseForm } from './new-recurring-form';
 import { IncomeArrived, PendingIncomes, pendingIncomes } from './pending-incomes';
@@ -141,7 +142,7 @@ export function RecurringPage() {
                           {frequencies.find((frequency) => frequency.value === item.frequency)?.label() ??
                             item.frequency}
                         </Badge>
-                        {!item.active && <Badge variant="outline">{m.label_inactive()}</Badge>}
+                        {!item.active && <Status kind="off">{m.label_inactive()}</Status>}
                       </>
                     }
                     amount={formatMoney(item.amount, item.currency)}

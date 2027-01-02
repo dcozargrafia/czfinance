@@ -16,10 +16,10 @@ import { currentLocale, m } from '#/shared/i18n';
 import { isLoading, isMissing } from '#/shared/load-state';
 import { LoadError } from '#/shared/ui/load-error';
 import { formatCompact, formatMoney, formatSignedAmount } from '#/shared/money';
-import { Badge } from '@dqfinance/ui/badge';
 import { Button } from '@dqfinance/ui/button';
 import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, PageHeader, Section, Sections, rowsClass } from '@dqfinance/ui/page';
+import { Status } from '@dqfinance/ui/status';
 import { useCalendar, type Calendar } from './calendar-api';
 import { monthGrid, monthTotals, shiftDay } from './calendar-month';
 import { CardPaymentRow, ExpectedIncomeRow, type CardPayment, type ExpectedIncome } from './planned-rows';
@@ -364,9 +364,9 @@ function DaySection({
                   <ul className={rowsClass}>
                     {due.map((item) => (
                       <li key={item.id} className="grid gap-1 py-4">
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-ink">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ink">
                           <span className="truncate">{item.name}</span>
-                          <Badge variant="outline">{m.calendar_due()}</Badge>
+                          <Status kind="pending">{m.calendar_due()}</Status>
                           <span className="ml-auto shrink-0 font-medium text-muted-foreground tabular-nums">
                             <span className="sr-only">{m.label_expense()}: </span>
                             {formatSignedAmount('expense', item.amount, item.currency)}
