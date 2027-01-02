@@ -66,6 +66,7 @@ Checklist for every added component:
 | `Label`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `FieldGroup` | Forms are `FieldGroup` + `Field`: mono label above, control, description or error below. Validation sets `data-invalid` on the field and `aria-invalid` on the control; errors are `role="alert"`. |
 | `ToggleGroup` | Square mono chips with a hairline frame; the chosen one is inverted (`bg-ink text-canvas`). Expense/income, periods, filters. A single-select group never empties: the empty value of a second click is dropped. |
 | `Badge` | Mono tag with a hairline border: product type, currency, in transit. |
+| `Counter` | How many things wait: a figure in `canvas` on a square `ink` fill, `99+` past 99, never `signal`. Its `label` is required and is what a screen reader hears instead of the figure, so it says what is counted ("3 to review"). It sits in a row or, with `absolute` from its `className`, on an icon's corner. A count is not a state: a state is a `Badge` or text. |
 | `Card` | Only for raised surfaces: the auth and consent panels. |
 | `Dialog`, `DialogPanel`, `AlertDialog` | Bottom sheet on mobile, centered square panel from `sm`. Overlay `canvas` at 90 %, no blur. `AlertDialog` confirms what runs immediately, like deleting a recurring expense. |
 | `Empty` | Empty states, left aligned, hairlines above and below, with an optional action. |

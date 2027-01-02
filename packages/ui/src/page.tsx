@@ -17,7 +17,7 @@ export function Eyebrow({
     <span className={cn('label-mono block text-muted-foreground', className)}>
       {index && (
         <span aria-hidden className="mr-2 text-signal">
-          <span className="mr-2 inline-block size-[7px] bg-signal align-[0.05em]" />
+          <span className="mr-2 inline-block size-(--led-size) bg-signal align-[0.05em]" />
           {index}
         </span>
       )}
