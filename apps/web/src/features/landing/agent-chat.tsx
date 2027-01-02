@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, FileText } from 'lucide-react';
 import { cn } from 'cn';
 import { m } from '#/shared/i18n';
+import { StatusDot } from '@dqfinance/ui/status-dot';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { useInView, useReducedMotion } from './motion';
 
@@ -148,7 +149,7 @@ export function AgentChat() {
             {name}
           </span>
           <span className="label-mono flex items-center gap-2 text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-income" />
+            <StatusDot />
             {m.landing_chat_status()}
           </span>
         </div>
@@ -210,8 +211,17 @@ function ChatLine({ line, running }: { line: Line; running: boolean }) {
             ↳
           </span>
           {line.name}
-          <span className={cn('sm:ml-2', running ? 'animate-pulse text-muted-foreground' : 'text-income')}>
-            {running ? m.landing_chat_tool_running() : m.landing_chat_tool_done()}
+          {/* The dot and both words keep their place, so the text does not move when the tool finishes. */}
+          <span className="flex items-center gap-2 text-muted-foreground sm:ml-2">
+            <StatusDot className={cn(!running && 'invisible')} />
+            <span className="grid">
+              <span className={cn('col-start-1 row-start-1', !running && 'invisible')}>
+                {m.landing_chat_tool_running()}
+              </span>
+              <span className={cn('col-start-1 row-start-1', running && 'invisible')}>
+                {m.landing_chat_tool_done()}
+              </span>
+            </span>
           </span>
         </span>
         <code className="label-mono break-all text-muted-foreground normal-case tracking-normal">{line.args}</code>
