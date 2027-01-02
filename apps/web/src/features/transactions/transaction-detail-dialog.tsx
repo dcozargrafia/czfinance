@@ -65,6 +65,11 @@ export function TransactionDetailDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         className="max-h-[92dvh] overflow-y-auto"
+        // The first button is Delete, and an Enter pressed on the row would reach it: the sheet itself takes the focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         // Only once the sheet has gone: it would take the focus back to its trigger, which goes with the mode.
         onCloseAutoFocus={(event) => {
           if (!isSelecting.current) return;
