@@ -42,7 +42,8 @@ export function PageHeader({
   return (
     <header className="grid gap-6 pt-6 pb-8 md:pt-10 md:pb-12 lg:grid-cols-12 lg:items-end lg:gap-x-12">
       <div className="grid gap-4 lg:col-span-8">
-        <div className="flex items-end justify-between gap-4">
+        {/* Its actions take their own line when they do not fit beside the title. */}
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <h1 className="type-title font-medium text-ink">{title}</h1>
           {mobileActions && <div className="lg:hidden">{mobileActions}</div>}
         </div>
