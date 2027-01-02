@@ -267,7 +267,7 @@ function DayCell({
   const incomeAmount = sumIn(incomes, currency, (item) => item.amount);
   const label = [
     formatDay(day),
-    spent > 0 && `${m.overview_spent()} ${formatMoney(spent, currency)}`,
+    spent !== 0 && `${m.overview_spent()} ${formatMoney(spent, currency)}`,
     received > 0 && `${m.overview_received()} ${formatMoney(received, currency)}`,
     due.length > 0 && `${m.calendar_due()} ${due.length}`,
     ...cardPayments.map((item) => m.card_payment_pending({ card: item.name })),
@@ -293,14 +293,20 @@ function DayCell({
       {/* Mobile cells are too narrow for amounts: a dot per kind, hollow while it has not
           happened. The day below gives the figures. */}
       <span className="flex gap-1 sm:hidden">
-        {spent > 0 && <span className="size-1.5 rounded-full bg-ink" />}
+        {spent !== 0 && <span className="size-1.5 rounded-full bg-ink" />}
         {received > 0 && <span className="size-1.5 rounded-full bg-income" />}
         {due.length + cardPayments.length > 0 && (
           <span className="size-1.5 rounded-full border border-muted-foreground" />
         )}
         {incomes.length > 0 && <span className="size-1.5 rounded-full border border-income" />}
       </span>
-      {spent > 0 && <span className="label-mono text-ink tabular-nums max-sm:hidden">−{formatCompact(spent)}</span>}
+      {spent !== 0 && (
+        // A day with more back than spent shows it with a plus, in ink: it is not income.
+        <span className="label-mono text-ink tabular-nums max-sm:hidden">
+          {spent < 0 ? '+' : '−'}
+          {formatCompact(Math.abs(spent))}
+        </span>
+      )}
       {received > 0 && (
         <span className="label-mono text-income tabular-nums max-sm:hidden">+{formatCompact(received)}</span>
       )}

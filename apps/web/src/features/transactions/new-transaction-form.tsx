@@ -19,6 +19,7 @@ import { Textarea } from '@dqfinance/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@dqfinance/ui/toggle-group';
 import { toast } from 'sonner';
 import { readLastSource, rememberLastSource } from '#/shared/last-source';
+import { countedSide } from './counted-side';
 import { initialSourceKey, mostUsedCategoryId } from './quick-defaults';
 import {
   transactionsQuery,
@@ -62,6 +63,11 @@ export default function TransactionForm({
     transaction?.installmentMonths ? String(transaction.installmentMonths) : 'none',
   );
   const [excluded, setExcluded] = useState(transaction?.excluded ?? false);
+  const [refund, setRefund] = useState(transaction?.refund ?? false);
+  // Money the user expected is pay, not a purchase that comes back.
+  const canBeRefund = type === 'income' && !expected;
+  const isRefund = canBeRefund && refund;
+  const side = countedSide({ type, refund: isRefund });
   // The months to offer: the usual ones, plus the ones this movement already has.
   const installmentOptions = [
     ...new Set([3, 6, 12, transaction?.installmentMonths ?? 0].filter((months) => months > 0)),
@@ -72,7 +78,7 @@ export default function TransactionForm({
     ? open.sources.filter((option) => option.currency === expected.currency && option.cardKind !== 'credit')
     : open.sources;
   const settings = useSettings();
-  const categories = useCategories(type);
+  const categories = useCategories(side);
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
   const save = transaction ? update : create;
@@ -92,7 +98,7 @@ export default function TransactionForm({
   // Only a new movement asks for the source's history: an edit keeps the category it has.
   const history = useQuery({
     ...transactionsQuery({
-      type,
+      type: side,
       sourceType: source?.ref.type,
       sourceId: source?.ref.id,
       limit: CATEGORY_HISTORY,
@@ -119,6 +125,7 @@ export default function TransactionForm({
     const labels = {
       categoryId: String(form.get('categoryId')),
       excluded,
+      refund: isRefund,
     };
     const values = {
       type,
@@ -237,6 +244,21 @@ export default function TransactionForm({
             setCurrency('');
           }}
         />
+
+        {canBeRefund && (
+          <div className="grid gap-1">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                name="refund"
+                checked={refund}
+                onChange={(event) => setRefund(event.target.checked)}
+                aria-describedby="transaction-refund-hint"
+              />
+              <span>{m.transactions_refund_toggle()}</span>
+            </label>
+            <FieldDescription id="transaction-refund-hint">{m.transactions_refund_hint()}</FieldDescription>
+          </div>
+        )}
 
         <Field>
           <FieldLabel htmlFor="transaction-category">{m.label_category()}</FieldLabel>

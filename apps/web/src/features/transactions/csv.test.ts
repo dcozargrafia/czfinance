@@ -103,3 +103,11 @@ test('splitTitle keeps a short line whole and a long one as the description', ()
   assert.equal(split.title.length <= TITLE_MAX, true);
   assert.equal(split.description, long);
 });
+
+test('mapRows reads a refund as an income with its mark (#253)', () => {
+  const table = parseCsv('date,type,amount,description\n2026-10-19,refund,30,Zara\n2026-10-20,Devolución,12,Ikea\n');
+  assert.deepEqual(mapRows(table, detectColumns(table.headers)).rows, [
+    { type: 'income', refund: true, amount: 30, occurredAt: '2026-10-19', title: 'Zara' },
+    { type: 'income', refund: true, amount: 12, occurredAt: '2026-10-20', title: 'Ikea' },
+  ]);
+});

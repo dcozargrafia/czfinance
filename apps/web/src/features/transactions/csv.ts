@@ -15,6 +15,8 @@ export type ColumnMap = {
 
 export type ParsedMovement = {
   type: 'income' | 'expense';
+  /** The file says it is money back, as the app's own export does. */
+  refund?: true;
   amount: number;
   occurredAt: string;
   title?: string;
@@ -162,10 +164,11 @@ export function parseDay(raw: string): string | null {
 }
 
 /** The type column in either language. */
-function movementType(raw: string): 'income' | 'expense' | null {
+function movementType(raw: string): 'income' | 'expense' | 'refund' | null {
   const value = word(raw);
   if (['gasto', 'gastos', 'expense', 'expenses', 'debito', 'debit', 'cargo'].includes(value)) return 'expense';
   if (['ingreso', 'ingresos', 'income', 'credito', 'credit', 'abono'].includes(value)) return 'income';
+  if (['devolucion', 'devoluciones', 'refund', 'refunds'].includes(value)) return 'refund';
   return null;
 }
 
@@ -192,7 +195,8 @@ export function mapRows(table: CsvTable, columns: ColumnMap) {
     const resolved = type ?? (signed < 0 ? 'expense' : 'income');
     const { title, description } = splitTitle((row[columns.title] ?? '').trim());
     rows.push({
-      type: resolved,
+      type: resolved === 'refund' ? 'income' : resolved,
+      ...(resolved === 'refund' ? { refund: true } : {}),
       amount: Math.abs(signed),
       occurredAt,
       ...(title ? { title } : {}),

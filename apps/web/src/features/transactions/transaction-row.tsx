@@ -4,6 +4,7 @@ import { formatMoney, formatSignedAmount } from '#/shared/money';
 import { SelectionSkip } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
 import { Checkbox } from '@dqfinance/ui/checkbox';
+import { amountTone, movementLabel } from './counted-side';
 import { TransactionDetailDialog } from './transaction-detail-dialog';
 import type { Transaction } from './transactions-api';
 import { rowControl, type SelectionMode } from './use-selection-mode';
@@ -78,7 +79,7 @@ function Summary({ transaction, showDate = true, showSource = true }: Shown) {
   const title = transaction.title || transaction.category.name;
   return (
     <>
-      <span className="truncate text-ink transition-transform duration-500 group-hover:translate-x-1">
+      <span className="relative truncate text-ink transition-transform duration-500 group-hover:translate-x-1">
         {title}
         {showSource && transaction.source.bankName && (
           <>
@@ -87,20 +88,19 @@ function Summary({ transaction, showDate = true, showSource = true }: Shown) {
           </>
         )}
       </span>
-      <span
-        className={
-          transaction.excluded
-            ? 'text-right font-medium text-muted-foreground tabular-nums'
-            : transaction.type === 'income'
-              ? 'text-right font-medium text-income tabular-nums'
-              : 'text-right font-medium tabular-nums'
-        }
-      >
-        <span className="sr-only">{transaction.type === 'income' ? m.label_income() : m.label_expense()}: </span>
+      <span className={`text-right font-medium tabular-nums ${amountTone(transaction)}`}>
+        <span className="sr-only">{movementLabel(transaction)}: </span>
         {formatSignedAmount(transaction.type, share?.amount ?? amount, currency)}
         {transaction.excluded && <span className="sr-only"> {m.transactions_excluded_sr()}</span>}
       </span>
-      <span className="label-mono truncate text-muted-foreground">
+      {/* `relative`, so the cut line also cuts its `sr-only` commas, or they widen the page. */}
+      <span className="label-mono relative truncate text-muted-foreground">
+        {/* Its name already says it before the amount. */}
+        {transaction.refund && (
+          <Badge aria-hidden variant="outline" className="mr-2">
+            {m.transactions_refund_badge()}
+          </Badge>
+        )}
         {transaction.excluded && (
           <Badge variant="outline" className="mr-2">
             {m.transactions_excluded_badge()}

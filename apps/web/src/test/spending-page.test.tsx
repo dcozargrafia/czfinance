@@ -432,4 +432,19 @@ describe('spending search', () => {
       currency: 'EUR',
     });
   });
+
+  it('draws an empty budget line, and a link to the movements, for a category below zero (#253)', async () => {
+    const figures = row('cat-clothes', 'Clothes', -60, 20, [60, 0, 0]);
+    respond('spending.history.$get', {
+      ...HISTORY,
+      currencies: [{ currency: 'EUR', total: figures, categories: [figures] }],
+    });
+    respond('budgets.$get', [budget('cat-clothes', 50, -60)]);
+    renderPage();
+
+    const clothes = within(await table('EUR')).getByRole('row', { name: /^Clothes/ });
+    expect(clothes.querySelector<HTMLElement>('.bg-ink')!.style.width).toBe('0%');
+    expect(clothes.querySelector('[role="progressbar"], [role="meter"]')).toBeNull();
+    expect(within(clothes).getByText(formatMoney(-60, 'EUR')).closest('a')).toBeTruthy();
+  });
 });

@@ -81,3 +81,8 @@ test('a limit belongs to its currency: the same category in another one follows 
     { ...rows[0], reason: { kind: 'average', average: 100, above: 200 } },
   ]);
 });
+
+test('a category with more back than spent needs no look, whatever its usual month (#253)', () => {
+  assert.equal(watched('EUR', 1000, -10, -100), false);
+  assert.equal(watched('EUR', 1000, 0, -100), false);
+});

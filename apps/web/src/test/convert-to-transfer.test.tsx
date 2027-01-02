@@ -118,6 +118,7 @@ const movement: Transaction = {
   bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
+  refund: false,
 };
 
 function renderMovement() {

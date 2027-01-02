@@ -49,6 +49,7 @@ const sofa: Transaction = {
   bankCharge: null,
   occurredAt: '2026-10-20T10:00:00.000Z',
   excluded: false,
+  refund: false,
 };
 
 /** The account of the purchase, which the edit form needs. */

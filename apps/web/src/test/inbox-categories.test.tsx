@@ -211,4 +211,31 @@ describe('categories in the review inbox', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(m.error_category_not_found());
   });
+
+  it('accepts an income as a refund, in an expense category, when the user marks it (#253)', async () => {
+    respond('bank-sync.inbox.accept.$post', { accepted: 1, settledIncomes: [], skipped: [] });
+    renderPage();
+
+    const nomina = (await screen.findByLabelText(m.inbox_category_row({ title: 'Nomina' }))) as HTMLSelectElement;
+    await waitFor(() => expect(nomina.value).toBe('cat-salary'));
+    const mark = (title: string) =>
+      screen.queryByRole('checkbox', {
+        name: `${m.transactions_refund_toggle()}: ${title}`,
+      }) as HTMLInputElement | null;
+    expect(mark('Mercadona')).toBeNull();
+    expect(mark('Nomina')!.checked).toBe(false);
+    fireEvent.click(mark('Nomina')!);
+
+    // The income category it had is not one of a refund.
+    expect(nomina.value).toBe('');
+    expect(within(nomina).queryByRole('option', { name: 'Salary' })).toBeNull();
+    fireEvent.change(nomina, { target: { value: 'cat-home' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: m.inbox_select_row({ title: 'Nomina' }) }));
+    fireEvent.click(screen.getByRole('button', { name: m.inbox_accept({ count: 1 }) }));
+
+    await waitFor(() => expect(call('bank-sync.inbox.accept.$post')).toBeTruthy());
+    expect(call('bank-sync.inbox.accept.$post')?.args[0]).toEqual({
+      json: { rowIds: ['row-inc'], categoryIds: { 'row-inc': 'cat-home' }, refunds: ['row-inc'] },
+    });
+  });
 });
