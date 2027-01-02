@@ -67,6 +67,7 @@ Checklist for every added component:
 | `ToggleGroup` | Square mono chips with a hairline frame; the chosen one is inverted (`bg-ink text-canvas`). Expense/income, periods, filters. A single-select group never empties: the empty value of a second click is dropped. |
 | `Badge` | Mono tag with a hairline border: product type, currency, in transit. |
 | `Counter` | How many things wait: a figure in `canvas` on a square `ink` fill, `99+` past 99, never `signal`. Its `label` is required and is what a screen reader hears instead of the figure, so it says what is counted ("3 to review"). It sits in a row or, with `absolute` from its `className`, on an icon's corner. A count is not a state: a state is a `Badge` or text. |
+| `StatusDot` | The mark of a state, round and `--status-size` across, right before the text that names it: full in `ink` for what is in force or happening now, hollow with a 1px `muted-foreground` border (`pending`) for what has not happened yet. What is over is only its text, and a problem is an icon and text, so neither has a dot. Never `signal` or green, and it never moves. It is `aria-hidden`: the text says the state. |
 | `Card` | Only for raised surfaces: the auth and consent panels. |
 | `Dialog`, `DialogPanel`, `AlertDialog` | Bottom sheet on mobile, centered square panel from `sm`. Overlay `canvas` at 90 %, no blur. `AlertDialog` confirms what runs immediately, like deleting a recurring expense. |
 | `Empty` | Empty states, left aligned, hairlines above and below, with an optional action. |
