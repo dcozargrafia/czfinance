@@ -61,7 +61,8 @@ export const expectedIncomeTools = [
 
   toolDefinition({
     name: 'delete_expected_income',
-    description: 'Delete an expected income. The movements it produced stay.',
+    description: 'Delete an expected income. The movements it produced stay. Confirm with the user first.',
     inputSchema: z.object({ id: z.string().min(1) }),
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteExpectedIncome(ctx.context.db, ctx.context.userId, input.id)),
 ] as const;

@@ -75,6 +75,13 @@ Signing out, a session that expires and a ban do not touch the consent: `offline
 - Read the user from `ctx.context.userId` (type `McpContext`).
 - `/mcp` requires every scope in `MCP_SCOPES`.
 - Mark read-only tools with `metadata.annotations.readOnlyHint`.
+- **A tool that loses data says so.** Set `destructiveHint: true` and write "Confirm with the user first." in
+  its description when it removes or rewrites something the user cannot simply get back: every `delete_*`
+  and `merge_*`, and the ones named in `mcp/destructive-tools.test.ts`, which checks every registered tool.
+  The annotation is a hint: the client decides whether to ask.
+- **Text from outside is described as data.** The title, description and `statementFullText` of a movement,
+  and the note of a transfer, may be written by whoever sent the money. A tool that lists them says so in
+  its description (`list_transactions`, `search_transactions`, `list_transfers`).
 - Wrap a returned list in an object, so the response is a JSON object with `structuredContent`.
 - A list with a page limit takes a `cursor` and returns `nextCursor` only while rows are left
   (`list_transactions`, `search_transactions`, `list_transfers`). The cursor lives in
@@ -85,7 +92,7 @@ Signing out, a session that expires and a ban do not touch the consent: `offline
   already carries (`exclusiveMinimum`, `multipleOf`, `maxItems`, `enum`). Keep the facts a model
   needs to call correctly: amounts are decimal and not cents, dates are `YYYY-MM-DD` or an ISO 8601
   datetime, an amount is positive and the type carries the sign, which id comes from which list
-  tool, a dry run before an import, and a confirmation before a delete.
+  tool, a dry run before an import, and a confirmation before losing data.
 - The `tools/list` payload **grows with every tool** the server publishes (`mcpTools` in
   `mcp/mcp.routes.ts`). Measure it by bundling a script that builds `createMCPServer`
   with the real tool arrays (the esbuild next to wrangler, with

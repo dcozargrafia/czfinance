@@ -34,14 +34,16 @@ export const categoryTools = [
   toolDefinition({
     name: 'delete_category',
     description:
-      'Delete a category that no movement, no recurring expense and no budget uses. A movement, a recurring expense or a budget still using it blocks the delete: merge the category into another one instead.',
+      'Delete a category that no movement, no recurring expense and no budget uses. A movement, a recurring expense or a budget still using it blocks the delete: merge the category into another one instead. Confirm with the user first.',
     inputSchema: deleteCategoryInput,
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => deleteCategory(ctx.context.db, ctx.context.userId, input.id)),
 
   toolDefinition({
     name: 'merge_categories',
     description:
-      'Merge a category into another one of the same kind: its movements, its recurring expenses and its budget move over and it disappears; when both have a budget, the source limit is dropped and the target one wins. Use it to rename a category that is already in use.',
+      'Merge a category into another one of the same kind: its movements, its recurring expenses and its budget move over and it disappears; when both have a budget, the source limit is dropped and the target one wins. Use it to rename a category that is already in use. Confirm with the user first.',
     inputSchema: mergeCategoriesInput,
+    metadata: { annotations: { destructiveHint: true } },
   }).server<McpContext>((input, ctx) => mergeCategories(ctx.context.db, ctx.context.userId, input)),
 ] as const;
