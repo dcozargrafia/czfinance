@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { m } from '#/shared/i18n';
 import { navGroupsFor } from '#/shared/navigation';
 import { Logo, LogoMark } from '#/shared/ui/logo';
+import { Counter } from '@dqfinance/ui/counter';
 import {
   Sidebar,
   SidebarContent,
@@ -49,7 +50,11 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
               <SidebarMenu>
                 {items.map(({ to, label: itemLabel, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
-                    <SidebarMenuButton asChild tooltip={itemLabel()} className="h-9 px-2 text-muted-foreground">
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={itemLabel()}
+                      className="h-9 px-2 text-muted-foreground group-data-[collapsible=icon]:overflow-visible"
+                    >
                       <Link
                         to={to}
                         className="relative before:absolute before:inset-y-2 before:left-0 before:w-px before:bg-signal before:opacity-0 data-[status=active]:text-ink data-[status=active]:before:opacity-100"
@@ -57,16 +62,12 @@ export function AppSidebar({ admin = false, inboxCount = 0 }: { admin?: boolean;
                         <Icon aria-hidden strokeWidth={1.5} />
                         <span className="label-mono group-data-[collapsible=icon]:sr-only">{itemLabel()}</span>
                         {to === '/inbox' && inboxCount > 0 && (
-                          <>
-                            <span className="label-mono ml-auto text-signal tabular-nums group-data-[collapsible=icon]:sr-only">
-                              {inboxCount}
-                            </span>
-                            {/* Collapsed, the count has no room: a dot on the icon says something waits. */}
-                            <span
-                              aria-hidden
-                              className="absolute top-1.5 right-1.5 hidden size-1.5 rounded-full bg-signal group-data-[collapsible=icon]:block"
-                            />
-                          </>
+                          // Collapsed, it rides on the icon's corner, up to the edge of the rail.
+                          <Counter
+                            count={inboxCount}
+                            label={m.inbox_waiting({ count: inboxCount })}
+                            className="ml-auto group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-top-0.5 group-data-[collapsible=icon]:-right-1.5"
+                          />
                         )}
                       </Link>
                     </SidebarMenuButton>

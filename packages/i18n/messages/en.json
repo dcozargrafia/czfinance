@@ -1064,6 +1064,16 @@
   "inbox_empty_no_bank_hint": "Once you connect a bank, its movements wait here until you accept them.",
   "inbox_movements": "Movements",
   "inbox_count": "{count} to review",
+  "inbox_waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} movement",
+        "countPlural=other": "{count} movements"
+      }
+    }
+  ],
   "inbox_select_all": "Select all of {account}",
   "inbox_select_shown": "Select the movements shown of {account}",
   "inbox_account_shown": "{account} · {shown} of {total}",

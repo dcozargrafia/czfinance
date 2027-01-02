@@ -19,6 +19,7 @@ import { ErrorState, NotFoundState } from '#/shared/ui/route-state';
 import { Avatar, AvatarFallback } from '@dqfinance/ui/avatar';
 import { Logo } from '#/shared/ui/logo';
 import { Button } from '@dqfinance/ui/button';
+import { Counter } from '@dqfinance/ui/counter';
 import { AppSidebar } from '#/shared/ui/app-sidebar';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@dqfinance/ui/sidebar';
 import { PageScroll } from '#/shared/ui/page-scroll';
@@ -93,7 +94,7 @@ function AppLayout() {
             <div className="flex items-center gap-2">
               <NewOperationDialog
                 trigger={
-                  <Button size="sm" className="hidden lg:inline-flex">
+                  <Button className="hidden lg:inline-flex">
                     <Plus aria-hidden />
                     {m.transactions_new()}
                   </Button>
@@ -150,21 +151,18 @@ function AppLayout() {
                   to={to}
                   className="relative flex h-full items-center justify-center text-muted-foreground transition-colors before:absolute before:top-0 before:h-px before:w-8 before:bg-signal before:opacity-0 hover:text-ink data-[status=active]:text-ink data-[status=active]:before:opacity-100"
                 >
+                  {/* Before the icon, so a screen reader hears the destination first and its count after. */}
+                  <span className="sr-only">{label()}</span>
                   <span className="relative">
                     <Icon aria-hidden className="size-5" strokeWidth={1.5} />
                     {/* The inbox has no tab, so its pending count rides on the movements it becomes. */}
                     {to === '/transactions' && inboxCount > 0 && (
-                      <span
-                        aria-hidden
-                        className="label-mono absolute -top-2 left-3 min-w-4 bg-signal px-1 text-center text-canvas tabular-nums"
-                      >
-                        {inboxCount > 99 ? '99+' : inboxCount}
-                      </span>
+                      <Counter
+                        count={inboxCount}
+                        label={m.inbox_count({ count: inboxCount })}
+                        className="absolute -top-2 left-3"
+                      />
                     )}
-                  </span>
-                  <span className="sr-only">
-                    {label()}
-                    {to === '/transactions' && inboxCount > 0 && `, ${m.inbox_count({ count: inboxCount })}`}
                   </span>
                 </Link>
               </li>
@@ -239,7 +237,7 @@ function MenuDialog({ name, email, inboxCount }: { name: string; email: string; 
                             {link.label()}
                           </span>
                           {link.to === '/inbox' && inboxCount > 0 && (
-                            <span className="label-mono text-signal tabular-nums">{inboxCount}</span>
+                            <Counter count={inboxCount} label={m.inbox_waiting({ count: inboxCount })} />
                           )}
                         </Link>
                       </li>
