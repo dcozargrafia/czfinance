@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
 import { findSource, sourceKey, useSources } from '#/features/accounts/sources';
 import { convertible } from './convertible';
+import { amountTone, movementLabel } from './counted-side';
 import { installmentPlan, monthAndYear } from './installment-plan';
 import { TransactionForm } from './new-transaction-dialog';
 import { sourceLabel } from '#/shared/source-label';
@@ -65,6 +66,11 @@ export function TransactionDetailDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         className="max-h-[92dvh] overflow-y-auto"
+        // The first button is Delete, and an Enter pressed on the row would reach it: the sheet itself takes the focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         // Only once the sheet has gone: it would take the focus back to its trigger, which goes with the mode.
         onCloseAutoFocus={(event) => {
           if (!isSelecting.current) return;
@@ -133,22 +139,21 @@ function TransactionDetails({
     <div className="grid gap-6">
       {/* Like the row: a foreign charge leads with its value in the card's currency, the charge below. */}
       <p className="grid gap-1">
-        <span
-          className={
-            transaction.excluded
-              ? 'type-title font-medium text-muted-foreground tabular-nums'
-              : transaction.type === 'income'
-                ? 'type-title font-medium text-income tabular-nums'
-                : 'type-title font-medium text-ink tabular-nums'
-          }
-        >
-          <span className="sr-only">{transaction.type === 'income' ? m.label_income() : m.label_expense()}: </span>
+        <span className={`type-title font-medium tabular-nums ${amountTone(transaction)}`}>
+          <span className="sr-only">{movementLabel(transaction)}: </span>
           {foreign
             ? formatSignedAmount(transaction.type, transaction.primaryAmount!, transaction.primaryCurrency!)
             : formatSignedAmount(transaction.type, transaction.amount, transaction.currency)}
           {transaction.excluded && <span className="sr-only"> {m.transactions_excluded_sr()}</span>}
         </span>
-        {transaction.excluded && <Badge variant="outline">{m.transactions_excluded_badge()}</Badge>}
+        <span className="flex flex-wrap gap-2 empty:hidden">
+          {transaction.refund && (
+            <Badge aria-hidden variant="outline">
+              {m.transactions_refund_badge()}
+            </Badge>
+          )}
+          {transaction.excluded && <Badge variant="outline">{m.transactions_excluded_badge()}</Badge>}
+        </span>
         {foreign && (
           <span className="label-mono text-muted-foreground tabular-nums">
             {formatMoney(transaction.amount, transaction.currency)}

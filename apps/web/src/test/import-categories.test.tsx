@@ -183,4 +183,53 @@ describe('categories in the import preview (#175)', () => {
     await waitFor(() => expect(field('MERCADONA').value).toBe('food'));
     expect((tick('FARMACIA') as HTMLInputElement).checked).toBe(false);
   });
+
+  const refund = (title: string) =>
+    screen.queryByRole('checkbox', { name: `${m.transactions_refund_toggle()}: ${title}` }) as HTMLInputElement | null;
+  const sentRows = () =>
+    calls
+      .filter((entry) => entry.path.endsWith('transactions.import.$post') && !isDryRun(entry.args))
+      .flatMap((entry) => (entry.args[0] as { json: { rows: Record<string, unknown>[] } }).json.rows);
+
+  it('imports an income as a refund only when the user says so, in an expense category (#253)', async () => {
+    await openPreview();
+    expect(refund('MERCADONA')).toBeNull();
+    expect(refund('NOMINA')!.checked).toBe(false);
+    fireEvent.click(refund('NOMINA')!);
+    expect(within(field('NOMINA')).queryByRole('option', { name: 'Salary' })).toBeNull();
+
+    // The picker for many rows follows the mark: with an expense beside it, only one kind is left.
+    fireEvent.click(tick('NOMINA'));
+    fireEvent.click(tick('FARMACIA'));
+    fireEvent.click(screen.getByRole('button', { name: m.label_category() }));
+    expect(screen.queryByLabelText(m.inbox_bulk_income())).toBeNull();
+    fireEvent.change(screen.getByLabelText(m.inbox_bulk_expense()), { target: { value: 'home' } });
+    fireEvent.click(screen.getByRole('button', { name: m.category_change() }));
+    expect(field('NOMINA').value).toBe('home');
+
+    fireEvent.click(screen.getByRole('button', { name: m.import_submit({ count: 5 }) }));
+    await waitFor(() => expect(sentRows()).toHaveLength(5));
+    expect(sentRows().filter((row) => row.refund)).toEqual([
+      expect.objectContaining({ title: 'NOMINA', type: 'income', refund: true, categoryId: 'home' }),
+    ]);
+  });
+
+  it('reads the mark of a file the app exported, and lets the user take it away (#253)', async () => {
+    await openPreview();
+    paste(
+      CSV.replace('importe', 'importe,tipo')
+        .replaceAll(',-10.00', ',-10.00,expense')
+        .replace(',10.00', ',10.00,refund'),
+    );
+    await waitFor(() => expect(refund('NOMINA')?.checked).toBe(true));
+    fireEvent.click(refund('NOMINA')!);
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: m.import_submit({ count: 5 }) }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: m.import_submit({ count: 5 }) }));
+    await waitFor(() => expect(sentRows()).toHaveLength(5));
+    expect(sentRows().some((row) => row.refund)).toBe(false);
+  });
 });

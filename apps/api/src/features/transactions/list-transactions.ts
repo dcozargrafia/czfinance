@@ -8,6 +8,7 @@ import { currencyCode, fromCents } from '../../shared/money';
 import { afterCursor, cutPage, pageCursor, rowIdOf } from '../../shared/page-cursor';
 import { bank, bankAccount, card, cashWallet, product } from '../accounts/account.schema';
 import { cardProduct } from './card-currency';
+import { countedTypeSql } from './counted-movement';
 import { SOURCE_TYPES, sourceRefOf } from '../accounts/source';
 import { SYSTEM_CATEGORY_KEYS, category } from '../categories/category.schema';
 import { categoryName } from '../categories/system-categories';
@@ -42,7 +43,10 @@ export const searchQuery = z
   .describe('Words to look for in the title, the description and the category; every word must appear');
 
 export const listTransactionsInput = z.object({
-  type: z.enum(TRANSACTION_TYPES).optional(),
+  type: z
+    .enum(TRANSACTION_TYPES)
+    .optional()
+    .describe('The side a movement counts on: expense includes the refunds (`refund: true`), income leaves them out'),
   sourceType: z.enum(SOURCE_TYPES).optional().describe('Filter by source; use with sourceId'),
   sourceId: z.string().optional(),
   categoryId: z.string().optional(),
@@ -133,7 +137,7 @@ export function transactionFilters(
 
   return and(
     eq(transaction.userId, userId),
-    input.type ? eq(transaction.type, input.type) : undefined,
+    input.type ? eq(countedTypeSql, input.type) : undefined,
     bySource,
     input.categoryId ? eq(transaction.categoryId, input.categoryId) : undefined,
     dayFilter(transaction.occurredAt, timeZone, input.from, input.to),
@@ -229,6 +233,8 @@ export async function listTransactionsPage(
     /** Only in the list of a spent month: `amount` is still the whole purchase. */
     ...(spentMonth && { monthShare: monthShareOf(t, timezone, spentMonth) }),
     excluded: t.excluded,
+    /** Money back: `type` is income, and it lowers the spending of its expense category. */
+    refund: t.refund,
     transferId: t.transferId,
     recurringExpenseId: t.recurringExpenseId,
     /** The due date of its recurring expense that waits again if this movement is deleted; null when none does. */

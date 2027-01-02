@@ -189,6 +189,7 @@ export function InboxPage() {
   function onAccept() {
     setSkipped([]);
     const categoryIds = categories.categoryIdsFor(categoryPicked);
+    const refunds = categoryPicked.filter(categories.isRefund).map((row) => row.id);
     // Only a title that is not the bank's text is sent: the rest keep what the bank said.
     const chosenTitles = Object.fromEntries(
       categoryPicked.flatMap((row) => {
@@ -210,6 +211,7 @@ export function InboxPage() {
         ...(Object.keys(chosenTransfers).length > 0 ? { transfers: chosenTransfers } : {}),
         ...(Object.keys(chosenTitles).length > 0 ? { titles: chosenTitles } : {}),
         ...(categoryIds ? { categoryIds } : {}),
+        ...(refunds.length > 0 ? { refunds } : {}),
       },
       {
         onSuccess: (result) => {

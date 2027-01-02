@@ -20,6 +20,7 @@ import {
 import { assertCurrencyEnabled } from '../settings/get-settings';
 import { userSettings } from '../settings/settings.schema';
 import type { PushEffects } from '../push/send-push';
+import { countedType } from './counted-movement';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
 /** The short label that names a movement in a list. */
@@ -39,7 +40,7 @@ export const createTransactionInput = z.object({
   primaryAmount: moneyAmount
     .optional()
     .describe("Required for a foreign-currency card charge: the value in the card's currency that day"),
-  categoryId: z.string().min(1).describe('From list_categories; kind must match type'),
+  categoryId: z.string().min(1).describe('From list_categories; kind must match type, and be expense for a refund'),
   title: z.string().trim().max(TITLE_MAX).optional().describe('Short name of the movement, shown in the list'),
   description: z.string().trim().max(DESCRIPTION_MAX).optional().describe('Longer details about the movement'),
   installmentMonths: z
@@ -53,6 +54,12 @@ export const createTransactionInput = z.object({
     .boolean()
     .optional()
     .describe('Leave it out of income and expense reports; the balance or debt still moves'),
+  refund: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only for an income, when the user says it is money back from a purchase: categoryId is then the expense category it lowers, in the month it arrives, and it is not income',
+    ),
   occurredAt: isoDateTime.optional().describe('ISO 8601 datetime; defaults to now'),
 });
 
@@ -76,7 +83,7 @@ export async function createTransaction(
   effects?: PushEffects,
 ) {
   const values = await transactionValues(db, userId, input);
-  if (input.expectedIncome && values.type !== 'income') throw new AppError('invalid_input');
+  if (input.expectedIncome && countedType(values) !== 'income') throw new AppError('invalid_input');
   const id = crypto.randomUUID();
   const insert = db
     .insert(transaction)
@@ -103,7 +110,7 @@ export async function createTransaction(
 
 /** The expected income a new one is the arrival of. Money on a card is a refund or a payment, never one of them. */
 async function expectedIncomeOf(db: Db, userId: string, values: Awaited<ReturnType<typeof transactionValues>>) {
-  if (values.type !== 'income' || values.excluded || values.cardId) return null;
+  if (countedType(values) !== 'income' || values.excluded || values.cardId) return null;
   const [settings, incomes, arrivals] = await db.batch([
     db.select({ timezone: userSettings.timezone }).from(userSettings).where(eq(userSettings.userId, userId)),
     ...expectedIncomeQueries(db, userId),
@@ -120,6 +127,8 @@ async function expectedIncomeOf(db: Db, userId: string, values: Awaited<ReturnTy
 
 /** Validates a movement against the user's sources and categories; the columns to write. Shared by create and update. */
 export async function transactionValues(db: Db, userId: string, input: CreateTransactionInput) {
+  const refund = input.refund ?? false;
+  if (refund && (input.type !== 'income' || input.installmentMonths)) throw new AppError('invalid_input');
   const source = await resolveSource(db, userId, input.source);
   const currency = chargeCurrency(source, input.currency);
   const foreign = currency !== source.currency;
@@ -136,7 +145,7 @@ export async function transactionValues(db: Db, userId: string, input: CreateTra
       .get(),
     'category_not_found',
   );
-  if (categoryRow.kind !== input.type) throw new AppError('category_kind_mismatch');
+  if (categoryRow.kind !== countedType({ type: input.type, refund })) throw new AppError('category_kind_mismatch');
 
   return {
     type: input.type,
@@ -149,6 +158,7 @@ export async function transactionValues(db: Db, userId: string, input: CreateTra
     description: input.description || null,
     installmentMonths: input.installmentMonths ?? null,
     excluded: input.excluded ?? false,
+    refund,
     occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
   };
 }
@@ -172,5 +182,6 @@ export const toTransactionView = (row: typeof transaction.$inferSelect) => ({
   description: row.description,
   installmentMonths: row.installmentMonths,
   excluded: row.excluded,
+  refund: row.refund,
   occurredAt: row.occurredAt.toISOString(),
 });

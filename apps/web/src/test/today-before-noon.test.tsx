@@ -58,6 +58,7 @@ const movement = (occurredAt: string): Transaction => ({
   bankCharge: null,
   occurredAt,
   excluded: false,
+  refund: false,
 });
 
 function wrap(ui: ReactNode) {

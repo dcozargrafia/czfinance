@@ -9,7 +9,8 @@ import { cardPayments } from '../card-statements/card-payments';
 import { listCardCycles } from '../card-statements/list-card-cycles';
 import { listExpectedIncomesCents } from '../expected-incomes/list-expected-incomes';
 import { lateSince, openDatesIn } from '../expected-incomes/income-schedule';
-import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
+import { cardProduct, movementCurrency } from '../transactions/card-currency';
+import { countedAmount, countedTypeSql } from '../transactions/counted-movement';
 import { listRecurringExpenses } from '../recurring-expenses/list-recurring-expenses';
 import { requireSettings } from '../settings/get-settings';
 import { transactionFilters } from '../transactions/list-transactions';
@@ -40,9 +41,9 @@ export async function getCalendar(db: Db, userId: string, locale: Locale, input:
     // The movement filter takes UTC days; one day of margin each side covers any timezone offset.
     db
       .select({
-        type: transaction.type,
+        type: countedTypeSql,
         currency: movementCurrency,
-        cents: movementAmount,
+        cents: countedAmount,
         occurredAt: transaction.occurredAt,
       })
       .from(transaction)

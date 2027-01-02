@@ -35,8 +35,9 @@ export const expectedIncomeQueries = (db: Db, userId: string) =>
       .where(
         and(
           eq(transaction.userId, userId),
-          // An arrival edited into an expense is one no more.
+          // An arrival edited into an expense, or marked as a refund, is one no more.
           eq(transaction.type, 'income'),
+          eq(transaction.refund, false),
           isNotNull(transaction.expectedIncomeId),
           isNotNull(transaction.paidDueOn),
         ),
@@ -66,7 +67,7 @@ const stillOpen = (userId: string, { income, dueOn }: IncomeMatch) => sql`(
   ) and not exists (
     select 1 from ${transaction} as arrived
     where arrived.user_id = ${userId} and arrived.expected_income_id = ${income.id}
-      and arrived.paid_due_on = ${dueOn} and arrived.type = 'income'
+      and arrived.paid_due_on = ${dueOn} and arrived.type = 'income' and not arrived.refund
   )
 )`;
 
@@ -84,6 +85,7 @@ export const linkArrival = (db: Db, userId: string, transactionId: string, match
         eq(transaction.id, transactionId),
         eq(transaction.userId, userId),
         eq(transaction.type, 'income'),
+        eq(transaction.refund, false),
         isNull(transaction.expectedIncomeId),
         stillOpen(userId, match),
       ),

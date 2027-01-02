@@ -22,6 +22,7 @@ import { Spinner } from '@dqfinance/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@dqfinance/ui/table';
 import { Textarea } from '@dqfinance/ui/textarea';
 import { BulkCategoryDialog, CategoryField, useCategoryPick, type CategoryRow } from './category-pick';
+import { amountTone, movementLabel } from './counted-side';
 import { detectColumns, mapRows, parseCsv, type ColumnMap } from './csv';
 import { MatchField, MatchSummary, useMatchPick, type MatchRow } from './match-pick';
 import { TitleField, useTitlePick, type TitleCandidate } from './title-pick';
@@ -109,6 +110,7 @@ export function ImportPage() {
     rowKey: String(index),
     type: previewRows[index]!.type,
     suggested: previewRows[index]!.suggestedCategoryId,
+    refund: rows[index]?.refund,
   });
   // The ticks only give categories: a duplicate is not imported, a bill's charge takes the bill's, and a transfer has none.
   const tickable = previewRows.flatMap((row, index) =>
@@ -147,7 +149,7 @@ export function ImportPage() {
   function submit() {
     if (!source || !fresh.length) return;
     // The title chosen in the preview rides with the row it was chosen for.
-    const picked = rows.flatMap((row, index): ImportInput['rows'] => {
+    const picked = rows.flatMap(({ refund: _fromFile, ...row }, index): ImportInput['rows'] => {
       if (previewRows[index]?.duplicate) return [];
       // A charge that is a bill takes the bill's name, and a side of a transfer is no movement.
       const match = matches.sentMatch(String(index));
@@ -158,6 +160,7 @@ export function ImportPage() {
       return [
         {
           ...row,
+          ...(categories.isRefund(categoryRow(index)) ? { refund: true } : {}),
           ...(categoryId ? { categoryId } : {}),
           ...(title ? { title, statementTitle: row.title ?? '' } : {}),
         },
@@ -338,6 +341,7 @@ export function ImportPage() {
                   const title = row.title || row.categoryName;
                   // A charge that is a bill takes its name and category, and a transfer has none: neither field.
                   const editable = tickable.includes(key);
+                  const movement = { type: row.type, refund: editable && categories.isRefund(categoryRow(index)) };
                   return (
                     <TableRow key={key} className={row.duplicate ? 'text-muted-foreground' : undefined}>
                       <TableCell className="align-baseline">
@@ -397,15 +401,9 @@ export function ImportPage() {
                         </div>
                       </TableCell>
                       <TableCell
-                        className={
-                          row.type === 'income'
-                            ? 'text-right align-baseline font-medium whitespace-nowrap text-income tabular-nums'
-                            : 'text-right align-baseline font-medium whitespace-nowrap tabular-nums'
-                        }
+                        className={`text-right align-baseline font-medium whitespace-nowrap tabular-nums ${amountTone(movement)}`}
                       >
-                        <span className="sr-only">
-                          {row.type === 'income' ? m.label_income() : m.label_expense()}:{' '}
-                        </span>
+                        <span className="sr-only">{movementLabel(movement)}: </span>
                         {formatSignedAmount(row.type, row.amount, source.currency)}
                       </TableCell>
                     </TableRow>
@@ -423,7 +421,7 @@ export function ImportPage() {
       </Section>
       <SelectionActions selection={selection} count={ticked.length} listRef={tableRef}>
         <BulkCategoryDialog
-          kinds={ticked.map((key) => previewRows[Number(key)]!.type)}
+          kinds={ticked.map((key) => categories.sideOf(categoryRow(Number(key))))}
           onApply={(chosen, close) => {
             categories.assignBulk(
               ticked.map((key) => categoryRow(Number(key))),

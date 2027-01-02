@@ -81,3 +81,25 @@ test('the change is whole percent against the month before, and absent when that
   assert.equal(change(100_000, 100_000), 0);
   assert.equal(change(100_000, 0), null);
 });
+
+test('a month whose refunds covered its spending has no summary, and money back is never the highlight (#253)', () => {
+  assert.equal(summarizeMonth([block([['clothes', -5_000, 0]])]), null);
+  assert.equal(
+    summarizeMonth([
+      block([
+        ['food', 5_000, 0],
+        ['clothes', -5_000, 0],
+      ]),
+    ]),
+    null,
+  );
+  // Clothes rose the most in money, from -900 to -100, but nothing was spent on it.
+  const summary = summarizeMonth([
+    block([
+      ['food', 50_000, 40_000],
+      ['clothes', -10_000, -90_000],
+    ]),
+  ]);
+  assert.deepEqual(summary?.highlight, { kind: 'riser', categoryId: 'food' });
+  assert.equal(monthChangePercent(summary!), null, 'nothing to compare with a month below zero');
+});

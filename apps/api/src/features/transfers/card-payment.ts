@@ -43,6 +43,7 @@ export function cardPayment(db: Db, userId: string, source: ResolvedSource, row:
     transferId: null,
     installmentMonths: null,
     excluded: false,
+    refund: false,
     createdAt: new Date(),
   };
   const [paid, received] = row.type === 'expense' ? [movement, other] : [other, movement];

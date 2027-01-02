@@ -108,7 +108,7 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
     isSettled(before) &&
     isSettled(spending) &&
     isSettled(spendingBefore) &&
-    (reached(summary.data ?? [], currency) || totals.expense > 0);
+    (reached(summary.data ?? [], currency) || totals.expense !== 0);
 
   const figure = (field: keyof typeof totals) => ({
     amount: totals[field],
@@ -125,7 +125,7 @@ function MonthTotals({ month, currentMonth, currency }: { month: string; current
     const average = isCurrent && history.data?.currencies.find((entry) => entry.currency === code)?.total.average;
     return typeof average === 'number' ? m.overview_usual({ amount: formatMoney(average, code) }) : undefined;
   };
-  const others = blocks.filter((entry) => entry.currency !== currency && entry.total > 0);
+  const others = blocks.filter((entry) => entry.currency !== currency && entry.total !== 0);
   // Both reads must be this month's own: one of each month would differ without any installment.
   const hasInstallments = isSettled(summary) && isSettled(spending) && countsInstallments(summary.data ?? [], blocks);
   const isStale = summary.isPlaceholderData || spending.isPlaceholderData;

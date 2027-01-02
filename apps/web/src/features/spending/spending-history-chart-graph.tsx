@@ -39,13 +39,13 @@ export type SpendingHistoryChartProps = {
 /** Past this many bars the amounts above them collide on a phone, so only the current month keeps its own. */
 const LABELLED_BARS = 7;
 
-/** The amount over a bar. Its canvas outline keeps it readable where the average line crosses it. */
-function BarLabel({ x, y, width, value, fontSize, textAnchor }: LabelProps) {
+/** The amount over a bar, or under one of a month with more back than spent. Its canvas outline keeps it readable where the average line crosses it. */
+function BarLabel({ x, y, width, height, value, fontSize, textAnchor }: LabelProps) {
   if (value === undefined || value === null) return null;
   return (
     <text
       x={textAnchor === 'start' ? Number(x) : Number(x) + Number(width) / 2}
-      y={Number(y) - 7}
+      y={Number(height) < 0 ? Number(y) + 16 : Number(y) - 7}
       textAnchor={textAnchor}
       fontSize={fontSize}
       fontFamily="var(--font-mono)"
@@ -91,6 +91,9 @@ export default function SpendingHistoryChartGraph({
     label: !dense || point.month === month ? formatCompact(point.amount, locale) : undefined,
   }));
 
+  const figuresDrawn = [...points.map((point) => point.amount), figures.average ?? 0, budget ?? 0];
+  const hasNegative = Math.min(...figuresDrawn) < 0;
+
   const config = { amount: { label: m.label_expense() } } satisfies ChartConfig;
 
   return (
@@ -132,13 +135,18 @@ export default function SpendingHistoryChartGraph({
           </defs>
           {/* Hidden: the amounts over the bars and the lines give the scale. */}
           {/* Never an empty scale: with only zeros Recharts would float them in the middle. */}
-          <YAxis hide domain={[0, (max: number) => Math.max(max, figures.average ?? 0, budget ?? 0) || 1]} />
+          <YAxis
+            hide
+            domain={[Math.min(0, ...figuresDrawn), Math.max(0, ...figuresDrawn) || (hasNegative ? 0 : 1)]}
+            // Room for the amount under a negative bar, clear of the months.
+            padding={{ bottom: hasNegative ? 20 : 0 }}
+          />
           <XAxis
             dataKey="month"
             interval="preserveEnd"
             minTickGap={2}
             tickLine={false}
-            axisLine={{ stroke: 'var(--line-strong)' }}
+            axisLine={!hasNegative && { stroke: 'var(--line-strong)' }}
             tickMargin={8}
             tick={{ fontSize, fontFamily: 'var(--font-mono)', fill: 'var(--muted-ink)' }}
             tickFormatter={(value) => shortMonth(String(value), locale)}
@@ -167,6 +175,7 @@ export default function SpendingHistoryChartGraph({
           >
             <LabelList dataKey="label" content={BarLabel} fontSize={fontSize} textAnchor={dense ? 'start' : 'middle'} />
           </Bar>
+          {hasNegative && <ReferenceLine y={0} stroke="var(--line-strong)" />}
           {figures.average !== null && (
             <ReferenceLine y={figures.average} stroke="var(--signal)" strokeWidth={1.5} strokeDasharray="4 4" />
           )}

@@ -6,6 +6,7 @@ import { startOfDayIn } from '../../shared/day-range';
 import { AppError, found } from '../../shared/errors';
 import { fromCents } from '../../shared/money';
 import { requireSettings } from '../settings/get-settings';
+import { countedType } from '../transactions/counted-movement';
 import { transaction } from '../transactions/transaction.schema';
 import { expectedIncome } from './expected-income.schema';
 import { canReopen, firstOpenDate, openDatesIn, undoableSkip } from './income-schedule.ts';
@@ -62,13 +63,13 @@ export async function arriveExpectedIncome(
   const match = await loadOpenDate(db, userId, id, input.dueOn);
   const movement = found(
     await db
-      .select({ type: transaction.type, linkedTo: transaction.expectedIncomeId, transferId: transaction.transferId })
+      .select({ type: transaction.type, refund: transaction.refund, transferId: transaction.transferId })
       .from(transaction)
       .where(and(eq(transaction.id, input.transactionId), eq(transaction.userId, userId)))
       .get(),
     'transaction_not_found',
   );
-  if (movement.type !== 'income' || movement.transferId) throw new AppError('invalid_input');
+  if (countedType(movement) !== 'income' || movement.transferId) throw new AppError('invalid_input');
   const linked = await linkArrival(db, userId, input.transactionId, match);
   // The date or the income was taken by another device, or this income already is the arrival of another date.
   if (linked.length === 0) throw new AppError('expected_income_settled', 409);
@@ -163,6 +164,7 @@ export async function listArrivalCandidates(db: Db, userId: string, id: string, 
       and(
         eq(transaction.userId, userId),
         eq(transaction.type, 'income'),
+        eq(transaction.refund, false),
         eq(transaction.currency, income.currency),
         eq(transaction.excluded, false),
         isNull(transaction.cardId),

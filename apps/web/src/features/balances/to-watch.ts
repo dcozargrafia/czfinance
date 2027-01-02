@@ -27,7 +27,9 @@ function averageReason({ amount, average }: Spent, currency: string, usualCents:
   if (average === null) return undefined;
   const averageCents = toCents(average);
   const aboveCents = toCents(amount) - averageCents;
-  const isAbove = aboveCents * 5 > averageCents && isWorthWarning(aboveCents, currency, usualCents);
+  // Money back never spends too much, even when the usual month got more of it.
+  const isAbove =
+    toCents(amount) > 0 && aboveCents * 5 > averageCents && isWorthWarning(aboveCents, currency, usualCents);
   return isAbove ? { kind: 'average', average, above: aboveCents / 100 } : undefined;
 }
 

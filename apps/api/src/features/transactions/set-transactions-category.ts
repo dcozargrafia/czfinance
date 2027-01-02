@@ -4,6 +4,7 @@ import type { Db } from '../../db';
 import { AppError, found } from '../../shared/errors';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
+import { countedTypeSql } from './counted-movement';
 import { TRANSACTION_TYPES, transaction } from './transaction.schema';
 
 /** D1 takes 100 bound parameters per statement: the category, the owner and the type leave 97 ids; 90 keeps margin. */
@@ -12,7 +13,7 @@ const IDS_PER_STATEMENT = 90;
 export const setTransactionsCategoryInput = z
   .object({
     ids: z.array(z.string().min(1)).min(1).max(200),
-    /** The category of the expenses among them, and of the incomes. A kind left out keeps its own. */
+    /** The category of the expenses and refunds among them, and of the incomes. A kind left out keeps its own. */
     expense: z.string().min(1).optional(),
     income: z.string().min(1).optional(),
   })
@@ -46,7 +47,7 @@ export async function setTransactionsCategory(
         .where(
           and(
             eq(transaction.userId, userId),
-            eq(transaction.type, type),
+            eq(countedTypeSql, type),
             isNull(transaction.transferId),
             inArray(transaction.id, ids.slice(index * IDS_PER_STATEMENT, (index + 1) * IDS_PER_STATEMENT)),
           ),

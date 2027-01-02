@@ -9,6 +9,7 @@ import { product } from '../accounts/account.schema';
 import { category } from '../categories/category.schema';
 import type { PushEffects } from '../push/send-push';
 import { requireSettings } from '../settings/get-settings';
+import { countedType } from '../transactions/counted-movement';
 import { bookedCharges, heldCharges } from '../transactions/held-charges';
 import { TITLE_MAX } from '../transactions/create-transaction';
 import {
@@ -33,6 +34,11 @@ export const acceptRowsInput = z.object({
     .record(z.string().min(1), z.string().trim().min(1).max(TITLE_MAX))
     .optional()
     .describe('The title to book a row with, by row id; a row without one keeps the bank text'),
+  refunds: z
+    .array(z.string().min(1))
+    .max(MAX_INBOX_ROWS)
+    .optional()
+    .describe('The rows that are money back from a purchase, by row id: incomes booked in an expense category'),
   bills: z
     .record(z.string().min(1), z.string().min(1).max(200))
     .optional()
@@ -76,11 +82,17 @@ const IDS_PER_STATEMENT = 99;
 
 /**
  * The category chosen for each candidate row, checked before anything is booked: every one must be
- * the user's and of the row's kind. Another user's category gets the same answer as a missing one,
+ * the user's and of the row's kind, which is expense for a refund. Another user's category gets the same answer as a missing one,
  * so the response never tells that it exists. Checked here rather than left to the import, which
  * runs per account and would have booked the first accounts before refusing a later one.
  */
-async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[], chosen: Record<string, string>) {
+async function chosenCategories(
+  db: Db,
+  userId: string,
+  rows: AcceptedCandidate[],
+  chosen: Record<string, string>,
+  refunds: Set<string>,
+) {
   const byRow = new Map(rows.flatMap((row) => (chosen[row.id] ? [[row.id, chosen[row.id]!] as const] : [])));
   const ids = [...new Set(byRow.values())];
   const found = new Map<string, 'income' | 'expense'>();
@@ -96,7 +108,8 @@ async function chosenCategories(db: Db, userId: string, rows: AcceptedCandidate[
     if (!categoryId) continue;
     const kind = found.get(categoryId);
     if (!kind) throw new AppError('category_not_found', 404);
-    if (kind !== row.type) throw new AppError('category_kind_mismatch');
+    if (kind !== countedType({ type: row.type, refund: refunds.has(row.id) }))
+      throw new AppError('category_kind_mismatch');
   }
   return byRow;
 }
@@ -198,7 +211,15 @@ export async function acceptRows(
   const byId = new Map(candidates.map((row) => [row.id, row]));
   // The request's rows that are not the user's pending rows: another user's, or already dealt with.
   for (const id of ids) if (!byId.has(id)) skipped.set(id, 'not_pending');
-  const categoryOf = await chosenCategories(db, userId, candidates, input.categoryIds ?? {});
+  const refunds = new Set(input.refunds);
+  // Refused here, like the categories: the import would refuse it too, after booking the accounts before.
+  if (
+    candidates.some(
+      ({ id, type }) => refunds.has(id) && (type !== 'income' || input.bills?.[id] || input.transfers?.[id]),
+    )
+  )
+    throw new AppError('invalid_input');
+  const categoryOf = await chosenCategories(db, userId, candidates, input.categoryIds ?? {}, refunds);
 
   const byProduct = new Map<string, AcceptedCandidate[]>();
   for (const row of candidates) {
@@ -221,6 +242,7 @@ export async function acceptRows(
       description: row.description ?? undefined,
       externalId: row.externalId,
       categoryId: categoryOf.get(row.id),
+      refund: refunds.has(row.id),
       bill: input.bills?.[row.id],
       transfer: input.transfers?.[row.id],
     })),

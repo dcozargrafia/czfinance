@@ -4,6 +4,7 @@ import { ExplainedAction, SelectionActions, SelectionMore } from '#/shared/ui/se
 import { Button } from '@dqfinance/ui/button';
 import { BulkCategoryDialog } from './category-pick';
 import { ConvertToTransferDialog } from './convert-to-transfer-dialog';
+import { countedSide } from './counted-side';
 import { mergeProblem, type MergeProblem } from './convertible';
 import { useSetTransactionsCategory, useSetTransactionsExcluded, type Transaction } from './transactions-api';
 import type { SelectionMode } from './use-selection-mode';
@@ -101,7 +102,7 @@ export function TransactionsSelection({
       </SelectionMore>
       <BulkCategoryDialog
         disabled={isEmpty}
-        kinds={own.map((transaction) => transaction.type)}
+        kinds={own.map(countedSide)}
         note={own.length < picked.length ? m.category_change_transfer() : undefined}
         isPending={setCategory.isPending}
         error={setCategory.error?.message}

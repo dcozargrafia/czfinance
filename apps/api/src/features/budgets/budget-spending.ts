@@ -3,7 +3,8 @@ import type { Db } from '../../db';
 import { todayIn } from '../../shared/dates';
 import { startOfDayIn } from '../../shared/day-range.ts';
 import { card } from '../accounts/account.schema';
-import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
+import { cardProduct, movementCurrency } from '../transactions/card-currency';
+import { countedAmount, isSpending } from '../transactions/counted-movement';
 import { monthOf, monthsBetween, shareInMonth } from '../transactions/installments';
 import { transaction } from '../transactions/transaction.schema';
 import { budget } from './budget.schema';
@@ -28,7 +29,7 @@ export async function spentThisMonth(db: Db, userId: string, timezone: string, c
   const lookbackStart = new Date(Date.UTC(year - 2, month - 1, 1)).toISOString().slice(0, 10);
   // The expenses of the month itself, plus every spread expense that still owes this month a share:
   // a purchase of 600,000 over six months weighs 100,000 on each of those months. A foreign card
-  // charge counts its value in the card's currency, the same one its debt sits in.
+  // charge counts its value in the card's currency, the same one its debt sits in. A refund takes away.
   const matchingBudget = and(
     eq(budget.userId, userId),
     eq(budget.categoryId, transaction.categoryId),
@@ -37,13 +38,12 @@ export async function spentThisMonth(db: Db, userId: string, timezone: string, c
   );
   const expenseBeforeMonthEnd = and(
     eq(transaction.userId, userId),
-    eq(transaction.type, 'expense'),
-    eq(transaction.excluded, false),
+    isSpending,
     lt(transaction.occurredAt, startOfDayIn(timezone, nextMonthStart)),
   );
   const [ordinary, installments] = await Promise.all([
     db
-      .select({ categoryId: budget.categoryId, currency: budget.currency, cents: sum(movementAmount) })
+      .select({ categoryId: budget.categoryId, currency: budget.currency, cents: sum(countedAmount) })
       .from(transaction)
       .leftJoin(card, eq(card.id, transaction.cardId))
       .leftJoin(cardProduct, eq(cardProduct.id, card.productId))
@@ -60,7 +60,7 @@ export async function spentThisMonth(db: Db, userId: string, timezone: string, c
       .select({
         categoryId: budget.categoryId,
         currency: budget.currency,
-        amountCents: movementAmount,
+        amountCents: countedAmount,
         months: transaction.installmentMonths,
         occurredAt: transaction.occurredAt,
       })

@@ -290,4 +290,20 @@ describe('calendar page', () => {
       expect(scrollBy).not.toHaveBeenCalled();
     });
   });
+
+  it('shows a day with more back than spent, as spending below zero and not as income (#253)', async () => {
+    respond('settings.$get', { settings: { primaryCurrency: 'EUR' } });
+    respond('calendar.$get', { days: [{ day: today(), currency: 'EUR', spent: -30, received: 0 }], due: [] });
+    respond('spending.by-category.$get', spendingOf(-30));
+    respond('transactions.$get', []);
+    respond('spending.forecast.$get', FORECAST);
+    renderPage();
+
+    const cell = await screen.findByRole('button', {
+      name: `${formatDay(today())}, ${m.overview_spent()} ${formatMoney(-30, 'EUR')}`,
+    });
+    expect(cell.textContent).toContain('+30');
+    expect(cell.querySelector('.text-income, .bg-income')).toBeNull();
+    await waitFor(() => expect(figure(m.overview_spent())).toBe(formatMoney(-30, 'EUR')));
+  });
 });

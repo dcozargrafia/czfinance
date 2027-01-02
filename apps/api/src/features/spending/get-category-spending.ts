@@ -8,7 +8,8 @@ import { card } from '../accounts/account.schema';
 import { categoryName } from '../categories/category-display';
 import { category } from '../categories/category.schema';
 import { requireSettings } from '../settings/get-settings';
-import { cardProduct, movementAmount, movementCurrency } from '../transactions/card-currency';
+import { cardProduct, movementCurrency } from '../transactions/card-currency';
+import { countedAmount } from '../transactions/counted-movement';
 import { monthOf } from '../transactions/installments';
 import { mayWeighOnMonths } from '../transactions/spent-month';
 import { transaction } from '../transactions/transaction.schema';
@@ -23,7 +24,7 @@ export const getCategorySpendingInput = z.object({
 });
 
 /**
- * The expenses that may weigh on a month and the `earlierMonths` before it, on the user's clock. The
+ * The expenses and refunds that may weigh on a month and the `earlierMonths` before it, on the user's clock. The
  * query is returned unawaited, so a caller can batch it.
  */
 export const monthExpenseRows = (db: Db, userId: string, timeZone: string, month: string, earlierMonths = 1) =>
@@ -31,7 +32,7 @@ export const monthExpenseRows = (db: Db, userId: string, timeZone: string, month
     .select({
       categoryId: transaction.categoryId,
       currency: movementCurrency,
-      amountCents: movementAmount,
+      amountCents: countedAmount,
       installmentMonths: transaction.installmentMonths,
       occurredAt: transaction.occurredAt,
     })
@@ -50,7 +51,7 @@ export const categoryExpenses = (
 /**
  * What the expenses of a calendar month went to, per currency and category, with the month before
  * beside each figure. Every account counts, savings ones included: an expense paid from savings is
- * still money spent. Transfers and balance adjustments are never expenses (D3).
+ * still money spent. A refund lowers its category in the month it arrives, even below zero. Transfers and balance adjustments are never expenses (D3).
  */
 export async function getCategorySpending(
   db: Db,

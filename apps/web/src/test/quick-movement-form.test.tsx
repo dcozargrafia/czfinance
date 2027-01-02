@@ -127,6 +127,7 @@ const movement = (over: Partial<Transaction> = {}): Transaction => ({
   bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
+  refund: false,
   ...over,
 });
 
@@ -305,5 +306,52 @@ describe('the quick new-movement form', () => {
     expect(document.querySelector('details')).toBeNull();
     expect(categorySelect().value).toBe('c1');
     expect(calls.some((entry) => entry.path.endsWith('transactions.$get'))).toBe(false);
+  });
+
+  /** Each kind has its own categories, as the API answers them. */
+  function respondForRefund() {
+    respondForForm({ p1: [inCategory('c2')] });
+    respond(
+      'categories.$get',
+      [{ ...CATEGORIES[0]!, id: 'pay', kind: 'income' }],
+      (args) => (args[0] as { query: { kind?: string } }).query.kind === 'income',
+    );
+  }
+  const refundToggle = () => screen.queryByLabelText(m.transactions_refund_toggle()) as HTMLInputElement | null;
+
+  it('records an income as a refund in an expense category (#253)', async () => {
+    localStorage.setItem(lastSourceStorageKey('u1', 'income'), 'product:p1');
+    respondForRefund();
+    wrap(<TransactionForm close={() => {}} fixedType="income" />);
+
+    await waitFor(() => expect(categorySelect().value).toBe('pay'));
+    expect(refundToggle()!.checked).toBe(false);
+    fireEvent.click(refundToggle()!);
+    await waitFor(() => expect([...categorySelect().options].map((option) => option.value)).toContain('c3'));
+    fireEvent.change(categorySelect(), { target: { value: 'c3' } });
+    fireEvent.change(screen.getByLabelText(m.label_amount()), { target: { value: '30' } });
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    tapSave();
+
+    await waitFor(() => expect(posted()).toBeTruthy());
+    expect(posted()).toMatchObject({ type: 'income', refund: true, categoryId: 'c3' });
+  });
+
+  it('offers the mark only to an income, and sends it off for the rest (#253)', async () => {
+    localStorage.setItem(lastSourceStorageKey('u1', 'expense'), 'product:p1');
+    respondForRefund();
+    wrap(<TransactionForm close={() => {}} />);
+    await waitFor(() => expect(categorySelect().value).toBe('c2'));
+    expect(refundToggle()).toBeNull();
+    fireEvent.change(screen.getByLabelText(m.label_amount()), { target: { value: '5' } });
+    tapSave();
+    await waitFor(() => expect(posted()).toMatchObject({ type: 'expense', refund: false }));
+  });
+
+  it('opens a refund with its mark and its expense category (#253)', async () => {
+    respondForRefund();
+    wrap(<TransactionForm close={() => {}} transaction={movement({ type: 'income', refund: true })} />);
+    await waitFor(() => expect(categorySelect().value).toBe('c1'));
+    expect(refundToggle()!.checked).toBe(true);
   });
 });

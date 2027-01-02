@@ -35,6 +35,7 @@ export const convertedMovement = z.object({
   installmentMonths: z.number().int().nullable(),
   // A snapshot written before the flag existed read the movement as counted.
   excluded: z.boolean().default(false),
+  refund: z.boolean().default(false),
   occurredAt: z.number().int(),
   externalId: z.string().nullable(),
   createdAt: z.number().int(),
@@ -71,6 +72,7 @@ export function toConvertedMovement(row: MovementRow): ConvertedMovement {
     description: row.description,
     installmentMonths: row.installmentMonths,
     excluded: row.excluded,
+    refund: row.refund,
     occurredAt: row.occurredAt.getTime(),
     externalId: row.externalId,
     createdAt: row.createdAt.getTime(),
@@ -104,6 +106,7 @@ export function restoredRows(snapshot: ConvertedFrom, userId: string): (typeof t
     description: m.description,
     installmentMonths: m.installmentMonths,
     excluded: m.excluded,
+    refund: m.refund,
     occurredAt: new Date(m.occurredAt),
     externalId: m.externalId,
     createdAt: new Date(m.createdAt),

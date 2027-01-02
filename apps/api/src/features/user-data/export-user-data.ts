@@ -186,6 +186,7 @@ const projections: Record<string, Projection> = {
         description: transaction.description,
         installmentMonths: transaction.installmentMonths,
         excluded: transaction.excluded,
+        refund: transaction.refund,
         occurredAt: transaction.occurredAt,
         externalId: transaction.externalId,
         createdAt: transaction.createdAt,

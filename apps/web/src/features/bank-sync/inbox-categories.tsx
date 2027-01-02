@@ -8,6 +8,7 @@ import { SelectionTick } from '#/shared/ui/selection-actions';
 import { Badge } from '@dqfinance/ui/badge';
 import { TitleField, type TitleCandidate, type TitlePick } from '#/features/transactions/title-pick';
 import { CategoryField, useCategoryPick, type CategoryRow } from '#/features/transactions/category-pick';
+import { amountTone, movementLabel } from '#/features/transactions/counted-side';
 import { MatchField, type MatchPick } from '#/features/transactions/match-pick';
 import type { InboxRow } from './inbox-api';
 
@@ -54,7 +55,9 @@ export function useInboxCategories() {
     }
     return Object.keys(categoryIds).length > 0 ? categoryIds : undefined;
   };
-  return { pick, categoriesOf: pick.categoriesOf, categoryOf, assignBulk, categoryIdsFor };
+  const isRefund = (row: InboxRow) => pick.isRefund(categoryRow(row));
+  const sideOf = (row: InboxRow) => pick.sideOf(categoryRow(row));
+  return { pick, categoriesOf: pick.categoriesOf, categoryOf, assignBulk, categoryIdsFor, isRefund, sideOf };
 }
 
 export type InboxCategories = ReturnType<typeof useInboxCategories>;
@@ -78,6 +81,7 @@ export function InboxMovement({
   const title = titleOf(row);
   // A charge that is a bill takes the bill's name and category, and a transfer has none: neither field.
   const editable = categorizable(row) && !matches.matchOf(row.id);
+  const movement = { type: row.type, refund: editable && categories.isRefund(row) };
   return (
     <li ref={rowRef} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-4">
       <SelectionTick
@@ -126,14 +130,8 @@ export function InboxMovement({
           </div>
         )}
       </div>
-      <p
-        className={
-          row.type === 'income'
-            ? 'text-right font-medium text-income tabular-nums'
-            : 'text-right font-medium tabular-nums'
-        }
-      >
-        <span className="sr-only">{row.type === 'income' ? m.label_income() : m.label_expense()}: </span>
+      <p className={`text-right font-medium tabular-nums ${amountTone(movement)}`}>
+        <span className="sr-only">{movementLabel(movement)}: </span>
         {formatSignedAmount(row.type, row.amountCents / 100, row.currency)}
       </p>
     </li>
@@ -147,13 +145,15 @@ export function InboxMovement({
 export function InboxBulkCategories({ rows, categories }: { rows: InboxRow[]; categories: InboxCategories }) {
   if (rows.length === 0) return null;
   const sharedCategory = (kind: InboxRow['type']) => {
-    const chosen = new Set(rows.filter((row) => row.type === kind).map((row) => categories.categoryOf(row)));
+    const chosen = new Set(
+      rows.filter((row) => categories.sideOf(row) === kind).map((row) => categories.categoryOf(row)),
+    );
     return chosen.size === 1 ? [...chosen][0]! : '';
   };
   return (
     <div className="grid gap-5">
       {(['expense', 'income'] as const).map((kind) =>
-        rows.some((row) => row.type === kind) ? (
+        rows.some((row) => categories.sideOf(row) === kind) ? (
           <div key={kind} className="grid gap-1">
             <label htmlFor={`inbox-bulk-${kind}`} className="label-mono text-muted-foreground">
               {kind === 'expense' ? m.inbox_bulk_expense_label() : m.inbox_bulk_income_label()}

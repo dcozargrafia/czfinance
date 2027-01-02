@@ -52,12 +52,13 @@ export async function editableTransaction(db: Db, userId: string, id: string) {
 type Values = Awaited<ReturnType<typeof transactionValues>>;
 
 /** What a closed account still lets change: nothing here moves its balance (design D17). */
-const labelsOf = ({ categoryId, title, description, installmentMonths, excluded }: Values) => ({
+const labelsOf = ({ categoryId, title, description, installmentMonths, excluded, refund }: Values) => ({
   categoryId,
   title,
   description,
   installmentMonths,
   excluded,
+  refund,
 });
 
 /** Whether an edit changes a balance, or the day it changed. */
@@ -92,6 +93,7 @@ export async function updateTransaction(
       description: existing.description ?? undefined,
       installmentMonths: existing.installmentMonths ?? undefined,
       excluded: existing.excluded,
+      refund: existing.refund,
       occurredAt: existing.occurredAt.toISOString(),
     },
     input,
@@ -108,7 +110,12 @@ export async function updateTransaction(
       )[1]
     : await db.update(transaction).set(labelsOf(values)).where(owned).returning();
   const updated = toTransactionView(row!);
-  // Only the category it ends in can have crossed a threshold: the one it left spent less.
-  if (updated.type === 'expense' && !updated.excluded) await effects?.checkBudgets([updated.categoryId]);
+  // The category an expense ends in can have crossed a threshold; the one it left spent less. A refund is
+  // the other way round: the category it lowered can spend more without it, or with a smaller one.
+  const risen = [
+    ...(updated.type === 'expense' && !updated.excluded ? [updated.categoryId] : []),
+    ...(existing.refund && !existing.excluded ? [existing.categoryId] : []),
+  ];
+  if (risen.length) await effects?.checkBudgets(risen);
   return updated;
 }

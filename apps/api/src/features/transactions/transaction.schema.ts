@@ -53,6 +53,9 @@ export const transaction = sqliteTable(
     installmentMonths: integer('installment_months'),
     // Kept out of income and expense reports; the balance or debt still moves (design D3).
     excluded: integer('excluded', { mode: 'boolean' }).notNull().default(false),
+    // Money back from a purchase: an income for the balance, less spending in its expense category for
+    // the reports (`counted-movement.ts`). Only an income can be one, and it is never spread over months.
+    refund: integer('refund', { mode: 'boolean' }).notNull().default(false),
     occurredAt: timestamp('occurred_at').notNull(),
     // The bank's own movement id, for the movements that came from a sync; null for the rest.
     externalId: text('external_id'),

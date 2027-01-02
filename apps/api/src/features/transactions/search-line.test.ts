@@ -14,6 +14,7 @@ const row = (over: Partial<SearchRow> = {}): SearchRow => ({
   description: null,
   occurredAt: '2026-10-18T13:20:00.000Z',
   excluded: false,
+  refund: false,
   ...over,
 });
 

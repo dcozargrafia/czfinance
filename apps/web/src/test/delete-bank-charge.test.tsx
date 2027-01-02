@@ -23,6 +23,7 @@ const MOVEMENT: Transaction = {
   description: null,
   installmentMonths: null,
   excluded: false,
+  refund: false,
   transferId: null,
   recurringExpenseId: null,
   reopensDueOn: null,

@@ -55,6 +55,7 @@ const movement = (id: string, over: Partial<Transaction> = {}): Transaction => (
   bankCharge: null,
   occurredAt: '2026-12-01T10:00:00.000Z',
   excluded: false,
+  refund: false,
   ...over,
 });
 
@@ -139,5 +140,14 @@ describe('changing the category of the ticked movements (#175)', () => {
     fireEvent.click(apply());
     expect((await screen.findByRole('alert')).textContent).toBe('Category not found');
     expect(screen.getByLabelText(m.inbox_bulk_expense())).toBeTruthy();
+  });
+
+  it('offers a ticked refund the expense categories (#253)', async () => {
+    respond('transactions.category.$post', { updated: 1 });
+    await openDialog([movement('back', { type: 'income', refund: true })]);
+    expect(screen.queryByLabelText(m.inbox_bulk_income())).toBeNull();
+    await choose(m.inbox_bulk_expense(), 'Food', 'food');
+    fireEvent.click(apply());
+    await waitFor(() => expect(sent()).toEqual([{ json: { ids: ['back'], expense: 'food' } }]));
   });
 });
