@@ -14,6 +14,7 @@ const current: CreateTransactionInput = {
   description: 'Lunch with the team',
   installmentMonths: undefined,
   excluded: false,
+  refund: false,
   occurredAt: '2026-10-18T17:00:00.000Z',
 };
 

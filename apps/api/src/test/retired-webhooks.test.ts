@@ -51,7 +51,8 @@ const read = (sqlite: DatabaseSync) =>
     sqlite
       .prepare(`SELECT * FROM ${table} ORDER BY 1`)
       .all()
-      .map(({ notified_on: _dropped, ...row }) => row),
+      // `refund` came with a later migration, so the rows read before do not have it.
+      .map(({ notified_on: _dropped, refund: _later, ...row }) => row),
   );
 
 test('dropping the webhooks loses no row or link, and the daily run pushes only the payment no device heard of (#299)', async (t) => {

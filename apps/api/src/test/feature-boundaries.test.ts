@@ -59,6 +59,7 @@ const ALLOWED_BACKWARD_EDGES = new Set([
   'categories/merge-categories.ts -> recurring-expenses/recurring-expense.schema',
   'categories/merge-categories.ts -> transactions/transaction.schema',
   'categories/merge-categories.ts -> transfers/transfer.schema',
+  'expected-incomes/answer-expected-income.ts -> transactions/counted-movement',
   'expected-incomes/answer-expected-income.ts -> transactions/transaction.schema',
   'expected-incomes/income-match.ts -> recurring-expenses/similar-amount',
   'expected-incomes/income-match.ts -> transactions/named-in',
