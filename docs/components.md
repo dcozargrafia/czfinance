@@ -49,7 +49,7 @@ Checklist for every added component:
 - No `rounded-*`; `rounded-full` only for dots. The square comes from the tokens' `--radius` (0), which every `--radius-*` reads.
 - No `shadow-*`.
 - No `ring-*` focus styles and no `outline-none`: focus is the global 1px `signal` outline with a 4px offset (the package's `styles.css`) plus the amount field's bottom line.
-- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`. Both themes come from the tokens, except `income` and `expense`, which are the app's own in `apps/web/src/styles.css` (a component of `packages/ui` never uses them), so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
+- Colors only by token: `ink`, `soft`, `muted-foreground`, `faint`, `canvas`, `raised`, `surface`, `line`, `line-strong`, `signal`, `income`, `destructive`, `warning`. Both themes come from the tokens, except `income` and `expense`, which are the app's own in `apps/web/src/styles.css` (a component of `packages/ui` never uses them), so the same class works in light and dark; a `dark:` variant is a bug, and so is a raw hex.
 - The cut (`btn-cut`) reads the tokens' `--cut` scale: a component sets `--cut` on itself, never a number.
 - Form labels, metadata and the `■ 0X` section markers are `label-mono`; a section's label is `type-heading` in `ink`; weights stay 400 or 500.
 - Lists stay hairline rows (`rowsClass`), not a box per item.
@@ -65,8 +65,9 @@ Checklist for every added component:
 | `Select`, `Combobox`, `Autocomplete` | The trigger or input looks like `Input`; the list is a `raised` hairline panel under it, as wide as it, with `soft` rows marked as every [open list](#states) when highlighted, a check on the chosen one, and `label-mono` group labels. `Select` (Radix) for short fixed lists; `CodeCombobox` (Base UI) to search long `{ code, label }` lists like countries and currencies; `Autocomplete` for free text with suggestions, like a bank's name. A select's "None" is the item `""` plus the same text as placeholder. No native `<select>` or `<datalist>`: Windows paints their lists with the system theme. |
 | `Label`, `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `FieldGroup` | Forms are `FieldGroup` + `Field`: mono label above, control, description or error below. Validation sets `data-invalid` on the field and `aria-invalid` on the control; errors are `role="alert"`. |
 | `ToggleGroup` | Square mono chips with a hairline frame; the chosen one is inverted (`bg-ink text-canvas`). Expense/income, periods, filters. A single-select group never empties: the empty value of a second click is dropped. |
-| `Badge` | Mono tag with a hairline border: product type, currency, in transit. |
-| `Counter` | How many things wait: a figure in `canvas` on a square `ink` fill, `99+` past 99, never `signal`. Its `label` is required and is what a screen reader hears instead of the figure, so it says what is counted ("3 to review"). It sits in a row or, with `absolute` from its `className`, on an icon's corner. A count is not a state: a state is a `Badge` or text. |
+| `Badge` | Mono tag with a hairline border: product type, currency, frequency, role. A state is a `Status`, never a tag. |
+| `Counter` | How many things wait: a figure in `canvas` on a square `ink` fill, `99+` past 99, never `signal`. Its `label` is required and is what a screen reader hears instead of the figure, so it says what is counted ("3 to review"). It sits in a row or, with `absolute` from its `className`, on an icon's corner. A count is not a state: a state is a `Status`. |
+| `Status` | The state of a thing inside a row: its text in `label-mono` and the mark of its `kind`, with no border. `on` (a full `StatusDot`), `pending` (a hollow one), `off` (only the text), `warning` and `error` (an `aria-hidden` icon, with the text in `warning` or `destructive`). Which state takes which kind: [States of the data](#states-of-the-data). |
 | `StatusDot` | The mark of a state, round and `--status-size` across, right before the text that names it: full in `ink` for what is in force or happening now, hollow with a 1px `muted-foreground` border (`pending`) for what has not happened yet. What is over is only its text, and a problem is an icon and text, so neither has a dot. Never `signal` or green, and it never moves. It is `aria-hidden`: the text says the state. |
 | `Card` | Only for raised surfaces: the auth and consent panels. |
 | `Dialog`, `DialogPanel`, `AlertDialog` | Bottom sheet on mobile, centered square panel from `sm`. Overlay `canvas` at 90 %, no blur. `AlertDialog` confirms what runs immediately, like deleting a recurring expense. |
@@ -98,3 +99,19 @@ submenu, checkbox and radio rows) turns `surface` and `ink` and gets a 1px `sign
 edge (`-outline-offset-1`), from the keyboard and the pointer alike. The background alone is not enough:
 `surface` on `raised` is 1.15:1 in light and 1.06:1 in dark. The outline goes inside because the panel
 clips whatever leaves the row. A destructive row keeps its `destructive` text.
+
+## States of the data
+
+The same state looks the same on every screen. Each one is a `Status`, with the kind its row gives it:
+
+| Kind | States |
+| --- | --- |
+| `on` | A connected bank, a synced account, an active invite, a transfer in transit |
+| `pending` | A bank the app waits for, an account before its first sync, a payment to make, an expected income |
+| `off` | An invite used up, expired or revoked; a blocked user, because an administrator did it on purpose; an inactive recurring item |
+| `warning` | An expired bank connection, a late income, a card payment whose statement is missing |
+| `error` | A bank connection that did not finish |
+
+A bank account nobody linked says so in text only: nothing is waiting. A warning on its own, outside a
+row, is an icon and text with a `warning` border on `card` and square corners, like the invite whose
+email could not be sent: the cut is for what is pressed.

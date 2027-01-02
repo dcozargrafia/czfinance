@@ -59,6 +59,7 @@ Two themes with one palette of roles. Use the tokens by name (`bg-canvas`, `text
 | `line-control` (= `input`) | The boundary of a form control, held to 3:1 (WCAG 1.4.11) |
 | `signal` (= `ring`) | The section LED (the square before section labels), the active tab mark, focus, hover of the primary button. Slate, from the cozar mark |
 | `destructive` | Errors only |
+| `warning` | What the reader should know while the work carries on, always with an icon and text. Which state takes which mark: [components.md](./components.md#states-of-the-data) |
 
 Two tokens are the app's own and live in `apps/web/src/styles.css`, because the system knows nothing of money:
 
