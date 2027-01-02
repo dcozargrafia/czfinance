@@ -42,6 +42,7 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
     .select({
       id: transaction.id,
       type: transaction.type,
+      refund: transaction.refund,
       amountCents: transaction.amountCents,
       currency: transaction.currency,
       occurredAt: transaction.occurredAt,
@@ -93,7 +94,8 @@ export async function exportMovementsCsv(db: Db, userId: string, locale: Locale)
   const rows: string[][] = transactions.map((t) => [
     todayIn(timezone, t.occurredAt),
     'transaction',
-    t.type,
+    // Its own word, so a sheet that adds up the incomes leaves it out.
+    t.refund ? 'refund' : t.type,
     String(fromCents(t.amountCents)),
     t.currency,
     t.productName ?? t.walletName ?? t.cardName ?? '',

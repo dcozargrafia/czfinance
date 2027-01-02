@@ -6,7 +6,7 @@
 
 import { monthsBetween, shareInMonth } from '../transactions/installments.ts';
 
-/** One expense as the breakdown reads it; `month` is its calendar month on the user's clock. */
+/** One expense as the breakdown reads it, or a refund, whose amount is negative; `month` is its calendar month on the user's clock. */
 export type CategoryExpense = {
   categoryId: string;
   currency: string;
@@ -40,7 +40,7 @@ export const byPrimaryCurrency =
 /**
  * The month's spending per currency, the primary currency first and the rest alphabetically. A
  * currency or a category that spent nothing in the month is left out, even when it spent the month
- * before: the page answers where this month's money went.
+ * before: the page answers where this month's money went. One that got back more than it spent stays, below zero.
  */
 export function categorySpending(
   expenses: CategoryExpense[],
@@ -82,9 +82,9 @@ export function categorySpending(
         currency,
         totalCents: rows.reduce((sum, row) => sum + row.amountCents, 0),
         previousTotalCents: rows.reduce((sum, row) => sum + row.previousAmountCents, 0),
-        categories: rows.filter((row) => row.amountCents > 0).sort((a, b) => b.amountCents - a.amountCents),
+        categories: rows.filter((row) => row.amountCents !== 0).sort((a, b) => b.amountCents - a.amountCents),
       };
     })
-    .filter((block) => block.totalCents > 0)
+    .filter((block) => block.categories.length > 0)
     .sort(byPrimaryCurrency(primaryCurrency));
 }

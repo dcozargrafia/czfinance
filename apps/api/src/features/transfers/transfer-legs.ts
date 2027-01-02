@@ -194,6 +194,8 @@ export function cardPaymentsQuery(
         isNull(transaction.transferId),
         isNull(transaction.recurringExpenseId),
         isNull(transaction.installmentMonths),
+        // The user already said it is not a payment.
+        eq(transaction.refund, false),
         gte(transaction.occurredAt, start),
         lt(transaction.occurredAt, end),
         sql`${transaction.amountCents} in (select value from json_each(${JSON.stringify(amounts)}))`,

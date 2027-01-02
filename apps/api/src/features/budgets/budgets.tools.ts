@@ -9,7 +9,7 @@ export const budgetTools = [
   toolDefinition({
     name: 'list_budgets',
     description:
-      "List the user's category budgets with what each one has spent this month and what is left of it. `limit` is the amount of the budget.",
+      "List the user's category budgets with what each one has spent this month less its refunds, and what is left of it. `limit` is the amount of the budget.",
     inputSchema: z.object({}),
     metadata: { annotations: { readOnlyHint: true } },
   }).server<McpContext>(async (_input, ctx) => ({ budgets: await listBudgets(ctx.context.db, ctx.context.userId) })),

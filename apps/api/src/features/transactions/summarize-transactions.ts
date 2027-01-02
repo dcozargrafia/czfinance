@@ -3,7 +3,8 @@ import type { Db } from '../../db';
 import { fromCents } from '../../shared/money';
 import type { Locale } from '../../shared/locale';
 import { card } from '../accounts/account.schema';
-import { cardProduct, movementAmount, movementCurrency } from './card-currency';
+import { cardProduct, movementCurrency } from './card-currency';
+import { countedAmount, countedTypeSql } from './counted-movement';
 import { category } from '../categories/category.schema';
 import { requireSettings } from '../settings/get-settings';
 import { listTransactionsInput, transactionFilters } from './list-transactions';
@@ -13,7 +14,8 @@ export const summarizeTransactionsInput = listTransactionsInput.omit({ limit: tr
 
 /**
  * Income and expense totals per currency for the same filters as the list, summed in SQL so no
- * page limit cuts them short. A foreign card charge counts in the card's currency, like its debt.
+ * page limit cuts them short. A foreign card charge counts in the card's currency, like its debt,
+ * and a refund lowers the expense total, which can go below zero.
  */
 export async function summarizeTransactions(
   db: Db,
@@ -25,9 +27,9 @@ export async function summarizeTransactions(
   const { timezone } = await requireSettings(db, userId);
   const rows = await db
     .select({
-      type: transaction.type,
+      type: countedTypeSql,
       currency,
-      cents: sql<number>`sum(${movementAmount})`,
+      cents: sql<number>`sum(${countedAmount})`,
     })
     .from(transaction)
     .leftJoin(card, eq(card.id, transaction.cardId))
@@ -35,7 +37,7 @@ export async function summarizeTransactions(
     // The search matches the category name, so the summary needs it too.
     .leftJoin(category, eq(category.id, transaction.categoryId))
     .where(and(transactionFilters(userId, input, timezone, locale), eq(transaction.excluded, false)))
-    .groupBy(transaction.type, currency);
+    .groupBy(countedTypeSql, currency);
 
   return rows.map((row) => ({ type: row.type, currency: row.currency, amount: fromCents(Number(row.cents)) }));
 }

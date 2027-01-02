@@ -11,6 +11,7 @@ import { expectedIncome } from '../expected-incomes/expected-income.schema';
 import { recurringExpense } from '../recurring-expenses/recurring-expense.schema';
 import { reopenTransferDueDate } from '../recurring-transfers/reopen-due-date';
 import { recurringTransfer } from '../recurring-transfers/recurring-transfer.schema';
+import { countedType } from '../transactions/counted-movement';
 import { transaction } from '../transactions/transaction.schema';
 import { isRecordedElsewhere } from './bank-charges';
 import { parseConvertedFrom, restoredRows } from './converted-movements';
@@ -68,7 +69,7 @@ async function withLiveCategories(db: Db, userId: string, rows: RestoredRow[]) {
   const liveIds = new Set(live.map((row) => row.id));
   const restored: { row: RestoredRow; fallback: FallbackCategory | null }[] = [];
   for (const row of rows) {
-    const fallback = liveIds.has(row.categoryId) ? null : FALLBACK_CATEGORY[row.type];
+    const fallback = liveIds.has(row.categoryId) ? null : FALLBACK_CATEGORY[countedType(row)];
     const categoryId = fallback ? await systemCategoryId(db, userId, fallback) : row.categoryId;
     restored.push({ row: { ...row, categoryId }, fallback });
   }

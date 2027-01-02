@@ -7,6 +7,7 @@ import { fromCents } from '../../shared/money';
 import { categoryName } from '../categories/category-display';
 import { category } from '../categories/category.schema';
 import { requireSettings } from '../settings/get-settings';
+import { isSpending } from '../transactions/counted-movement';
 import { monthOf } from '../transactions/installments';
 import { transaction } from '../transactions/transaction.schema';
 import { categoryExpenses, monthExpenseRows } from './get-category-spending';
@@ -22,12 +23,12 @@ export const getSpendingHistoryInput = z.object({
     .describe('How many complete months before the current one to compare with. Defaults to 3'),
 });
 
-/** The user's first expense, whatever its age: the months before it are not months of zero spending. */
+/** The user's first expense or refund, whatever its age: the months before it are not months of zero spending. */
 const firstExpense = (db: Db, userId: string) =>
   db
     .select({ occurredAt: transaction.occurredAt })
     .from(transaction)
-    .where(and(eq(transaction.userId, userId), eq(transaction.type, 'expense'), eq(transaction.excluded, false)))
+    .where(and(eq(transaction.userId, userId), isSpending))
     .orderBy(asc(transaction.occurredAt))
     .limit(1);
 

@@ -50,7 +50,9 @@ export async function getForecast(db: Db, userId: string, now = new Date()) {
   // The pace is read on every request: a stored one would need a refresh on every write path (D1).
   // Only everyday money that left the accounts counts. A fixed bill is projected on its own dates,
   // and a credit card weighs through its statement (D16). A purchase spread for budgeting counts
-  // whole, in the week it was paid: that is when the money left.
+  // whole, in the week it was paid: that is when the money left. A refund does not lower it, unlike every
+  // other spending figure: the median already ignores a large purchase, so its refund would only make it
+  // too low.
   const everydayQuery = db
     .select({ amountCents: transaction.amountCents, occurredAt: transaction.occurredAt })
     .from(transaction)

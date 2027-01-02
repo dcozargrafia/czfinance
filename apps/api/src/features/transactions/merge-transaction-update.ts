@@ -18,8 +18,11 @@ export function mergeTransactionUpdate(
   patch: TransactionPatch,
 ): CreateTransactionInput {
   const sourceGiven = patch.source !== undefined;
+  const type = patch.type ?? current.type;
+  // An expense is never a refund, so an edit that only names the type takes the mark away.
+  const refund = patch.refund ?? (type === 'income' && current.refund);
   return {
-    type: patch.type ?? current.type,
+    type,
     amount: patch.amount ?? current.amount,
     source: patch.source ?? current.source,
     currency: patch.currency ?? (sourceGiven ? undefined : current.currency),
@@ -28,8 +31,11 @@ export function mergeTransactionUpdate(
     title: patch.title === null ? undefined : (patch.title ?? current.title),
     description: patch.description === null ? undefined : (patch.description ?? current.description),
     installmentMonths:
-      patch.installmentMonths === null ? undefined : (patch.installmentMonths ?? current.installmentMonths),
+      patch.installmentMonths === null
+        ? undefined
+        : (patch.installmentMonths ?? (refund ? undefined : current.installmentMonths)),
     excluded: patch.excluded ?? current.excluded,
+    refund,
     occurredAt: patch.occurredAt ?? current.occurredAt,
   };
 }

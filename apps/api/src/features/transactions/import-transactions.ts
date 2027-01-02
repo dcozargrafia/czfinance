@@ -1,4 +1,3 @@
-import { and, eq, inArray } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { z } from 'zod';
 import type { Db } from '../../db';
@@ -8,8 +7,6 @@ import type { Locale } from '../../shared/locale';
 import { moneyAmount, toCents } from '../../shared/money';
 import { assertSourceOpen, openSourcesGuard } from '../accounts/open-guard';
 import { resolveSource, sourceColumns, sourceRef } from '../accounts/source';
-import { category } from '../categories/category.schema';
-import { categoryName, systemCategoryId } from '../categories/system-categories';
 import {
   expectedIncomeQueries,
   linkArrival,
@@ -46,6 +43,7 @@ import { matchTransfers } from '../transfers/transfer-match';
 import { expectedArrivals, settledBy } from './expected-arrivals';
 import { DESCRIPTION_MAX, TITLE_MAX } from './create-transaction';
 import { dayOf, duplicateFlags, instantOfDay } from './duplicate.ts';
+import { categoriesOf, type ResolvedCategory } from './import-categories';
 import { chunks, joinedOnCards, movementsQuery, takenIdsQuery, toFingerprints } from './recorded-movements';
 import { categorySuggestion } from './suggest-category';
 import { statementText } from './suggest-key';
@@ -84,6 +82,12 @@ export const importTransactionsInput = z.object({
           .min(1)
           .optional()
           .describe('From list_categories. Omit to book as "Other expenses" or "Other income".'),
+        refund: z
+          .boolean()
+          .optional()
+          .describe(
+            'Only for an income, when the user says it is money back from a purchase: categoryId is then the expense category it lowers. Never with bill or transfer.',
+          ),
         bill: z
           .string()
           .min(1)
@@ -179,6 +183,7 @@ type ParsedRow = {
   description: string | null;
   categoryId?: string;
   externalId: string | null;
+  refund: boolean;
   bill?: string;
   transfer?: string;
 };
@@ -207,6 +212,8 @@ export async function importTransactions(
   ]);
   assertSourceOpen(source);
   if (input.rows.some((row) => row.bill && row.transfer)) throw new AppError('invalid_input');
+  if (input.rows.some((row) => row.refund && (row.type !== 'income' || row.bill || row.transfer)))
+    throw new AppError('invalid_input');
   const rows: ParsedRow[] = input.rows.map((row) => ({
     type: row.type,
     amount: row.amount,
@@ -218,6 +225,7 @@ export async function importTransactions(
     description: row.description || null,
     categoryId: row.categoryId,
     externalId: row.externalId || null,
+    refund: row.refund ?? false,
     bill: row.bill,
     transfer: row.transfer,
   }));
@@ -271,7 +279,10 @@ export async function importTransactions(
     sourceBills.bills,
   );
   const charges = rows.map((row, index) =>
-    verdicts[index]!.duplicate ? null : { type: row.type, day: days[index]!, amountCents: row.amountCents },
+    // Money back is no side of a transfer.
+    verdicts[index]!.duplicate || row.refund
+      ? null
+      : { type: row.type, day: days[index]!, amountCents: row.amountCents },
   );
   const paymentsOfRow = matchTransfers(charges, cardPayments);
   const transfersOfRow = matchTransfers(charges, transferLegs.legs).map((own, index) => [
@@ -301,7 +312,8 @@ export async function importTransactions(
     categoryId: categories[index]!.id,
     categoryName: categories[index]!.name,
     suggestedTitle: suggestTitle?.(statements[index]!) ?? null,
-    suggestedCategoryId: row.categoryId ? null : (suggestCategory?.(statements[index]!) ?? null),
+    // Only incomes teach what an income was, and a refund takes an expense category.
+    suggestedCategoryId: row.categoryId || row.refund ? null : (suggestCategory?.(statements[index]!) ?? null),
     duplicate: verdicts[index]!.duplicate,
     possibleDuplicate: verdicts[index]!.possible,
     bills: billViews[index]!,
@@ -326,7 +338,7 @@ export async function importTransactions(
   });
   const awaited = expectedArrivals(
     source,
-    fresh.map(({ id, row, index }) => ({ ...row, id, day: days[index]! })),
+    fresh.filter(({ row }) => !row.refund).map(({ id, row, index }) => ({ ...row, id, day: days[index]! })),
     toExpectedIncomes(expected, arrivals),
   );
   let settledIncomes: SettledIncome[] = [];
@@ -374,6 +386,7 @@ export async function importTransactions(
           description: row.description,
           occurredAt: row.at,
           externalId: row.externalId,
+          refund: row.refund,
         })),
       ),
     );
@@ -422,53 +435,5 @@ export async function importTransactions(
 const parseOccurredAt = (value: string, timeZone: string) =>
   value.length === 10 ? instantOfDay(timeZone, value) : new Date(value);
 
-/** 18 bound columns per row (the category, the bill and its due date, both statement texts and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
+/** 19 bound columns per row (the refund mark, the category, the bill and its due date, both statement texts and the generated id included), so 5 rows keep one INSERT under D1's 100-variable limit. */
 const ROWS_PER_STATEMENT = 5;
-
-type ResolvedCategory = { id: string; name: string };
-
-/**
- * The category each row is booked in, in row order: the one it names, else the system "Other
- * expenses" / "Other income", created on first use and translated on read.
- */
-async function categoriesOf(
-  db: Db,
-  userId: string,
-  locale: Locale,
-  rows: ParsedRow[],
-  others: Map<'income' | 'expense', ResolvedCategory> = new Map(),
-) {
-  const chosen = [...new Set(rows.flatMap((row) => (row.categoryId ? [row.categoryId] : [])))];
-  // One of D1's 100 binds is reserved for the owner.
-  const found = await Promise.all(
-    chunks(chosen, 99).map((ids) =>
-      db
-        .select({ id: category.id, kind: category.kind, name: category.name, systemKey: category.systemKey })
-        .from(category)
-        .where(and(eq(category.userId, userId), inArray(category.id, ids))),
-    ),
-  );
-  const byId = new Map(found.flat().map((row) => [row.id, row]));
-
-  const resolved: ResolvedCategory[] = [];
-  for (const row of rows) {
-    if (row.categoryId) {
-      const picked = byId.get(row.categoryId);
-      if (!picked) throw new AppError('category_not_found', 404);
-      if (picked.kind !== row.type) throw new AppError('category_kind_mismatch');
-      resolved.push({ id: picked.id, name: categoryName(picked, locale) });
-      continue;
-    }
-    let other = others.get(row.type);
-    if (!other) {
-      const key = row.type === 'income' ? 'other_income' : 'other_expense';
-      other = {
-        id: await systemCategoryId(db, userId, key),
-        name: categoryName({ name: null, systemKey: key }, locale),
-      };
-      others.set(row.type, other);
-    }
-    resolved.push(other);
-  }
-  return resolved;
-}

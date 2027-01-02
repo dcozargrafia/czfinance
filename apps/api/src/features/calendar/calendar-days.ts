@@ -12,6 +12,7 @@ export const shiftDay = (day: string, days: number) => {
 };
 
 export type CalendarMovementRow = {
+  /** The side it counts on: a refund is an expense of negative cents. */
   type: 'income' | 'expense';
   currency: string;
   cents: number;

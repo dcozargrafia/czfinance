@@ -41,15 +41,15 @@ export type MonthSummary = {
 /**
  * What the push says about a month, from its spending by category: one currency, the primary one
  * when it spent (`categorySpending` puts it first), else the first that did. Null when the month
- * spent nothing, and then no push goes out. A riser is the largest rise in money, not in percent:
+ * spent nothing or its refunds covered it all, and then no push goes out. A riser is the largest rise in money, not in percent:
  * a category going from 1 to 3 is not news.
  */
 export function summarizeMonth(blocks: CurrencySpending[]): MonthSummary | null {
-  const block = blocks[0];
-  if (!block || block.totalCents === 0) return null;
+  const block = blocks.find((candidate) => candidate.totalCents > 0);
+  if (!block) return null;
   const rises = block.categories
-    .map((row) => ({ categoryId: row.categoryId, rise: row.amountCents - row.previousAmountCents }))
-    .filter((row) => row.rise > 0)
+    .map((row) => ({ ...row, rise: row.amountCents - row.previousAmountCents }))
+    .filter((row) => row.rise > 0 && row.amountCents > 0)
     .sort((a, b) => b.rise - a.rise);
   // `categories` comes largest first, and the total is positive, so the first one exists.
   const highlight = rises[0]
@@ -63,9 +63,9 @@ export function summarizeMonth(blocks: CurrencySpending[]): MonthSummary | null 
   };
 }
 
-/** The change against the month before, in whole percent, or null when that month spent nothing. */
+/** The change against the month before, in whole percent, or null when that month spent nothing or got more back. */
 export const monthChangePercent = ({ totalCents, previousTotalCents }: MonthSummary) =>
-  previousTotalCents === 0 ? null : Math.round(((totalCents - previousTotalCents) / previousTotalCents) * 100);
+  previousTotalCents <= 0 ? null : Math.round(((totalCents - previousTotalCents) / previousTotalCents) * 100);
 
 /** The newest month any timezone can be due for at this instant: the one before UTC+14's month. */
 export const latestSummaryMonth = (now: Date) =>

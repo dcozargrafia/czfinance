@@ -4,6 +4,7 @@ import { startOfDayIn } from '../../shared/day-range.ts';
 import { fromCents } from '../../shared/money';
 import { card } from '../accounts/account.schema';
 import { cardProduct, movementAmount, movementCurrency } from './card-currency';
+import { isSpending } from './counted-movement';
 import { monthOf, monthsBetween, shareInMonth } from './installments.ts';
 import { transaction } from './transaction.schema';
 
@@ -11,7 +12,7 @@ import { transaction } from './transaction.schema';
 export type SpentMonth = { month: string; currency: string };
 
 /**
- * The expenses that may weigh on a month and the `earlierMonths` before it, on the user's clock: the
+ * The expenses and refunds that may weigh on a month and the `earlierMonths` before it, on the user's clock: the
  * ones of those months, plus every spread one that may still owe any of them a share. Installments are
  * capped at 24 months, so two years before the earliest month. `shareInMonth` has the last word.
  */
@@ -23,8 +24,7 @@ export function mayWeighOnMonths(userId: string, timeZone: string, month: string
 
   return and(
     eq(transaction.userId, userId),
-    eq(transaction.type, 'expense'),
-    eq(transaction.excluded, false),
+    isSpending,
     lt(transaction.occurredAt, firstDay(monthNumber)),
     // Its own condition, not part of the `or`: SQLite only bounds the index range by an AND term,
     // and without it the query reads the user's whole history.
