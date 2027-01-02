@@ -68,6 +68,16 @@ async function subscribe() {
   });
 }
 
+/** Tells the page that the shell subscribed this browser by itself, which can end after Settings has looked. */
+const subscribedListeners = new Set<() => void>();
+
+export function onPushSubscribed(listener: () => void) {
+  subscribedListeners.add(listener);
+  return () => {
+    subscribedListeners.delete(listener);
+  };
+}
+
 const isOwnedElsewhere = (caught: unknown) => caught instanceof ApiError && caught.code === 'push_subscription_owned';
 
 /**
@@ -194,6 +204,7 @@ export function usePushUpdates(userId: string | undefined, sessionId: string | u
       }
       if (!active) return;
       const saved = await saveSubscription(subscription);
+      subscribedListeners.forEach((tell) => tell());
       if (active) localStorage.setItem(SYNCED_SUBSCRIPTION_KEY, await fingerprintOf(saved));
     }
 

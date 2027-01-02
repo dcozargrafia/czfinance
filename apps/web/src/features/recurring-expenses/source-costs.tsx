@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { sourceKey, type SourceRef } from '#/features/accounts/sources';
 import { useCategories } from '#/features/categories/categories-api';
 import { m } from '#/shared/i18n';
@@ -13,7 +14,7 @@ import { ListSkeleton } from '@dqfinance/ui/list-skeleton';
 import { Eyebrow, rowsClass } from '@dqfinance/ui/page';
 import { Status } from '@dqfinance/ui/status';
 import { EditRecurringDialog } from './edit-recurring-dialog';
-import { useRecurringExpenses } from './recurring-expenses-api';
+import { useRecurringExpenses, type RecurringExpense } from './recurring-expenses-api';
 import { RecurringExpenseForm } from './new-recurring-form';
 
 /**
@@ -34,6 +35,8 @@ export function SourceCosts({
   const all = useRecurringExpenses(false);
   const categories = useCategories('expense', true);
   const bankFees = (categories.data ?? []).find((category) => category.systemKey === 'bank_fees');
+  // A stopped expense has no Edit (see `EditRecurringDialog`).
+  const isEditable = (cost: RecurringExpense) => !closed && cost.active;
   const costs = (all.data ?? []).filter(
     (item) => item.source.type === sourceRef.type && item.source.id === sourceRef.id,
   );
@@ -79,9 +82,10 @@ export function SourceCosts({
                 </Badge>
                 {!cost.active && <Status kind="off">{m.label_inactive()}</Status>}
               </p>
-              <div className="-mr-3 ml-auto flex items-center gap-1">
+              {/* The margin lines up the text of Edit with the edge: with no button it would push the amount out. */}
+              <div className={cn('ml-auto flex items-center gap-1', isEditable(cost) && '-mr-3')}>
                 <span className="font-medium text-ink tabular-nums">{formatMoney(cost.amount, cost.currency)}</span>
-                {!closed && <EditRecurringDialog expense={cost} />}
+                {isEditable(cost) && <EditRecurringDialog expense={cost} />}
               </div>
             </li>
           ))}

@@ -100,9 +100,10 @@ function ConvertForm({ item, close }: { item: ConvertibleRecurringExpense; close
         />
         <FieldSet>
           <FieldLegend>{m.recurring_convert_history()}</FieldLegend>
+          {/* On a phone the two answers do not fit side by side. */}
           <ToggleGroup
             type="single"
-            className="w-full"
+            className="w-full max-sm:flex-col max-sm:items-stretch"
             aria-label={m.recurring_convert_history()}
             value={history}
             onValueChange={(value) => {
@@ -115,7 +116,7 @@ function ConvertForm({ item, close }: { item: ConvertibleRecurringExpense; close
           {history === 'convert' && previewNote ? <p className="text-sm text-muted-foreground">{previewNote}</p> : null}
         </FieldSet>
         <FieldError>{convert.error?.message}</FieldError>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={close}>
             {m.action_cancel()}
           </Button>

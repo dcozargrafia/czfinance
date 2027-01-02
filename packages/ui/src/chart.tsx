@@ -40,6 +40,9 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
+          // Reduced motion gives every element a 0.01 ms transition, of any property. Recharts measures the axis
+          // labels as the frame changes width, so it read them at the old scale and cut their start (#255).
+          '[&_.recharts-wrapper]:transition-none [&_.recharts-surface]:transition-none',
           'flex justify-center [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-curve.recharts-tooltip-cursor]:stroke-line [&_.recharts-dot[stroke="#fff"]]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden',
           className,
         )}

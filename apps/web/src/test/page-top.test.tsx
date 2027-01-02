@@ -38,6 +38,11 @@ vi.mock('#/routeTree.gen', () => {
         page('/spending', () => <Link to="/transactions">an amount</Link>),
         page('/transactions', () => <TransactionsPage />),
         page('/calendar', CalendarPage),
+        page('/recurring', () => (
+          <section id="expected-incomes">
+            <Link to="/transactions">an income</Link>
+          </section>
+        )),
       ]),
     ]),
   };
@@ -175,6 +180,43 @@ describe('where a page starts (#270)', () => {
     await waitFor(() => expect(reloaded.state.resolvedLocation?.search).toEqual({}));
     growTo(2000);
     expect(area().scrollTop).toBe(700);
+  });
+
+  describe('a link to a section (#255)', () => {
+    let shown: string[] = [];
+    beforeEach(() => {
+      shown = [];
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+        shown.push(this.id);
+      });
+    });
+
+    it('keeps the section in place while what is above it loads, until the reader uses the page', async () => {
+      await openAt('/recurring#expected-incomes');
+      shown = [];
+      growTo(2000);
+      growTo(3000);
+      expect(shown).toEqual(['expected-incomes', 'expected-incomes']);
+      fireEvent.wheel(area());
+      growTo(4000);
+      expect(shown).toHaveLength(2);
+    });
+
+    it('returns to where the reader left the page, not to the section', async () => {
+      const router = await openAt('/recurring#expected-incomes');
+      fireEvent.wheel(area());
+      scrollTo(700);
+      fireEvent.click(screen.getByText('an income'));
+      await screen.findByRole('searchbox');
+      furthest = 100;
+      act(() => router.history.back());
+      await screen.findByText('an income');
+      await waitFor(() => expect(area().scrollTop).toBe(100));
+      shown = [];
+      growTo(2000);
+      expect(area().scrollTop).toBe(700);
+      expect(shown).toEqual([]);
+    });
   });
 
   it('stays still when a filter of Movements changes', async () => {

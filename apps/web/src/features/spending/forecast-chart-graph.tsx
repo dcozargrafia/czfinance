@@ -92,7 +92,8 @@ export default function ForecastChartGraph({
         role="img"
         aria-label={m.forecast_aria({ from: formatDay(points[0]!.at), to: formatDay(last.at) })}
       >
-        <ComposedChart data={points} accessibilityLayer={false} margin={{ left: 0, right: 16, top: 20, bottom: 0 }}>
+        {/* On the right, room for half the amount over the last day: "-110,3 mil" is the long case. */}
+        <ComposedChart data={points} accessibilityLayer={false} margin={{ left: 0, right: 28, top: 20, bottom: 0 }}>
           <defs>
             <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="6" stroke="var(--line-strong)" strokeWidth="1" />
