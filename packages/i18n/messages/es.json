@@ -923,6 +923,7 @@
   "landing_agent_guide": "Guía de conexión",
   "landing_chat_caption": "Una conversación de ejemplo, en la app del propio asistente.",
   "landing_chat_status": "czfinance conectado",
+  "landing_chat_status_pending": "czfinance aún sin conectar",
   "landing_chat_input": "Pregúntale a {assistant}",
   "landing_chat_tool_running": "En curso",
   "landing_chat_tool_done": "Listo",

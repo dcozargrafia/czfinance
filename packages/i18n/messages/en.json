@@ -905,6 +905,7 @@
   "landing_agent_guide": "Connection guide",
   "landing_chat_caption": "An example conversation, in the assistant's own app.",
   "landing_chat_status": "czfinance connected",
+  "landing_chat_status_pending": "czfinance not connected yet",
   "landing_chat_input": "Ask {assistant}",
   "landing_chat_tool_running": "Running",
   "landing_chat_tool_done": "Done",

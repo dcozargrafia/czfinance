@@ -2,11 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from 'cn';
 import { m } from '#/shared/i18n';
+import { StatusDot } from '@dqfinance/ui/status-dot';
 import { useInView, useReducedMotion } from './motion';
 
-const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
+/** `dim` fades what a step shows until it is reached. The one that shows a state is read before that too. */
+const STEPS: { title: () => string; dim: boolean; art: (on: boolean) => ReactNode }[] = [
   {
     title: m.landing_connect_server_title,
+    dim: true,
     art: (on) => (
       <span className="label-mono flex w-fit items-center border border-line-strong px-3 py-2 normal-case tracking-normal text-soft">
         {/* The address types itself in: a cover in the page's color shrinks off it in steps. */}
@@ -25,6 +28,7 @@ const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
   },
   {
     title: m.landing_connect_consent_title,
+    dim: true,
     art: (on) => (
       <span className="grid gap-2">
         {[m.consent_scope_finance_read, m.consent_scope_finance_write].map((scope, index) => (
@@ -46,10 +50,11 @@ const STEPS: { title: () => string; art: (on: boolean) => ReactNode }[] = [
   },
   {
     title: m.landing_connect_ask_title,
+    dim: false,
     art: (on) => (
       <span className="label-mono flex items-center gap-2 text-muted-foreground">
-        <span className={cn('size-1.5 rounded-full transition-colors duration-500', on ? 'bg-income' : 'bg-faint')} />
-        {m.landing_chat_status()}
+        <StatusDot pending={!on} />
+        {on ? m.landing_chat_status() : m.landing_chat_status_pending()}
       </span>
     ),
   },
@@ -112,7 +117,7 @@ export function ConnectSteps() {
                   {step.title()}
                 </span>
               </span>
-              <span className={cn('transition-opacity duration-500', on ? 'opacity-100' : 'opacity-40')}>
+              <span className={cn('transition-opacity duration-500', on || !step.dim ? 'opacity-100' : 'opacity-40')}>
                 {step.art(on)}
               </span>
             </span>

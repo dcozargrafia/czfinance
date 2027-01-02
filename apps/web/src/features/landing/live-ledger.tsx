@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { m } from '#/shared/i18n';
 import { formatMoney, formatSignedAmount } from '#/shared/money';
 import { rowsClass } from '@dqfinance/ui/page';
+import { StatusDot } from '@dqfinance/ui/status-dot';
 import { useInView, useReducedMotion, useTweened } from './motion';
 
 /** The demo's currency, so the landing and the demo tell the same story. */
@@ -46,10 +47,7 @@ export function LiveLedger() {
       <div className="flex items-center justify-between gap-4">
         <span className="label-mono text-muted-foreground">{m.landing_ledger_label()}</span>
         <span className="label-mono flex items-center gap-2 text-muted-foreground">
-          <span className="relative flex size-1.5">
-            <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60" />
-            <span className="relative size-1.5 rounded-full bg-signal" />
-          </span>
+          <StatusDot />
           {m.landing_ledger_live()}
         </span>
       </div>
