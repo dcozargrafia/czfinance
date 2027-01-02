@@ -1,5 +1,3 @@
-import { useLocation } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
 import { useCardCycles } from '#/features/card-statements/card-statements-api';
 import { PendingCardPayments } from '#/features/card-statements/pending-card-payments';
 import { pendingCardPayments } from '#/features/card-statements/pending-payments';
@@ -51,14 +49,6 @@ import { monthlyTotal } from './monthly-total';
 import { MonthlyTotalLabel } from './monthly-total-label';
 
 export function RecurringPage() {
-  const hash = useLocation({ select: (location) => location.hash });
-  const incomeHeading = useRef<HTMLHeadingElement>(null);
-
-  // The signed-in shell can mount after the router first tries to scroll to the hash.
-  useEffect(() => {
-    if (hash === 'expected-incomes') incomeHeading.current?.scrollIntoView();
-  }, [hash]);
-
   const all = useRecurringExpenses(false);
   const pending = useRecurringExpenses(true);
   const suggestions = useSubscriptionSuggestions();
@@ -196,7 +186,7 @@ export function RecurringPage() {
 
           <div className="grid content-start min-w-0 gap-5 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 id="expected-incomes" ref={incomeHeading} className="scroll-mt-20">
+              <h3 id="expected-incomes" className="scroll-mt-20">
                 <Eyebrow>{m.recurring_incomes()}</Eyebrow>
               </h3>
               <DialogPanel

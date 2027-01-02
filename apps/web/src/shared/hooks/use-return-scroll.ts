@@ -9,6 +9,8 @@ const TAKE_OVER = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'click'] as c
  * Takes a page someone returns to (Back, a reload) down to where they left it. The router does it once,
  * as the page renders: with its data still to come the page is short, and after a reload the shell is
  * not even there. So this keeps at it while the content grows, until it arrives or the reader takes over.
+ * A link to a section (`/accounts#bank-connections`) is the same, but what loads above the section moves
+ * it: it stays in place until the reader takes over (#255).
  * `restartRef` is told of each new page.
  */
 export function useReturnScroll(
@@ -18,12 +20,14 @@ export function useReturnScroll(
 ) {
   const router = useRouter();
   // The saved position is read as this renders, so each new place has to render it.
-  useLocation();
+  const { hash } = useLocation();
   // None for a page opened for the first time: the router takes it to its top.
   const saved = useElementScrollRestoration({ id: PAGE_AREA_ID })?.scrollY;
   const savedRef = useRef(saved);
+  const hashRef = useRef(hash);
   useLayoutEffect(() => {
     savedRef.current = saved;
+    hashRef.current = hash;
   });
 
   useEffect(() => {
@@ -31,8 +35,10 @@ export function useReturnScroll(
     const content = contentRef.current;
     if (!area || !content) return;
     let target: number | undefined;
+    let section: string | undefined;
 
     const approach = () => {
+      if (section) document.getElementById(section)?.scrollIntoView();
       if (target === undefined) return;
       area.scrollTop = target;
       // A pixel of slack: the browser may round the position.
@@ -40,16 +46,19 @@ export function useReturnScroll(
     };
     const arrive = () => {
       target = savedRef.current;
+      // Back or a reload goes to where the reader left the page, not to the section they first came for.
+      section = target === undefined ? hashRef.current : undefined;
       restartRef.current();
       approach();
     };
     const takeOver = () => {
       target = undefined;
+      section = undefined;
     };
     // The router saves the position of whatever it sees scroll. A page still on its way is not where the
     // reader left it, and another reload would return there. It listens on the document: the window comes first.
     const hideStep = (event: Event) => {
-      if (target !== undefined && event.target === area) event.stopPropagation();
+      if ((target !== undefined || section) && event.target === area) event.stopPropagation();
     };
 
     arrive();
